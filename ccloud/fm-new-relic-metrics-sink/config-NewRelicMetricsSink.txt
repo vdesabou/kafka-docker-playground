@@ -1,0 +1,573 @@
+==========================
+Which topics do you want to get data from?
+==========================
+🔘 topics.regex
+
+A regular expression that matches the names of the topics to consume from. This is useful when you want to consume from multiple topics that match a certain pattern without having to list them all individually.
+
+	 - Type: STRING
+	 - Default: 
+	 - Importance: LOW
+	 - Required: false
+
+🔘 topics
+
+Identifies the topic name or a comma-separated list of topic names.
+
+	 - Type: LIST
+	 - Default: 
+	 - Importance: HIGH
+	 - Required: true
+
+🔘 errors.deadletterqueue.topic.name
+
+The name of the topic to be used as the dead letter queue (DLQ) for messages that result in an error when processed by this sink connector, or its transformations or converters. Defaults to 'dlq-${connector}' if not set. The DLQ topic will be created automatically if it does not exist. You can provide ``${connector}`` in the value to use it as a placeholder for the logical cluster ID.
+
+	 - Type: STRING
+	 - Default: dlq-${connector}
+	 - Importance: LOW
+	 - Required: false
+
+🔘 reporter.result.topic.name
+
+The name of the topic to produce records to after successfully processing a sink record. Defaults to 'success-${connector}' if not set. You can provide ``${connector}`` in the value to use it as a placeholder for the logical cluster ID.
+
+	 - Type: STRING
+	 - Default: success-${connector}
+	 - Importance: LOW
+	 - Required: false
+
+🔘 reporter.error.topic.name
+
+The name of the topic to produce records to after each unsuccessful record sink attempt. Defaults to 'error-${connector}' if not set. You can provide ``${connector}`` in the value to use it as a placeholder for the logical cluster ID.
+
+	 - Type: STRING
+	 - Default: error-${connector}
+	 - Importance: LOW
+	 - Required: false
+
+==========================
+Schema Config
+==========================
+🔘 schema.context.name
+
+Add a schema context name. A schema context represents an independent scope in Schema Registry. It is a separate sub-schema tied to topics in different Kafka clusters that share the same Schema Registry instance. If not used, the connector uses the default schema configured for Schema Registry in your Confluent Cloud environment.
+
+	 - Type: STRING
+	 - Default: default
+	 - Importance: MEDIUM
+	 - Required: false
+
+==========================
+Input messages
+==========================
+🔘 input.data.format
+
+Sets the input Kafka record value format. Valid entries are AVRO, JSON_SR, PROTOBUF, JSON or BYTES. Note that you need to have Confluent Cloud Schema Registry configured if using a schema-based message format like AVRO, JSON_SR, and PROTOBUF.
+
+	 - Type: STRING
+	 - Default: JSON
+	 - Importance: HIGH
+	 - Required: true
+
+==========================
+How should we connect to your data?
+==========================
+🔘 connector.class
+
+
+
+	 - Type: STRING
+	 - Default: 
+	 - Importance: HIGH
+	 - Required: true
+
+🔘 name
+
+Sets a name for your connector.
+
+	 - Type: STRING
+	 - Default: 
+	 - Importance: HIGH
+	 - Required: true
+
+==========================
+Kafka Cluster credentials
+==========================
+🔘 kafka.auth.mode
+
+Kafka Authentication mode. It can be one of KAFKA_API_KEY or SERVICE_ACCOUNT. It defaults to KAFKA_API_KEY mode, whenever possible.
+
+	 - Type: STRING
+	 - Default: ${connect.regional.connector}
+	 - Importance: HIGH
+	 - Required: false
+
+🔘 kafka.service.account.id
+
+The Service Account that will be used to generate the API keys to communicate with Kafka Cluster.
+
+	 - Type: STRING
+	 - Default: 
+	 - Importance: HIGH
+	 - Required: false
+
+🔘 kafka.api.key
+
+Kafka API Key. Required when kafka.auth.mode==KAFKA_API_KEY.
+
+	 - Type: PASSWORD
+	 - Default: 
+	 - Importance: HIGH
+	 - Required: false
+
+🔘 kafka.api.secret
+
+Secret associated with Kafka API key. Required when kafka.auth.mode==KAFKA_API_KEY.
+
+	 - Type: PASSWORD
+	 - Default: 
+	 - Importance: HIGH
+	 - Required: false
+
+==========================
+How should we connect to New Relic?
+==========================
+🔘 newrelic.ingest.api.key
+
+Ingest API key for New Relic.
+
+	 - Type: PASSWORD
+	 - Default: 
+	 - Importance: HIGH
+	 - Required: true
+
+🔘 newrelic.datacenter.region
+
+New Relic data center region to which the configured account belongs to. The two possible values are ``US`` or ``EU``.
+
+	 - Type: STRING
+	 - Default: US
+	 - Importance: HIGH
+	 - Required: false
+
+==========================
+New Relic Details
+==========================
+🔘 newrelic.client.timeout
+
+Time, in milliseconds, to wait for a response from the New Relic API.
+
+	 - Type: INT
+	 - Default: 2000
+	 - Importance: LOW
+	 - Required: false
+
+🔘 newrelic.max.retry.time.ms
+
+The maximum time, in milliseconds, upto which connector will try sending a batch of metrics.
+
+	 - Type: INT
+	 - Default: 5000
+	 - Importance: LOW
+	 - Required: false
+
+==========================
+How should we handle errors?
+==========================
+🔘 behavior.on.error
+
+Error handling behavior setting when an error occurs while extracting metric from Kafka record value. Valid options are 'log' and 'fail'. 'log' logs the error message in error-<connector-id> topic and continues processing, 'fail' stops the connector in case of an error.
+
+	 - Type: STRING
+	 - Default: log
+	 - Importance: LOW
+	 - Required: false
+
+==========================
+Consumer configuration
+==========================
+🔘 max.poll.interval.ms
+
+The maximum delay between subsequent consume requests to Kafka. This configuration property may be used to improve the performance of the connector, if the connector cannot send records to the sink system. Defaults to 300000 milliseconds (5 minutes).
+
+	 - Type: LONG
+	 - Default: 300000
+	 - Importance: LOW
+	 - Required: false
+
+🔘 max.poll.records
+
+The maximum number of records to consume from Kafka in a single request. This configuration property may be used to improve the performance of the connector, if the connector cannot send records to the sink system. Defaults to 500 records.
+
+	 - Type: LONG
+	 - Default: 500
+	 - Importance: LOW
+	 - Required: false
+
+==========================
+Number of tasks for this connector
+==========================
+🔘 tasks.max
+
+Maximum number of tasks for the connector.
+
+	 - Type: INT
+	 - Default: 
+	 - Importance: HIGH
+	 - Required: true
+
+==========================
+Additional Configs
+==========================
+🔘 value.converter.decimal.format
+
+Specify the JSON/JSON_SR serialization format for Connect DECIMAL logical type values with two allowed literals:
+BASE64 to serialize DECIMAL logical types as base64 encoded binary data and
+NUMERIC to serialize Connect DECIMAL logical type values in JSON/JSON_SR as a number representing the decimal value.
+
+	 - Type: STRING
+	 - Default: BASE64
+	 - Importance: LOW
+	 - Required: false
+
+🔘 value.converter.object.additional.properties
+
+Whether to allow additional properties for object schemas. Applicable for JSON_SR Converters.
+
+	 - Type: BOOLEAN
+	 - Default: 
+	 - Importance: LOW
+	 - Required: false
+
+🔘 value.converter.replace.null.with.default
+
+Whether to replace fields that have a default value and that are null to the default value. When set to true, the default value is used, otherwise null is used. Applicable for JSON Converter.
+
+	 - Type: BOOLEAN
+	 - Default: true
+	 - Importance: LOW
+	 - Required: false
+
+🔘 key.converter.use.schema.guid
+
+The schema GUID to use for deserialization when using ConfigSchemaIdDeserializer. This allows you to specify a fixed schema GUID to be used for deserializing message keys. Only applicable when key.converter.key.schema.id.deserializer is set to ConfigSchemaIdDeserializer.
+
+	 - Type: STRING
+	 - Default: 
+	 - Importance: LOW
+	 - Required: false
+
+🔘 value.converter.int.for.enums
+
+Whether to represent enums as integers. Applicable for Protobuf Converters.
+
+	 - Type: BOOLEAN
+	 - Default: 
+	 - Importance: LOW
+	 - Required: false
+
+🔘 value.converter.allow.optional.map.keys
+
+Allow optional string map key when converting from Connect Schema to Avro Schema. Applicable for Avro Converters.
+
+	 - Type: BOOLEAN
+	 - Default: 
+	 - Importance: LOW
+	 - Required: false
+
+🔘 value.converter.value.schema.id.deserializer
+
+The class name of the schema ID deserializer for values. This is used to deserialize schema IDs from the message headers.
+
+	 - Type: STRING
+	 - Default: io.confluent.kafka.serializers.schema.id.DualSchemaIdDeserializer
+	 - Importance: LOW
+	 - Required: false
+
+🔘 value.converter.latest.compatibility.strict
+
+Verify latest subject version is backward compatible when `use.latest.version` is `true`.
+
+	 - Type: BOOLEAN
+	 - Default: 
+	 - Importance: LOW
+	 - Required: false
+
+🔘 value.converter.use.schema.guid
+
+The schema GUID to use for deserialization when using ConfigSchemaIdDeserializer. This allows you to specify a fixed schema GUID to be used for deserializing message values. Only applicable when value.converter.value.schema.id.deserializer is set to ConfigSchemaIdDeserializer.
+
+	 - Type: STRING
+	 - Default: 
+	 - Importance: LOW
+	 - Required: false
+
+🔘 value.converter.flatten.unions
+
+Whether to flatten unions (oneofs). Applicable for Protobuf Converters.
+
+	 - Type: BOOLEAN
+	 - Default: 
+	 - Importance: LOW
+	 - Required: false
+
+🔘 header.converter
+
+The converter class for the headers. This is used to serialize and deserialize the headers of the messages.
+
+	 - Type: STRING
+	 - Default: 
+	 - Importance: LOW
+	 - Required: false
+
+🔘 value.converter.optional.for.proto2
+
+Whether proto2 optionals are supported. Applicable for Protobuf Converters.
+
+	 - Type: BOOLEAN
+	 - Default: 
+	 - Importance: LOW
+	 - Required: false
+
+🔘 consumer.override.isolation.level
+
+Controls how to read messages written transactionally. If set to read_committed, consumer.poll() will only return transactional messages which have been committed. If set to read_uncommitted (the default), consumer.poll() will return all messages, even transactional messages which have been aborted. Non-transactional messages will be returned unconditionally in either mode.  More details: https://docs.confluent.io/platform/current/installation/configuration/consumer-configs.html#isolation-level
+
+	 - Type: STRING
+	 - Default: 
+	 - Importance: LOW
+	 - Required: false
+
+🔘 value.converter.optional.for.nullables
+
+Whether nullable fields should be specified with an optional label. Applicable for Protobuf Converters.
+
+	 - Type: BOOLEAN
+	 - Default: 
+	 - Importance: LOW
+	 - Required: false
+
+🔘 value.converter.reference.subject.name.strategy
+
+Set the subject reference name strategy for value. Valid entries are DefaultReferenceSubjectNameStrategy or QualifiedReferenceSubjectNameStrategy. Note that the subject reference name strategy can be selected only for PROTOBUF format with the default strategy being DefaultReferenceSubjectNameStrategy.
+
+	 - Type: STRING
+	 - Default: DefaultReferenceSubjectNameStrategy
+	 - Importance: LOW
+	 - Required: false
+
+🔘 value.converter.use.schema.id
+
+The schema ID to use for deserialization when using ConfigSchemaIdDeserializer. This allows you to specify a fixed schema ID to be used for deserializing message values. Only applicable when value.converter.value.schema.id.deserializer is set to ConfigSchemaIdDeserializer.
+
+	 - Type: INT
+	 - Default: 
+	 - Importance: LOW
+	 - Required: false
+
+🔘 value.converter.schemas.enable
+
+Include schemas within each of the serialized values. Input messages must contain `schema` and `payload` fields and may not contain additional fields. For plain JSON data, set this to `false`. Applicable for JSON Converter.
+
+	 - Type: BOOLEAN
+	 - Default: false
+	 - Importance: LOW
+	 - Required: false
+
+🔘 value.converter.generate.struct.for.nulls
+
+Whether to generate a struct variable for null values. Applicable for Protobuf Converters.
+
+	 - Type: BOOLEAN
+	 - Default: 
+	 - Importance: LOW
+	 - Required: false
+
+🔘 value.converter.auto.register.schemas
+
+Specify if the Serializer should attempt to register the Schema.
+
+	 - Type: BOOLEAN
+	 - Default: 
+	 - Importance: LOW
+	 - Required: false
+
+🔘 errors.tolerance
+
+Use this property if you would like to configure the connector's error handling behavior. WARNING: This property should be used with CAUTION for SOURCE CONNECTORS as it may lead to dataloss. If you set this property to 'all', the connector will not fail on errant records, but will instead log them (and send to DLQ for Sink Connectors) and continue processing. If you set this property to 'none', the connector task will fail on errant records.
+
+	 - Type: STRING
+	 - Default: all
+	 - Importance: LOW
+	 - Required: false
+
+🔘 value.converter.connect.meta.data
+
+Allow the Connect converter to add its metadata to the output schema. Applicable for Avro Converters.
+
+	 - Type: BOOLEAN
+	 - Default: 
+	 - Importance: LOW
+	 - Required: false
+
+🔘 value.converter.use.latest.version
+
+Use latest version of schema in subject for serialization when auto.register.schemas is false.
+
+	 - Type: BOOLEAN
+	 - Default: 
+	 - Importance: LOW
+	 - Required: false
+
+🔘 value.converter.value.subject.name.strategy
+
+Determines how to construct the subject name under which the value schema is registered with Schema Registry.
+
+	 - Type: STRING
+	 - Default: TopicNameStrategy
+	 - Importance: LOW
+	 - Required: false
+
+🔘 value.converter.enhanced.avro.schema.support
+
+Enable enhanced schema support to preserve package information and Enums. Applicable for Avro Converters.
+
+	 - Type: BOOLEAN
+	 - Default: 
+	 - Importance: LOW
+	 - Required: false
+
+🔘 key.converter.key.subject.name.strategy
+
+How to construct the subject name for key schema registration.
+
+	 - Type: STRING
+	 - Default: TopicNameStrategy
+	 - Importance: LOW
+	 - Required: false
+
+🔘 value.converter.flatten.singleton.unions
+
+Whether to flatten singleton unions. Applicable for Avro and JSON_SR Converters.
+
+	 - Type: BOOLEAN
+	 - Default: false
+	 - Importance: LOW
+	 - Required: false
+
+🔘 value.converter.ignore.default.for.nullables
+
+When set to true, this property ensures that the corresponding record in Kafka is NULL, instead of showing the default column value. Applicable for AVRO,PROTOBUF and JSON_SR Converters.
+
+	 - Type: BOOLEAN
+	 - Default: false
+	 - Importance: LOW
+	 - Required: false
+
+🔘 value.converter.use.optional.for.nonrequired
+
+Whether to set non-required properties to be optional. Applicable for JSON_SR Converters.
+
+	 - Type: BOOLEAN
+	 - Default: 
+	 - Importance: LOW
+	 - Required: false
+
+🔘 value.converter.wrapper.for.nullables
+
+Whether nullable fields should use primitive wrapper messages. Applicable for Protobuf Converters.
+
+	 - Type: BOOLEAN
+	 - Default: 
+	 - Importance: LOW
+	 - Required: false
+
+🔘 value.converter.enhanced.protobuf.schema.support
+
+Enable enhanced schema support to preserve package information. Applicable for Protobuf Converters.
+
+	 - Type: BOOLEAN
+	 - Default: 
+	 - Importance: LOW
+	 - Required: false
+
+🔘 key.converter.key.schema.id.deserializer
+
+The class name of the schema ID deserializer for keys. This is used to deserialize schema IDs from the message headers.
+
+	 - Type: STRING
+	 - Default: io.confluent.kafka.serializers.schema.id.DualSchemaIdDeserializer
+	 - Importance: LOW
+	 - Required: false
+
+🔘 value.converter.scrub.invalid.names
+
+Whether to scrub invalid names by replacing invalid characters with valid characters. Applicable for Avro and Protobuf Converters.
+
+	 - Type: BOOLEAN
+	 - Default: 
+	 - Importance: LOW
+	 - Required: false
+
+🔘 value.converter.generate.index.for.unions
+
+Whether to generate an index suffix for unions. Applicable for Protobuf Converters.
+
+	 - Type: BOOLEAN
+	 - Default: 
+	 - Importance: LOW
+	 - Required: false
+
+🔘 consumer.override.auto.offset.reset
+
+Defines the behavior of the consumer when there is no committed position (which occurs when the group is first initialized) or when an offset is out of range. You can choose either to reset the position to the “earliest” offset (the default) or the “latest” offset. You can also select “none” if you would rather set the initial offset yourself and you are willing to handle out of range errors manually. More details: https://docs.confluent.io/platform/current/installation/configuration/consumer-configs.html#auto-offset-reset
+
+	 - Type: STRING
+	 - Default: 
+	 - Importance: LOW
+	 - Required: false
+
+🔘 key.converter.use.schema.id
+
+The schema ID to use for deserialization when using ConfigSchemaIdDeserializer. This allows you to specify a fixed schema ID to be used for deserializing message keys. Only applicable when key.converter.key.schema.id.deserializer is set to ConfigSchemaIdDeserializer.
+
+	 - Type: INT
+	 - Default: 
+	 - Importance: LOW
+	 - Required: false
+
+🔘 value.converter.wrapper.for.raw.primitives
+
+Whether a wrapper message should be interpreted as a raw primitive at root level. Applicable for Protobuf Converters.
+
+	 - Type: BOOLEAN
+	 - Default: 
+	 - Importance: LOW
+	 - Required: false
+
+==========================
+Auto-restart policy
+==========================
+🔘 auto.restart.on.user.error
+
+Enable connector to automatically restart on user-actionable errors.
+
+	 - Type: BOOLEAN
+	 - Default: true
+	 - Importance: MEDIUM
+	 - Required: false
+
+==========================
+Egress allowlist
+==========================
+🔘 connector.egress.whitelist
+
+List a comma-separated list of FQDNs, IPs, or CIDR ranges for secure, restricted network egress.
+
+	 - Type: STRING
+	 - Default: 
+	 - Importance: HIGH
+	 - Required: false
+
+
