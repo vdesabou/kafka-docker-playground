@@ -207,10 +207,11 @@ function op_load_service_account_token () {
   local token=""
   if [[ "$OSTYPE" == "darwin"* ]]
   then
-    token=$(security find-generic-password -s op-service-account -w 2>/dev/null)
+    # no such item: exit code 44, which would end the calling command (set -e)
+    token=$(security find-generic-password -s op-service-account -w 2>/dev/null || true)
   elif command -v secret-tool > /dev/null 2>&1
   then
-    token=$(secret-tool lookup service op-service-account 2>/dev/null)
+    token=$(secret-tool lookup service op-service-account 2>/dev/null || true)
   fi
   if [ -n "$token" ]
   then

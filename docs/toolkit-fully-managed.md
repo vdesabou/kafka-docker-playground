@@ -51,7 +51,7 @@ The service account and its ACLs are deleted with the connector (`playground con
 | `--ccloud-service-account-acls docs` (🚦 Service account ACLs) | the ACLs of the documentation (default) |
 | `--ccloud-service-account-acls full` | every operation on every topic, group and transactional id: for a connector whose internal topics are not known, or to check that the ACLs are the problem |
 | `--ccloud-service-account-acls none` | no ACL at all, add them one by one |
-| `--ccloud-service-account-id sa-xxxxx` (🪪 Existing service account) | use an existing service account (for example one set up like the customer's), as is: no ACL created nor deleted |
+| `--ccloud-service-account-id sa-xxxxx` (🆔 Existing service account) | use an existing service account (for example one set up like the customer's), as is: no ACL created nor deleted |
 | `PG_CCLOUD_SERVICE_ACCOUNT_ACL_EXCLUDE="<regex>"` | do not create the ACLs matching the regex, matched on `<OPERATION> <ResourceType>:<name> [prefix]` (e.g. `"READ Group:"`) |
 
 In the run menu, tick *👤 Connector service account* in the options:

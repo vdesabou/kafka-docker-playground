@@ -318,7 +318,7 @@ Running [playground run](/playground%20run) without `-f` opens an interactive me
 * on/off options are toggles, `[x]` (in green) when enabled: select one again to disable it
 * options that take a value show it once set, for example `🎯 CP version (all components)  --tag  [8.2.0]` (credentials only show `[set]`); Esc in a picker keeps the previous value
 * only the options that apply to the example are shown (for example no connector version for an example without connector, no 🔐 Environment for an example that starts its own environment)
-* the header sums up the run (example, CP version, environment, connector version, number of options enabled) and lists the keys
+* the top border sums up the run (example, CP version, environment, connector version, number of options enabled), the header lists the keys
 * the preview pane explains the highlighted entry (what an option adds, its URL, its default and current value), then shows the flags and the equivalent `playground run -f <example> <flags>` command (credentials masked). It warns about combinations that would not work: an error (for example legacy Control Center with CP 8, `--enable-kraft` with CP < 7.4) replaces "🚀 Run the example !" until it is fixed, a warning (for example Control Center with a community image) is only displayed. The same check runs before anything is stopped when not using the menu.
 * actions: 🔀 switch to another example in the same folder, keeping the selected options, 🧪 create a reproduction model from the example (see [playground repro bootstrap](/playground%20repro%20bootstrap)), and 🔧 change the CLI preferences (see below)
 
