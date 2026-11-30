@@ -190,6 +190,10 @@ Onprem (self-managed) connector examples support both Docker Compose and CFK (Co
 
 \* You can change default connector version by setting `CONNECTOR_TAG` environment variable before starting a test, get more details [here](https://kafka-docker-playground.io/#/how-to-use?id=🔗-for-connectors)
 
+🚨 Unavailable examples are:
+
+  - [Teradata Sink and Source](https://docs.confluent.io/kafka-connectors/teradata/current/index.html) as there is no Teradata database docker image: [Confluent's own setup page](https://docs.confluent.io/kafka-connectors/teradata/current/tde_setup.html) documents a [Teradata Vantage Express VM](https://downloads.teradata.com/download/database/teradata-express-for-vmware-player) (VMware, VirtualBox or UTM, Teradata login required, 4GB+ of memory), which cannot run in docker compose nor on CI runners
+
 #### 🔂 Standalone connector examples
 
 * <img src="https://github.com/vdesabou/kafka-docker-playground/raw/master/images/icons/sql_server.png" width="15"> Self Managed example with [Debezium CDC Microsoft SQL Server Source](https://github.com/vdesabou/kafka-docker-playground/blob/master/connect/connect-debezium-sqlserver-source/debezium-sqlserver-source-standalone-worker.sh)
