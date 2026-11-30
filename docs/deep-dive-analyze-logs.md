@@ -240,7 +240,23 @@ Good to know:
    refused first, and spots a single replica in sync while min.isr is 2: either the other replicas fell out of sync, or
    the topic has fewer replicas than `min.insync.replicas` (RF=1 with `min.insync.replicas=2` works until a replica is
    added by an RF increase, a reassignment or a Self-Balancing move, then every `acks=all` write is refused until the
-   new replica has caught up). 🧹 **Clients
+   new replica has caught up). 📜 **License cannot be verified** (CRITICAL) is the license key a component refused,
+   apart from 📜 License error, which keeps the expiries: the key quoted in the record
+   (`LicenseValidator$Failure: Could not verify 'eyJ…' for configuration confluent.license`) **is decoded** and its
+   claims are reported — type, SKU, issued, expires (expired or not), subject. A key **without a `sub` (subject)
+   claim** is the new Confluent Enterprise license key (Customer-Managed Confluent Platform for Confluent Cloud
+   subscription): the license verifier of an older Confluent Platform requires `sub`, answers "error 14, missing
+   subject" and logs exactly this error. Each Confluent Platform version of the input is then compared with the
+   minimum patch of its release line that accepts the new key (7.6.8, 7.7.6, 7.8.5, 7.9.4, 8.0.2, 8.1.0, 8.2.0,
+   8.3.0, 8.4.0; nothing before 7.6): ⛔ too old or ✅ fine. When no version can be read — the image of the component
+   is a custom one whose tag is not a Confluent Platform version, or no component logged `Kafka version: x.y.z-ce`
+   because its log level hides INFO — the report says so (❔ under the known cause, a 🏷️ CP `unknown` tile and a
+   📥 Data to request entry) instead of guessing: ask for it with `GET /` on the REST API of the worker. A `${…}`
+   value instead of a key is a config provider that did not resolve, and a key redacted before the logs were sent is
+   reported as such. 🔗 **bootstrap.servers is not a valid url** (`ConfigException: Invalid url in bootstrap.servers:
+   <no value>`) is a client that could not even be created: `<no value>` is what a Go template prints for a key that
+   does not exist, so the property was never rendered (a Helm chart, the properties a CFK operator renders from the
+   CR). 🧹 **Clients
    aborted while a task stopped** (`Failed to close fetcher with a timeout`, `Producer is closed forcefully.`) is LOW:
    a consequence of the stop, not a root cause. 🚧 **Broker startup stuck waiting for the authorizer** (HIGH, from
    INFO lines: no ERROR shows it) is a broker that logged `Waiting for all of the authorizer futures to be completed`
@@ -518,7 +534,7 @@ browser from a terminal, with a page per file with findings in `<report>-files/`
 
 | Section | What it answers |
 | --- | --- |
-| verdict, quick links and tiles | the one-line diagnosis (with 🤔 when more than half of the errors have no known cause: read 🌳 below), a link to each section of the report (also a 🧭 Sections panel on the left of a wide screen, and a ⬆️ Top button once scrolled down), then one row of tiles: 🕐 the period covered (orange under 10 min), files and size read, 🏷️ the CP version (green ✅ when supported, amber ⏳ when support ends within 6 months or ⚠️ Platinum only, red ⛔ past end of support with a banner at the top of the report; 🏷️ CP Community for a `-ccs` version, with the Community end of support; from the supported versions table of the docs), ☕ the JDK of the components (`jvm.spec` of a Connect worker, `java.version=`, a GC log, a thread dump; with `--from-containers`, `java -version` of each container), 📡 the Apache Kafka Java client and librdkafka versions of the logs with their support, 🛟 the connector versions below the minimum supported on the CP release of their worker (supported-connector-version page of the docs, also on each 🔌 card), distinct records, occurrences (by level on the same tile), 🔴 Critical / 🟠 High / 🟡 Medium / 🟢 Low findings (a click keeps only those cards of 🔎 Findings), and the ☸️ tiles of a CFK bundle; a click on a tile opens its section (🕰️ log coverage, 🗂️ files, 🌳 root causes, 📈 occurrences over time, the ☸️ cards of 🔎 Findings) |
+| verdict, quick links and tiles | the one-line diagnosis (with 🤔 when more than half of the errors have no known cause: read 🌳 below), a link to each section of the report (also a 🧭 Sections panel on the left of a wide screen, and a ⬆️ Top button once scrolled down), then one row of tiles: 🕐 the period covered (orange under 10 min), files and size read, 🏷️ the CP version (green ✅ when supported, amber ⏳ when support ends within 6 months or ⚠️ Platinum only, red ⛔ past end of support with a banner at the top of the report; 🏷️ CP Community for a `-ccs` version, with the Community end of support; from the supported versions table of the docs, `unknown` when a CFK bundle only has custom images and no component logged it: ask the customer, several findings depend on it), ☕ the JDK of the components (`jvm.spec` of a Connect worker, `java.version=`, a GC log, a thread dump; with `--from-containers`, `java -version` of each container), 📡 the Apache Kafka Java client and librdkafka versions of the logs with their support, 🛟 the connector versions below the minimum supported on the CP release of their worker (supported-connector-version page of the docs, also on each 🔌 card), distinct records, occurrences (by level on the same tile), 🔴 Critical / 🟠 High / 🟡 Medium / 🟢 Low findings (a click keeps only those cards of 🔎 Findings), and the ☸️ tiles of a CFK bundle; a click on a tile opens its section (🕰️ log coverage, 🗂️ files, 🌳 root causes, 📈 occurrences over time, the ☸️ cards of 🔎 Findings) |
 | ⚠️ not fully read | which inputs could not be read completely (truncated `.gz`, archive not extracted): the findings only cover the rest |
 | 🧵 🔬 JVM dumps of the input | right after the verdict: the findings of the thread dumps of the input (severity, the CPU each thread used between the dumps, 🌐 a link to the full thread report), and the heap dumps with the `playground analyze heap-dump` command to run (📋 copy). Section 3 |
 | 🔁 comparison | with `--compare`: what is new, gone, growing or shrinking (section 6) |

@@ -167,7 +167,16 @@ def test_cp_version_only_from_confluent_cp_images():
                            "init_image": "registry.example.com/team/custom-init:1.0.0"}}}
     findings = environment.compatibility_findings(env)
     messages = [f["message"] for f in findings]
-    check("compatibility: no CP version finding for a custom image", not any("4.0.1" in m for m in messages), messages)
+    check("compatibility: a custom image is never compared with the support matrix",
+          not any("4.0.1" in m and "outside the range" in m for m in messages), messages)
+    # the version of a custom image is unknown, not "fine": say it, it decides the license key format it accepts, the
+    # known bugs that apply and its end of support
+    custom = [f for f in findings if f.get("instance") == "connect" and "cannot be read from the bundle" in f["message"]]
+    check("compatibility: a custom image says its CP version is unknown",
+          len(custom) == 1 and custom[0]["severity"] == "medium"
+          and "CFK 3.2.3 supports Confluent Platform 7.4 - 8.2" in custom[0]["message"], findings)
+    check("compatibility: nothing of the sort for a cp- image",
+          not any("cannot be read from the bundle" in m for m in messages if "cp-server" in m or "schemaregistry" in m), messages)
     check("compatibility: a cp- image outside the range is still high",
           any(f["severity"] == "high" and f.get("instance") == "schemaregistry" for f in findings), messages)
     check("compatibility: a custom init image is not compared with the operator",

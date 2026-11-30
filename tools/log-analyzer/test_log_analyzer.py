@@ -4,6 +4,7 @@ no dependency:
 
     python3 -I tools/log-analyzer/test_log_analyzer.py
 """
+import base64
 import csv
 import io
 import json
@@ -1476,6 +1477,101 @@ def test_startup_connection_retries():
     check("no start: HIGH", causes.get(log_report.CONNECTION_TITLE) == ("HIGH", 9) and log_report.STARTUP_CONNECTION_TITLE not in causes, causes)
 
 
+def test_license_key_decoded_and_cp_version(tmp_path=None):
+    """📜 a license key a component refuses to verify (ticket 373584, synthetic keys): the key quoted in the record is
+    decoded (type, SKU, issued, expires, subject), a key without a 'sub' claim is the new Confluent Enterprise key
+    (Customer-Managed Confluent Platform for Confluent Cloud), and the Confluent Platform version of the input says
+    whether it can verify it — unknown version (a custom image, no "Kafka version" line): asked for in 📥"""
+    def key(claims):
+        """a synthetic license key: header.payload.signature, only the payload is ever read"""
+        b64 = lambda d: base64.urlsafe_b64encode(json.dumps(d).encode()).decode().rstrip("=")  # noqa: E731
+        return f"{b64({'typ': 'JWT', 'alg': 'RS256'})}.{b64(claims)}.c2lnbmF0dXJl"
+    # the new key: no "sub", an "addon" with the SKU of the subscription (2026-10-20 → 2027-11-19)
+    new_key = key({"uat": 1792479601, "monitoring": True, "licenseType": "Enterprise", "iss": "Confluent",
+                   "iat": 1792479600, "exp": 1826607600, "aud": "006UQ00000uD3LgYAK",
+                   "addon": {"cc_service": [{"SKU": "CP-GOL-PACK-L", "iat": 1792479600, "exp": 1823929200}]}})
+    old_key = key({"licenseType": "Enterprise", "iss": "Confluent", "sub": "Acme Corp",
+                   "iat": 1792479600, "exp": 1826607600, "aud": "006UQ00000uD3LgYAK"})
+
+    def analyze_license(value, cp="", count=4):
+        text = ("@@PGFILE@@|connect.log|100|1|3|2026-11-30T14:00:00|2026-11-30T14:10:00\n"
+                f"@@PGREC@@|ERROR|{count}|10|20|2026-11-30T14:05:14|2026-11-30T14:05:16\n"
+                "[2026-11-30 14:05:14,511] ERROR [mqtt-src|worker] WorkerConnector{id=mqtt-src} Error while starting connector "
+                "(org.apache.kafka.connect.runtime.WorkerConnector:201)\n"
+                "org.apache.kafka.common.config.ConfigException: Invalid value io.confluent.connect.utils.licensing."
+                f"LicenseValidator$Failure: Could not verify '{value}' for configuration confluent.license\n"
+                "@@PGTS@@|2026-11-30T14:05:14 2026-11-30T14:05:16\n"
+                + (f"@@PGEVT@@|kafka_version|1|2026-11-30T14:00:00||{cp}\n" if cp else ""))
+        res = analyzed(text)
+        causes = {h["title"]: h for h in res["known_causes"]}
+        return causes, res
+
+    causes, res = analyze_license(new_key, cp="7.5.3-ce")
+    lic = causes.get(log_report.LICENSE_NOT_VERIFIED_TITLE)
+    check("📜 License cannot be verified, CRITICAL, not 📜 License error", lic and lic["severity"] == "CRITICAL"
+          and log_report.LICENSE_TITLE not in causes, list(causes))
+    d = lic["license"]
+    check("key decoded", d["keys"] and (d["keys"][0]["license_type"], d["keys"][0]["issued"], d["keys"][0]["expires"],
+                                        d["keys"][0]["has_subject"], d["keys"][0]["skus"], d["keys"][0]["expired"])
+          == ("Enterprise", "2026-10-20", "2027-11-19", False, ["CP-GOL-PACK-L"], False), d["keys"])
+    check("new format", d["new_format"] and d["cp_versions"] == [{"version": "7.5.3", "minimum": "7.6.8", "ok": False,
+                                                                  "line_unsupported": True}], d["cp_versions"])
+    details = "\n".join(lic["details"])
+    check("🔑 decoded, 🆕 the new key, ⛔ the version", "🔑 the key quoted in the record, decoded: Enterprise, issued 2026-10-20" in details
+          and "expires 2027-11-19, not expired" in details and "SKU CP-GOL-PACK-L" in details
+          and "no 'sub' (subject) claim" in details and details.count("🆕") == 1
+          and "⛔ Confluent Platform 7.5.3: no patch of this release line verifies the new key, upgrade to 7.6.8" in details, details)
+    # the record keeps the line as it was logged (the sanitizer replaces the key when the report is shared), but the
+    # summary and the details only hold the claims
+    check("only the claims, never the key", new_key[:40] not in json.dumps(d) + details, d)
+
+    causes, _ = analyze_license(new_key, cp="7.9.4-ce")
+    details = "\n".join(causes[log_report.LICENSE_NOT_VERIFIED_TITLE]["details"])
+    check("✅ a version that verifies it", "✅ Confluent Platform 7.9.4 verifies the new key" in details, details)
+    causes, _ = analyze_license(new_key, cp="7.9.3-ce")
+    details = "\n".join(causes[log_report.LICENSE_NOT_VERIFIED_TITLE]["details"])
+    check("⛔ below the minimum patch of its line", "⛔ Confluent Platform 7.9.3: too old, 7.9.4 is the minimum patch" in details, details)
+
+    # no "Kafka version" line (the log level hides INFO) and no CFK image: the version is asked for, not guessed
+    causes, res = analyze_license(new_key)
+    lic = causes[log_report.LICENSE_NOT_VERIFIED_TITLE]
+    check("❔ version unknown", any(x.startswith("❔ the Confluent Platform version is not in the input") for x in lic["details"])
+          and lic["license"]["cp_versions"] == [], lic["details"])
+    check("📥 the CP version is asked for", any(x["what"].startswith("the Confluent Platform version of")
+                                               and "7.6.8" in x["why"] for x in res["data_to_request"]), res["data_to_request"])
+
+    causes, _ = analyze_license(old_key, cp="7.5.3-ce")
+    lic = causes[log_report.LICENSE_NOT_VERIFIED_TITLE]
+    details = "\n".join(lic["details"])
+    check("a key with a subject is not the new format", not lic["license"]["new_format"] and "🆕" not in details
+          and "subject Acme Corp" in details, details)
+
+    causes, _ = analyze_license("${secret:mqtt-src:confluent.license}")
+    lic = causes[log_report.LICENSE_NOT_VERIFIED_TITLE]
+    check("🧷 a placeholder that did not resolve, no key", lic["license"]["keys"] == []
+          and any(x.startswith("🧷 the value of confluent.license is a config provider placeholder") for x in lic["details"]),
+          lic["details"])
+    causes, _ = analyze_license("XXXXXXXXXXXXXXXX", count=7)
+    lic = causes[log_report.LICENSE_NOT_VERIFIED_TITLE]
+    check("🙈 a redacted key: ask for one unredacted line", lic["license"]["redacted_records"] == 7
+          and any(x.startswith("🙈 ×7 record(s)") for x in lic["details"]), lic["details"])
+
+    # an expiry is the other known cause, with its own advice
+    text = ("@@PGFILE@@|connect.log|100|1|3|2026-11-30T14:00:00|2026-11-30T14:10:00\n"
+            "@@PGREC@@|ERROR|2|10|20|2026-11-30T14:05:14|2026-11-30T14:05:16\n"
+            "[2026-11-30 14:05:14,511] ERROR [s3-sink|task-0] WorkerSinkTask{id=s3-sink-0} Task threw an uncaught and unrecoverable exception "
+            "(org.apache.kafka.connect.runtime.WorkerTask:227)\n"
+            "org.apache.kafka.common.config.ConfigException: Invalid value io.confluent.connect.utils.licensing."
+            "LicenseValidator$Failure: Expired as of 2026-01-18 for configuration confluent.license\n"
+            "@@PGTS@@|2026-11-30T14:05:14 2026-11-30T14:05:16\n")
+    causes = {h["title"]: h for h in analyzed(text)["known_causes"]}
+    check("an expired key stays 📜 License error", log_report.LICENSE_TITLE in causes
+          and log_report.LICENSE_NOT_VERIFIED_TITLE not in causes, list(causes))
+    check("📅 expired as of", any(x.startswith("📅 the validator reports the key expired as of 2026-01-18")
+                                 for x in causes[log_report.LICENSE_TITLE]["details"]),
+          causes[log_report.LICENSE_TITLE]["details"])
+
+
 def test_dns_outage():
     """🌐 host names not resolved: their own known cause (not 🔌), the window, the hosts, the Java lookups that failed in the
     resolver vs the failures served from the negative cache of the JVM, the clients not created; the ones of a component
@@ -2404,7 +2500,14 @@ def test_known_causes_and_fixed_bugs_from_audit():
     got, _ = causes_of("[2026-10-24 17:00:01,000] ERROR [hub-sink|task-0] Failed to start task hub-sink-0 (org.apache.kafka.connect.runtime.Worker:1)\n"
                        "    org.apache.kafka.common.config.ConfigException: Invalid value io.confluent.connect.utils.licensing.LicenseValidator$Failure: "
                        "Could not verify '${secret:hub-sink:confluent.license}' for configuration confluent.license")
-    check("license not verified: 📜 and 🧷, not ⚙️", "📜 License error" in got and "🧷 Config provider placeholder not resolved" in got
+    check("license not verified: 📜 and 🧷, not ⚙️", "📜 License cannot be verified" in got
+          and "🧷 Config provider placeholder not resolved" in got
+          and "⚙️ Invalid client configuration" not in got, got)
+    got, _ = causes_of("[2026-11-30 14:05:14,352] ERROR [mqtt-src|worker] WorkerConnector{id=mqtt-src} Error while starting connector "
+                       "(org.apache.kafka.connect.runtime.WorkerConnector:201)\n"
+                       "    org.apache.kafka.common.KafkaException: Failed to create new KafkaAdminClient\n"
+                       "    Caused by: org.apache.kafka.common.config.ConfigException: Invalid url in bootstrap.servers: <no value>")
+    check("a bootstrap.servers never rendered: 🔗, not ⚙️", "🔗 bootstrap.servers is not a valid url" in got
           and "⚙️ Invalid client configuration" not in got, got)
     got, _ = causes_of("[2026-10-24 17:00:01,000] ERROR [app] %3|1793896102.923|CONFERR|rdkafka#producer-1| No such configuration property: \"bogus.property\"")
     check("⚙️ kept for a client property", "⚙️ Invalid client configuration" in got, got)

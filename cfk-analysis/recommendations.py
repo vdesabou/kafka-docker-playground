@@ -83,6 +83,10 @@ RECOMMENDATIONS: Dict[str, Dict[str, object]] = {
             "confluent-init-container on another version than the operator: set spec.image.init of every CR to the "
             "operator version (kubectl confluent cluster list-crd gives the installed CFK version).",
             "Mixed Confluent Platform versions across components are only expected during an upgrade; plan to align them.",
+            "A custom image (own registry, own tag) hides the Confluent Platform version: ask for it (GET / on the REST "
+            "API of the component, ls /usr/share/java/kafka | grep kafka-clients, or its \"Kafka version: x.y.z-ce\" "
+            "startup line) before concluding anything that depends on the version — a license key format, a known bug, "
+            "an end of support.",
         ],
         "docs": "https://docs.confluent.io/operator/current/co-supported-environments.html",
     },

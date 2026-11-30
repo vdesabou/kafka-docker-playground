@@ -20,6 +20,7 @@ and imported by tools/connector-diagnose/diagnose_report.py for the errors secti
 """
 
 import argparse
+import base64
 import json
 import math
 import os
@@ -625,6 +626,12 @@ def match_hints(files: List[dict], unit: str = "file", ccloud: bool = False) -> 
             if ner["partitions"]:
                 hint["not_enough_replicas"] = ner
                 hint["details"] = not_enough_replicas_details(ner)
+        elif title in (LICENSE_NOT_VERIFIED_TITLE, LICENSE_TITLE):
+            lic = license_summary(matches, files)
+            details = license_details(lic)
+            if details:
+                hint["license"] = lic
+                hint["details"] = details
         out.append(hint)
     out.sort(key=lambda h: (SEVERITY_ORDER.index(h["severity"]), 0 if h["_errors"] else 1))
     return out
@@ -1006,6 +1013,175 @@ def not_enough_replicas_details(d: dict) -> List[str]:
                    + f", ISR [{','.join(p['isr'])}] for min.isr {p['min_isr']}")
     if len(d["partitions"]) > NOT_ENOUGH_REPLICAS_SHOWN:
         out.append(f"… {len(d['partitions']) - NOT_ENOUGH_REPLICAS_SHOWN} more partition(s) in .known_causes[].not_enough_replicas of --json")
+    return out
+
+
+LICENSE_NOT_VERIFIED_TITLE = "📜 License cannot be verified"
+LICENSE_TITLE = "📜 License error"
+# the value of confluent.license quoted in the record: a license key (a JWT), a config provider placeholder
+# (${secret:hub-sink:confluent.license}) or a value the customer redacted before sending the logs (XXXX, *****)
+LICENSE_VALUE_RX = re.compile(r"Could not verify '([^']*)' for configuration confluent\.license")
+# a license key anywhere in the record: header.payload.signature, base64url or base64, padded or not
+LICENSE_JWT_RX = re.compile(r"(eyJ[A-Za-z0-9+/_=-]{8,})\.(eyJ[A-Za-z0-9+/_=-]{8,})\.([A-Za-z0-9+/_=-]{8,})")
+# "LicenseValidator$Failure: Expired as of 2026-01-18 for configuration confluent.license"
+LICENSE_EXPIRED_RX = re.compile(r"Expired as of (\d{4}-\d{2}-\d{2})")
+# 🆕 the new Confluent Enterprise license key (Customer-Managed Confluent Platform for Confluent Cloud subscription,
+# "CMCPCC") has no "sub" (subject) claim and carries an "addon" claim with the SKU of the subscription. The license
+# verifier of an older Confluent Platform requires "sub" and refuses the key ("error 14, missing subject"), which is
+# logged as "LicenseValidator$Failure: Could not verify '<key>'". Minimum patch of each release line that accepts it:
+# https://docs.confluent.io/platform/current/installation/license.html#enterprise-license-for-cmcpcc-subscription
+LICENSE_NEW_FORMAT_MIN = {"8.4": "8.4.0", "8.3": "8.3.0", "8.2": "8.2.0", "8.1": "8.1.0", "8.0": "8.0.2",
+                          "7.9": "7.9.4", "7.8": "7.8.5", "7.7": "7.7.6", "7.6": "7.6.8"}
+# no patch of a release line before 7.6 accepts it
+LICENSE_NEW_FORMAT_FIRST = "7.6.8"
+LICENSE_MIN_TEXT = ", ".join(LICENSE_NEW_FORMAT_MIN[k] for k in sorted(LICENSE_NEW_FORMAT_MIN, key=fixed_bugs.parse_version))
+# how to get the Confluent Platform version of a component whose image does not carry it (a custom image built by the
+# customer): never from the tag of such an image
+LICENSE_VERSION_HOW = ("GET / on the REST API of the worker (curl -s http://<worker>:8083/ gives {\"version\":\"7.5.3-ce\"}), "
+                       "kubectl exec <pod> -- ls /usr/share/java/kafka | grep kafka-clients, or the \"Kafka version: x.y.z-ce\" "
+                       "line the component logs at startup at INFO")
+
+
+def decode_license_key(value: str) -> Optional[dict]:
+    """the claims of a Confluent license key found in `value` (a JWT: header.payload.signature), None when there is
+    none or the payload is not readable JSON. Only the claims are ever used: the key itself is never printed"""
+    m = LICENSE_JWT_RX.search(value or "")
+    if not m:
+        return None
+    payload = m.group(2)
+    try:
+        claims = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
+    except Exception:
+        return None
+    return claims if isinstance(claims, dict) else None
+
+
+def license_key_info(claims: dict) -> dict:
+    """what a decoded license key says: type, subject, SKUs of its addon, issue and expiry day (UTC)"""
+    def day(value):
+        try:
+            return datetime.fromtimestamp(int(value), timezone.utc).strftime("%Y-%m-%d")
+        except (TypeError, ValueError, OSError, OverflowError):
+            return None
+    addon = claims.get("addon") if isinstance(claims.get("addon"), dict) else {}
+    skus = [x["SKU"] for x in (addon.get("cc_service") or []) if isinstance(x, dict) and x.get("SKU")]
+    return {"license_type": claims.get("licenseType"), "audience": claims.get("aud"),
+            "issued": day(claims.get("iat")), "expires": day(claims.get("exp")), "expires_epoch": claims.get("exp"),
+            "has_subject": "sub" in claims, "subject": claims.get("sub"), "skus": skus, "addon": bool(addon),
+            # the marker of the new key: the old ones all carry the customer as "sub"
+            "new_format": "sub" not in claims, "claims": sorted(claims)}
+
+
+def license_version_verdict(version: str) -> dict:
+    """can Confluent Platform `version` verify the new Enterprise license key? ok True / False / None (not a version)"""
+    v = fixed_bugs.parse_version(version)
+    if not v or len(v) < 2:
+        return {"version": version, "minimum": None, "ok": None, "line_unsupported": False}
+    minimum = LICENSE_NEW_FORMAT_MIN.get(f"{v[0]}.{v[1]}")
+    if minimum is None:
+        # before 7.6: no patch of the line accepts it; after the last line of the table: it does
+        old = v[:2] < fixed_bugs.parse_version(LICENSE_NEW_FORMAT_FIRST)[:2]
+        return {"version": version, "minimum": LICENSE_NEW_FORMAT_FIRST if old else None,
+                "ok": not old, "line_unsupported": old}
+    return {"version": version, "minimum": minimum, "ok": v >= fixed_bugs.parse_version(minimum),
+            "line_unsupported": False}
+
+
+def license_summary(matches: List[Tuple[int, dict, dict]], files: List[dict]) -> dict:
+    """📜 what the license records tell: the keys they quote, decoded (type, SKU, issued, expires, subject), whether
+    they are in the new format, the Confluent Platform versions of the input and whether each one can verify them, the
+    values that are a config provider placeholder instead of a key, and the records whose key was redacted"""
+    keys: "OrderedDict[str, dict]" = OrderedDict()
+    placeholders: "OrderedDict[str, bool]" = OrderedDict()
+    redacted = 0
+    expired_as_of: "OrderedDict[str, bool]" = OrderedDict()
+    last_ts = None
+    for _, f, r in matches:
+        text = r["text"]
+        m = LICENSE_VALUE_RX.search(text)
+        value = m.group(1) if m else None
+        claims = decode_license_key(value if value is not None else text)
+        if claims is not None:
+            info = license_key_info(claims)
+            keys.setdefault(json.dumps(info["claims"]) + str(info["issued"]) + str(info["expires"]), info)
+        elif value is not None and "${" in value:
+            placeholders[value] = True
+        elif value is not None:
+            redacted += r["count"]
+        em = LICENSE_EXPIRED_RX.search(text)
+        if em:
+            expired_as_of[em.group(1)] = True
+        for ts in (r.get("last_ts"), f.get("log_last_ts")):
+            if ts and (not last_ts or ts > last_ts):
+                last_ts = ts
+    for info in keys.values():
+        info["expired"] = bool(info["expires"] and last_ts and info["expires"] < last_ts[:10])
+    bundles = getattr(files, "cfk_bundles", None) or []
+    versions = cp_versions({"kafka_versions": kafka_versions(files)}, bundles)
+    # the components whose image does not carry a Confluent Platform version (a custom image, a custom tag): why the
+    # version is unknown, and what to ask the customer about
+    custom_images = []
+    for b in bundles:
+        for name, comp in ((b.get("environment") or {}).get("components") or {}).items():
+            image = (comp or {}).get("image") or "" if isinstance(comp, dict) else ""
+            if image and not re.search(r"(?:^|/)cp-[\w-]+:\d+\.\d+\.\d+", image):
+                custom_images.append({"component": name, "image": image})
+    new_format = any(k["new_format"] for k in keys.values())
+    return {"keys": list(keys.values()), "new_format": new_format,
+            "cp_versions": [license_version_verdict(v) for v in versions] if new_format else [],
+            "custom_images": custom_images, "placeholders": list(placeholders), "redacted_records": redacted,
+            "expired_as_of": list(expired_as_of)}
+
+
+def license_details(d: dict) -> List[str]:
+    """the lines of 📜 License cannot be verified / License error under the known cause"""
+    out = []
+    for k in d["keys"]:
+        bits = [k["license_type"] or "license key"]
+        if k["issued"]:
+            bits.append(f"issued {k['issued']}")
+        if k["expires"]:
+            bits.append(f"expires {k['expires']}" + (" ⛔ expired" if k["expired"] else ", not expired"))
+        if k["skus"]:
+            bits.append("SKU " + ", ".join(k["skus"]))
+        if k["audience"]:
+            bits.append(f"audience {k['audience']}")
+        bits.append(f"subject {k['subject']}" if k["has_subject"] else "no 'sub' (subject) claim")
+        out.append("🔑 the key quoted in the record, decoded: " + ", ".join(str(b) for b in bits))
+    if d["new_format"]:
+        out.append("🆕 a key without a 'sub' claim is the new Confluent Enterprise license key (Customer-Managed Confluent "
+                   "Platform for Confluent Cloud subscription). The license verifier of an older Confluent Platform "
+                   "requires 'sub' and refuses it (\"error 14, missing subject\"), which is logged exactly as this "
+                   f"\"Could not verify\". Minimum patch per release line: {LICENSE_MIN_TEXT} — no 7.5.x or older "
+                   "accepts it. The key itself is fine: upgrade the component, or ask for a key in the previous format")
+    for v in d["cp_versions"]:
+        if v["line_unsupported"]:
+            out.append(f"⛔ Confluent Platform {v['version']}: no patch of this release line verifies the new key, "
+                       f"upgrade to {v['minimum']} or later (the first version that does)")
+        elif v["ok"] is False:
+            out.append(f"⛔ Confluent Platform {v['version']}: too old, {v['minimum']} is the minimum patch of its "
+                       "release line that verifies the new key")
+        elif v["ok"]:
+            out.append(f"✅ Confluent Platform {v['version']} verifies the new key: the version is not the cause here. "
+                       "Look at the license topic (_confluent-command), a key truncated or re-wrapped by the secret "
+                       "store, and whether every component runs that version")
+    if d["new_format"] and not d["cp_versions"]:
+        custom = ", ".join(f"{c['component']} ({c['image']})" for c in d["custom_images"][:3])
+        out.append("❔ the Confluent Platform version is not in the input, so the mismatch cannot be confirmed here: "
+                   + (f"the image of {custom} is a custom image whose tag is not a Confluent Platform version, and " if custom else "")
+                   + "no component logged \"Kafka version: x.y.z-ce\" (its log level hides INFO, or the logs do not "
+                   f"start at the startup). Get it with: {LICENSE_VERSION_HOW}")
+    if d["placeholders"]:
+        out.append("🧷 the value of confluent.license is a config provider placeholder that was not resolved ("
+                   + ", ".join(d["placeholders"][:3]) + "): the provider is not configured on the worker, or the "
+                   "secret is missing — the key was never read, so its format is not the problem")
+    if d["redacted_records"]:
+        out.append(f"🙈 ×{d['redacted_records']:,} record(s) quote a key that was redacted before the logs were sent: ask "
+                   "for one unredacted \"Could not verify '<key>'\" line to decode it (only its claims are reported, "
+                   "never the key)")
+    if d["expired_as_of"]:
+        out.append("📅 the validator reports the key expired as of " + ", ".join(d["expired_as_of"][:3])
+                   + ": renew it, this is not the new-format problem")
     return out
 
 
@@ -3965,6 +4141,16 @@ def data_to_request(res: dict, files: List[dict]) -> List[dict]:
             "kafka.network:type=RequestMetrics,name=TotalTimeMs,request=Produce|FetchFollower, "
             "kafka.server:type=ReplicaManager,name=UnderReplicatedPartitions / IsrShrinksPerSec, the CPU, disk and network of "
             "the hosts (Grafana / Control Center / Prometheus export), and the GC logs of the brokers")
+    # 📜 a license key the component refuses to verify, in the new format, and no Confluent Platform version in the
+    # input: the version is what decides (a custom image does not carry it, and the INFO line that logs it is missing)
+    lic = next((h["license"] for h in res["known_causes"] if h.get("license") and h["license"]["new_format"]), None)
+    if lic and not lic["cp_versions"]:
+        who = ", ".join(f"{c['component']} ({c['image']})" for c in lic["custom_images"][:3]) or "the components"
+        ask(f"the Confluent Platform version of {who}",
+            "📜 License cannot be verified: the key is the new Confluent Enterprise key (no 'sub' claim), which needs "
+            f"at least {LICENSE_MIN_TEXT} depending on the release line. The version is not in the input (a custom "
+            "image does not carry it, and no component logged \"Kafka version: x.y.z-ce\"), so the mismatch cannot be "
+            "confirmed from these logs", LICENSE_VERSION_HOW)
     # 💥 bursts right after a broker event, without the broker logs
     if "kafka" not in components and not ccloud and any(ev.get("effects") for ev in res.get("timeline") or []):
         ask("the broker logs over the same period", "errors pile up right after an event of the cluster: the broker logs say what happened")
@@ -5733,6 +5919,19 @@ def version_tile(s: dict, bundles: List[dict]) -> str:
     if logged:
         return kpi("🏷️ Kafka", logged[-1], " → ".join(logged) if len(logged) > 1 else "logged at startup", "",
                    "the Apache Kafka version the components log at startup (AppInfoParser)")
+    # no version anywhere while the input has Confluent components (a CFK bundle whose images are custom ones, whose
+    # tags are not Confluent Platform versions, and logs that never log "Kafka version: x.y.z-ce": the log level hides
+    # INFO, or they do not start at the startup). Say it rather than showing no tile at all: the version decides
+    # whether a license key, a known bug or an end of support applies
+    customs = [f"{name}: {comp['image']}" for b in bundles
+               for name, comp in ((b.get("environment") or {}).get("components") or {}).items()
+               if isinstance(comp, dict) and comp.get("image")]
+    if customs:
+        return kpi("🏷️ CP", "unknown", "custom image(s), ask the customer", support_dates.TILE_CLASS["unknown"],
+                   "no component of this input gives its Confluent Platform version: " + "; ".join(customs[:4])
+                   + (f" (+{len(customs) - 4} more)" if len(customs) > 4 else "")
+                   + " — the tag of a custom image is not a Confluent Platform version, and no component logged "
+                   "\"Kafka version: x.y.z-ce\". Get it with: " + LICENSE_VERSION_HOW)
     return ""
 
 
@@ -6040,6 +6239,10 @@ def ticket_markdown(res: dict, title: str, levels: str, unit: str = "file") -> s
         ner = next((h for h in res["known_causes"] if h["title"] == NOT_ENOUGH_REPLICAS_TITLE and h.get("details")), None)
         if ner:
             out += ["", f"### {NOT_ENOUGH_REPLICAS_TITLE}", ""] + [f"- {md_cell(x)}" for x in ner["details"]]
+        # 📜 the license key decoded and the verdict on the Confluent Platform version: what the reply says
+        for lic in [h for h in res["known_causes"]
+                    if h["title"] in (LICENSE_NOT_VERIFIED_TITLE, LICENSE_TITLE) and h.get("details")]:
+            out += ["", f"### {lic['title']}", ""] + [f"- {md_cell(x)}" for x in lic["details"]]
     for g in res.get("thread_dumps") or []:
         if not g.get("findings"):
             continue

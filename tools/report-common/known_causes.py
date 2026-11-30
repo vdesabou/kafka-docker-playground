@@ -31,12 +31,25 @@ KNOWN_CAUSES = [
      "title": "💥 OutOfMemoryError",
      "advice": "the JVM ran out of heap (or metaspace / direct memory): raise -Xmx (KAFKA_HEAP_OPTS) or lower the batch "
                "sizes, and look at what fills the heap with playground debug heap-dump + playground analyze heap-dump"},
+    # a license key that the component refuses to verify ("Invalid value …LicenseValidator$Failure: Could not verify
+    # 'eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.…' for configuration confluent.license"): the key is not expired, its
+    # signature or its shape was rejected. Before license_error, which keeps the expiries. The log report decodes the
+    # key quoted in the record (license_summary of log_report.py) and says which format it is
+    {"name": "license_not_verified", "severity": "critical", "category": "License Issues",
+     "pattern": r"LicenseValidator\$Failure: Could not verify|error 14 \(missing subject\)",
+     "title": "📜 License cannot be verified",
+     "advice": "the key is not expired: its signature or its format was rejected. The usual cause since 2026 is the new "
+               "Confluent Enterprise license key (Customer-Managed Confluent Platform for Confluent Cloud subscription), "
+               "which has no 'sub' (subject) claim, on a Confluent Platform older than the minimum patch of its release "
+               "line: 7.6.8, 7.7.6, 7.8.5, 7.9.4, 8.0.2, 8.1.0, 8.2.0, 8.3.0, 8.4.0 (no 7.5.x or older accepts it). Check "
+               "the Confluent Platform version of the component, then upgrade it or ask for a key in the previous format. "
+               "A '${...}' value instead of a key is a config provider that did not resolve"},
     {"name": "license_error", "severity": "critical", "category": "License Issues",
      "pattern": r"license has expired|license is invalid|LicenseManagerException|license verification failed"
                 r"|License manager.{0,40}error"
-                # the license of a connector that could not be checked ("Invalid value …LicenseValidator$Failure: Could not
-                # verify '${secret:…}' for configuration confluent.license")
-                r"|LicenseValidator\$Failure",
+                # "LicenseValidator$Failure: Expired as of 2026-01-18 for configuration confluent.license" and the other
+                # failures; "Could not verify" is the one above
+                r"|LicenseValidator\$Failure(?!: Could not verify)",
      "title": "📜 License error",
      "advice": "the Confluent license is expired, invalid or cannot be verified: check confluent.license and the "
                "_confluent-command topic"},
@@ -588,6 +601,18 @@ KNOWN_CAUSES = [
                "is not auto-created, the principal cannot describe it (ACL), or the brokers are unreachable or "
                "bootstrap.servers points at another cluster. Look at the connection errors before it, then playground "
                "topic describe --topic <topic>"},
+    # "ConfigException: Invalid url in bootstrap.servers: <no value>": the client could not even be created. "<no value>"
+    # is what a Go template prints for a key that does not exist, so the value was never rendered (a Helm chart, the
+    # connect.properties a CFK operator renders, an Ansible / envsubst template). Before client_invalid_config, whose
+    # advice is about librdkafka properties
+    {"name": "bootstrap_servers_invalid", "severity": "high", "category": "Kafka Issues",
+     "pattern": r"Invalid url in bootstrap\.servers",
+     "title": "🔗 bootstrap.servers is not a valid url",
+     "advice": "the client could not be created: bootstrap.servers (or confluent.topic.bootstrap.servers of a licensed "
+               "connector, which the license store uses) is empty or is not <host>:<port>. A value of '<no value>' is "
+               "what a Go template prints for a key that does not exist: the property was never rendered (a Helm chart, "
+               "the properties a CFK operator renders from the CR, a template) — fix the source of the value, then "
+               "check the rendered configuration of the component"},
     # an unknown or invalid client property: librdkafka "No such configuration property: \"bogus.property\"", "Invalid value
     # \"x\" for configuration property \"acks\"", Java ConfigException
     {"name": "client_invalid_config", "severity": "high", "category": "Kafka Issues",
@@ -869,6 +894,9 @@ CCLOUD_PATTERN = r"\.confluent\.cloud\b"
 # knowledge-base articles (for signed-in users) are not in this public repository: they come from the private
 # kb-links.json (kb_links()), with their variants ("pattern"), fallbacks and Confluent Cloud flags, merged by links()
 LINKS = {
+    # the minimum patch version of each Confluent Platform release line that accepts the new Enterprise license key
+    "📜 License cannot be verified": {"docs": "https://docs.confluent.io/platform/current/installation/license.html"
+                                              "#enterprise-license-for-cmcpcc-subscription"},
     "🧲 Unknown magic byte": {"docs": "https://docs.confluent.io/platform/current/schema-registry/fundamentals/serdes-develop/index.html"},
     "🕳️ Null value for a required field": {"docs": "https://docs.confluent.io/platform/current/schema-registry/connect.html#json-schema"},
 }
