@@ -10,7 +10,10 @@ help: |-
   cfk-rbac) as superUser, or with a bearer token of the Keycloak client
   superuser on rbac-oauth.
 
-    role-binding   create, delete and list role bindings
+    role-binding   create, delete and list role bindings (--cluster-name: on a
+                   cluster of the cluster registry)
+    cluster-registry
+                   register, list and unregister clusters by name in MDS
     user           add, delete and list LDAP users and their groups (Keycloak
                    clients and groups on rbac-oauth)
     acl            create, delete and list ACLs (MDS centralized ACLs, or
@@ -82,10 +85,24 @@ commands:
           required: false
           arg: scope
           allowed: [kafka, schema-registry, connect, ksqldb]
+          conflicts: [--cluster-name]
           help: |-
             🎯 Cluster the role binding applies to
 
             ℹ️ If not set, it is deduced from the resource type (kafka when there is no resource)
+        - &rbac-cluster-name
+          long: --cluster-name
+          required: false
+          arg: cluster-name
+          conflicts: [--scope]
+          completions:
+            dynamic:
+            - playground get-registered-cluster-list
+          help: |-
+            🏷️ Name of a cluster of the cluster registry (playground rbac cluster-registry register): the role binding
+            uses {"clusterName": "<name>"} as scope instead of the cluster ids
+
+            ℹ️ Conflicts with --scope
         - long: --file
           required: false
           validate: file_exists
@@ -102,6 +119,7 @@ commands:
         - playground rbac role-binding create --principal User:connectorSA --role ResourceOwner --resource Subject:orders-value
         - playground rbac role-binding create --principal Group:KafkaDevelopers --role SystemAdmin --scope connect
         - playground rbac role-binding create --file "\$PWD/role-bindings.txt"
+        - playground rbac role-binding create --principal User:alice --role DeveloperRead --resource Topic:orders --cluster-name playground-kafka
 
       - name: delete
         group: RBAC
@@ -128,6 +146,7 @@ commands:
         - *rbac-resource
         - *rbac-prefix
         - *rbac-scope
+        - *rbac-cluster-name
         - import: src/flags/verbose.yml
         examples:
         - playground rbac role-binding delete --principal User:alice --role DeveloperRead --resource Topic:orders
@@ -153,15 +172,138 @@ commands:
           required: false
           arg: scope
           allowed: [kafka, schema-registry, connect, ksqldb]
+          conflicts: [--cluster-name]
           help: |-
             🎯 Only list role bindings of this cluster
 
             ℹ️ If not set, all clusters are listed
+        - long: --cluster-name
+          required: false
+          arg: cluster-name
+          conflicts: [--scope]
+          completions:
+            dynamic:
+            - playground get-registered-cluster-list
+          help: |-
+            🏷️ Only list role bindings of this cluster of the cluster registry (scope {"clusterName": "<name>"})
         - import: src/flags/verbose.yml
         examples:
         - playground rbac role-binding list
         - playground rbac role-binding list --principal User:connectorSA
         - playground rbac role-binding list --scope schema-registry
+        - playground rbac role-binding list --principal User:alice --cluster-name playground-kafka
+
+  - name: cluster-registry
+    expose: always
+    group: RBAC
+    filters:
+    - rbac_environment
+    help: |-
+      🏷️ Cluster registry commands
+
+      Register clusters by name in MDS (POST /security/1.0/registry/clusters),
+      so that role bindings can use the name instead of the cluster ids
+      (playground rbac role-binding create --cluster-name <name>). The name
+      is an alias: renaming a cluster does not change its role bindings.
+
+      Registering needs the MDS super.user or SystemAdmin for the first
+      registration of a cluster, SystemAdmin or ClusterAdmin on it after:
+      the commands run as superUser.
+
+      🧪 Example: https://github.com/vdesabou/kafka-docker-playground/tree/master/other/rbac-cluster-registry
+    commands:
+
+      - name: register
+        group: RBAC
+        help: |-
+          🏷️ Register a cluster in the cluster registry
+
+          The ids come from MDS (the Kafka cluster id, and the cluster name of
+          the component: schema-registry, connect-cluster, ksql-cluster).
+          Registering an existing name again overwrites its entry.
+
+          Default hosts (the containers of the rbac-sasl-plain and rbac-oauth
+          environments): kafka broker:10091 (TOKEN listener, the docs ask
+          for a port that supports RBAC token authentication) with
+          SASL_PLAINTEXT, schema-registry schema-registry:8081, connect
+          connect:8083, ksqldb ksqldb-server:8088 with HTTP.
+        flags:
+        - long: --cluster-name
+          short: -n
+          required: true
+          arg: cluster-name
+          help: |-
+            🏷️ Cluster name: English letters, digits, _ and - only, case-sensitive
+        - long: --type
+          required: false
+          arg: type
+          default: kafka
+          allowed: [kafka, schema-registry, connect, ksqldb]
+          help: |-
+            🎯 Type of cluster (default is kafka)
+        - long: --hosts
+          required: false
+          arg: hosts
+          help: |-
+            🌐 Hosts of the cluster, host:port[,host:port]
+
+            ℹ️ If not set, the container of the environment (see above)
+        - long: --protocol
+          required: false
+          arg: protocol
+          allowed: [SASL_PLAINTEXT, SASL_SSL, HTTP, HTTPS]
+          help: |-
+            🔌 Protocol of the hosts
+
+            ℹ️ If not set, SASL_PLAINTEXT for kafka, HTTP for the other types
+        - import: src/flags/verbose.yml
+        examples:
+        - playground rbac cluster-registry register --cluster-name playground-kafka
+        - playground rbac cluster-registry register --cluster-name playground-connect --type connect
+        - playground rbac cluster-registry register --cluster-name playground-kafka --hosts broker:10091,broker2:10091 --protocol SASL_PLAINTEXT
+
+      - name: list
+        group: RBAC
+        help: |-
+          📋 List the clusters of the cluster registry
+
+          With --cluster-name, exits with 1 when that cluster is not registered.
+        flags:
+        - long: --cluster-name
+          short: -n
+          required: false
+          arg: cluster-name
+          help: |-
+            🏷️ Only this cluster (exit 1 when it is not registered)
+        - long: --json
+          required: false
+          help: |-
+            🤖 Print the JSON answered by MDS
+        - import: src/flags/verbose.yml
+        examples:
+        - playground rbac cluster-registry list
+        - playground rbac cluster-registry list --cluster-name playground-kafka
+
+      - name: unregister
+        group: RBAC
+        help: |-
+          🗑️ Unregister a cluster from the cluster registry
+
+          This command does not delete role bindings: list them with
+          playground rbac role-binding list.
+        flags:
+        - long: --cluster-name
+          short: -n
+          required: true
+          arg: cluster-name
+          completions:
+            dynamic:
+            - playground get-registered-cluster-list
+          help: |-
+            🏷️ Cluster name
+        - import: src/flags/verbose.yml
+        examples:
+        - playground rbac cluster-registry unregister --cluster-name playground-kafka
 
   - name: user
     expose: always

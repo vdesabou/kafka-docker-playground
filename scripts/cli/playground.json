@@ -12319,7 +12319,7 @@
     },
     {
       "name": "rbac",
-      "description": "🛡️ RBAC commands (rbac-sasl-plain, rbac-oauth and cfk-rbac environments, plus Confluent Cloud ACLs)\n\nChange permissions of the running rbac-sasl-plain, rbac-oauth or cfk-rbac\nenvironment without opening a shell in a container: the commands call the\nMDS REST API (http://localhost:8091, a port-forward to the kafka service on\ncfk-rbac) as superUser, or with a bearer token of the Keycloak client\nsuperuser on rbac-oauth.\n\n  role-binding   create, delete and list role bindings\n  user           add, delete and list LDAP users and their groups (Keycloak\n                 clients and groups on rbac-oauth)\n  acl            create, delete and list ACLs (MDS centralized ACLs, or\n                 regular Kafka ACLs with --kafka-acls). On a Confluent\n                 Cloud run, ACLs of the Confluent Cloud cluster\n\n🎓 Tip: principals are User:<name> or Group:<name>, a bare name means User:<name>.\n\n🍪 Deep dive: https://kafka-docker-playground.io/#/deep-dive-secured-environments\n🎬 Bite size session: https://kafka-docker-playground.io/#/sessions?id=%F0%9F%94%90-the-same-example-under-sasl_ssl-and-rbac",
+      "description": "🛡️ RBAC commands (rbac-sasl-plain, rbac-oauth and cfk-rbac environments, plus Confluent Cloud ACLs)\n\nChange permissions of the running rbac-sasl-plain, rbac-oauth or cfk-rbac\nenvironment without opening a shell in a container: the commands call the\nMDS REST API (http://localhost:8091, a port-forward to the kafka service on\ncfk-rbac) as superUser, or with a bearer token of the Keycloak client\nsuperuser on rbac-oauth.\n\n  role-binding   create, delete and list role bindings (--cluster-name: on a\n                 cluster of the cluster registry)\n  cluster-registry\n                 register, list and unregister clusters by name in MDS\n  user           add, delete and list LDAP users and their groups (Keycloak\n                 clients and groups on rbac-oauth)\n  acl            create, delete and list ACLs (MDS centralized ACLs, or\n                 regular Kafka ACLs with --kafka-acls). On a Confluent\n                 Cloud run, ACLs of the Confluent Cloud cluster\n\n🎓 Tip: principals are User:<name> or Group:<name>, a bare name means User:<name>.\n\n🍪 Deep dive: https://kafka-docker-playground.io/#/deep-dive-secured-environments\n🎬 Bite size session: https://kafka-docker-playground.io/#/sessions?id=%F0%9F%94%90-the-same-example-under-sasl_ssl-and-rbac",
       "usage": "playground rbac COMMAND",
       "options": [],
       "subcommands": [
@@ -12369,7 +12369,14 @@
                     "--scope"
                   ],
                   "argument": "SCOPE",
-                  "description": "🎯 Cluster the role binding applies to\n\nℹ️ If not set, it is deduced from the resource type (kafka when there is no resource)\n\nAllowed values: kafka, schema-registry, connect, ksqldb"
+                  "description": "🎯 Cluster the role binding applies to\n\nℹ️ If not set, it is deduced from the resource type (kafka when there is no resource)\n\nAllowed values: kafka, schema-registry, connect, ksqldb\nConflicts with: --cluster-name"
+                },
+                {
+                  "names": [
+                    "--cluster-name"
+                  ],
+                  "argument": "CLUSTER-NAME",
+                  "description": "🏷️ Name of a cluster of the cluster registry (playground rbac cluster-registry register): the role binding\nuses {\"clusterName\": \"<name>\"} as scope instead of the cluster ids\n\nℹ️ Conflicts with --scope\n\nConflicts with: --scope"
                 },
                 {
                   "names": [
@@ -12428,7 +12435,14 @@
                     "--scope"
                   ],
                   "argument": "SCOPE",
-                  "description": "🎯 Cluster the role binding applies to\n\nℹ️ If not set, it is deduced from the resource type (kafka when there is no resource)\n\nAllowed values: kafka, schema-registry, connect, ksqldb"
+                  "description": "🎯 Cluster the role binding applies to\n\nℹ️ If not set, it is deduced from the resource type (kafka when there is no resource)\n\nAllowed values: kafka, schema-registry, connect, ksqldb\nConflicts with: --cluster-name"
+                },
+                {
+                  "names": [
+                    "--cluster-name"
+                  ],
+                  "argument": "CLUSTER-NAME",
+                  "description": "🏷️ Name of a cluster of the cluster registry (playground rbac cluster-registry register): the role binding\nuses {\"clusterName\": \"<name>\"} as scope instead of the cluster ids\n\nℹ️ Conflicts with --scope\n\nConflicts with: --scope"
                 },
                 {
                   "names": [
@@ -12458,7 +12472,119 @@
                     "--scope"
                   ],
                   "argument": "SCOPE",
-                  "description": "🎯 Only list role bindings of this cluster\n\nℹ️ If not set, all clusters are listed\n\nAllowed values: kafka, schema-registry, connect, ksqldb"
+                  "description": "🎯 Only list role bindings of this cluster\n\nℹ️ If not set, all clusters are listed\n\nAllowed values: kafka, schema-registry, connect, ksqldb\nConflicts with: --cluster-name"
+                },
+                {
+                  "names": [
+                    "--cluster-name"
+                  ],
+                  "argument": "CLUSTER-NAME",
+                  "description": "🏷️ Only list role bindings of this cluster of the cluster registry (scope {\"clusterName\": \"<name>\"})\n\nConflicts with: --scope"
+                },
+                {
+                  "names": [
+                    "--verbose",
+                    "-v"
+                  ],
+                  "argument": "",
+                  "description": "🐞 Show command being ran."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "cluster-registry",
+          "description": "🏷️ Cluster registry commands\n\nRegister clusters by name in MDS (POST /security/1.0/registry/clusters),\nso that role bindings can use the name instead of the cluster ids\n(playground rbac role-binding create --cluster-name <name>). The name\nis an alias: renaming a cluster does not change its role bindings.\n\nRegistering needs the MDS super.user or SystemAdmin for the first\nregistration of a cluster, SystemAdmin or ClusterAdmin on it after:\nthe commands run as superUser.\n\n🧪 Example: https://github.com/vdesabou/kafka-docker-playground/tree/master/other/rbac-cluster-registry",
+          "usage": "playground rbac cluster-registry COMMAND",
+          "options": [],
+          "subcommands": [
+            {
+              "name": "register",
+              "description": "🏷️ Register a cluster in the cluster registry\n\nThe ids come from MDS (the Kafka cluster id, and the cluster name of\nthe component: schema-registry, connect-cluster, ksql-cluster).\nRegistering an existing name again overwrites its entry.\n\nDefault hosts (the containers of the rbac-sasl-plain and rbac-oauth\nenvironments): kafka broker:10091 (TOKEN listener, the docs ask\nfor a port that supports RBAC token authentication) with\nSASL_PLAINTEXT, schema-registry schema-registry:8081, connect\nconnect:8083, ksqldb ksqldb-server:8088 with HTTP.",
+              "usage": "playground rbac cluster-registry register [OPTIONS]",
+              "options": [
+                {
+                  "names": [
+                    "--cluster-name",
+                    "-n"
+                  ],
+                  "argument": "CLUSTER-NAME",
+                  "description": "🏷️ Cluster name: English letters, digits, _ and - only, case-sensitive\n\nRequired: ✓ Yes"
+                },
+                {
+                  "names": [
+                    "--type"
+                  ],
+                  "argument": "TYPE",
+                  "description": "🎯 Type of cluster (default is kafka)\n\nDefault value: kafka\nAllowed values: kafka, schema-registry, connect, ksqldb"
+                },
+                {
+                  "names": [
+                    "--hosts"
+                  ],
+                  "argument": "HOSTS",
+                  "description": "🌐 Hosts of the cluster, host:port[,host:port]\n\nℹ️ If not set, the container of the environment (see above)"
+                },
+                {
+                  "names": [
+                    "--protocol"
+                  ],
+                  "argument": "PROTOCOL",
+                  "description": "🔌 Protocol of the hosts\n\nℹ️ If not set, SASL_PLAINTEXT for kafka, HTTP for the other types\n\nAllowed values: SASL_PLAINTEXT, SASL_SSL, HTTP, HTTPS"
+                },
+                {
+                  "names": [
+                    "--verbose",
+                    "-v"
+                  ],
+                  "argument": "",
+                  "description": "🐞 Show command being ran."
+                }
+              ]
+            },
+            {
+              "name": "list",
+              "description": "📋 List the clusters of the cluster registry\n\nWith --cluster-name, exits with 1 when that cluster is not registered.",
+              "usage": "playground rbac cluster-registry list [OPTIONS]",
+              "options": [
+                {
+                  "names": [
+                    "--cluster-name",
+                    "-n"
+                  ],
+                  "argument": "CLUSTER-NAME",
+                  "description": "🏷️ Only this cluster (exit 1 when it is not registered)"
+                },
+                {
+                  "names": [
+                    "--json"
+                  ],
+                  "argument": "",
+                  "description": "🤖 Print the JSON answered by MDS"
+                },
+                {
+                  "names": [
+                    "--verbose",
+                    "-v"
+                  ],
+                  "argument": "",
+                  "description": "🐞 Show command being ran."
+                }
+              ]
+            },
+            {
+              "name": "unregister",
+              "description": "🗑️ Unregister a cluster from the cluster registry\n\nThis command does not delete role bindings: list them with\nplayground rbac role-binding list.",
+              "usage": "playground rbac cluster-registry unregister [OPTIONS]",
+              "options": [
+                {
+                  "names": [
+                    "--cluster-name",
+                    "-n"
+                  ],
+                  "argument": "CLUSTER-NAME",
+                  "description": "🏷️ Cluster name\n\nRequired: ✓ Yes"
                 },
                 {
                   "names": [

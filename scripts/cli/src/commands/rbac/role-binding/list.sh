@@ -1,8 +1,13 @@
 principal="${args[--principal]}"
 scope="${args[--scope]}"
+cluster_name="${args[--cluster-name]}"
 verbose="${args[--verbose]}"
 
-if [[ -n "$scope" ]]
+if [[ -n "$cluster_name" ]]
+then
+  # a cluster of the cluster registry: scope {"clusterName": "<name>"}
+  scopes=("cluster:$cluster_name")
+elif [[ -n "$scope" ]]
 then
   scopes=("$scope")
 else
@@ -15,7 +20,13 @@ roles=$(jq -r '.[].name' <<< "$mds_output")
 rows=""
 for scope in "${scopes[@]}"
 do
-  get_mds_scope "$scope" || exit 1
+  if [[ "$scope" == cluster:* ]]
+  then
+    scope="${scope#cluster:}"
+    mds_scope=$(jq -nc --arg n "$scope" '{clusterName: $n}')
+  else
+    get_mds_scope "$scope" || exit 1
+  fi
 
   if [[ -n "$principal" ]]
   then

@@ -1,0 +1,3 @@
+name: get-registered-cluster-list
+help: Return some completion for the clusters of the cluster registry
+private: true

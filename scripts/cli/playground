@@ -68,6 +68,7 @@ playground_usage() {
   [[ -n "${PLAYGROUND_SHOW_PRIVATE:-}" ]] && printf "  %s   Return some completion for topic list\n" "$(green "get-topic-list")                            "
   [[ -n "${PLAYGROUND_SHOW_PRIVATE:-}" ]] && printf "  %s   Return some completion for consumer group list\n" "$(green "get-consumer-group-list")                   "
   [[ -n "${PLAYGROUND_SHOW_PRIVATE:-}" ]] && printf "  %s   Return some completion for share group list\n" "$(green "get-share-group-list")                      "
+  [[ -n "${PLAYGROUND_SHOW_PRIVATE:-}" ]] && printf "  %s   Return some completion for the clusters of the cluster registry\n" "$(green "get-registered-cluster-list")               "
   [[ -n "${PLAYGROUND_SHOW_PRIVATE:-}" ]] && printf "  %s   Return some completion for running flink job list\n" "$(green "get-flink-job-list")                        "
   [[ -n "${PLAYGROUND_SHOW_PRIVATE:-}" ]] && printf "  %s   Return some completion for ksqlDB streams and tables\n" "$(green "get-ksqldb-source-list")                    "
   [[ -n "${PLAYGROUND_SHOW_PRIVATE:-}" ]] && printf "  %s   Return some completion for stream catalog tag list\n" "$(green "get-catalog-tag-list")                      "
@@ -404,6 +405,7 @@ playground_usage() {
   printf "%s\n" "$(bold "RBAC commands:")"
   printf "  %s   🛡️ RBAC commands (rbac-sasl-plain, rbac-oauth and cfk-rbac environments, plus Confluent Cloud ACLs)\n" "$(green "rbac")                                      "
   printf "  %s   🔐 Role binding commands\n" "$(green "rbac role-binding")                         "
+  printf "  %s   🏷️ Cluster registry commands\n" "$(green "rbac cluster-registry")                     "
   printf "  %s   🧑 LDAP user commands (Keycloak clients on rbac-oauth)\n" "$(green "rbac user")                                 "
   printf "  %s   🚦 ACL commands\n" "$(green "rbac acl")                                  "
   echo
@@ -1223,6 +1225,28 @@ playground_get_share_group_list_usage() {
   printf "%s\n" "$(bold "== Usage ==")"
   printf "  playground get-share-group-list\n"
   printf "  playground get-share-group-list --help | -h\n"
+  echo
+
+  # :command.long_usage
+  if [[ -n "$long_usage" ]]; then
+    # :command.usage_options
+    printf "%s\n" "$(bold "== Options ==")"
+
+    # :command.usage_fixed_flags
+    printf "  %s\n" "$(magenta "--help, -h")"
+    printf "    Show this help\n"
+    echo
+
+  fi
+}
+
+# :command.usage
+playground_get_registered_cluster_list_usage() {
+  printf "playground get-registered-cluster-list - Return some completion for the clusters of the cluster registry\n\n"
+
+  printf "%s\n" "$(bold "== Usage ==")"
+  printf "  playground get-registered-cluster-list\n"
+  printf "  playground get-registered-cluster-list --help | -h\n"
   echo
 
   # :command.long_usage
@@ -23497,7 +23521,7 @@ playground_mq_wait_usage() {
 playground_rbac_usage() {
   if [[ -n $long_usage ]]; then
     printf "playground rbac\n\n"
-    printf "  🛡️ RBAC commands (rbac-sasl-plain, rbac-oauth and cfk-rbac environments, plus\n  Confluent Cloud ACLs)\n  \n  Change permissions of the running rbac-sasl-plain, rbac-oauth or cfk-rbac\n  environment without opening a shell in a container: the commands call the\n  MDS REST API (http://localhost:8091, a port-forward to the kafka service on\n  cfk-rbac) as superUser, or with a bearer token of the Keycloak client\n  superuser on rbac-oauth.\n  \n    role-binding   create, delete and list role bindings\n    user           add, delete and list LDAP users and their groups (Keycloak\n                   clients and groups on rbac-oauth)\n    acl            create, delete and list ACLs (MDS centralized ACLs, or\n                   regular Kafka ACLs with --kafka-acls). On a Confluent\n                   Cloud run, ACLs of the Confluent Cloud cluster\n  \n  🎓 Tip: principals are User:<name> or Group:<name>, a bare name means\n  User:<name>.\n  \n  🍪 Deep dive:\n  https://kafka-docker-playground.io/#/deep-dive-secured-environments\n  🎬 Bite size session:\n  https://kafka-docker-playground.io/#/sessions?id=%%F0%%9F%%94%%90-the-same-example-under-sasl_ssl-and-rbac\n\n"
+    printf "  🛡️ RBAC commands (rbac-sasl-plain, rbac-oauth and cfk-rbac environments, plus\n  Confluent Cloud ACLs)\n  \n  Change permissions of the running rbac-sasl-plain, rbac-oauth or cfk-rbac\n  environment without opening a shell in a container: the commands call the\n  MDS REST API (http://localhost:8091, a port-forward to the kafka service on\n  cfk-rbac) as superUser, or with a bearer token of the Keycloak client\n  superuser on rbac-oauth.\n  \n    role-binding   create, delete and list role bindings (--cluster-name: on a\n                   cluster of the cluster registry)\n    cluster-registry\n                   register, list and unregister clusters by name in MDS\n    user           add, delete and list LDAP users and their groups (Keycloak\n                   clients and groups on rbac-oauth)\n    acl            create, delete and list ACLs (MDS centralized ACLs, or\n                   regular Kafka ACLs with --kafka-acls). On a Confluent\n                   Cloud run, ACLs of the Confluent Cloud cluster\n  \n  🎓 Tip: principals are User:<name> or Group:<name>, a bare name means\n  User:<name>.\n  \n  🍪 Deep dive:\n  https://kafka-docker-playground.io/#/deep-dive-secured-environments\n  🎬 Bite size session:\n  https://kafka-docker-playground.io/#/sessions?id=%%F0%%9F%%94%%90-the-same-example-under-sasl_ssl-and-rbac\n\n"
   else
     printf "playground rbac - 🛡️ RBAC commands (rbac-sasl-plain, rbac-oauth and cfk-rbac environments, plus Confluent Cloud ACLs)\n\n"
   fi
@@ -23508,18 +23532,22 @@ playground_rbac_usage() {
   echo
   # :command.usage_commands
   printf "%s\n" "$(bold "RBAC commands:")"
-  printf "  %s   🔐 Role binding commands\n" "$(green "role-binding")       "
-  printf "  %s   🔐 Create a role binding\n" "$(green "role-binding create")"
-  printf "  %s   🗑️ Delete a role binding\n" "$(green "role-binding delete")"
-  printf "  %s   📋 List role bindings\n" "$(green "role-binding list")  "
-  printf "  %s   🧑 LDAP user commands (Keycloak clients on rbac-oauth)\n" "$(green "user")               "
-  printf "  %s   ➕ Add an LDAP user (a Keycloak client on rbac-oauth)\n" "$(green "user add")           "
-  printf "  %s   🗑️ Delete an LDAP user, and remove it from its groups (the Keycloak client on rbac-oauth)\n" "$(green "user delete")        "
-  printf "  %s   📋 List LDAP users and their groups (Keycloak clients, secrets and groups on rbac-oauth)\n" "$(green "user list")          "
-  printf "  %s   🚦 ACL commands\n" "$(green "acl")                "
-  printf "  %s   🚦 Create ACLs, one per --operation\n" "$(green "acl create")         "
-  printf "  %s   🗑️ Delete ACLs, one per --operation\n" "$(green "acl delete")         "
-  printf "  %s   📋 List ACLs\n" "$(green "acl list")           "
+  printf "  %s   🔐 Role binding commands\n" "$(green "role-binding")               "
+  printf "  %s   🔐 Create a role binding\n" "$(green "role-binding create")        "
+  printf "  %s   🗑️ Delete a role binding\n" "$(green "role-binding delete")        "
+  printf "  %s   📋 List role bindings\n" "$(green "role-binding list")          "
+  printf "  %s   🏷️ Cluster registry commands\n" "$(green "cluster-registry")           "
+  printf "  %s   🏷️ Register a cluster in the cluster registry\n" "$(green "cluster-registry register")  "
+  printf "  %s   📋 List the clusters of the cluster registry\n" "$(green "cluster-registry list")      "
+  printf "  %s   🗑️ Unregister a cluster from the cluster registry\n" "$(green "cluster-registry unregister")"
+  printf "  %s   🧑 LDAP user commands (Keycloak clients on rbac-oauth)\n" "$(green "user")                       "
+  printf "  %s   ➕ Add an LDAP user (a Keycloak client on rbac-oauth)\n" "$(green "user add")                   "
+  printf "  %s   🗑️ Delete an LDAP user, and remove it from its groups (the Keycloak client on rbac-oauth)\n" "$(green "user delete")                "
+  printf "  %s   📋 List LDAP users and their groups (Keycloak clients, secrets and groups on rbac-oauth)\n" "$(green "user list")                  "
+  printf "  %s   🚦 ACL commands\n" "$(green "acl")                        "
+  printf "  %s   🚦 Create ACLs, one per --operation\n" "$(green "acl create")                 "
+  printf "  %s   🗑️ Delete ACLs, one per --operation\n" "$(green "acl delete")                 "
+  printf "  %s   📋 List ACLs\n" "$(green "acl list")                   "
   echo
 
   # :command.long_usage
@@ -23608,6 +23636,13 @@ playground_rbac_role_binding_create_usage() {
     printf "  %s\n" "$(magenta "--scope SCOPE")"
     printf "    🎯 Cluster the role binding applies to\n    \n    ℹ️ If not set, it is deduced from the resource type (kafka when there is no\n    resource)\n"
     printf "    %s\n" "Allowed: kafka, schema-registry, connect, ksqldb"
+    printf "    %s\n" "Conflicts: --cluster-name"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--cluster-name CLUSTER-NAME")"
+    printf "    🏷️ Name of a cluster of the cluster registry (playground rbac\n    cluster-registry register): the role binding\n    uses {\"clusterName\": \"<name>\"} as scope instead of the cluster ids\n    \n    ℹ️ Conflicts with --scope\n"
+    printf "    %s\n" "Conflicts: --scope"
     echo
 
     # :flag.usage
@@ -23632,6 +23667,7 @@ playground_rbac_role_binding_create_usage() {
     printf "  playground rbac role-binding create --principal User:connectorSA --role\n  ResourceOwner --resource Subject:orders-value\n"
     printf "  playground rbac role-binding create --principal Group:KafkaDevelopers --role\n  SystemAdmin --scope connect\n"
     printf "  playground rbac role-binding create --file \"\$PWD/role-bindings.txt\"\n"
+    printf "  playground rbac role-binding create --principal User:alice --role\n  DeveloperRead --resource Topic:orders --cluster-name playground-kafka\n"
     echo
 
   fi
@@ -23682,6 +23718,13 @@ playground_rbac_role_binding_delete_usage() {
     printf "  %s\n" "$(magenta "--scope SCOPE")"
     printf "    🎯 Cluster the role binding applies to\n    \n    ℹ️ If not set, it is deduced from the resource type (kafka when there is no\n    resource)\n"
     printf "    %s\n" "Allowed: kafka, schema-registry, connect, ksqldb"
+    printf "    %s\n" "Conflicts: --cluster-name"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--cluster-name CLUSTER-NAME")"
+    printf "    🏷️ Name of a cluster of the cluster registry (playground rbac\n    cluster-registry register): the role binding\n    uses {\"clusterName\": \"<name>\"} as scope instead of the cluster ids\n    \n    ℹ️ Conflicts with --scope\n"
+    printf "    %s\n" "Conflicts: --scope"
     echo
 
     # :flag.usage
@@ -23732,6 +23775,13 @@ playground_rbac_role_binding_list_usage() {
     printf "  %s\n" "$(magenta "--scope SCOPE")"
     printf "    🎯 Only list role bindings of this cluster\n    \n    ℹ️ If not set, all clusters are listed\n"
     printf "    %s\n" "Allowed: kafka, schema-registry, connect, ksqldb"
+    printf "    %s\n" "Conflicts: --cluster-name"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--cluster-name CLUSTER-NAME")"
+    printf "    🏷️ Only list role bindings of this cluster of the cluster registry (scope\n    {\"clusterName\": \"<name>\"})\n"
+    printf "    %s\n" "Conflicts: --scope"
     echo
 
     # :flag.usage
@@ -23749,6 +23799,195 @@ playground_rbac_role_binding_list_usage() {
     printf "  playground rbac role-binding list\n"
     printf "  playground rbac role-binding list --principal User:connectorSA\n"
     printf "  playground rbac role-binding list --scope schema-registry\n"
+    printf "  playground rbac role-binding list --principal User:alice --cluster-name\n  playground-kafka\n"
+    echo
+
+  fi
+}
+
+# :command.usage
+playground_rbac_cluster_registry_usage() {
+  if [[ -n $long_usage ]]; then
+    printf "playground rbac cluster-registry\n\n"
+    printf "  🏷️ Cluster registry commands\n  \n  Register clusters by name in MDS (POST /security/1.0/registry/clusters),\n  so that role bindings can use the name instead of the cluster ids\n  (playground rbac role-binding create --cluster-name <name>). The name\n  is an alias: renaming a cluster does not change its role bindings.\n  \n  Registering needs the MDS super.user or SystemAdmin for the first\n  registration of a cluster, SystemAdmin or ClusterAdmin on it after:\n  the commands run as superUser.\n  \n  🧪 Example:\n  https://github.com/vdesabou/kafka-docker-playground/tree/master/other/rbac-cluster-registry\n\n"
+  else
+    printf "playground rbac cluster-registry - 🏷️ Cluster registry commands\n\n"
+  fi
+
+  printf "%s\n" "$(bold "== Usage ==")"
+  printf "  playground rbac cluster-registry COMMAND\n"
+  printf "  playground rbac cluster-registry [COMMAND] --help | -h\n"
+  echo
+  # :command.usage_commands
+  printf "%s\n" "$(bold "RBAC commands:")"
+  printf "  %s   🏷️ Register a cluster in the cluster registry\n" "$(green "register")  "
+  printf "  %s   📋 List the clusters of the cluster registry\n" "$(green "list")      "
+  printf "  %s   🗑️ Unregister a cluster from the cluster registry\n" "$(green "unregister")"
+  echo
+
+  # :command.long_usage
+  if [[ -n "$long_usage" ]]; then
+    # :command.usage_options
+    printf "%s\n" "$(bold "== Options ==")"
+
+    # :command.usage_fixed_flags
+    printf "  %s\n" "$(magenta "--help, -h")"
+    printf "    Show this help\n"
+    echo
+
+  fi
+}
+
+# :command.usage
+playground_rbac_cluster_registry_register_usage() {
+  if [[ -n $long_usage ]]; then
+    printf "playground rbac cluster-registry register\n\n"
+    printf "  🏷️ Register a cluster in the cluster registry\n  \n  The ids come from MDS (the Kafka cluster id, and the cluster name of\n  the component: schema-registry, connect-cluster, ksql-cluster).\n  Registering an existing name again overwrites its entry.\n  \n  Default hosts (the containers of the rbac-sasl-plain and rbac-oauth\n  environments): kafka broker:10091 (TOKEN listener, the docs ask\n  for a port that supports RBAC token authentication) with\n  SASL_PLAINTEXT, schema-registry schema-registry:8081, connect\n  connect:8083, ksqldb ksqldb-server:8088 with HTTP.\n\n"
+  else
+    printf "playground rbac cluster-registry register - 🏷️ Register a cluster in the cluster registry\n\n"
+  fi
+
+  printf "%s\n" "$(bold "== Usage ==")"
+  printf "  playground rbac cluster-registry register [OPTIONS]\n"
+  printf "  playground rbac cluster-registry register --help | -h\n"
+  echo
+
+  # :command.long_usage
+  if [[ -n "$long_usage" ]]; then
+    # :command.usage_options
+    printf "%s\n" "$(bold "== Options ==")"
+
+    # :command.usage_flags
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--cluster-name, -n CLUSTER-NAME (required)")"
+    printf "    🏷️ Cluster name: English letters, digits, _ and - only, case-sensitive\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--type TYPE")"
+    printf "    🎯 Type of cluster (default is kafka)\n"
+    printf "    %s\n" "Allowed: kafka, schema-registry, connect, ksqldb"
+    printf "    %s\n" "Default: kafka"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--hosts HOSTS")"
+    printf "    🌐 Hosts of the cluster, host:port[,host:port]\n    \n    ℹ️ If not set, the container of the environment (see above)\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--protocol PROTOCOL")"
+    printf "    🔌 Protocol of the hosts\n    \n    ℹ️ If not set, SASL_PLAINTEXT for kafka, HTTP for the other types\n"
+    printf "    %s\n" "Allowed: SASL_PLAINTEXT, SASL_SSL, HTTP, HTTPS"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--verbose, -v")"
+    printf "    🐞 Show command being ran.\n"
+    echo
+
+    # :command.usage_fixed_flags
+    printf "  %s\n" "$(magenta "--help, -h")"
+    printf "    Show this help\n"
+    echo
+
+    # :command.usage_examples
+    printf "%s\n" "$(bold "Examples")"
+    printf "  playground rbac cluster-registry register --cluster-name playground-kafka\n"
+    printf "  playground rbac cluster-registry register --cluster-name playground-connect\n  --type connect\n"
+    printf "  playground rbac cluster-registry register --cluster-name playground-kafka\n  --hosts broker:10091,broker2:10091 --protocol SASL_PLAINTEXT\n"
+    echo
+
+  fi
+}
+
+# :command.usage
+playground_rbac_cluster_registry_list_usage() {
+  if [[ -n $long_usage ]]; then
+    printf "playground rbac cluster-registry list\n\n"
+    printf "  📋 List the clusters of the cluster registry\n  \n  With --cluster-name, exits with 1 when that cluster is not registered.\n\n"
+  else
+    printf "playground rbac cluster-registry list - 📋 List the clusters of the cluster registry\n\n"
+  fi
+
+  printf "%s\n" "$(bold "== Usage ==")"
+  printf "  playground rbac cluster-registry list [OPTIONS]\n"
+  printf "  playground rbac cluster-registry list --help | -h\n"
+  echo
+
+  # :command.long_usage
+  if [[ -n "$long_usage" ]]; then
+    # :command.usage_options
+    printf "%s\n" "$(bold "== Options ==")"
+
+    # :command.usage_flags
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--cluster-name, -n CLUSTER-NAME")"
+    printf "    🏷️ Only this cluster (exit 1 when it is not registered)\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--json")"
+    printf "    🤖 Print the JSON answered by MDS\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--verbose, -v")"
+    printf "    🐞 Show command being ran.\n"
+    echo
+
+    # :command.usage_fixed_flags
+    printf "  %s\n" "$(magenta "--help, -h")"
+    printf "    Show this help\n"
+    echo
+
+    # :command.usage_examples
+    printf "%s\n" "$(bold "Examples")"
+    printf "  playground rbac cluster-registry list\n"
+    printf "  playground rbac cluster-registry list --cluster-name playground-kafka\n"
+    echo
+
+  fi
+}
+
+# :command.usage
+playground_rbac_cluster_registry_unregister_usage() {
+  if [[ -n $long_usage ]]; then
+    printf "playground rbac cluster-registry unregister\n\n"
+    printf "  🗑️ Unregister a cluster from the cluster registry\n  \n  This command does not delete role bindings: list them with\n  playground rbac role-binding list.\n\n"
+  else
+    printf "playground rbac cluster-registry unregister - 🗑️ Unregister a cluster from the cluster registry\n\n"
+  fi
+
+  printf "%s\n" "$(bold "== Usage ==")"
+  printf "  playground rbac cluster-registry unregister [OPTIONS]\n"
+  printf "  playground rbac cluster-registry unregister --help | -h\n"
+  echo
+
+  # :command.long_usage
+  if [[ -n "$long_usage" ]]; then
+    # :command.usage_options
+    printf "%s\n" "$(bold "== Options ==")"
+
+    # :command.usage_flags
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--cluster-name, -n CLUSTER-NAME (required)")"
+    printf "    🏷️ Cluster name\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--verbose, -v")"
+    printf "    🐞 Show command being ran.\n"
+    echo
+
+    # :command.usage_fixed_flags
+    printf "  %s\n" "$(magenta "--help, -h")"
+    printf "    Show this help\n"
+    echo
+
+    # :command.usage_examples
+    printf "%s\n" "$(bold "Examples")"
+    printf "  playground rbac cluster-registry unregister --cluster-name playground-kafka\n"
     echo
 
   fi
@@ -33130,6 +33369,8 @@ function mds_role_binding() {
   local resource="${args[--resource]}"
   local prefix="${args[--prefix]}"
   local scope="${args[--scope]}"
+  local cluster_name="${args[--cluster-name]}"
+  local scope_label=""
   local pattern_type="LITERAL"
   local action="Creating"
   local resource_type=""
@@ -33154,20 +33395,28 @@ function mds_role_binding() {
     return 1
   fi
 
-  if [[ -z "$scope" ]]
+  if [[ -n "$cluster_name" ]]
   then
-    case "$resource_type" in
-      Subject) scope="schema-registry" ;;
-      Connector) scope="connect" ;;
-      KsqlCluster) scope="ksqldb" ;;
-      *) scope="kafka" ;;
-    esac
+    # a cluster of the cluster registry: its name replaces the cluster ids in the scope
+    mds_scope=$(jq -nc --arg n "$cluster_name" '{clusterName: $n}')
+    scope_label="registered cluster $cluster_name"
+  else
+    if [[ -z "$scope" ]]
+    then
+      case "$resource_type" in
+        Subject) scope="schema-registry" ;;
+        Connector) scope="connect" ;;
+        KsqlCluster) scope="ksqldb" ;;
+        *) scope="kafka" ;;
+      esac
+    fi
+    get_mds_scope "$scope" || return 1
+    scope_label="$scope cluster"
   fi
-  get_mds_scope "$scope" || return 1
 
   if [[ -z "$resource" ]]
   then
-    log "🔐 $action role binding $role for $principal on $scope cluster"
+    log "🔐 $action role binding $role for $principal on $scope_label"
     mds_request "$method" "/security/1.0/principals/$principal/roles/$role" "$mds_scope" || return 1
   else
     local pattern_log=""
@@ -33175,7 +33424,7 @@ function mds_role_binding() {
     then
       pattern_log=" (prefixed)"
     fi
-    log "🔐 $action role binding $role for $principal on $resource_type:$resource_name$pattern_log ($scope cluster)"
+    log "🔐 $action role binding $role for $principal on $resource_type:$resource_name$pattern_log ($scope_label)"
     local body=$(jq -nc --argjson scope "$mds_scope" --arg type "$resource_type" --arg name "$resource_name" --arg pattern "$pattern_type" \
       '{scope: $scope, resourcePatterns: [{resourceType: $type, name: $name, patternType: $pattern}]}')
     mds_request "$method" "/security/1.0/principals/$principal/roles/$role/bindings" "$body" || return 1
@@ -56581,6 +56830,16 @@ playground_get_share_group_list_command() {
   # src/commands/get-share-group-list.sh
   set +e
   run_kafka_admin_tool kafka-share-groups --list 2>/dev/null | grep -v "No configuration found" | sort
+  set -e
+
+}
+
+# :command.function
+playground_get_registered_cluster_list_command() {
+
+  # src/commands/get-registered-cluster-list.sh
+  set +e
+  mds_request GET /security/1.0/registry/clusters > /dev/null 2>&1 && jq -r 'if type == "array" then . else (.clusters // []) end | .[].clusterName' <<< "$mds_output" 2> /dev/null | sort
   set -e
 
 }
@@ -101954,9 +102213,14 @@ playground_rbac_role_binding_list_command() {
   # src/commands/rbac/role-binding/list.sh
   principal="${args[--principal]}"
   scope="${args[--scope]}"
+  cluster_name="${args[--cluster-name]}"
   verbose="${args[--verbose]}"
 
-  if [[ -n "$scope" ]]
+  if [[ -n "$cluster_name" ]]
+  then
+    # a cluster of the cluster registry: scope {"clusterName": "<name>"}
+    scopes=("cluster:$cluster_name")
+  elif [[ -n "$scope" ]]
   then
     scopes=("$scope")
   else
@@ -101969,7 +102233,13 @@ playground_rbac_role_binding_list_command() {
   rows=""
   for scope in "${scopes[@]}"
   do
-    get_mds_scope "$scope" || exit 1
+    if [[ "$scope" == cluster:* ]]
+    then
+      scope="${scope#cluster:}"
+      mds_scope=$(jq -nc --arg n "$scope" '{clusterName: $n}')
+    else
+      get_mds_scope "$scope" || exit 1
+    fi
 
     if [[ -n "$principal" ]]
     then
@@ -102008,6 +102278,127 @@ playground_rbac_role_binding_list_command() {
     printf "PRINCIPAL\tROLE\tSCOPE\tRESOURCE\n"
     echo "$rows"
   } | column -t -s $'\t'
+
+}
+
+# :command.function
+playground_rbac_cluster_registry_register_command() {
+
+  # src/commands/rbac/cluster-registry/register.sh
+  cluster_name="${args[--cluster-name]}"
+  type="${args[--type]}"
+  hosts="${args[--hosts]}"
+  protocol="${args[--protocol]}"
+  verbose="${args[--verbose]}"
+
+  # docs: English letters, digits, underscores and dashes only
+  if [[ ! "$cluster_name" =~ ^[A-Za-z0-9_-]+$ ]]
+  then
+    logerror "❌ cluster name $cluster_name: only English letters, digits, _ and - are allowed"
+    exit 1
+  fi
+
+  if [[ -z "$hosts" ]]
+  then
+    case "$type" in
+      kafka) hosts="broker:10091" ;;
+      schema-registry) hosts="schema-registry:8081" ;;
+      connect) hosts="connect:8083" ;;
+      ksqldb) hosts="ksqldb-server:8088" ;;
+    esac
+  fi
+  if [[ -z "$protocol" ]]
+  then
+    if [ "$type" == "kafka" ]
+    then
+      protocol="SASL_PLAINTEXT"
+    else
+      protocol="HTTP"
+    fi
+  fi
+
+  hosts_json="[]"
+  IFS=',' read -r -a host_array <<< "$hosts"
+  for h in "${host_array[@]}"
+  do
+    if [[ ! "$h" =~ ^[^:]+:[0-9]+$ ]]
+    then
+      logerror "❌ host $h should be host:port"
+      exit 1
+    fi
+    hosts_json=$(jq -c --arg host "${h%:*}" --argjson port "${h##*:}" '. + [{host: $host, port: $port}]' <<< "$hosts_json")
+  done
+
+  get_mds_scope "$type" || exit 1
+  body=$(jq -nc --arg name "$cluster_name" --argjson scope "$mds_scope" --argjson hosts "$hosts_json" --arg protocol "$protocol" \
+    '[{clusterName: $name, scope: $scope, hosts: $hosts, protocol: $protocol}]')
+
+  log "🏷️ Registering $type cluster $cluster_name ($hosts, $protocol) in the cluster registry"
+  mds_request POST /security/1.0/registry/clusters "$body" || exit 1
+  playground rbac cluster-registry list --cluster-name "$cluster_name"
+
+}
+
+# :command.function
+playground_rbac_cluster_registry_list_command() {
+
+  # src/commands/rbac/cluster-registry/list.sh
+  cluster_name="${args[--cluster-name]}"
+  json="${args[--json]}"
+  verbose="${args[--verbose]}"
+
+  mds_request GET /security/1.0/registry/clusters || exit 1
+
+  # an array of {clusterName, scope: {clusters: {kafka-cluster, connect-cluster…}}, hosts: [{host, port}], protocol}
+  clusters=$(jq -c 'if type == "array" then . else (.clusters // []) end' <<< "$mds_output" 2> /dev/null)
+  if [[ -z "$clusters" ]]
+  then
+    logerror "❌ unexpected answer of MDS to GET /security/1.0/registry/clusters: $mds_output"
+    exit 1
+  fi
+  if [[ -n "$cluster_name" ]]
+  then
+    clusters=$(jq -c --arg n "$cluster_name" 'map(select(.clusterName == $n))' <<< "$clusters")
+  fi
+
+  if [[ -n "$json" ]]
+  then
+    jq . <<< "$clusters"
+  else
+    if [ "$(jq 'length' <<< "$clusters")" != "0" ]
+    then
+      {
+        printf "NAME\tTYPE\tKAFKA ID\tCOMPONENT ID\tHOSTS\tPROTOCOL\n"
+        jq -r '.[] | (.scope.clusters // {}) as $c
+          | ([$c | keys[] | select(. != "kafka-cluster")] | first // "kafka-cluster") as $type
+          | [.clusterName, $type, ($c["kafka-cluster"] // "-"), (if $type == "kafka-cluster" then "-" else ($c[$type] // "-") end),
+             ([(.hosts // [])[] | "\(.host):\(.port)"] | join(",") | if . == "" then "-" else . end), (.protocol // "-")] | @tsv' <<< "$clusters"
+      } | column -t -s $'\t'
+    fi
+  fi
+
+  if [ "$(jq 'length' <<< "$clusters")" == "0" ]
+  then
+    if [[ -n "$cluster_name" ]]
+    then
+      logerror "❌ cluster $cluster_name is not in the cluster registry"
+      exit 1
+    fi
+    logwarn "the cluster registry is empty"
+  fi
+
+}
+
+# :command.function
+playground_rbac_cluster_registry_unregister_command() {
+
+  # src/commands/rbac/cluster-registry/unregister.sh
+  cluster_name="${args[--cluster-name]}"
+  verbose="${args[--verbose]}"
+
+  log "🗑️ Unregistering cluster $cluster_name from the cluster registry"
+  mds_request DELETE "/security/1.0/registry/clusters/$cluster_name" || exit 1
+  log "✅ cluster $cluster_name unregistered"
 
 }
 
@@ -117942,6 +118333,13 @@ parse_requirements() {
       shift $#
       ;;
 
+    get-registered-cluster-list)
+      action="get-registered-cluster-list"
+      shift
+      playground_get_registered_cluster_list_parse_requirements "$@"
+      shift $#
+      ;;
+
     get-flink-job-list)
       action="get-flink-job-list"
       shift
@@ -120246,6 +120644,66 @@ playground_get_share_group_list_parse_requirements() {
 
   # :command.command_filter
   action="get-share-group-list"
+
+  # :command.parse_requirements_while
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+
+      --)
+        shift
+        while [[ $# -gt 0 ]]; do
+          key="$1"
+          # :command.parse_requirements_case
+          # :command.parse_requirements_case_simple
+          printf "invalid argument: %s\n" "$key" >&2
+          exit 1
+
+        done
+        break
+        ;;
+
+      -?*)
+        printf "invalid option: %s\n" "$key" >&2
+        exit 1
+        ;;
+
+      *)
+        # :command.parse_requirements_case
+        # :command.parse_requirements_case_simple
+        printf "invalid argument: %s\n" "$key" >&2
+        exit 1
+
+        ;;
+
+    esac
+  done
+
+}
+
+# :command.parse_requirements
+playground_get_registered_cluster_list_parse_requirements() {
+  local key
+
+  # :command.fixed_flags_filter
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      --help | -h)
+        long_usage=yes
+        playground_get_registered_cluster_list_usage
+        exit
+        ;;
+
+      *)
+        break
+        ;;
+
+    esac
+  done
+
+  # :command.command_filter
+  action="get-registered-cluster-list"
 
   # :command.parse_requirements_while
   while [[ $# -gt 0 ]]; do
@@ -174039,6 +174497,13 @@ playground_rbac_parse_requirements() {
       shift $#
       ;;
 
+    cluster-registry)
+      action="cluster-registry"
+      shift
+      playground_rbac_cluster_registry_parse_requirements "$@"
+      shift $#
+      ;;
+
     user)
       action="user"
       shift
@@ -174286,6 +174751,11 @@ playground_rbac_role_binding_create_parse_requirements() {
 
       # :flag.case
       --scope)
+        # :flag.conflicts
+        if [[ -n "${args['--cluster-name']:-}" ]]; then
+          printf "conflicting options: %s cannot be used with %s\n" "$key" "--cluster-name" >&2
+          exit 1
+        fi
 
         # :flag.case_arg
         if [[ -n ${2+x} ]]; then
@@ -174294,6 +174764,25 @@ playground_rbac_role_binding_create_parse_requirements() {
           shift
         else
           printf "%s\n" "--scope requires an argument: --scope SCOPE" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --cluster-name)
+        # :flag.conflicts
+        if [[ -n "${args['--scope']:-}" ]]; then
+          printf "conflicting options: %s cannot be used with %s\n" "$key" "--scope" >&2
+          exit 1
+        fi
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--cluster-name']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--cluster-name requires an argument: --cluster-name CLUSTER-NAME" >&2
           exit 1
         fi
         ;;
@@ -174451,6 +174940,11 @@ playground_rbac_role_binding_delete_parse_requirements() {
 
       # :flag.case
       --scope)
+        # :flag.conflicts
+        if [[ -n "${args['--cluster-name']:-}" ]]; then
+          printf "conflicting options: %s cannot be used with %s\n" "$key" "--cluster-name" >&2
+          exit 1
+        fi
 
         # :flag.case_arg
         if [[ -n ${2+x} ]]; then
@@ -174459,6 +174953,25 @@ playground_rbac_role_binding_delete_parse_requirements() {
           shift
         else
           printf "%s\n" "--scope requires an argument: --scope SCOPE" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --cluster-name)
+        # :flag.conflicts
+        if [[ -n "${args['--scope']:-}" ]]; then
+          printf "conflicting options: %s cannot be used with %s\n" "$key" "--scope" >&2
+          exit 1
+        fi
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--cluster-name']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--cluster-name requires an argument: --cluster-name CLUSTER-NAME" >&2
           exit 1
         fi
         ;;
@@ -174566,6 +175079,11 @@ playground_rbac_role_binding_list_parse_requirements() {
 
       # :flag.case
       --scope)
+        # :flag.conflicts
+        if [[ -n "${args['--cluster-name']:-}" ]]; then
+          printf "conflicting options: %s cannot be used with %s\n" "$key" "--cluster-name" >&2
+          exit 1
+        fi
 
         # :flag.case_arg
         if [[ -n ${2+x} ]]; then
@@ -174574,6 +175092,25 @@ playground_rbac_role_binding_list_parse_requirements() {
           shift
         else
           printf "%s\n" "--scope requires an argument: --scope SCOPE" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --cluster-name)
+        # :flag.conflicts
+        if [[ -n "${args['--scope']:-}" ]]; then
+          printf "conflicting options: %s cannot be used with %s\n" "$key" "--scope" >&2
+          exit 1
+        fi
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--cluster-name']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--cluster-name requires an argument: --cluster-name CLUSTER-NAME" >&2
           exit 1
         fi
         ;;
@@ -174618,6 +175155,428 @@ playground_rbac_role_binding_list_parse_requirements() {
   # :command.whitelist_filter
   if [[ ${args['--scope']:-} ]] && [[ ! ${args['--scope']:-} =~ ^(kafka|schema-registry|connect|ksqldb)$ ]]; then
     printf "%s\n" "--scope must be one of: kafka, schema-registry, connect, ksqldb" >&2
+    exit 1
+  fi
+
+}
+
+# :command.parse_requirements
+playground_rbac_cluster_registry_parse_requirements() {
+  local key
+
+  # :command.fixed_flags_filter
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      --help | -h)
+        long_usage=yes
+        playground_rbac_cluster_registry_usage
+        exit
+        ;;
+
+      *)
+        break
+        ;;
+
+    esac
+  done
+
+  # :command.command_filter
+  action=${1:-}
+
+  case $action in
+    -*) ;;
+
+    register)
+      action="register"
+      shift
+      playground_rbac_cluster_registry_register_parse_requirements "$@"
+      shift $#
+      ;;
+
+    list)
+      action="list"
+      shift
+      playground_rbac_cluster_registry_list_parse_requirements "$@"
+      shift $#
+      ;;
+
+    unregister)
+      action="unregister"
+      shift
+      playground_rbac_cluster_registry_unregister_parse_requirements "$@"
+      shift $#
+      ;;
+
+    # :command.command_fallback
+    "")
+      playground_rbac_cluster_registry_usage >&2
+      exit 1
+      ;;
+
+    *)
+      printf "invalid command: %s\n" "$action" >&2
+      exit 1
+      ;;
+
+  esac
+
+  # :command.parse_requirements_while
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+
+      --)
+        shift
+        while [[ $# -gt 0 ]]; do
+          key="$1"
+          # :command.parse_requirements_case
+          # :command.parse_requirements_case_simple
+          printf "invalid argument: %s\n" "$key" >&2
+          exit 1
+
+        done
+        break
+        ;;
+
+      -?*)
+        printf "invalid option: %s\n" "$key" >&2
+        exit 1
+        ;;
+
+      *)
+        # :command.parse_requirements_case
+        # :command.parse_requirements_case_simple
+        printf "invalid argument: %s\n" "$key" >&2
+        exit 1
+
+        ;;
+
+    esac
+  done
+
+  # :command.user_filter
+  filter_error=$(filter_rbac_environment)
+  if [[ -n $filter_error ]]; then
+    echo "$filter_error" >&2
+    exit 1
+  fi
+
+}
+
+# :command.parse_requirements
+playground_rbac_cluster_registry_register_parse_requirements() {
+  local key
+
+  # :command.fixed_flags_filter
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      --help | -h)
+        long_usage=yes
+        playground_rbac_cluster_registry_register_usage
+        exit
+        ;;
+
+      *)
+        break
+        ;;
+
+    esac
+  done
+
+  # :command.command_filter
+  action="rbac cluster-registry register"
+
+  # :command.parse_requirements_while
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      # :flag.case
+      --cluster-name | -n)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--cluster-name']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--cluster-name requires an argument: --cluster-name, -n CLUSTER-NAME" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --type)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--type']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--type requires an argument: --type TYPE" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --hosts)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--hosts']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--hosts requires an argument: --hosts HOSTS" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --protocol)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--protocol']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--protocol requires an argument: --protocol PROTOCOL" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --verbose | -v)
+
+        # :flag.case_no_arg
+        args['--verbose']=1
+        shift
+        ;;
+
+      --)
+        shift
+        while [[ $# -gt 0 ]]; do
+          key="$1"
+          # :command.parse_requirements_case
+          # :command.parse_requirements_case_simple
+          printf "invalid argument: %s\n" "$key" >&2
+          exit 1
+
+        done
+        break
+        ;;
+
+      -?*)
+        printf "invalid option: %s\n" "$key" >&2
+        exit 1
+        ;;
+
+      *)
+        # :command.parse_requirements_case
+        # :command.parse_requirements_case_simple
+        printf "invalid argument: %s\n" "$key" >&2
+        exit 1
+
+        ;;
+
+    esac
+  done
+
+  # :command.required_flags_filter
+  if [[ -z ${args['--cluster-name']+x} ]]; then
+    printf "missing required flag: --cluster-name, -n CLUSTER-NAME\n" >&2
+    exit 1
+  fi
+
+  # :command.default_assignments
+  [[ -n ${args['--type']:-} ]] || args['--type']="kafka"
+
+  # :command.whitelist_filter
+  if [[ ${args['--type']:-} ]] && [[ ! ${args['--type']:-} =~ ^(kafka|schema-registry|connect|ksqldb)$ ]]; then
+    printf "%s\n" "--type must be one of: kafka, schema-registry, connect, ksqldb" >&2
+    exit 1
+  fi
+  if [[ ${args['--protocol']:-} ]] && [[ ! ${args['--protocol']:-} =~ ^(SASL_PLAINTEXT|SASL_SSL|HTTP|HTTPS)$ ]]; then
+    printf "%s\n" "--protocol must be one of: SASL_PLAINTEXT, SASL_SSL, HTTP, HTTPS" >&2
+    exit 1
+  fi
+
+}
+
+# :command.parse_requirements
+playground_rbac_cluster_registry_list_parse_requirements() {
+  local key
+
+  # :command.fixed_flags_filter
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      --help | -h)
+        long_usage=yes
+        playground_rbac_cluster_registry_list_usage
+        exit
+        ;;
+
+      *)
+        break
+        ;;
+
+    esac
+  done
+
+  # :command.command_filter
+  action="rbac cluster-registry list"
+
+  # :command.parse_requirements_while
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      # :flag.case
+      --cluster-name | -n)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--cluster-name']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--cluster-name requires an argument: --cluster-name, -n CLUSTER-NAME" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --json)
+
+        # :flag.case_no_arg
+        args['--json']=1
+        shift
+        ;;
+
+      # :flag.case
+      --verbose | -v)
+
+        # :flag.case_no_arg
+        args['--verbose']=1
+        shift
+        ;;
+
+      --)
+        shift
+        while [[ $# -gt 0 ]]; do
+          key="$1"
+          # :command.parse_requirements_case
+          # :command.parse_requirements_case_simple
+          printf "invalid argument: %s\n" "$key" >&2
+          exit 1
+
+        done
+        break
+        ;;
+
+      -?*)
+        printf "invalid option: %s\n" "$key" >&2
+        exit 1
+        ;;
+
+      *)
+        # :command.parse_requirements_case
+        # :command.parse_requirements_case_simple
+        printf "invalid argument: %s\n" "$key" >&2
+        exit 1
+
+        ;;
+
+    esac
+  done
+
+}
+
+# :command.parse_requirements
+playground_rbac_cluster_registry_unregister_parse_requirements() {
+  local key
+
+  # :command.fixed_flags_filter
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      --help | -h)
+        long_usage=yes
+        playground_rbac_cluster_registry_unregister_usage
+        exit
+        ;;
+
+      *)
+        break
+        ;;
+
+    esac
+  done
+
+  # :command.command_filter
+  action="rbac cluster-registry unregister"
+
+  # :command.parse_requirements_while
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      # :flag.case
+      --cluster-name | -n)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--cluster-name']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--cluster-name requires an argument: --cluster-name, -n CLUSTER-NAME" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --verbose | -v)
+
+        # :flag.case_no_arg
+        args['--verbose']=1
+        shift
+        ;;
+
+      --)
+        shift
+        while [[ $# -gt 0 ]]; do
+          key="$1"
+          # :command.parse_requirements_case
+          # :command.parse_requirements_case_simple
+          printf "invalid argument: %s\n" "$key" >&2
+          exit 1
+
+        done
+        break
+        ;;
+
+      -?*)
+        printf "invalid option: %s\n" "$key" >&2
+        exit 1
+        ;;
+
+      *)
+        # :command.parse_requirements_case
+        # :command.parse_requirements_case_simple
+        printf "invalid argument: %s\n" "$key" >&2
+        exit 1
+
+        ;;
+
+    esac
+  done
+
+  # :command.required_flags_filter
+  if [[ -z ${args['--cluster-name']+x} ]]; then
+    printf "missing required flag: --cluster-name, -n CLUSTER-NAME\n" >&2
     exit 1
   fi
 
@@ -189474,6 +190433,29 @@ playground_get_consumer_group_list_completion() {
 
 # :command.completion_function
 playground_get_share_group_list_completion() {
+  local completion_current="$1"
+  shift
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --help | -h)
+        completion_blocked_flags["--help"]=1
+        shift
+        ;;
+      *)
+        return
+        ;;
+    esac
+  done
+
+  if [[ $completion_current == -* ]]; then
+    completion_flag_candidates --help "$completion_current" --help -h
+  fi
+
+}
+
+# :command.completion_function
+playground_get_registered_cluster_list_completion() {
   local completion_current="$1"
   shift
 
@@ -216487,6 +217469,11 @@ playground_rbac_completion() {
         playground_rbac_role_binding_completion "$completion_current" "$@"
         return
         ;;
+      cluster-registry)
+        shift
+        playground_rbac_cluster_registry_completion "$completion_current" "$@"
+        return
+        ;;
       user)
         shift
         playground_rbac_user_completion "$completion_current" "$@"
@@ -216506,7 +217493,7 @@ playground_rbac_completion() {
         ;;
     esac
   done
-  completion_candidates "$completion_current" role-binding user acl
+  completion_candidates "$completion_current" role-binding cluster-registry user acl
 
   if [[ $completion_current == -* ]]; then
     completion_flag_candidates --help "$completion_current" --help -h
@@ -216627,6 +217614,21 @@ playground_rbac_role_binding_create_completion() {
         fi
         shift
         completion_blocked_flags["--scope"]=1
+        completion_blocked_flags["--cluster-name"]=1
+
+        ;;
+      --cluster-name)
+        shift
+        if [[ $# -eq 0 ]]; then
+          if completion_output="$({ playground get-registered-cluster-list; } 2>/dev/null)"; then
+            completion_dynamic_candidates "$completion_current" "$completion_output"
+          fi
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--cluster-name"]=1
+        completion_blocked_flags["--scope"]=1
 
         ;;
       --file)
@@ -216657,6 +217659,7 @@ playground_rbac_role_binding_create_completion() {
     completion_flag_candidates --resource "$completion_current" --resource
     completion_flag_candidates --prefix "$completion_current" --prefix
     completion_flag_candidates --scope "$completion_current" --scope
+    completion_flag_candidates --cluster-name "$completion_current" --cluster-name
     completion_flag_candidates --file "$completion_current" --file
     completion_flag_candidates --verbose "$completion_current" --verbose -v
   fi
@@ -216737,6 +217740,21 @@ playground_rbac_role_binding_delete_completion() {
         fi
         shift
         completion_blocked_flags["--scope"]=1
+        completion_blocked_flags["--cluster-name"]=1
+
+        ;;
+      --cluster-name)
+        shift
+        if [[ $# -eq 0 ]]; then
+          if completion_output="$({ playground get-registered-cluster-list; } 2>/dev/null)"; then
+            completion_dynamic_candidates "$completion_current" "$completion_output"
+          fi
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--cluster-name"]=1
+        completion_blocked_flags["--scope"]=1
 
         ;;
       --verbose | -v)
@@ -216757,6 +217775,7 @@ playground_rbac_role_binding_delete_completion() {
     completion_flag_candidates --resource "$completion_current" --resource
     completion_flag_candidates --prefix "$completion_current" --prefix
     completion_flag_candidates --scope "$completion_current" --scope
+    completion_flag_candidates --cluster-name "$completion_current" --cluster-name
     completion_flag_candidates --verbose "$completion_current" --verbose -v
   fi
 
@@ -216798,6 +217817,21 @@ playground_rbac_role_binding_list_completion() {
         fi
         shift
         completion_blocked_flags["--scope"]=1
+        completion_blocked_flags["--cluster-name"]=1
+
+        ;;
+      --cluster-name)
+        shift
+        if [[ $# -eq 0 ]]; then
+          if completion_output="$({ playground get-registered-cluster-list; } 2>/dev/null)"; then
+            completion_dynamic_candidates "$completion_current" "$completion_output"
+          fi
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--cluster-name"]=1
+        completion_blocked_flags["--scope"]=1
 
         ;;
       --verbose | -v)
@@ -216815,6 +217849,222 @@ playground_rbac_role_binding_list_completion() {
     completion_flag_candidates --help "$completion_current" --help -h
     completion_flag_candidates --principal "$completion_current" --principal -p
     completion_flag_candidates --scope "$completion_current" --scope
+    completion_flag_candidates --cluster-name "$completion_current" --cluster-name
+    completion_flag_candidates --verbose "$completion_current" --verbose -v
+  fi
+
+}
+
+# :command.completion_function
+playground_rbac_cluster_registry_completion() {
+  local completion_current="$1"
+  shift
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      register)
+        shift
+        playground_rbac_cluster_registry_register_completion "$completion_current" "$@"
+        return
+        ;;
+      list)
+        shift
+        playground_rbac_cluster_registry_list_completion "$completion_current" "$@"
+        return
+        ;;
+      unregister)
+        shift
+        playground_rbac_cluster_registry_unregister_completion "$completion_current" "$@"
+        return
+        ;;
+      --help | -h)
+        completion_blocked_flags["--help"]=1
+        shift
+        ;;
+      *)
+        return
+        ;;
+    esac
+  done
+  completion_candidates "$completion_current" register list unregister
+
+  if [[ $completion_current == -* ]]; then
+    completion_flag_candidates --help "$completion_current" --help -h
+  fi
+
+}
+
+# :command.completion_function
+playground_rbac_cluster_registry_register_completion() {
+  local completion_current="$1"
+  shift
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --help | -h)
+        completion_blocked_flags["--help"]=1
+        shift
+        ;;
+      --cluster-name | -n)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--cluster-name"]=1
+
+        ;;
+      --type)
+        shift
+        if [[ $# -eq 0 ]]; then
+          local -a completion_values=(
+            "kafka"
+            "schema-registry"
+            "connect"
+            "ksqldb"
+          )
+          completion_candidates "$completion_current" "${completion_values[@]}"
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--type"]=1
+
+        ;;
+      --hosts)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--hosts"]=1
+
+        ;;
+      --protocol)
+        shift
+        if [[ $# -eq 0 ]]; then
+          local -a completion_values=(
+            "SASL_PLAINTEXT"
+            "SASL_SSL"
+            "HTTP"
+            "HTTPS"
+          )
+          completion_candidates "$completion_current" "${completion_values[@]}"
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--protocol"]=1
+
+        ;;
+      --verbose | -v)
+        completion_blocked_flags["--verbose"]=1
+
+        shift
+        ;;
+      *)
+        return
+        ;;
+    esac
+  done
+
+  if [[ $completion_current == -* ]]; then
+    completion_flag_candidates --help "$completion_current" --help -h
+    completion_flag_candidates --cluster-name "$completion_current" --cluster-name -n
+    completion_flag_candidates --type "$completion_current" --type
+    completion_flag_candidates --hosts "$completion_current" --hosts
+    completion_flag_candidates --protocol "$completion_current" --protocol
+    completion_flag_candidates --verbose "$completion_current" --verbose -v
+  fi
+
+}
+
+# :command.completion_function
+playground_rbac_cluster_registry_list_completion() {
+  local completion_current="$1"
+  shift
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --help | -h)
+        completion_blocked_flags["--help"]=1
+        shift
+        ;;
+      --cluster-name | -n)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--cluster-name"]=1
+
+        ;;
+      --json)
+        completion_blocked_flags["--json"]=1
+
+        shift
+        ;;
+      --verbose | -v)
+        completion_blocked_flags["--verbose"]=1
+
+        shift
+        ;;
+      *)
+        return
+        ;;
+    esac
+  done
+
+  if [[ $completion_current == -* ]]; then
+    completion_flag_candidates --help "$completion_current" --help -h
+    completion_flag_candidates --cluster-name "$completion_current" --cluster-name -n
+    completion_flag_candidates --json "$completion_current" --json
+    completion_flag_candidates --verbose "$completion_current" --verbose -v
+  fi
+
+}
+
+# :command.completion_function
+playground_rbac_cluster_registry_unregister_completion() {
+  local completion_current="$1"
+  shift
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --help | -h)
+        completion_blocked_flags["--help"]=1
+        shift
+        ;;
+      --cluster-name | -n)
+        shift
+        if [[ $# -eq 0 ]]; then
+          if completion_output="$({ playground get-registered-cluster-list; } 2>/dev/null)"; then
+            completion_dynamic_candidates "$completion_current" "$completion_output"
+          fi
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--cluster-name"]=1
+
+        ;;
+      --verbose | -v)
+        completion_blocked_flags["--verbose"]=1
+
+        shift
+        ;;
+      *)
+        return
+        ;;
+    esac
+  done
+
+  if [[ $completion_current == -* ]]; then
+    completion_flag_candidates --help "$completion_current" --help -h
+    completion_flag_candidates --cluster-name "$completion_current" --cluster-name -n
     completion_flag_candidates --verbose "$completion_current" --verbose -v
   fi
 
@@ -224037,6 +225287,7 @@ run() {
     "get-topic-list") playground_get_topic_list_command ;;
     "get-consumer-group-list") playground_get_consumer_group_list_command ;;
     "get-share-group-list") playground_get_share_group_list_command ;;
+    "get-registered-cluster-list") playground_get_registered_cluster_list_command ;;
     "get-flink-job-list") playground_get_flink_job_list_command ;;
     "get-ksqldb-source-list") playground_get_ksqldb_source_list_command ;;
     "get-catalog-tag-list") playground_get_catalog_tag_list_command ;;
@@ -224456,6 +225707,10 @@ run() {
     "rbac role-binding create") playground_rbac_role_binding_create_command ;;
     "rbac role-binding delete") playground_rbac_role_binding_delete_command ;;
     "rbac role-binding list") playground_rbac_role_binding_list_command ;;
+    "rbac cluster-registry") playground_rbac_cluster_registry_command ;;
+    "rbac cluster-registry register") playground_rbac_cluster_registry_register_command ;;
+    "rbac cluster-registry list") playground_rbac_cluster_registry_list_command ;;
+    "rbac cluster-registry unregister") playground_rbac_cluster_registry_unregister_command ;;
     "rbac user") playground_rbac_user_command ;;
     "rbac user add") playground_rbac_user_add_command ;;
     "rbac user delete") playground_rbac_user_delete_command ;;
