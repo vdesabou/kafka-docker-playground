@@ -354,6 +354,37 @@ broker), the 🚧 detail lines, the restart loops (`broker`, `row_who`) and the 
 of one "broker" row), and `broker` of each timeline event (`ev_where()`, the HTML timeline). Not split: the root causes, the
 records and the 🐢 broker signals (keyed by the broker of each line already).
 
+## License keys (📜)
+
+A record that quotes a license key the component refused to verify (`Invalid value
+io.confluent.connect.utils.licensing.LicenseValidator$Failure: Could not verify '<key>' for configuration
+confluent.license`) is the known cause 📜 **License cannot be verified** (CRITICAL), apart from 📜 License error, which
+keeps the expiries (`Expired as of 2026-01-18`) and the other license failures: "could not verify" is almost never an
+expiry.
+
+`license_summary()` (in `match_hints()`, `.known_causes[].license` of `--json`) **decodes the key quoted in the record**
+(`decode_license_key()`: the payload of the JWT, base64url or base64, padded or not — the key itself is never put in the
+analysis, only its claims) and `license_key_info()` reads `licenseType`, `aud`, `iat`, `exp`, the SKUs of
+`addon.cc_service` and whether there is a `sub` (subject) claim. **A key without `sub` is the new Confluent Enterprise
+license key** (Customer-Managed Confluent Platform for Confluent Cloud subscription): the license verifier of an older
+Confluent Platform requires `sub`, returns "error 14, missing subject" and logs exactly this "Could not verify".
+`license_version_verdict()` then compares every Confluent Platform version of the input (`cp_versions()`: the
+`Kafka version: x.y.z-ce` lines and the `cp-*` image tags of a CFK bundle) with `LICENSE_NEW_FORMAT_MIN`, the minimum
+patch of each release line that accepts the new key (7.6.8, 7.7.6, 7.8.5, 7.9.4, 8.0.2, 8.1.0, 8.2.0, 8.3.0, 8.4.0; no
+release line before 7.6 has one, `LICENSE_NEW_FORMAT_FIRST`), from
+[the licensing page of the docs](https://docs.confluent.io/platform/current/installation/license.html#enterprise-license-for-cmcpcc-subscription).
+
+`license_details()` writes them under the known cause, in the terminal, the HTML report and the summary for a ticket (its
+own `### 📜 …` section): 🔑 the key decoded, 🆕 the new format and its minimum patches, ⛔ / ✅ the verdict of each
+Confluent Platform version of the input, ❔ when there is none — the image of the component is a custom one whose tag is
+not a Confluent Platform version, or no component logged `Kafka version: x.y.z-ce` (its log level hides INFO) — with
+`LICENSE_VERSION_HOW` to get it, 🧷 a `${...}` value that a config provider did not resolve (no key was ever read),
+🙈 records whose key was redacted before the logs were sent, 📅 the expiry the validator reports. The unknown version is
+also one 📥 **Data to request** entry, naming the custom images, and a 🏷️ CP `unknown` tile (`version_tile()`): a version
+nobody can read is said, not left out, because it decides the license key format the component accepts, the known bugs
+that apply and its end of support. In a CFK bundle, `compatibility_findings()` of `cfk-analysis/environment.py` adds the
+same remark as a `medium` issue per component whose application image is not a Confluent image with a version tag.
+
 ## Versions
 
 The digest notes two INFO lines it does not keep otherwise, as `@@PGEVT@@` events of the records file: `Instantiated
@@ -373,7 +404,9 @@ of the filter bar have them too) to 📈 Occurrences over time. A folded section
 the report stays a plain tile.
 
 The 🏷️ tile (`version_tile()`) is 🏷️ CP when the version is Confluent Platform: `Kafka version: 8.1.0-ce` / `-ccs` of the
-logs, or the image tags of the CRs of a CFK bundle (`cp-server:8.1.0`); 🏷️ Kafka for plain Apache Kafka logs. 🔴 Critical,
+logs, or the image tags of the CRs of a CFK bundle (`cp-server:8.1.0`); 🏷️ Kafka for plain Apache Kafka logs; 🏷️ CP
+`unknown` ("custom image(s), ask the customer", the images in its tooltip) when a CFK bundle has components but nothing
+gives their Confluent Platform version. 🔴 Critical,
 🟠 High, 🟡 Medium, 🟢 Low (`findings_severity_tiles()`) count the cards of 🔎 Findings at each severity, the ☸️ CFK ones
 included: a click keeps only those cards (the severity chips of the section follow) and goes there, again shows them all.
 The tiles of the CFK bundles join the same row (`cfk_kpi_tiles()`: ☸️ CFK issues, clickable, the Kubernetes and CFK

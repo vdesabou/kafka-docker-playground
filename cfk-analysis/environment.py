@@ -173,6 +173,19 @@ def compatibility_findings(env: Dict) -> List[Dict]:
                 })
         if version and not is_c3_next_gen:
             versions.setdefault(version, []).append(name)
+        # a custom image (built by the customer, mirrored under another name, a tag that is not a version): its
+        # Confluent Platform version cannot be read from the bundle, and it decides which license key format the
+        # component accepts, which known bugs apply and whether it is still supported. Say so rather than stay silent
+        if image and not version:
+            findings.append({
+                'severity': 'medium', 'instance': name,
+                'message': f"{name} runs {image}: this is not a Confluent image with a version tag, so its "
+                           f"Confluent Platform version cannot be read from the bundle. Confirm it with the customer "
+                           f"(GET / on its REST API, ls /usr/share/java/kafka | grep kafka-clients, or the "
+                           f"\"Kafka version: x.y.z-ce\" line it logs at startup)"
+                           + (f". CFK {release} supports Confluent Platform {matrix[0][0]} - {matrix[0][1]}"
+                              if matrix and matrix[0] else ""),
+            })
 
         init = info.get('init_image', '')
         # a custom init image has its own versioning
