@@ -5851,6 +5851,112 @@ function menu_value_label () {
   fi
 }
 
+# playground run menu and its pickers: fzf with the options and colors of the playground menus. $1 prompt, $2 header,
+# then any fzf option. --no-pointer first: a text input (no pointer on its empty line). Reads fzf_option_rounded,
+# fzf_option_wrap and fzf_option_pointer, set by the menu for the version of fzf
+function run_menu_fzf () {
+  local prompt="$1"
+  local header="$2"
+  shift 2
+  local pointer="$fzf_option_pointer"
+  if [ "$1" == "--no-pointer" ]
+  then
+    pointer=""
+    shift
+  fi
+  fzf --margin=1%,1%,1%,1% $fzf_option_rounded --info=inline --cycle --prompt="$prompt" --header="$header" --color="bg:-1,bg+:-1,info:#BDBB72,border:#FFFFFF,spinner:0,hl:#beb665,fg:#00f7f7,header:#5CC9F5,fg+:#beb665,pointer:#E12672,marker:#5CC9F5,prompt:#98BEDE" $fzf_option_wrap $pointer "$@"
+}
+
+# playground run menu: a group separator, "──── title ────" (or a plain line without title), 50 columns
+function menu_separator () {
+  local title="$1"
+  local width=50
+  local line left right
+  if [ -z "$title" ]
+  then
+    printf -v line '%*s' "$width" ''
+    echo "${line// /─}"
+    return
+  fi
+  title=" $title "
+  left=$(( (width - ${#title}) / 2 ))
+  right=$(( width - ${#title} - left ))
+  printf -v line '%*s' "$left" ''
+  printf '%s' "${line// /─}$title"
+  printf -v line '%*s' "$right" ''
+  echo "${line// /─}"
+}
+
+# playground run menu: splits an entry, without subshell (called for every entry at every redraw), into
+# menu_entry_box (on, off, or empty: not a toggle), menu_entry_value ("8.2.0" of "  [8.2.0]" at the end, empty when not
+# set), menu_entry_flag (its last word when it starts with --, empty for an action) and menu_entry_base (the entry
+# without box nor value: the same from one redraw to the next, used to put the cursor back on the entry just changed)
+function menu_parse_entry () {
+  local label="$1"
+  menu_entry_box=""
+  case "$label" in
+    "[x] "*) menu_entry_box=on; label="${label#\[x\] }" ;;
+    "[ ] "*) menu_entry_box=off; label="${label#\[ \] }" ;;
+  esac
+  menu_entry_value=""
+  if [[ "$label" == *"  ["*"]" ]]
+  then
+    menu_entry_value="${label##*  \[}"
+    menu_entry_value="${menu_entry_value%\]}"
+    label="${label%  \[*\]}"
+  fi
+  menu_entry_base="$label"
+  menu_entry_flag="${label##* }"
+  if [[ "$menu_entry_flag" != --* ]]
+  then
+    menu_entry_flag=""
+  fi
+}
+
+# playground run menu: the entry as displayed (fzf --ansi), in menu_display: toggles on in green, values in yellow,
+# flags dimmed, separators dimmed, the run entry in bold green, errors in bold red
+function menu_display_line () {
+  local label="$1"
+  local dim=$'\033[2m' red=$'\033[1;31m' green=$'\033[32m' bold_green=$'\033[1;32m' yellow=$'\033[1;33m' reset=$'\033[0m'
+  local box="" base
+  case "$label" in
+    "─"*) menu_display="${dim}${label}${reset}"; return ;;
+    "🚀"*) menu_display="${bold_green}${label}${reset}"; return ;;
+    "❌"*) menu_display="${red}${label}${reset}"; return ;;
+  esac
+  menu_parse_entry "$label"
+  base="$menu_entry_base"
+  if [ -n "$menu_entry_flag" ]
+  then
+    base="${base% *} ${dim}${menu_entry_flag}${reset}"
+  fi
+  case "$menu_entry_box" in
+    on) box="${green}[x]${reset} "; base="${green}${base}" ;;
+    off) box="${dim}[ ]${reset} " ;;
+  esac
+  menu_display="${box}${base}${reset}${menu_entry_value:+  ${yellow}[${menu_entry_value}]${reset}}"
+}
+
+# command copying its standard input to the clipboard, nothing when there is none (ctrl-y of the playground run menu)
+function get_clipboard_command () {
+  if [[ "$OSTYPE" == "darwin"* ]] && command -v pbcopy > /dev/null 2>&1
+  then
+    echo "pbcopy"
+  elif [ -n "$WAYLAND_DISPLAY" ] && command -v wl-copy > /dev/null 2>&1
+  then
+    echo "wl-copy"
+  elif [ -n "$DISPLAY" ] && command -v xclip > /dev/null 2>&1
+  then
+    echo "xclip -selection clipboard"
+  elif [ -n "$DISPLAY" ] && command -v xsel > /dev/null 2>&1
+  then
+    echo "xsel --clipboard --input"
+  elif command -v clip.exe > /dev/null 2>&1
+  then
+    echo "clip.exe"
+  fi
+}
+
 function display_interactive_menu_categories () {
   repro=$1
 

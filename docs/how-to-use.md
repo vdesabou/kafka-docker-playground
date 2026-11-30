@@ -315,17 +315,30 @@ Running [playground run](/playground%20run) without `-f` opens an interactive me
 
 <video src="videos/run-menu.mp4" autoplay loop muted playsinline controls width="100%"></video>
 
-* on/off options are toggles, `[x]` when enabled: select one again to disable it
-* options that take a value show it once set, for example `🎯 CP version (all components)  --tag  [8.2.0]` (credentials only show `[set]`)
+* on/off options are toggles, `[x]` (in green) when enabled: select one again to disable it
+* options that take a value show it once set, for example `🎯 CP version (all components)  --tag  [8.2.0]` (credentials only show `[set]`); Esc in a picker keeps the previous value
 * only the options that apply to the example are shown (for example no connector version for an example without connector, no 🔐 Environment for an example that starts its own environment)
-* the preview pane shows the flags that will be used, and warns about combinations that would not work: an error (for example legacy Control Center with CP 8, `--enable-kraft` with CP < 7.4) replaces "🚀 Run the example !" until it is fixed, a warning (for example Control Center with a community image) is only displayed. The same check runs before anything is stopped when not using the menu.
-* actions: 🔀 switch to another example in the same folder, keeping the selected options, 🧪 create a reproduction model from the example (see [playground repro bootstrap](/playground%20repro%20bootstrap)), and ⚙️ change the CLI preferences (see below)
+* the header sums up the run (example, CP version, environment, connector version, number of options enabled) and lists the keys
+* the preview pane explains the highlighted entry (what an option adds, its URL, its default and current value), then shows the flags and the equivalent `playground run -f <example> <flags>` command (credentials masked). It warns about combinations that would not work: an error (for example legacy Control Center with CP 8, `--enable-kraft` with CP < 7.4) replaces "🚀 Run the example !" until it is fixed, a warning (for example Control Center with a community image) is only displayed. The same check runs before anything is stopped when not using the menu.
+* actions: 🔀 switch to another example in the same folder, keeping the selected options, 🧪 create a reproduction model from the example (see [playground repro bootstrap](/playground%20repro%20bootstrap)), and 🔧 change the CLI preferences (see below)
 
-Esc or Ctrl-C quits without changing anything. The equivalent `playground run -f <example> <flags>` command is saved in the history ([playground history](/playground%20history), [playground re-run](/playground%20re-run)) and, on macOS, copied to the clipboard (disable with `playground config clipboard false`).
+| Key | Action |
+| --- | --- |
+| <kbd>Enter</kbd> | select the entry (the cursor skips the group separators and comes back to the entry just changed) |
+| <kbd>Tab</kbd> | select several entries, then <kbd>Enter</kbd> |
+| <kbd>Ctrl-R</kbd> | run the example |
+| <kbd>Ctrl-O</kbd> | open the example files in the editor |
+| <kbd>Ctrl-X</kbd> | reset the highlighted option to its default (a value removed, a toggle turned off) |
+| <kbd>Ctrl-Y</kbd> | copy the equivalent `playground run` command to the clipboard (pbcopy, wl-copy, xclip, xsel or clip.exe) |
+| <kbd>Esc</kbd> / <kbd>Ctrl-C</kbd> | quit without changing anything |
 
-#### ⚙️ CLI preferences
+The cursor behaviour and <kbd>Ctrl-Y</kbd> need fzf 0.46 or later.
 
-The **⚙️ CLI preferences (playground config)** action opens a submenu with every [playground config](/playground%20config) preference and its current value (`default: …` when it was never set):
+Once run, the equivalent `playground run -f <example> <flags>` command is saved in the history ([playground history](/playground%20history), [playground re-run](/playground%20re-run)) and, on macOS, copied to the clipboard (disable with `playground config clipboard false`).
+
+#### 🔧 CLI preferences
+
+The **🔧 CLI preferences (playground config)** action opens a submenu with every [playground config](/playground%20config) preference and its current value (`default: …` when it was never set):
 
 ![playground run menu: CLI preferences entry](./images/run_menu_config_entry.png)
 

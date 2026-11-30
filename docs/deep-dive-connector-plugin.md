@@ -112,7 +112,7 @@ Gotchas:
 - A self-managed `playground run` can compute it in the background (last 3 days, `confluentinc`) and print it at the
   end: off by default, `playground config display-last-updated-connector-plugins true` turns it on,
   `display-last-updated-connector-plugins-days <n>` / `display-last-updated-connector-plugins-vendor <vendor|all>`
-  change the window and the vendor (also in the `⚙️ CLI preferences` entry of the `playground run` menu).
+  change the window and the vendor (also in the `🔧 CLI preferences` entry of the `playground run` menu).
 - A version without a Hub release date prints `📅 release date: <unknown>`.
 
 ### One page on a plugin: `info`
