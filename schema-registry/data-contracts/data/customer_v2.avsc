@@ -1,0 +1,9 @@
+{
+  "type": "record",
+  "name": "Customer",
+  "namespace": "acme.com",
+  "fields": [
+    { "name": "id", "type": "int" },
+    { "name": "socialSecurityNumber", "type": "string" }
+  ]
+}

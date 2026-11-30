@@ -1,0 +1,10 @@
+{
+  "type": "record",
+  "name": "Payment",
+  "namespace": "acme.com",
+  "fields": [
+    { "name": "id", "type": "int" },
+    { "name": "amount", "type": "double" },
+    { "name": "creditCard", "type": "string", "confluent:tags": [ "PII" ] }
+  ]
+}

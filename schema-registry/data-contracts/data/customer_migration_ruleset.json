@@ -1,0 +1,18 @@
+{
+  "migrationRules": [
+    {
+      "name": "changeSsnToSocialSecurityNumber",
+      "kind": "TRANSFORM",
+      "type": "JSONATA",
+      "mode": "UPGRADE",
+      "expr": "$merge([$sift($, function($v, $k) {$k != 'ssn'}), {'socialSecurityNumber': $.'ssn'}])"
+    },
+    {
+      "name": "changeSocialSecurityNumberToSsn",
+      "kind": "TRANSFORM",
+      "type": "JSONATA",
+      "mode": "DOWNGRADE",
+      "expr": "$merge([$sift($, function($v, $k) {$k != 'socialSecurityNumber'}), {'ssn': $.'socialSecurityNumber'}])"
+    }
+  ]
+}

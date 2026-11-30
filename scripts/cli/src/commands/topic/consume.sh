@@ -18,6 +18,8 @@ json="${args[--json]}"
 count="${args[--count]}"
 no_decode="${args[--no-decode]}"
 print_schema="${args[--print-schema]}"
+eval "deserializer_property=(${args[--deserializer-property]})"
+eval "tool_env_vars=(${args[--env]})"
 
 if [[ -n "$json" ]] || [[ -n "$count" ]]
 then
@@ -215,6 +217,15 @@ else
 fi
 tool_jvm_args="$tool_jvm_args${tool_jdk_jvm_args:+ $tool_jdk_jvm_args}"
 tool_env=(env "KAFKA_LOG4J_OPTS=$tool_jvm_args" "SCHEMA_REGISTRY_LOG4J_OPTS=$tool_jvm_args")
+for tool_env_var in "${tool_env_vars[@]}"
+do
+    if [[ "$tool_env_var" != *=* ]]
+    then
+        logerror "❌ --env $tool_env_var: expected NAME=value"
+        exit 1
+    fi
+    tool_env+=("$tool_env_var")
+done
 
 get_topic_message_count() {
   local topic_name="$1"
@@ -1094,6 +1105,10 @@ do
   if [ $has_value_schema_id -eq 1 ]
   then
     consumer_cmd+=("$property_name" print.schema.ids=true "$property_name" "schema.id.separator=$record_separator" --skip-message-on-error)
+    for property in "${deserializer_property[@]}"
+    do
+      consumer_cmd+=("$property_name" "$property")
+    done
     if [ $has_key_schema_id -eq 0 ]
     then
       consumer_cmd+=("$property_name" key.deserializer=org.apache.kafka.common.serialization.StringDeserializer)
