@@ -159,6 +159,8 @@ Real issues of this area to reproduce and troubleshoot yourself, with the soluti
 * ⭐⭐ [OAuth: the connector cannot get its token after a secret rotation](/academy?id=oauth-the-connector-cannot-get-its-token-after-a-secret-rotation)
 * ⭐⭐ [TLS: the Connect worker does not come back after a hardware swap](/academy?id=tls-the-connect-worker-does-not-come-back-after-a-hardware-swap)
 * ⭐⭐ [Network: after a maintenance, the sink connector is stuck on some partitions](/academy?id=network-after-a-maintenance-the-sink-connector-is-stuck-on-some-partitions)
+* ⭐⭐ [SCRAM: the new user of the connector is refused, with the right password](/academy?id=scram-the-new-user-of-the-connector-is-refused-with-the-right-password)
+* ⭐⭐ [RBAC: the Avro sink connector is denied, on this server](/academy?id=rbac-the-avro-sink-connector-is-denied-on-this-server)
 * ⭐⭐⭐ [Kerberos: the connector fails after a restart, Checksum failed](/academy?id=kerberos-the-connector-fails-after-a-restart-checksum-failed)
 * ⭐⭐⭐ [ACLs: the exactly-once source connector cannot use its transactional id](/academy?id=acls-the-exactly-once-source-connector-cannot-use-its-transactional-id)
 * ⭐ [Python client: the producer cannot connect, and says almost nothing](/academy?id=python-client-the-producer-cannot-connect-and-says-almost-nothing) (also 🌊 Streams, schemas & non-Java)

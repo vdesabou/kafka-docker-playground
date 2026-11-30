@@ -124,3 +124,27 @@ do
         fi
     fi
 done
+
+# a client still running recreates a deleted topic at once, with the default number of partitions, when the brokers
+# have auto.create.topics.enable=true (the default): a consumer subscribed to it (a sink connector), a producer. Say
+# it, with the sink connectors that read it
+if [[ "$environment" != "ccloud" && "$environment" != cfk* ]] && [ ${#items[@]} -le 5 ]
+then
+    sleep 5
+    back_topics=$(playground get-topic-list 2>/dev/null)
+    for topic in "${items[@]}"
+    do
+        if echo "$back_topics" | grep -qFx -- "$topic"
+        then
+            readers=""
+            if is_container_running connect
+            then
+                get_connect_url_and_security
+                readers=$(curl -s $security "$connect_url/connectors?expand=info" 2>/dev/null | jq -r --arg t "$topic" 'to_entries[] | select(.value.info.type == "sink") | select(((.value.info.config.topics // "") | split(",") | map(gsub("^ +| +$"; "")) | index($t)) != null or ((.value.info.config["topics.regex"] // "") as $r | $r != "" and ($t | test($r)))) | .key' 2>/dev/null | paste -sd, - | sed 's/,/, /g')
+            fi
+            nb_partitions=$(playground topic describe --topic "$topic" 2>/dev/null | grep -o -E 'PartitionCount: *[0-9]+' | head -1 | grep -o -E '[0-9]+')
+            logwarn "⚠️ topic $topic is back${nb_partitions:+ ($nb_partitions partition(s))}: a client still running created it again right after the deletion (auto.create.topics.enable=true on the brokers, the default: the default number of partitions, num.partitions)${readers:+. The sink connector(s) $readers read it}"
+            logwarn "   stop them first (playground connector stop --connector <name>: a STOPPED connector has no task, so no consumer), then delete the topic again"
+        fi
+    done
+fi

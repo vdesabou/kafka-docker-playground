@@ -7,7 +7,8 @@ source ${DIR}/lab-utils.bash
 # lab of the broker exercises of https://kafka-docker-playground.io/#/academy (a broker that never joins, a broker
 # rejected by the controllers, records lost for the partitions of one broker, no controller majority, acks=all and min
 # ISR, a producer throttled by a quota, a replication throttle left by a rebalance, a ZooKeeper to KRaft migration
-# stopped at phase 3, a compacted topic that keeps its old versions): runs their
+# stopped at phase 3, a compacted topic that keeps its old versions, records
+# too large for the producer then for the topic): runs their
 # reproduction models (academy/environment-plaintext) and asserts the symptom each exercise is about, then the fix the
 # page gives. The fix edits the compose override of the model, as the learner does: the original is put back at the end
 lab_require_plaintext
@@ -182,5 +183,18 @@ done
 lab_run playground topic consume --topic customer-profiles
 lab_expect_contains '{"customer":"c3","version":5}'
 lab_expect_not_contains '{"customer":"c3","version":4}' "the old versions are gone"
+
+log "Exercise 10: the orders with their attachment are refused, twice (max.request.size, then max.message.bytes)"
+run_model broker-repro-000047-large-records-refused-producer-and-topic-limits.sh
+lab_expect_contains "which is the value of the max.request.size configuration"
+lab_expect_contains "🎓 the producer refused it before sending: raise its max.request.size"
+lab_run playground topic produce --topic orders --nb-messages 2 --record-size 1500000 --keep-size-limits --forced-value '{"order": %g, "attachment": "scan"}' --producer-property max.request.size=2000000
+lab_expect_contains "larger than the max message size the server will accept"
+lab_expect_contains "🎓 the broker refused it: larger than max.message.bytes of topic orders"
+
+log "Exercise 10, Step 3: max.message.bytes of the topic"
+lab_run playground topic alter --topic orders --add-config max.message.bytes=2097152
+lab_run playground topic produce --topic orders --nb-messages 2 --record-size 1500000 --keep-size-limits --forced-value '{"order": %g, "attachment": "scan"}' --producer-property max.request.size=2000000
+lab_expect_contains "📤 produced 2 records to topic orders"
 
 log "🎉 broker exercises of the academy: every symptom and every fix as on the page"

@@ -6,7 +6,8 @@ source ${DIR}/lab-utils.bash
 
 # lab of the sink offsets exercises of https://kafka-docker-playground.io/#/academy (a new sink that skips the records
 # already in the topic, a read_committed sink blocked by an open transaction, a sink stuck on the partitions of a broker
-# the worker resolves to a wrong address): runs their reproduction models
+# the worker resolves to a wrong address, a deleted topic recreated by the consumer of a running connector): runs their
+# reproduction models
 # (academy/connect-connect-filestream-sink) and asserts the symptom each exercise is about, then the fix the page gives
 lab_require_plaintext
 academy="${DIR}/../../academy"
@@ -80,5 +81,18 @@ do
     fi
 done
 log "✅ the 120 orders are written"
+
+log "Exercise: the deleted topic comes back, with one partition (recreated by the consumer of a running connector)"
+run_model connect-connect-filestream-sink filestream-sink-repro-000046-deleted-topic-comes-back-one-partition.sh
+lab_expect_contains "⚠️ topic orders is back (1 partition(s))"
+lab_expect_contains "The sink connector(s) filestream-sink read it"
+lab_expect_contains "PartitionCount: 1"
+lab_run playground connector stop --connector filestream-sink
+lab_run playground topic delete --topic orders
+lab_expect_not_contains "is back" "the stopped connector does not recreate it"
+lab_run playground topic create --topic orders --nb-partitions 6
+lab_run playground connector resume --connector filestream-sink
+lab_run playground topic describe --topic orders
+lab_expect_contains "PartitionCount: 6"
 
 log "✅ academy sink offsets lab: the exercises behave as the page says"

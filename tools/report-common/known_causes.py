@@ -198,6 +198,17 @@ KNOWN_CAUSES = [
                "TransactionalId with RBAC), on top of WRITE on its topics. An exactly-once Connect source task "
                "(exactly.once.source.support=enabled) uses <worker group.id>-<connector>-<task>, Kafka Streams "
                "exactly_once_v2 <application.id>-<process id>-<thread>: a PREFIXED ACL covers them all"},
+    # Schema Registry refusing the user of a serializer / converter (RBAC role bindings or ACLs on subjects). Its message
+    # often does not name the subject ("User is denied operation on this server."). Before rbac_error, which also matches
+    {"name": "schema_registry_authorization", "severity": "high", "category": "RBAC Issues",
+     "pattern": r"User is denied operation on this server|User is denied operation .{0,80} on (?:Subject|subject)"
+                r"|(?:RestClientException|Schema Registry).{0,200}error code:? ?40301",
+     "title": "🔰 Schema Registry refused the client",
+     "advice": "the Schema Registry user of the client (basic.auth.user.info of the serializer or the converter, or its "
+               "token) has no permission on the subject: DeveloperRead to read schemas (a consumer, the converter of a "
+               "sink), DeveloperWrite or ResourceOwner to register them (a producer, a source) on Subject:<topic>-value "
+               "(the subject of its naming strategy). 'denied operation on this server' does not name it: it is the "
+               "subject of the topic the client reads or writes"},
     {"name": "rbac_error", "severity": "high", "category": "RBAC Issues",
      "pattern": r"forbidden: User .{0,80} cannot|is forbidden|(?:Topic|Group|Cluster|TransactionalId)?AuthorizationException"
                 r"|not authorized to access|\b403 forbidden\b|http (?:status|code|error)[ :=]*403"
@@ -835,7 +846,7 @@ HINT_ORDER = [
     "📝 Broker could not register with the KRaft controllers", "🦓 ZooKeeper unreachable",
     KILLED_TASK_TITLE, "🧷 Config provider placeholder not resolved", "🧯 errors.tolerance exceeded", "🧩 Plugin not found", "📦 Class loading error",
     "🧬 Not enough replicas",
-    "🔑 Authentication failure", "🪪 MDS / RBAC token error", "🎟️ OAuth token cannot be obtained or validated", "🎫 Kerberos ticket cache past its renewable lifetime", "🎫 Kerberos keytab out of date (key changed on the KDC)", "🎫 Kerberos re-login failing", "🎫 Kerberos ticket not found or not valid", "☁️ Cloud credentials or permission refused", "🧾 Transactional id not authorized", "🚫 Authorization failure",
+    "🔑 Authentication failure", "🪪 MDS / RBAC token error", "🎟️ OAuth token cannot be obtained or validated", "🎫 Kerberos ticket cache past its renewable lifetime", "🎫 Kerberos keytab out of date (key changed on the KDC)", "🎫 Kerberos re-login failing", "🎫 Kerberos ticket not found or not valid", "☁️ Cloud credentials or permission refused", "🧾 Transactional id not authorized", "🔰 Schema Registry refused the client", "🚫 Authorization failure",
     "🗝️ Empty or unreadable truststore", "🕰️ Certificate outside its validity period", "🔐 TLS handshake failure", "🧲 Unknown magic byte",
     "🔎 Schema id not in the subject the converter looks in", "🔍 Schema id not found", "🛡️ Incompatible schema refused", "📛 Subject not found",
     "🪄 Transformation (SMT) failed", "🕳️ Null value for a required field", "🔀 Serialization or conversion error", "🛂 Wrong security.protocol or SASL mechanism", "🪓 Connection terminated during authentication", "🌐 Host name not resolved (DNS)",

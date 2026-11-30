@@ -161,6 +161,94 @@ commands:
       - playground broker config delete --key log.retention.ms
       - playground broker config delete --broker 1 --key num.io.threads
 
+- name: scram
+  expose: always
+  group: Kafka
+  filters:
+  - not_ccloud_environment
+  help: |-
+    🧂 SCRAM credentials of the users
+
+    List, set and delete the SCRAM credentials (SCRAM-SHA-256,
+    SCRAM-SHA-512) the brokers store for each user (wraps kafka-configs
+    --entity-type users). A SCRAM client logs in only if the user has a
+    credential for the mechanism of the client (sasl.mechanism) and the
+    listener enables that mechanism (sasl.enabled.mechanisms).
+
+      list     the users and the mechanisms they have a credential for
+      set      add or replace the credential of a user for a mechanism
+      delete   remove the credential of a user for a mechanism
+
+    Works on the sasl-scram environment and any cluster where the brokers
+    store SCRAM credentials (not on Confluent Cloud).
+  commands:
+
+    - name: list
+      group: Kafka
+      help: |-
+        📋 List the users and their SCRAM mechanisms
+      flags:
+      - &scram-user
+        long: --user
+        short: -u
+        required: false
+        arg: user
+        help: |-
+          🧑 User name (without User:)
+      - import: src/flags/verbose.yml
+      - import: src/flags/cluster.yml
+      examples:
+      - playground broker scram list
+      - playground broker scram list --user orders-app
+
+    - name: set
+      group: Kafka
+      help: |-
+        🔑 Add or replace the SCRAM credential of a user for a mechanism
+      flags:
+      - <<: *scram-user
+        required: true
+      - &scram-mechanism
+        long: --mechanism
+        short: -m
+        required: false
+        arg: mechanism
+        default: SCRAM-SHA-256
+        allowed:
+        - SCRAM-SHA-256
+        - SCRAM-SHA-512
+        help: |-
+          🧂 SCRAM mechanism
+      - long: --password
+        required: true
+        arg: password
+        help: |-
+          🔒 Password
+      - long: --iterations
+        required: false
+        arg: iterations
+        validate: integer
+        default: "8192"
+        help: |-
+          🔁 Iterations (4096 at least)
+      - import: src/flags/verbose.yml
+      - import: src/flags/cluster.yml
+      examples:
+      - playground broker scram set --user orders-app --mechanism SCRAM-SHA-256 --password orders-app-secret
+
+    - name: delete
+      group: Kafka
+      help: |-
+        🗑️ Remove the SCRAM credential of a user for a mechanism
+      flags:
+      - <<: *scram-user
+        required: true
+      - *scram-mechanism
+      - import: src/flags/verbose.yml
+      - import: src/flags/cluster.yml
+      examples:
+      - playground broker scram delete --user orders-app --mechanism SCRAM-SHA-512
+
 - name: health
   group: Kafka
   filters:

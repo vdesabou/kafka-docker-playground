@@ -3255,6 +3255,33 @@ def test_schema_version_not_in_subject_of_converter():
     check("version lookup: 🔎", "🔎 Schema id not in the subject the converter looks in" in got, got)
 
 
+def test_streams_late_record_dropped():
+    """academy 000045: Kafka Streams drops a record of a closed window (WARN Skipping record for expired window): ⏰"""
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "streams-analyzer"))
+    import streams_report
+    client = "streams-windowed-cc80c63d-ce10-453d-b5b7-188a141a9f99"
+    p = streams_report.Parser()
+    p.parse("streams2", [
+        f"[2026-11-30 09:22:00,000] INFO stream-client [{client}] State transition from REBALANCING to RUNNING (org.apache.kafka.streams.KafkaStreams)",
+        "[2026-11-30 09:22:28,278] WARN Skipping record for expired window. topic=[windowed-input] partition=[0] offset=[10] timestamp=[1767225645000] window=[1767225600000,1767225660000) expiration=[1767225700000] streamTime=[1767225730000] (org.apache.kafka.streams.kstream.internals.KStreamWindowAggregate)",
+    ])
+    rep = {a["application_id"]: a for a in p.report()["applications"]}
+    assert [e["key"] for e in rep["streams-windowed"]["errors"]] == ["late_record"], rep
+
+
+def test_schema_registry_refused_converter():
+    """academy 000048: Schema Registry refusing the user of a converter (RBAC on subjects) is 🔰, not only 🚫"""
+    text = ("@@PGFILE@@|connect.log|100|1|0|2026-11-30T10:00:00|2026-11-30T11:00:00\n"
+            "@@PGREC@@|ERROR|1|10|10|2026-11-30T10:58:40|2026-11-30T10:58:40\n"
+            "[2026-11-30 10:58:40,100] ERROR [invoices-sink|task-0] Error converting message value in topic 'invoices' partition 0 at offset 0 (org.apache.kafka.connect.runtime.WorkerSinkTask)\n"
+            "    Caused by: io.confluent.kafka.schemaregistry.client.rest.exceptions.RestClientException: User is denied operation on this server.; error code: 40301\n"
+            "@@PGTS@@|2026-11-30T10:58:40\n")
+    with tempfile.TemporaryDirectory() as tmp:
+        res = log_report.analyze(log_report.parse_records(records_file(tmp, text)))
+    got = [h["title"] for h in res["known_causes"]]
+    check("40301: 🔰", "🔰 Schema Registry refused the client" in got, got)
+
+
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]
     failed = 0

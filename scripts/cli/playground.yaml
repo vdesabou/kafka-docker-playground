@@ -9295,8 +9295,16 @@ subcommands:
       argument: RECORD-SIZE
       description: "\U0001F3CB️ Record size in bytes, eg. 1048576 for 1MB\n\n\U0001F4E2
         If size is > 1Mb, --producer-property max.request.size and topic max.message.bytes
-        will be automatically set to support the record size.\n\nNote that --no-null
+        will be automatically set to support the record size (--keep-size-limits to
+        keep them, and reproduce RecordTooLargeException).\n\nNote that --no-null
         will be used when this option is set\n\nDefault value: 0"
+    - names:
+      - "--keep-size-limits"
+      argument: ''
+      description: "\U0001F9F1 With a --record-size above 1Mb, keep the max.request.size
+        of the producer and the max.message.bytes of the topic as they are, instead
+        of raising them: to reproduce RecordTooLargeException (on the producer, or
+        from the broker)"
     - names:
       - "--transactional-id"
       argument: TRANSACTIONAL-ID
@@ -10048,6 +10056,103 @@ subcommands:
         argument: KEY
         description: "\U0001F511 Config key (e.g. log.retention.ms)\n\nRequired: ✓
           Yes"
+      - names:
+        - "--verbose"
+        - "-v"
+        argument: ''
+        description: "\U0001F41E Show command being ran."
+      - names:
+        - "--cluster"
+        argument: CLUSTER
+        description: "\U0001F30D Cluster to use in an mdc-* environment (us or europe)\n\nDefault:
+          the PLAYGROUND_CLUSTER environment variable, else the value set with 'playground
+          state set run.cluster <cluster>'. Ignored in the other environments.\n\nAllowed
+          values: us, europe"
+  - name: scram
+    description: "\U0001F9C2 SCRAM credentials of the users\n\nList, set and delete
+      the SCRAM credentials (SCRAM-SHA-256,\nSCRAM-SHA-512) the brokers store for
+      each user (wraps kafka-configs\n--entity-type users). A SCRAM client logs in
+      only if the user has a\ncredential for the mechanism of the client (sasl.mechanism)
+      and the\nlistener enables that mechanism (sasl.enabled.mechanisms).\n\n  list
+      \    the users and the mechanisms they have a credential for\n  set      add
+      or replace the credential of a user for a mechanism\n  delete   remove the credential
+      of a user for a mechanism\n\nWorks on the sasl-scram environment and any cluster
+      where the brokers\nstore SCRAM credentials (not on Confluent Cloud)."
+    usage: playground broker scram COMMAND
+    options: []
+    subcommands:
+    - name: list
+      description: "\U0001F4CB List the users and their SCRAM mechanisms"
+      usage: playground broker scram list [OPTIONS]
+      options:
+      - names:
+        - "--user"
+        - "-u"
+        argument: USER
+        description: "\U0001F9D1 User name (without User:)"
+      - names:
+        - "--verbose"
+        - "-v"
+        argument: ''
+        description: "\U0001F41E Show command being ran."
+      - names:
+        - "--cluster"
+        argument: CLUSTER
+        description: "\U0001F30D Cluster to use in an mdc-* environment (us or europe)\n\nDefault:
+          the PLAYGROUND_CLUSTER environment variable, else the value set with 'playground
+          state set run.cluster <cluster>'. Ignored in the other environments.\n\nAllowed
+          values: us, europe"
+    - name: set
+      description: "\U0001F511 Add or replace the SCRAM credential of a user for a
+        mechanism"
+      usage: playground broker scram set [OPTIONS]
+      options:
+      - names:
+        - "--user"
+        - "-u"
+        argument: USER
+        description: "\U0001F9D1 User name (without User:)\n\nRequired: ✓ Yes"
+      - names:
+        - "--mechanism"
+        - "-m"
+        argument: MECHANISM
+        description: "\U0001F9C2 SCRAM mechanism\n\nDefault value: SCRAM-SHA-256\nAllowed
+          values: SCRAM-SHA-256, SCRAM-SHA-512"
+      - names:
+        - "--password"
+        argument: PASSWORD
+        description: "\U0001F512 Password\n\nRequired: ✓ Yes"
+      - names:
+        - "--iterations"
+        argument: ITERATIONS
+        description: "\U0001F501 Iterations (4096 at least)\n\nDefault value: 8192"
+      - names:
+        - "--verbose"
+        - "-v"
+        argument: ''
+        description: "\U0001F41E Show command being ran."
+      - names:
+        - "--cluster"
+        argument: CLUSTER
+        description: "\U0001F30D Cluster to use in an mdc-* environment (us or europe)\n\nDefault:
+          the PLAYGROUND_CLUSTER environment variable, else the value set with 'playground
+          state set run.cluster <cluster>'. Ignored in the other environments.\n\nAllowed
+          values: us, europe"
+    - name: delete
+      description: "\U0001F5D1️ Remove the SCRAM credential of a user for a mechanism"
+      usage: playground broker scram delete [OPTIONS]
+      options:
+      - names:
+        - "--user"
+        - "-u"
+        argument: USER
+        description: "\U0001F9D1 User name (without User:)\n\nRequired: ✓ Yes"
+      - names:
+        - "--mechanism"
+        - "-m"
+        argument: MECHANISM
+        description: "\U0001F9C2 SCRAM mechanism\n\nDefault value: SCRAM-SHA-256\nAllowed
+          values: SCRAM-SHA-256, SCRAM-SHA-512"
       - names:
         - "--verbose"
         - "-v"

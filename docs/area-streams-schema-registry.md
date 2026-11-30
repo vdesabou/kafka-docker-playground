@@ -94,6 +94,8 @@ Real issues of this area to reproduce and troubleshoot yourself, with the soluti
 * ⭐ [ksqlDB: the lookup of one customer is refused, the table isn't queryable](/academy?id=ksqldb-the-lookup-of-one-customer-is-refused-the-table-isnt-queryable)
 * ⭐⭐ [Kafka Streams: one application stopped on a bad record, the other one keeps going](/academy?id=kafka-streams-one-application-stopped-on-a-bad-record-the-other-one-keeps-going)
 * ⭐⭐ [Schema Registry: the sink fails with Schema not found, but the schema exists](/academy?id=schema-registry-the-sink-fails-with-schema-not-found-but-the-schema-exists)
+* ⭐⭐ [Kafka Streams: the minute counts of one sensor miss the readings of a network outage](/academy?id=kafka-streams-the-minute-counts-of-one-sensor-miss-the-readings-of-a-network-outage)
 * ⭐⭐⭐ [Kafka Streams: the enriched orders of most customers never come out](/academy?id=kafka-streams-the-enriched-orders-of-most-customers-never-come-out)
 * ⭐ [Avro Converter: Unknown magic byte](/academy?id=avro-converter-unknown-magic-byte) (also 🔗 Connect)
+* ⭐⭐ [RBAC: the Avro sink connector is denied, on this server](/academy?id=rbac-the-avro-sink-connector-is-denied-on-this-server) (also 🛡️ Platform & security)
 * ⭐⭐⭐ [JDBC sink: an incompatible schema breaks the connector](/academy?id=jdbc-sink-an-incompatible-schema-breaks-the-connector) (also 🔗 Connect)
