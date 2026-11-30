@@ -67,6 +67,7 @@ playground_usage() {
   [[ -n "${PLAYGROUND_SHOW_PRIVATE:-}" ]] && printf "  %s   Return some completion for confluent cloud kafka cluster region list\n" "$(green "get-kafka-region-list")                     "
   [[ -n "${PLAYGROUND_SHOW_PRIVATE:-}" ]] && printf "  %s   Return some completion for topic list\n" "$(green "get-topic-list")                            "
   [[ -n "${PLAYGROUND_SHOW_PRIVATE:-}" ]] && printf "  %s   Return some completion for consumer group list\n" "$(green "get-consumer-group-list")                   "
+  [[ -n "${PLAYGROUND_SHOW_PRIVATE:-}" ]] && printf "  %s   Return some completion for share group list\n" "$(green "get-share-group-list")                      "
   [[ -n "${PLAYGROUND_SHOW_PRIVATE:-}" ]] && printf "  %s   Return some completion for running flink job list\n" "$(green "get-flink-job-list")                        "
   [[ -n "${PLAYGROUND_SHOW_PRIVATE:-}" ]] && printf "  %s   Return some completion for ksqlDB streams and tables\n" "$(green "get-ksqldb-source-list")                    "
   [[ -n "${PLAYGROUND_SHOW_PRIVATE:-}" ]] && printf "  %s   Return some completion for stream catalog tag list\n" "$(green "get-catalog-tag-list")                      "
@@ -338,6 +339,14 @@ playground_usage() {
   printf "  %s   🔬 Describe consumer group\n" "$(green "consumer-group describe")                   "
   printf "  %s   ⏪ Reset the committed offsets of a consumer group\n" "$(green "consumer-group reset-offsets")              "
   printf "  %s   🗑️ Delete a consumer group, or its offsets for one topic\n" "$(green "consumer-group delete")                     "
+  printf "  %s   📬 Share group commands (Queues for Kafka, KIP-932)\n" "$(green "share-group")                               "
+  printf "  %s   🔓 Enable share groups on the cluster\n" "$(green "share-group enable")                        "
+  printf "  %s   📬 List share groups\n" "$(green "share-group list")                          "
+  printf "  %s   🔬 Describe share group\n" "$(green "share-group describe")                      "
+  printf "  %s   📥 Consume a topic with a share consumer\n" "$(green "share-group consume")                       "
+  printf "  %s   ⚙️ Configs of a share group\n" "$(green "share-group config")                        "
+  printf "  %s   ⏪ Reset the start offset of a share group\n" "$(green "share-group reset-offsets")                 "
+  printf "  %s   🗑️ Delete a share group, or its offsets for one topic\n" "$(green "share-group delete")                        "
   echo
   printf "%s\n" "$(bold "Ansible commands:")"
   printf "  %s   🅰️ cp-ansible commands (ansible and ansible-sasl-ssl environments)\n" "$(green "ansible")                                   "
@@ -1192,6 +1201,28 @@ playground_get_consumer_group_list_usage() {
   printf "%s\n" "$(bold "== Usage ==")"
   printf "  playground get-consumer-group-list\n"
   printf "  playground get-consumer-group-list --help | -h\n"
+  echo
+
+  # :command.long_usage
+  if [[ -n "$long_usage" ]]; then
+    # :command.usage_options
+    printf "%s\n" "$(bold "== Options ==")"
+
+    # :command.usage_fixed_flags
+    printf "  %s\n" "$(magenta "--help, -h")"
+    printf "    Show this help\n"
+    echo
+
+  fi
+}
+
+# :command.usage
+playground_get_share_group_list_usage() {
+  printf "playground get-share-group-list - Return some completion for share group list\n\n"
+
+  printf "%s\n" "$(bold "== Usage ==")"
+  printf "  playground get-share-group-list\n"
+  printf "  playground get-share-group-list --help | -h\n"
   echo
 
   # :command.long_usage
@@ -21169,6 +21200,544 @@ playground_consumer_group_delete_usage() {
     printf "%s\n" "$(bold "Examples")"
     printf "  playground consumer-group delete --group my-app\n"
     printf "  playground consumer-group delete --group my-app --topic orders\n"
+    echo
+
+  fi
+}
+
+# :command.usage
+playground_share_group_usage() {
+  if [[ -n $long_usage ]]; then
+    printf "playground share-group\n\n"
+    printf "  📬 Share group commands (Queues for Kafka, KIP-932)\n  \n  The consumers of a share group read the same partitions together: each\n  record is acquired by one consumer at a time and acknowledged one by one\n  (accept, release or reject), so the number of consumers is not limited by\n  the number of partitions. Share groups need CP 8.2 or later (enabled by\n  default from CP 8.4) or Confluent Cloud. Works on plaintext, secured\n  environments, cfk and Confluent Cloud.\n  \n    enable          finalize share.version (--dlq: level 2)\n    list            share groups\n    describe        start offset and lag, --members, --state\n    consume         a share consumer: accept, --release, --reject\n    config          get or set the configs of a group\n    reset-offsets   move the start offset of a group\n    delete          delete a group, or its offsets for one topic\n  \n  🎓 Tip: a share group starts at the latest offset by default, set\n  share.auto.offset.reset=earliest with 'playground share-group config set'\n  to read the records already in the topic.\n  \n  🧪 Example:\n  https://github.com/vdesabou/kafka-docker-playground/tree/master/other/queues-for-kafka\n\n"
+  else
+    printf "playground share-group - 📬 Share group commands (Queues for Kafka, KIP-932)\n\n"
+  fi
+
+  printf "%s\n" "$(bold "== Usage ==")"
+  printf "  playground share-group COMMAND\n"
+  printf "  playground share-group [COMMAND] --help | -h\n"
+  echo
+  # :command.usage_commands
+  printf "%s\n" "$(bold "Topic commands:")"
+  printf "  %s   🔓 Enable share groups on the cluster\n" "$(green "enable")       "
+  printf "  %s   📬 List share groups\n" "$(green "list")         "
+  printf "  %s   🔬 Describe share group\n" "$(green "describe")     "
+  printf "  %s   📥 Consume a topic with a share consumer\n" "$(green "consume")      "
+  printf "  %s   ⚙️ Configs of a share group\n" "$(green "config")       "
+  printf "  %s   ⏪ Reset the start offset of a share group\n" "$(green "reset-offsets")"
+  printf "  %s   🗑️ Delete a share group, or its offsets for one topic\n" "$(green "delete")       "
+  echo
+
+  # :command.long_usage
+  if [[ -n "$long_usage" ]]; then
+    # :command.usage_options
+    printf "%s\n" "$(bold "== Options ==")"
+
+    # :command.usage_fixed_flags
+    printf "  %s\n" "$(magenta "--help, -h")"
+    printf "    Show this help\n"
+    echo
+
+  fi
+}
+
+# :command.usage
+playground_share_group_enable_usage() {
+  if [[ -n $long_usage ]]; then
+    printf "playground share-group enable\n\n"
+    printf "  🔓 Enable share groups on the cluster\n  \n  Finalizes the share.version feature with kafka-features upgrade.\n  Share groups are enabled by default from CP 8.4, CP 8.2 and 8.3\n  need share.version=1. Dead-letter queues for share groups (KIP-1191,\n  CP 8.4) need share.version=2: use --dlq.\n\n"
+  else
+    printf "playground share-group enable - 🔓 Enable share groups on the cluster\n\n"
+  fi
+
+  printf "%s\n" "$(bold "== Usage ==")"
+  printf "  playground share-group enable [OPTIONS]\n"
+  printf "  playground share-group enable --help | -h\n"
+  echo
+
+  # :command.long_usage
+  if [[ -n "$long_usage" ]]; then
+    # :command.usage_options
+    printf "%s\n" "$(bold "== Options ==")"
+
+    # :command.usage_flags
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--dlq")"
+    printf "    ☠️ Finalize share.version=2, needed for the dead-letter queues of share\n    groups (CP 8.4 or later)\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--verbose, -v")"
+    printf "    🐞 Show command being ran.\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--cluster CLUSTER")"
+    printf "    🌍 Cluster to use in an mdc-* environment (us or europe)\n    \n    Default: the PLAYGROUND_CLUSTER environment variable, else the value set\n    with 'playground state set run.cluster <cluster>'. Ignored in the other\n    environments.\n"
+    printf "    %s\n" "Allowed: us, europe"
+    echo
+
+    # :command.usage_fixed_flags
+    printf "  %s\n" "$(magenta "--help, -h")"
+    printf "    Show this help\n"
+    echo
+
+    # :command.usage_examples
+    printf "%s\n" "$(bold "Examples")"
+    printf "  playground share-group enable\n"
+    printf "  playground share-group enable --dlq\n"
+    echo
+
+  fi
+}
+
+# :command.usage
+playground_share_group_list_usage() {
+  printf "playground share-group list - 📬 List share groups\n\n"
+
+  printf "%s\n" "$(bold "== Usage ==")"
+  printf "  playground share-group list [OPTIONS]\n"
+  printf "  playground share-group list --help | -h\n"
+  echo
+
+  # :command.long_usage
+  if [[ -n "$long_usage" ]]; then
+    # :command.usage_options
+    printf "%s\n" "$(bold "== Options ==")"
+
+    # :command.usage_flags
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--verbose, -v")"
+    printf "    🐞 Show command being ran.\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--cluster CLUSTER")"
+    printf "    🌍 Cluster to use in an mdc-* environment (us or europe)\n    \n    Default: the PLAYGROUND_CLUSTER environment variable, else the value set\n    with 'playground state set run.cluster <cluster>'. Ignored in the other\n    environments.\n"
+    printf "    %s\n" "Allowed: us, europe"
+    echo
+
+    # :command.usage_fixed_flags
+    printf "  %s\n" "$(magenta "--help, -h")"
+    printf "    Show this help\n"
+    echo
+
+    # :command.usage_examples
+    printf "%s\n" "$(bold "Examples")"
+    printf "  playground share-group list\n"
+    echo
+
+  fi
+}
+
+# :command.usage
+playground_share_group_describe_usage() {
+  if [[ -n $long_usage ]]; then
+    printf "playground share-group describe\n\n"
+    printf "  🔬 Describe share group\n  \n  By default, shows the start offset and lag of every partition read by\n  the group, followed by the total lag. The start offset is the\n  earliest offset of the records still in flight: records after it may\n  already be acknowledged. Use --members for the members and their\n  assigned partitions, --state for the coordinator and the state.\n  \n  --wait-for-members waits until the group has at least that many\n  members, then shows them: start the consumers in the background,\n  wait for them, then produce.\n  \n  ⚠️ The assignor of a share group can leave a member without any\n  partition (#PARTITIONS 0), even when the topic has only one.\n\n"
+  else
+    printf "playground share-group describe - 🔬 Describe share group\n\n"
+  fi
+
+  printf "%s\n" "$(bold "== Usage ==")"
+  printf "  playground share-group describe [OPTIONS]\n"
+  printf "  playground share-group describe --help | -h\n"
+  echo
+
+  # :command.long_usage
+  if [[ -n "$long_usage" ]]; then
+    # :command.usage_options
+    printf "%s\n" "$(bold "== Options ==")"
+
+    # :command.usage_flags
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--group, -g GROUP")"
+    printf "    📬 Share group name\n    \n    ℹ️ If not set, all share groups are described\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--members")"
+    printf "    🧑‍🤝‍🧑 Display members of the group and their assigned partitions\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--state")"
+    printf "    🚦 Display state of the group (coordinator, state, number of members)\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--wait-for-members NB")"
+    printf "    ⏳ Wait until the group has at least this number of members (requires\n    --group)\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--max-wait SECONDS")"
+    printf "    ⏱️ Max time in seconds to wait with --wait-for-members (default is 60)\n"
+    printf "    %s\n" "Default: 60"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--verbose, -v")"
+    printf "    🐞 Show command being ran.\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--cluster CLUSTER")"
+    printf "    🌍 Cluster to use in an mdc-* environment (us or europe)\n    \n    Default: the PLAYGROUND_CLUSTER environment variable, else the value set\n    with 'playground state set run.cluster <cluster>'. Ignored in the other\n    environments.\n"
+    printf "    %s\n" "Allowed: us, europe"
+    echo
+
+    # :command.usage_fixed_flags
+    printf "  %s\n" "$(magenta "--help, -h")"
+    printf "    Show this help\n"
+    echo
+
+    # :command.usage_examples
+    printf "%s\n" "$(bold "Examples")"
+    printf "  playground share-group describe --group orders-workers\n"
+    printf "  playground share-group describe --group orders-workers --members\n"
+    printf "  playground share-group describe --group orders-workers --wait-for-members 3\n"
+    echo
+
+  fi
+}
+
+# :command.usage
+playground_share_group_consume_usage() {
+  if [[ -n $long_usage ]]; then
+    printf "playground share-group consume\n\n"
+    printf "  📥 Consume a topic with a share consumer\n  \n  Wraps kafka-console-share-consumer and prints the offset, the\n  delivery count and the value of each record. By default every record\n  is accepted (acknowledged). --release gives it back, so it is\n  delivered again (to this consumer or another one) until\n  share.delivery.count.limit, like an application that fails to process\n  it. --reject never delivers it again, and sends it to the dead-letter\n  queue of the group if one is set.\n  \n  The consumer stops after --max-messages records, or after --timeout\n  seconds without a record. It prints a summary line: 'Processed a total\n  of N messages'.\n  \n  🎓 Tip: run several of them in the background (&) to see the records\n  of a single partition shared between consumers.\n\n"
+  else
+    printf "playground share-group consume - 📥 Consume a topic with a share consumer\n\n"
+  fi
+
+  printf "%s\n" "$(bold "== Usage ==")"
+  printf "  playground share-group consume [OPTIONS]\n"
+  printf "  playground share-group consume --help | -h\n"
+  echo
+
+  # :command.long_usage
+  if [[ -n "$long_usage" ]]; then
+    # :command.usage_options
+    printf "%s\n" "$(bold "== Options ==")"
+
+    # :command.usage_flags
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--topic, -t TOPIC (required)")"
+    printf "    🗳 Topic name\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--group, -g GROUP (required)")"
+    printf "    📬 Share group name\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--release")"
+    printf "    🔁 Release every record: it is delivered again, up to\n    share.delivery.count.limit\n"
+    printf "    %s\n" "Conflicts: --reject"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--reject")"
+    printf "    🚫 Reject every record: it is never delivered again (dead-letter queue of the\n    group, if set)\n"
+    printf "    %s\n" "Conflicts: --release"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--max-messages NB")"
+    printf "    🔢 Stop after this number of records\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--timeout SECONDS")"
+    printf "    ⏱️ Stop after this number of seconds without a record (default is 30)\n"
+    printf "    %s\n" "Default: 30"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--consumer-property PROPERTY (repeatable)")"
+    printf "    🔩 Share consumer property (key=value), e.g. share.acquire.mode=record_limit\n    or max.poll.records=1\n    \n    🎓 Tip: you can pass multiple properties by specifying --consumer-property\n    multiple times\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--verbose, -v")"
+    printf "    🐞 Show command being ran.\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--cluster CLUSTER")"
+    printf "    🌍 Cluster to use in an mdc-* environment (us or europe)\n    \n    Default: the PLAYGROUND_CLUSTER environment variable, else the value set\n    with 'playground state set run.cluster <cluster>'. Ignored in the other\n    environments.\n"
+    printf "    %s\n" "Allowed: us, europe"
+    echo
+
+    # :command.usage_fixed_flags
+    printf "  %s\n" "$(magenta "--help, -h")"
+    printf "    Show this help\n"
+    echo
+
+    # :command.usage_examples
+    printf "%s\n" "$(bold "Examples")"
+    printf "  playground share-group consume --topic orders --group orders-workers\n"
+    printf "  playground share-group consume --topic orders --group orders-workers\n  --consumer-property share.acquire.mode=record_limit --consumer-property\n  max.poll.records=1 &\n"
+    printf "  playground share-group consume --topic payments --group payments-workers\n  --release --timeout 15\n"
+    echo
+
+  fi
+}
+
+# :command.usage
+playground_share_group_config_usage() {
+  if [[ -n $long_usage ]]; then
+    printf "playground share-group config\n\n"
+    printf "  ⚙️ Configs of a share group\n  \n  Wraps kafka-configs --entity-type groups. A group config can be set\n  before the group exists. The most useful ones:\n  share.auto.offset.reset (latest by default, earliest, by_duration:<duration>),\n  share.record.lock.duration.ms, share.delivery.count.limit (5 by default),\n  errors.deadletterqueue.topic.name and\n  errors.deadletterqueue.copy.record.enable (CP 8.4).\n\n"
+  else
+    printf "playground share-group config - ⚙️ Configs of a share group\n\n"
+  fi
+
+  printf "%s\n" "$(bold "== Usage ==")"
+  printf "  playground share-group config COMMAND\n"
+  printf "  playground share-group config [COMMAND] --help | -h\n"
+  echo
+  # :command.usage_commands
+  printf "%s\n" "$(bold "== Commands ==")"
+  printf "  %s   🔎 Get the configs set on a share group\n" "$(green "get")"
+  printf "  %s   ✏️ Set a config on a share group\n" "$(green "set")"
+  echo
+
+  # :command.long_usage
+  if [[ -n "$long_usage" ]]; then
+    # :command.usage_options
+    printf "%s\n" "$(bold "== Options ==")"
+
+    # :command.usage_fixed_flags
+    printf "  %s\n" "$(magenta "--help, -h")"
+    printf "    Show this help\n"
+    echo
+
+  fi
+}
+
+# :command.usage
+playground_share_group_config_get_usage() {
+  printf "playground share-group config get - 🔎 Get the configs set on a share group\n\n"
+
+  printf "%s\n" "$(bold "== Usage ==")"
+  printf "  playground share-group config get [OPTIONS]\n"
+  printf "  playground share-group config get --help | -h\n"
+  echo
+
+  # :command.long_usage
+  if [[ -n "$long_usage" ]]; then
+    # :command.usage_options
+    printf "%s\n" "$(bold "== Options ==")"
+
+    # :command.usage_flags
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--group, -g GROUP (required)")"
+    printf "    📬 Share group name\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--verbose, -v")"
+    printf "    🐞 Show command being ran.\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--cluster CLUSTER")"
+    printf "    🌍 Cluster to use in an mdc-* environment (us or europe)\n    \n    Default: the PLAYGROUND_CLUSTER environment variable, else the value set\n    with 'playground state set run.cluster <cluster>'. Ignored in the other\n    environments.\n"
+    printf "    %s\n" "Allowed: us, europe"
+    echo
+
+    # :command.usage_fixed_flags
+    printf "  %s\n" "$(magenta "--help, -h")"
+    printf "    Show this help\n"
+    echo
+
+    # :command.usage_examples
+    printf "%s\n" "$(bold "Examples")"
+    printf "  playground share-group config get --group payments-workers\n"
+    echo
+
+  fi
+}
+
+# :command.usage
+playground_share_group_config_set_usage() {
+  printf "playground share-group config set - ✏️ Set a config on a share group\n\n"
+
+  printf "%s\n" "$(bold "== Usage ==")"
+  printf "  playground share-group config set [OPTIONS]\n"
+  printf "  playground share-group config set --help | -h\n"
+  echo
+
+  # :command.long_usage
+  if [[ -n "$long_usage" ]]; then
+    # :command.usage_options
+    printf "%s\n" "$(bold "== Options ==")"
+
+    # :command.usage_flags
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--group, -g GROUP (required)")"
+    printf "    📬 Share group name\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--config CONFIG (required) (repeatable)")"
+    printf "    🔩 Config to set (key=value)\n    \n    🎓 Tip: you can set multiple configs by specifying --config multiple times\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--verbose, -v")"
+    printf "    🐞 Show command being ran.\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--cluster CLUSTER")"
+    printf "    🌍 Cluster to use in an mdc-* environment (us or europe)\n    \n    Default: the PLAYGROUND_CLUSTER environment variable, else the value set\n    with 'playground state set run.cluster <cluster>'. Ignored in the other\n    environments.\n"
+    printf "    %s\n" "Allowed: us, europe"
+    echo
+
+    # :command.usage_fixed_flags
+    printf "  %s\n" "$(magenta "--help, -h")"
+    printf "    Show this help\n"
+    echo
+
+    # :command.usage_examples
+    printf "%s\n" "$(bold "Examples")"
+    printf "  playground share-group config set --group orders-workers --config\n  share.auto.offset.reset=earliest\n"
+    printf "  playground share-group config set --group payments-workers --config\n  share.delivery.count.limit=3 --config\n  errors.deadletterqueue.topic.name=dlq.payments\n"
+    echo
+
+  fi
+}
+
+# :command.usage
+playground_share_group_reset_offsets_usage() {
+  if [[ -n $long_usage ]]; then
+    printf "playground share-group reset-offsets\n\n"
+    printf "  ⏪ Reset the start offset of a share group\n  \n  Wraps kafka-share-groups --reset-offsets: set exactly one of\n  --to-earliest, --to-latest or --to-datetime. All the topics of the\n  group are reset, unless --topic is set. The group must have no active\n  member. Use --dry-run to only see the new offsets.\n\n"
+  else
+    printf "playground share-group reset-offsets - ⏪ Reset the start offset of a share group\n\n"
+  fi
+
+  printf "%s\n" "$(bold "== Usage ==")"
+  printf "  playground share-group reset-offsets [OPTIONS]\n"
+  printf "  playground share-group reset-offsets --help | -h\n"
+  echo
+
+  # :command.long_usage
+  if [[ -n "$long_usage" ]]; then
+    # :command.usage_options
+    printf "%s\n" "$(bold "== Options ==")"
+
+    # :command.usage_flags
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--group, -g GROUP (required)")"
+    printf "    📬 Share group name\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--topic, -t TOPIC")"
+    printf "    🗳 Topic to reset\n    \n    ℹ️ If not set, all the topics of the group are reset\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--to-earliest")"
+    printf "    ⏮️ Reset to the earliest offset\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--to-latest")"
+    printf "    ⏭️ Reset to the latest offset (skip everything that is in the topic)\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--to-datetime DATETIME")"
+    printf "    📅 Reset to the first offset at or after this date (YYYY-MM-DDTHH:mm:SS.sss,\n    e.g. 2026-10-20T08:00:00.000)\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--dry-run")"
+    printf "    🧪 Only display the new offsets, do not change them\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--verbose, -v")"
+    printf "    🐞 Show command being ran.\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--cluster CLUSTER")"
+    printf "    🌍 Cluster to use in an mdc-* environment (us or europe)\n    \n    Default: the PLAYGROUND_CLUSTER environment variable, else the value set\n    with 'playground state set run.cluster <cluster>'. Ignored in the other\n    environments.\n"
+    printf "    %s\n" "Allowed: us, europe"
+    echo
+
+    # :command.usage_fixed_flags
+    printf "  %s\n" "$(magenta "--help, -h")"
+    printf "    Show this help\n"
+    echo
+
+    # :command.usage_examples
+    printf "%s\n" "$(bold "Examples")"
+    printf "  playground share-group reset-offsets --group orders-workers --to-earliest\n"
+    printf "  playground share-group reset-offsets --group orders-workers --topic orders\n  --to-latest --dry-run\n"
+    echo
+
+  fi
+}
+
+# :command.usage
+playground_share_group_delete_usage() {
+  if [[ -n $long_usage ]]; then
+    printf "playground share-group delete\n\n"
+    printf "  🗑️ Delete a share group, or its offsets for one topic\n  \n  Wraps kafka-share-groups --delete. With --topic, only the offsets of\n  that topic are deleted (--delete-offsets). The group must have no\n  active member.\n\n"
+  else
+    printf "playground share-group delete - 🗑️ Delete a share group, or its offsets for one topic\n\n"
+  fi
+
+  printf "%s\n" "$(bold "== Usage ==")"
+  printf "  playground share-group delete [OPTIONS]\n"
+  printf "  playground share-group delete --help | -h\n"
+  echo
+
+  # :command.long_usage
+  if [[ -n "$long_usage" ]]; then
+    # :command.usage_options
+    printf "%s\n" "$(bold "== Options ==")"
+
+    # :command.usage_flags
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--group, -g GROUP (required)")"
+    printf "    📬 Share group name\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--topic, -t TOPIC")"
+    printf "    🗳 Only delete the offsets of this topic\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--verbose, -v")"
+    printf "    🐞 Show command being ran.\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--cluster CLUSTER")"
+    printf "    🌍 Cluster to use in an mdc-* environment (us or europe)\n    \n    Default: the PLAYGROUND_CLUSTER environment variable, else the value set\n    with 'playground state set run.cluster <cluster>'. Ignored in the other\n    environments.\n"
+    printf "    %s\n" "Allowed: us, europe"
+    echo
+
+    # :command.usage_fixed_flags
+    printf "  %s\n" "$(magenta "--help, -h")"
+    printf "    Show this help\n"
+    echo
+
+    # :command.usage_examples
+    printf "%s\n" "$(bold "Examples")"
+    printf "  playground share-group delete --group orders-workers\n"
+    printf "  playground share-group delete --group orders-workers --topic orders\n"
     echo
 
   fi
@@ -55893,6 +56462,16 @@ playground_get_consumer_group_list_command() {
   # src/commands/get-consumer-group-list.sh
   set +e
   run_kafka_admin_tool kafka-consumer-groups --list 2>/dev/null | grep -v "No configuration found" | sort
+  set -e
+
+}
+
+# :command.function
+playground_get_share_group_list_command() {
+
+  # src/commands/get-share-group-list.sh
+  set +e
+  run_kafka_admin_tool kafka-share-groups --list 2>/dev/null | grep -v "No configuration found" | sort
   set -e
 
 }
@@ -98419,6 +98998,337 @@ playground_consumer_group_delete_command() {
 }
 
 # :command.function
+playground_share_group_enable_command() {
+
+  # src/commands/share-group/enable.sh
+  dlq="${args[--dlq]}"
+  verbose="${args[--verbose]}"
+
+  get_environment_used
+  level=1
+  [[ -n "$dlq" ]] && level=2
+
+  output=$(run_kafka_admin_subcommand_tool kafka-features describe 2>&1) || true
+  current=$(echo "$output" | grep "^Feature: share.version" | grep -oE "FinalizedVersionLevel: [0-9]+" | awk '{print $2}')
+  if [ -z "$(echo "$output" | grep "^Feature: share.version")" ]
+  then
+      logerror "❌ the cluster does not know the share.version feature: share groups need CP 8.2 or later"
+      exit 1
+  fi
+  if [[ -n "$current" ]] && [ "$current" -ge "$level" ]
+  then
+      log "✅ share.version is already finalized at level $current"
+      exit 0
+  fi
+
+  log "🔓 Finalizing feature share.version=$level"
+  output=$(run_kafka_admin_subcommand_tool kafka-features upgrade --feature "share.version=$level" 2>&1) || true
+  if echo "$output" | grep -qE "Error|Exception|failed"
+  then
+      logerror "❌ could not finalize share.version=$level:"
+      echo "$output" | grep -v -E "^[[:space:]]+at " | grep -E "Error|Exception|failed" | head -3
+      if [ "$level" == "2" ]
+      then
+          logerror "   share.version=2 (dead-letter queues) needs CP 8.4 or later"
+      fi
+      exit 1
+  fi
+  echo "$output" | grep -v "^$"
+  log "✅ share.version is finalized at level $level"
+
+}
+
+# :command.function
+playground_share_group_list_command() {
+
+  # src/commands/share-group/list.sh
+  verbose="${args[--verbose]}"
+
+  log "📬 Listing share groups"
+  run_kafka_admin_tool kafka-share-groups --list
+
+}
+
+# :command.function
+playground_share_group_describe_command() {
+
+  # src/commands/share-group/describe.sh
+  group="${args[--group]}"
+  members="${args[--members]}"
+  state="${args[--state]}"
+  wait_for_members="${args[--wait-for-members]}"
+  max_wait="${args[--max-wait]}"
+  verbose="${args[--verbose]}"
+
+  # kafka-share-groups exits 0 on errors such as an unknown group, detect them from the output
+  function describe_share_group() {
+      set +e
+      output=$(run_kafka_admin_tool kafka-share-groups --describe --group "$group" "$@" 2>&1)
+      set -e
+      error=$(echo "$output" | grep -m1 "^Error: " || true)
+      if [ -n "$error" ]
+      then
+          return 1
+      fi
+      return 0
+  }
+
+  if [[ -n "$wait_for_members" ]]
+  then
+      if [[ -z "$group" ]]
+      then
+          logerror "❌ --wait-for-members requires --group"
+          exit 1
+      fi
+      log "⏳ Waiting up to $max_wait seconds for $wait_for_members members in share group $group"
+      cur_wait=0
+      while true
+      do
+          nb=0
+          if describe_share_group --members
+          then
+              nb=$(echo "$output" | awk -v g="$group" '$1 == g' | wc -l | tr -d ' ')
+          fi
+          if [ "$nb" -ge "$wait_for_members" ]
+          then
+              log "✅ share group $group has $nb members"
+              echo "$output" | grep -v "^$"
+              exit 0
+          fi
+          if [ $cur_wait -ge $max_wait ]
+          then
+              logerror "❌ share group $group has $nb members after $max_wait seconds, expected $wait_for_members"
+              exit 1
+          fi
+          sleep 2
+          cur_wait=$((cur_wait+2))
+      done
+  fi
+
+  if [[ ! -n "$group" ]]
+  then
+      log "✨ --group flag was not provided, applying command to all share groups"
+      group=$(playground get-share-group-list)
+      if [ "$group" == "" ]
+      then
+          logerror "❌ No share group found !"
+          exit 1
+      fi
+  fi
+
+  items=($group)
+  for group in "${items[@]}"
+  do
+      log "🔬 Describing share group $group"
+      describe_args=()
+      [[ -n "$state" ]] && describe_args+=(--state)
+      [[ -n "$members" ]] && describe_args+=(--members)
+      if ! describe_share_group "${describe_args[@]}"
+      then
+          logerror "❌ Failed to describe share group $group: $(echo "$output" | grep -m1 "^Error: " | sed 's/^Error: //')"
+          exit 1
+      fi
+      echo "$output" | grep -v "^$"
+      if [[ -z "$state" ]] && [[ -z "$members" ]]
+      then
+          # LAG is the 5th column
+          total_lag=$(echo "$output" | awk '$1 != "GROUP" && $5 ~ /^[0-9]+$/ {sum += $5; found = 1} END {if (found) print sum}')
+          if [ -n "$total_lag" ]
+          then
+              if [ "$total_lag" == "0" ]
+              then
+                  log "🏁 Total lag for share group $group: 0"
+              else
+                  log "🐢 Total lag for share group $group: $total_lag"
+              fi
+          fi
+      fi
+  done
+
+}
+
+# :command.function
+playground_share_group_consume_command() {
+
+  # src/commands/share-group/consume.sh
+  topic="${args[--topic]}"
+  group="${args[--group]}"
+  release="${args[--release]}"
+  reject="${args[--reject]}"
+  max_messages="${args[--max-messages]}"
+  timeout="${args[--timeout]}"
+  verbose="${args[--verbose]}"
+  eval "consumer_property=(${args[--consumer-property]})"
+
+  consume_args=(--topic "$topic" --group "$group" --timeout-ms "$((timeout*1000))"
+      --formatter-property print.offset=true --formatter-property print.delivery=true)
+  mode="accepting every record"
+  if [[ -n "$release" ]]
+  then
+      consume_args+=(--release)
+      mode="releasing every record"
+  elif [[ -n "$reject" ]]
+  then
+      consume_args+=(--reject)
+      mode="rejecting every record"
+  fi
+  if [[ -n "$max_messages" ]]
+  then
+      consume_args+=(--max-messages "$max_messages")
+      stop="stops after $max_messages records or $timeout seconds without a record"
+  else
+      stop="stops after $timeout seconds without a record"
+  fi
+  for property in "${consumer_property[@]}"
+  do
+      consume_args+=(--command-property "$property")
+  done
+
+  log "📥 Share consumer of group $group on topic $topic, $mode, $stop"
+  # stdin from /dev/null: several consumers can run in the background (&) without reading the terminal
+  # the tool ends with a TimeoutException when --timeout is reached: that is the normal end, not an error
+  run_kafka_admin_tool kafka-console-share-consumer "${consume_args[@]}" < /dev/null 2>&1 \
+      | grep -v -E "^$|SLF4J|log4j|^WARNING: |Error processing message, terminating consumer process|^org.apache.kafka.common.errors.TimeoutException$"
+
+}
+
+# :command.function
+playground_share_group_config_get_command() {
+
+  # src/commands/share-group/config/get.sh
+  group="${args[--group]}"
+  verbose="${args[--verbose]}"
+
+  log "⚙️ Configs of share group $group"
+  run_quota_kafka_configs $'--entity-type\tgroups\t--entity-name\t'"$group" --describe || exit 1
+
+}
+
+# :command.function
+playground_share_group_config_set_command() {
+
+  # src/commands/share-group/config/set.sh
+  group="${args[--group]}"
+  verbose="${args[--verbose]}"
+  eval "configs=(${args[--config]})"
+
+  for config in "${configs[@]}"
+  do
+      if [[ "$config" != *=* ]]
+      then
+          logerror "❌ --config $config: expected key=value"
+          exit 1
+      fi
+  done
+
+  joined=$(IFS=, ; echo "${configs[*]}")
+  log "⚙️ Setting $joined on share group $group"
+  run_quota_kafka_configs $'--entity-type\tgroups\t--entity-name\t'"$group" --alter --add-config "$joined" || exit 1
+  playground share-group config get --group "$group"
+
+}
+
+# :command.function
+playground_share_group_reset_offsets_command() {
+
+  # src/commands/share-group/reset-offsets.sh
+  group="${args[--group]}"
+  topic="${args[--topic]}"
+  to_earliest="${args[--to-earliest]}"
+  to_latest="${args[--to-latest]}"
+  to_datetime="${args[--to-datetime]}"
+  dry_run="${args[--dry-run]}"
+  verbose="${args[--verbose]}"
+
+  reset_args=()
+  nb_specs=0
+  [[ -n "$to_earliest" ]] && { reset_args+=(--to-earliest); nb_specs=$((nb_specs+1)); description="to earliest"; }
+  [[ -n "$to_latest" ]] && { reset_args+=(--to-latest); nb_specs=$((nb_specs+1)); description="to latest"; }
+  [[ -n "$to_datetime" ]] && { reset_args+=(--to-datetime "$to_datetime"); nb_specs=$((nb_specs+1)); description="to datetime $to_datetime"; }
+  if [ $nb_specs -ne 1 ]
+  then
+      logerror "❌ set exactly one of --to-earliest, --to-latest, --to-datetime"
+      exit 1
+  fi
+
+  if [[ -n "$topic" ]]
+  then
+      reset_args+=(--topic "$topic")
+      scope="topic $topic"
+  else
+      reset_args+=(--all-topics)
+      scope="all its topics"
+  fi
+
+  if [[ -n "$dry_run" ]]
+  then
+      reset_args+=(--dry-run)
+      log "🧪 Dry run: start offset of share group $group on $scope $description"
+  else
+      reset_args+=(--execute)
+      log "⏪ Resetting start offset of share group $group on $scope $description"
+  fi
+
+  output=$(run_kafka_admin_tool kafka-share-groups --reset-offsets --group "$group" "${reset_args[@]}" 2>&1) || true
+
+  # kafka-share-groups exits 0 on errors such as an active group, detect them from the output
+  error=$(echo "$output" | grep -m1 -E "^Error: |inactive|does not exist|not empty" || true)
+  if [ -n "$error" ]
+  then
+      logerror "❌ Failed to reset offsets of share group $group: ${error#Error: }"
+      if echo "$output" | grep -qE "inactive|not empty"
+      then
+          logerror "   the group must have no active member: stop its share consumers first (playground share-group describe --group $group --members)"
+      fi
+      exit 1
+  fi
+  echo "$output" | grep -v "^$"
+  if [[ -n "$dry_run" ]]
+  then
+      log "🧪 Nothing was changed, run again without --dry-run to apply"
+  else
+      log "✅ Start offset of share group $group reset"
+  fi
+
+}
+
+# :command.function
+playground_share_group_delete_command() {
+
+  # src/commands/share-group/delete.sh
+  group="${args[--group]}"
+  topic="${args[--topic]}"
+  verbose="${args[--verbose]}"
+
+  if [[ -n "$topic" ]]
+  then
+      log "🧹 Deleting offsets of share group $group for topic $topic"
+      delete_args=(--delete-offsets --group "$group" --topic "$topic")
+  else
+      log "🗑️ Deleting share group $group"
+      delete_args=(--delete --group "$group")
+  fi
+
+  output=$(run_kafka_admin_tool kafka-share-groups "${delete_args[@]}" 2>&1) || true
+
+  # kafka-share-groups exits 0 on errors such as an unknown or non-empty group, detect them from the output
+  error=$(echo "$output" | grep -m1 -E "^Error: |GroupNotEmptyException|GroupIdNotFoundException|does not exist|is not empty|failed" || true)
+  if [ -n "$error" ]
+  then
+      logerror "❌ Failed to delete: ${error#Error: }"
+      echo "$output" | grep -v "^$" | grep -vF "$error" | grep -v -E "^[[:space:]]+at " || true
+      if echo "$output" | grep -qE "NonEmpty|not empty|GroupNotEmpty"
+      then
+          logerror "   the group still has active members: stop its share consumers first (playground share-group describe --group $group --members)"
+      fi
+      exit 1
+  fi
+  echo "$output" | grep -v "^$"
+  log "✅ Done"
+
+}
+
+# :command.function
 playground_flink_sql_command() {
 
   # src/commands/flink/sql.sh
@@ -116855,6 +117765,13 @@ parse_requirements() {
       shift $#
       ;;
 
+    get-share-group-list)
+      action="get-share-group-list"
+      shift
+      playground_get_share_group_list_parse_requirements "$@"
+      shift $#
+      ;;
+
     get-flink-job-list)
       action="get-flink-job-list"
       shift
@@ -117321,6 +118238,13 @@ parse_requirements() {
       action="consumer-group"
       shift
       playground_consumer_group_parse_requirements "$@"
+      shift $#
+      ;;
+
+    share-group)
+      action="share-group"
+      shift
+      playground_share_group_parse_requirements "$@"
       shift $#
       ;;
 
@@ -119092,6 +120016,66 @@ playground_get_consumer_group_list_parse_requirements() {
 
   # :command.command_filter
   action="get-consumer-group-list"
+
+  # :command.parse_requirements_while
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+
+      --)
+        shift
+        while [[ $# -gt 0 ]]; do
+          key="$1"
+          # :command.parse_requirements_case
+          # :command.parse_requirements_case_simple
+          printf "invalid argument: %s\n" "$key" >&2
+          exit 1
+
+        done
+        break
+        ;;
+
+      -?*)
+        printf "invalid option: %s\n" "$key" >&2
+        exit 1
+        ;;
+
+      *)
+        # :command.parse_requirements_case
+        # :command.parse_requirements_case_simple
+        printf "invalid argument: %s\n" "$key" >&2
+        exit 1
+
+        ;;
+
+    esac
+  done
+
+}
+
+# :command.parse_requirements
+playground_get_share_group_list_parse_requirements() {
+  local key
+
+  # :command.fixed_flags_filter
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      --help | -h)
+        long_usage=yes
+        playground_get_share_group_list_usage
+        exit
+        ;;
+
+      *)
+        break
+        ;;
+
+    esac
+  done
+
+  # :command.command_filter
+  action="get-share-group-list"
 
   # :command.parse_requirements_while
   while [[ $# -gt 0 ]]; do
@@ -167315,6 +168299,1314 @@ playground_consumer_group_delete_parse_requirements() {
 }
 
 # :command.parse_requirements
+playground_share_group_parse_requirements() {
+  local key
+
+  # :command.fixed_flags_filter
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      --help | -h)
+        long_usage=yes
+        playground_share_group_usage
+        exit
+        ;;
+
+      *)
+        break
+        ;;
+
+    esac
+  done
+
+  # :command.command_filter
+  action=${1:-}
+
+  case $action in
+    -*) ;;
+
+    enable)
+      action="enable"
+      shift
+      playground_share_group_enable_parse_requirements "$@"
+      shift $#
+      ;;
+
+    list)
+      action="list"
+      shift
+      playground_share_group_list_parse_requirements "$@"
+      shift $#
+      ;;
+
+    describe)
+      action="describe"
+      shift
+      playground_share_group_describe_parse_requirements "$@"
+      shift $#
+      ;;
+
+    consume)
+      action="consume"
+      shift
+      playground_share_group_consume_parse_requirements "$@"
+      shift $#
+      ;;
+
+    config)
+      action="config"
+      shift
+      playground_share_group_config_parse_requirements "$@"
+      shift $#
+      ;;
+
+    reset-offsets)
+      action="reset-offsets"
+      shift
+      playground_share_group_reset_offsets_parse_requirements "$@"
+      shift $#
+      ;;
+
+    delete)
+      action="delete"
+      shift
+      playground_share_group_delete_parse_requirements "$@"
+      shift $#
+      ;;
+
+    # :command.command_fallback
+    "")
+      playground_share_group_usage >&2
+      exit 1
+      ;;
+
+    *)
+      printf "invalid command: %s\n" "$action" >&2
+      exit 1
+      ;;
+
+  esac
+
+  # :command.parse_requirements_while
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+
+      --)
+        shift
+        while [[ $# -gt 0 ]]; do
+          key="$1"
+          # :command.parse_requirements_case
+          # :command.parse_requirements_case_simple
+          printf "invalid argument: %s\n" "$key" >&2
+          exit 1
+
+        done
+        break
+        ;;
+
+      -?*)
+        printf "invalid option: %s\n" "$key" >&2
+        exit 1
+        ;;
+
+      *)
+        # :command.parse_requirements_case
+        # :command.parse_requirements_case_simple
+        printf "invalid argument: %s\n" "$key" >&2
+        exit 1
+
+        ;;
+
+    esac
+  done
+
+}
+
+# :command.parse_requirements
+playground_share_group_enable_parse_requirements() {
+  local key
+
+  # :command.fixed_flags_filter
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      --help | -h)
+        long_usage=yes
+        playground_share_group_enable_usage
+        exit
+        ;;
+
+      *)
+        break
+        ;;
+
+    esac
+  done
+
+  # :command.command_filter
+  action="share-group enable"
+
+  # :command.parse_requirements_while
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      # :flag.case
+      --dlq)
+
+        # :flag.case_no_arg
+        args['--dlq']=1
+        shift
+        ;;
+
+      # :flag.case
+      --verbose | -v)
+
+        # :flag.case_no_arg
+        args['--verbose']=1
+        shift
+        ;;
+
+      # :flag.case
+      --cluster)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--cluster']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--cluster requires an argument: --cluster CLUSTER" >&2
+          exit 1
+        fi
+        ;;
+
+      --)
+        shift
+        while [[ $# -gt 0 ]]; do
+          key="$1"
+          # :command.parse_requirements_case
+          # :command.parse_requirements_case_simple
+          printf "invalid argument: %s\n" "$key" >&2
+          exit 1
+
+        done
+        break
+        ;;
+
+      -?*)
+        printf "invalid option: %s\n" "$key" >&2
+        exit 1
+        ;;
+
+      *)
+        # :command.parse_requirements_case
+        # :command.parse_requirements_case_simple
+        printf "invalid argument: %s\n" "$key" >&2
+        exit 1
+
+        ;;
+
+    esac
+  done
+
+  # :command.whitelist_filter
+  if [[ ${args['--cluster']:-} ]] && [[ ! ${args['--cluster']:-} =~ ^(us|europe)$ ]]; then
+    printf "%s\n" "--cluster must be one of: us, europe" >&2
+    exit 1
+  fi
+
+  # :command.user_filter
+  filter_error=$(filter_not_ccloud_environment)
+  if [[ -n $filter_error ]]; then
+    echo "$filter_error" >&2
+    exit 1
+  fi
+
+}
+
+# :command.parse_requirements
+playground_share_group_list_parse_requirements() {
+  local key
+
+  # :command.fixed_flags_filter
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      --help | -h)
+        long_usage=yes
+        playground_share_group_list_usage
+        exit
+        ;;
+
+      *)
+        break
+        ;;
+
+    esac
+  done
+
+  # :command.command_filter
+  action="share-group list"
+
+  # :command.parse_requirements_while
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      # :flag.case
+      --verbose | -v)
+
+        # :flag.case_no_arg
+        args['--verbose']=1
+        shift
+        ;;
+
+      # :flag.case
+      --cluster)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--cluster']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--cluster requires an argument: --cluster CLUSTER" >&2
+          exit 1
+        fi
+        ;;
+
+      --)
+        shift
+        while [[ $# -gt 0 ]]; do
+          key="$1"
+          # :command.parse_requirements_case
+          # :command.parse_requirements_case_simple
+          printf "invalid argument: %s\n" "$key" >&2
+          exit 1
+
+        done
+        break
+        ;;
+
+      -?*)
+        printf "invalid option: %s\n" "$key" >&2
+        exit 1
+        ;;
+
+      *)
+        # :command.parse_requirements_case
+        # :command.parse_requirements_case_simple
+        printf "invalid argument: %s\n" "$key" >&2
+        exit 1
+
+        ;;
+
+    esac
+  done
+
+  # :command.whitelist_filter
+  if [[ ${args['--cluster']:-} ]] && [[ ! ${args['--cluster']:-} =~ ^(us|europe)$ ]]; then
+    printf "%s\n" "--cluster must be one of: us, europe" >&2
+    exit 1
+  fi
+
+}
+
+# :command.parse_requirements
+playground_share_group_describe_parse_requirements() {
+  local key
+
+  # :command.fixed_flags_filter
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      --help | -h)
+        long_usage=yes
+        playground_share_group_describe_usage
+        exit
+        ;;
+
+      *)
+        break
+        ;;
+
+    esac
+  done
+
+  # :command.command_filter
+  action="share-group describe"
+
+  # :command.parse_requirements_while
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      # :flag.case
+      --group | -g)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--group']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--group requires an argument: --group, -g GROUP" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --members)
+
+        # :flag.case_no_arg
+        args['--members']=1
+        shift
+        ;;
+
+      # :flag.case
+      --state)
+
+        # :flag.case_no_arg
+        args['--state']=1
+        shift
+        ;;
+
+      # :flag.case
+      --wait-for-members)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--wait-for-members']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--wait-for-members requires an argument: --wait-for-members NB" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --max-wait)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--max-wait']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--max-wait requires an argument: --max-wait SECONDS" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --verbose | -v)
+
+        # :flag.case_no_arg
+        args['--verbose']=1
+        shift
+        ;;
+
+      # :flag.case
+      --cluster)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--cluster']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--cluster requires an argument: --cluster CLUSTER" >&2
+          exit 1
+        fi
+        ;;
+
+      --)
+        shift
+        while [[ $# -gt 0 ]]; do
+          key="$1"
+          # :command.parse_requirements_case
+          # :command.parse_requirements_case_simple
+          printf "invalid argument: %s\n" "$key" >&2
+          exit 1
+
+        done
+        break
+        ;;
+
+      -?*)
+        printf "invalid option: %s\n" "$key" >&2
+        exit 1
+        ;;
+
+      *)
+        # :command.parse_requirements_case
+        # :command.parse_requirements_case_simple
+        printf "invalid argument: %s\n" "$key" >&2
+        exit 1
+
+        ;;
+
+    esac
+  done
+
+  # :command.default_assignments
+  [[ -n ${args['--max-wait']:-} ]] || args['--max-wait']="60"
+
+  # :command.validations
+  # :flag.validations
+  if [[ -v args['--wait-for-members'] ]]; then
+    validation_output="$(validate_integer "${args['--wait-for-members']:-}")"
+    if [[ -n "${validation_output}" ]]; then
+      printf "validation error in %s:\n%s\n" "--wait-for-members NB" "$validation_output" >&2
+      exit 1
+    fi
+  fi
+
+  # :flag.validations
+  if [[ -v args['--max-wait'] ]]; then
+    validation_output="$(validate_integer "${args['--max-wait']:-}")"
+    if [[ -n "${validation_output}" ]]; then
+      printf "validation error in %s:\n%s\n" "--max-wait SECONDS" "$validation_output" >&2
+      exit 1
+    fi
+  fi
+
+  # :command.whitelist_filter
+  if [[ ${args['--cluster']:-} ]] && [[ ! ${args['--cluster']:-} =~ ^(us|europe)$ ]]; then
+    printf "%s\n" "--cluster must be one of: us, europe" >&2
+    exit 1
+  fi
+
+}
+
+# :command.parse_requirements
+playground_share_group_consume_parse_requirements() {
+  local key
+
+  # :command.fixed_flags_filter
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      --help | -h)
+        long_usage=yes
+        playground_share_group_consume_usage
+        exit
+        ;;
+
+      *)
+        break
+        ;;
+
+    esac
+  done
+
+  # :command.command_filter
+  action="share-group consume"
+
+  # :command.parse_requirements_while
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      # :flag.case
+      --topic | -t)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--topic']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--topic requires an argument: --topic, -t TOPIC" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --group | -g)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--group']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--group requires an argument: --group, -g GROUP" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --release)
+        # :flag.conflicts
+        if [[ -n "${args['--reject']:-}" ]]; then
+          printf "conflicting options: %s cannot be used with %s\n" "$key" "--reject" >&2
+          exit 1
+        fi
+
+        # :flag.case_no_arg
+        args['--release']=1
+        shift
+        ;;
+
+      # :flag.case
+      --reject)
+        # :flag.conflicts
+        if [[ -n "${args['--release']:-}" ]]; then
+          printf "conflicting options: %s cannot be used with %s\n" "$key" "--release" >&2
+          exit 1
+        fi
+
+        # :flag.case_no_arg
+        args['--reject']=1
+        shift
+        ;;
+
+      # :flag.case
+      --max-messages)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--max-messages']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--max-messages requires an argument: --max-messages NB" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --timeout)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--timeout']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--timeout requires an argument: --timeout SECONDS" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --consumer-property)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          escaped="$(printf '%q' "$2")"
+          if [[ -z ${args['--consumer-property']+x} ]]; then
+            args['--consumer-property']="$escaped"
+          else
+            args['--consumer-property']="${args['--consumer-property']} $escaped"
+          fi
+          shift
+          shift
+        else
+          printf "%s\n" "--consumer-property requires an argument: --consumer-property PROPERTY" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --verbose | -v)
+
+        # :flag.case_no_arg
+        args['--verbose']=1
+        shift
+        ;;
+
+      # :flag.case
+      --cluster)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--cluster']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--cluster requires an argument: --cluster CLUSTER" >&2
+          exit 1
+        fi
+        ;;
+
+      --)
+        shift
+        while [[ $# -gt 0 ]]; do
+          key="$1"
+          # :command.parse_requirements_case
+          # :command.parse_requirements_case_simple
+          printf "invalid argument: %s\n" "$key" >&2
+          exit 1
+
+        done
+        break
+        ;;
+
+      -?*)
+        printf "invalid option: %s\n" "$key" >&2
+        exit 1
+        ;;
+
+      *)
+        # :command.parse_requirements_case
+        # :command.parse_requirements_case_simple
+        printf "invalid argument: %s\n" "$key" >&2
+        exit 1
+
+        ;;
+
+    esac
+  done
+
+  # :command.required_flags_filter
+  if [[ -z ${args['--topic']+x} ]]; then
+    printf "missing required flag: --topic, -t TOPIC\n" >&2
+    exit 1
+  fi
+  if [[ -z ${args['--group']+x} ]]; then
+    printf "missing required flag: --group, -g GROUP\n" >&2
+    exit 1
+  fi
+
+  # :command.default_assignments
+  [[ -n ${args['--timeout']:-} ]] || args['--timeout']="30"
+
+  # :command.validations
+  # :flag.validations
+  if [[ -v args['--max-messages'] ]]; then
+    validation_output="$(validate_integer "${args['--max-messages']:-}")"
+    if [[ -n "${validation_output}" ]]; then
+      printf "validation error in %s:\n%s\n" "--max-messages NB" "$validation_output" >&2
+      exit 1
+    fi
+  fi
+
+  # :flag.validations
+  if [[ -v args['--timeout'] ]]; then
+    validation_output="$(validate_integer "${args['--timeout']:-}")"
+    if [[ -n "${validation_output}" ]]; then
+      printf "validation error in %s:\n%s\n" "--timeout SECONDS" "$validation_output" >&2
+      exit 1
+    fi
+  fi
+
+  # :command.whitelist_filter
+  if [[ ${args['--cluster']:-} ]] && [[ ! ${args['--cluster']:-} =~ ^(us|europe)$ ]]; then
+    printf "%s\n" "--cluster must be one of: us, europe" >&2
+    exit 1
+  fi
+
+}
+
+# :command.parse_requirements
+playground_share_group_config_parse_requirements() {
+  local key
+
+  # :command.fixed_flags_filter
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      --help | -h)
+        long_usage=yes
+        playground_share_group_config_usage
+        exit
+        ;;
+
+      *)
+        break
+        ;;
+
+    esac
+  done
+
+  # :command.command_filter
+  action=${1:-}
+
+  case $action in
+    -*) ;;
+
+    get)
+      action="get"
+      shift
+      playground_share_group_config_get_parse_requirements "$@"
+      shift $#
+      ;;
+
+    set)
+      action="set"
+      shift
+      playground_share_group_config_set_parse_requirements "$@"
+      shift $#
+      ;;
+
+    # :command.command_fallback
+    "")
+      playground_share_group_config_usage >&2
+      exit 1
+      ;;
+
+    *)
+      printf "invalid command: %s\n" "$action" >&2
+      exit 1
+      ;;
+
+  esac
+
+  # :command.parse_requirements_while
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+
+      --)
+        shift
+        while [[ $# -gt 0 ]]; do
+          key="$1"
+          # :command.parse_requirements_case
+          # :command.parse_requirements_case_simple
+          printf "invalid argument: %s\n" "$key" >&2
+          exit 1
+
+        done
+        break
+        ;;
+
+      -?*)
+        printf "invalid option: %s\n" "$key" >&2
+        exit 1
+        ;;
+
+      *)
+        # :command.parse_requirements_case
+        # :command.parse_requirements_case_simple
+        printf "invalid argument: %s\n" "$key" >&2
+        exit 1
+
+        ;;
+
+    esac
+  done
+
+}
+
+# :command.parse_requirements
+playground_share_group_config_get_parse_requirements() {
+  local key
+
+  # :command.fixed_flags_filter
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      --help | -h)
+        long_usage=yes
+        playground_share_group_config_get_usage
+        exit
+        ;;
+
+      *)
+        break
+        ;;
+
+    esac
+  done
+
+  # :command.command_filter
+  action="share-group config get"
+
+  # :command.parse_requirements_while
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      # :flag.case
+      --group | -g)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--group']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--group requires an argument: --group, -g GROUP" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --verbose | -v)
+
+        # :flag.case_no_arg
+        args['--verbose']=1
+        shift
+        ;;
+
+      # :flag.case
+      --cluster)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--cluster']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--cluster requires an argument: --cluster CLUSTER" >&2
+          exit 1
+        fi
+        ;;
+
+      --)
+        shift
+        while [[ $# -gt 0 ]]; do
+          key="$1"
+          # :command.parse_requirements_case
+          # :command.parse_requirements_case_simple
+          printf "invalid argument: %s\n" "$key" >&2
+          exit 1
+
+        done
+        break
+        ;;
+
+      -?*)
+        printf "invalid option: %s\n" "$key" >&2
+        exit 1
+        ;;
+
+      *)
+        # :command.parse_requirements_case
+        # :command.parse_requirements_case_simple
+        printf "invalid argument: %s\n" "$key" >&2
+        exit 1
+
+        ;;
+
+    esac
+  done
+
+  # :command.required_flags_filter
+  if [[ -z ${args['--group']+x} ]]; then
+    printf "missing required flag: --group, -g GROUP\n" >&2
+    exit 1
+  fi
+
+  # :command.whitelist_filter
+  if [[ ${args['--cluster']:-} ]] && [[ ! ${args['--cluster']:-} =~ ^(us|europe)$ ]]; then
+    printf "%s\n" "--cluster must be one of: us, europe" >&2
+    exit 1
+  fi
+
+}
+
+# :command.parse_requirements
+playground_share_group_config_set_parse_requirements() {
+  local key
+
+  # :command.fixed_flags_filter
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      --help | -h)
+        long_usage=yes
+        playground_share_group_config_set_usage
+        exit
+        ;;
+
+      *)
+        break
+        ;;
+
+    esac
+  done
+
+  # :command.command_filter
+  action="share-group config set"
+
+  # :command.parse_requirements_while
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      # :flag.case
+      --group | -g)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--group']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--group requires an argument: --group, -g GROUP" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --config)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          escaped="$(printf '%q' "$2")"
+          if [[ -z ${args['--config']+x} ]]; then
+            args['--config']="$escaped"
+          else
+            args['--config']="${args['--config']} $escaped"
+          fi
+          shift
+          shift
+        else
+          printf "%s\n" "--config requires an argument: --config CONFIG" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --verbose | -v)
+
+        # :flag.case_no_arg
+        args['--verbose']=1
+        shift
+        ;;
+
+      # :flag.case
+      --cluster)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--cluster']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--cluster requires an argument: --cluster CLUSTER" >&2
+          exit 1
+        fi
+        ;;
+
+      --)
+        shift
+        while [[ $# -gt 0 ]]; do
+          key="$1"
+          # :command.parse_requirements_case
+          # :command.parse_requirements_case_simple
+          printf "invalid argument: %s\n" "$key" >&2
+          exit 1
+
+        done
+        break
+        ;;
+
+      -?*)
+        printf "invalid option: %s\n" "$key" >&2
+        exit 1
+        ;;
+
+      *)
+        # :command.parse_requirements_case
+        # :command.parse_requirements_case_simple
+        printf "invalid argument: %s\n" "$key" >&2
+        exit 1
+
+        ;;
+
+    esac
+  done
+
+  # :command.required_flags_filter
+  if [[ -z ${args['--group']+x} ]]; then
+    printf "missing required flag: --group, -g GROUP\n" >&2
+    exit 1
+  fi
+  if [[ -z ${args['--config']+x} ]]; then
+    printf "missing required flag: --config CONFIG\n" >&2
+    exit 1
+  fi
+
+  # :command.whitelist_filter
+  if [[ ${args['--cluster']:-} ]] && [[ ! ${args['--cluster']:-} =~ ^(us|europe)$ ]]; then
+    printf "%s\n" "--cluster must be one of: us, europe" >&2
+    exit 1
+  fi
+
+}
+
+# :command.parse_requirements
+playground_share_group_reset_offsets_parse_requirements() {
+  local key
+
+  # :command.fixed_flags_filter
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      --help | -h)
+        long_usage=yes
+        playground_share_group_reset_offsets_usage
+        exit
+        ;;
+
+      *)
+        break
+        ;;
+
+    esac
+  done
+
+  # :command.command_filter
+  action="share-group reset-offsets"
+
+  # :command.parse_requirements_while
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      # :flag.case
+      --group | -g)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--group']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--group requires an argument: --group, -g GROUP" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --topic | -t)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--topic']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--topic requires an argument: --topic, -t TOPIC" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --to-earliest)
+
+        # :flag.case_no_arg
+        args['--to-earliest']=1
+        shift
+        ;;
+
+      # :flag.case
+      --to-latest)
+
+        # :flag.case_no_arg
+        args['--to-latest']=1
+        shift
+        ;;
+
+      # :flag.case
+      --to-datetime)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--to-datetime']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--to-datetime requires an argument: --to-datetime DATETIME" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --dry-run)
+
+        # :flag.case_no_arg
+        args['--dry-run']=1
+        shift
+        ;;
+
+      # :flag.case
+      --verbose | -v)
+
+        # :flag.case_no_arg
+        args['--verbose']=1
+        shift
+        ;;
+
+      # :flag.case
+      --cluster)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--cluster']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--cluster requires an argument: --cluster CLUSTER" >&2
+          exit 1
+        fi
+        ;;
+
+      --)
+        shift
+        while [[ $# -gt 0 ]]; do
+          key="$1"
+          # :command.parse_requirements_case
+          # :command.parse_requirements_case_simple
+          printf "invalid argument: %s\n" "$key" >&2
+          exit 1
+
+        done
+        break
+        ;;
+
+      -?*)
+        printf "invalid option: %s\n" "$key" >&2
+        exit 1
+        ;;
+
+      *)
+        # :command.parse_requirements_case
+        # :command.parse_requirements_case_simple
+        printf "invalid argument: %s\n" "$key" >&2
+        exit 1
+
+        ;;
+
+    esac
+  done
+
+  # :command.required_flags_filter
+  if [[ -z ${args['--group']+x} ]]; then
+    printf "missing required flag: --group, -g GROUP\n" >&2
+    exit 1
+  fi
+
+  # :command.whitelist_filter
+  if [[ ${args['--cluster']:-} ]] && [[ ! ${args['--cluster']:-} =~ ^(us|europe)$ ]]; then
+    printf "%s\n" "--cluster must be one of: us, europe" >&2
+    exit 1
+  fi
+
+}
+
+# :command.parse_requirements
+playground_share_group_delete_parse_requirements() {
+  local key
+
+  # :command.fixed_flags_filter
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      --help | -h)
+        long_usage=yes
+        playground_share_group_delete_usage
+        exit
+        ;;
+
+      *)
+        break
+        ;;
+
+    esac
+  done
+
+  # :command.command_filter
+  action="share-group delete"
+
+  # :command.parse_requirements_while
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      # :flag.case
+      --group | -g)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--group']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--group requires an argument: --group, -g GROUP" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --topic | -t)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--topic']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--topic requires an argument: --topic, -t TOPIC" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --verbose | -v)
+
+        # :flag.case_no_arg
+        args['--verbose']=1
+        shift
+        ;;
+
+      # :flag.case
+      --cluster)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--cluster']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--cluster requires an argument: --cluster CLUSTER" >&2
+          exit 1
+        fi
+        ;;
+
+      --)
+        shift
+        while [[ $# -gt 0 ]]; do
+          key="$1"
+          # :command.parse_requirements_case
+          # :command.parse_requirements_case_simple
+          printf "invalid argument: %s\n" "$key" >&2
+          exit 1
+
+        done
+        break
+        ;;
+
+      -?*)
+        printf "invalid option: %s\n" "$key" >&2
+        exit 1
+        ;;
+
+      *)
+        # :command.parse_requirements_case
+        # :command.parse_requirements_case_simple
+        printf "invalid argument: %s\n" "$key" >&2
+        exit 1
+
+        ;;
+
+    esac
+  done
+
+  # :command.required_flags_filter
+  if [[ -z ${args['--group']+x} ]]; then
+    printf "missing required flag: --group, -g GROUP\n" >&2
+    exit 1
+  fi
+
+  # :command.whitelist_filter
+  if [[ ${args['--cluster']:-} ]] && [[ ! ${args['--cluster']:-} =~ ^(us|europe)$ ]]; then
+    printf "%s\n" "--cluster must be one of: us, europe" >&2
+    exit 1
+  fi
+
+}
+
+# :command.parse_requirements
 playground_flink_parse_requirements() {
   local key
 
@@ -186139,6 +188431,11 @@ playground_completion() {
         playground_consumer_group_completion "$completion_current" "$@"
         return
         ;;
+      share-group)
+        shift
+        playground_share_group_completion "$completion_current" "$@"
+        return
+        ;;
       flink)
         shift
         playground_flink_completion "$completion_current" "$@"
@@ -186228,7 +188525,7 @@ playground_completion() {
         ;;
     esac
   done
-  completion_candidates "$completion_current" help status doctor config secrets account cloud-resources run re-run get-ci-result history find-example find-command switch-ccloud switch-back switch-podman switch-docker update-version open stop remove-all-docker-images remove-cp-docker-images docker-cleanup forgotten-environment refresh-cp-docker-images cleanup-cloud-details open-docs open-changelog cp-changelog ccloud-changelog repro get-docker-compose schema tcp-proxy tools analyze debug get-jmx-metrics container pod topic quota broker ansible cfk consumer-group flink ksqldb streams db storage mq rbac connector-plugin connector ec2 codespace
+  completion_candidates "$completion_current" help status doctor config secrets account cloud-resources run re-run get-ci-result history find-example find-command switch-ccloud switch-back switch-podman switch-docker update-version open stop remove-all-docker-images remove-cp-docker-images docker-cleanup forgotten-environment refresh-cp-docker-images cleanup-cloud-details open-docs open-changelog cp-changelog ccloud-changelog repro get-docker-compose schema tcp-proxy tools analyze debug get-jmx-metrics container pod topic quota broker ansible cfk consumer-group share-group flink ksqldb streams db storage mq rbac connector-plugin connector ec2 codespace
 
   if [[ $completion_current == -* ]]; then
     completion_flag_candidates --help "$completion_current" --help -h
@@ -186871,6 +189168,29 @@ playground_get_topic_list_completion() {
 
 # :command.completion_function
 playground_get_consumer_group_list_completion() {
+  local completion_current="$1"
+  shift
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --help | -h)
+        completion_blocked_flags["--help"]=1
+        shift
+        ;;
+      *)
+        return
+        ;;
+    esac
+  done
+
+  if [[ $completion_current == -* ]]; then
+    completion_flag_candidates --help "$completion_current" --help -h
+  fi
+
+}
+
+# :command.completion_function
+playground_get_share_group_list_completion() {
   local completion_current="$1"
   shift
 
@@ -210831,6 +213151,707 @@ playground_consumer_group_delete_completion() {
 }
 
 # :command.completion_function
+playground_share_group_completion() {
+  local completion_current="$1"
+  shift
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      enable)
+        shift
+        playground_share_group_enable_completion "$completion_current" "$@"
+        return
+        ;;
+      list)
+        shift
+        playground_share_group_list_completion "$completion_current" "$@"
+        return
+        ;;
+      describe)
+        shift
+        playground_share_group_describe_completion "$completion_current" "$@"
+        return
+        ;;
+      consume)
+        shift
+        playground_share_group_consume_completion "$completion_current" "$@"
+        return
+        ;;
+      config)
+        shift
+        playground_share_group_config_completion "$completion_current" "$@"
+        return
+        ;;
+      reset-offsets)
+        shift
+        playground_share_group_reset_offsets_completion "$completion_current" "$@"
+        return
+        ;;
+      delete)
+        shift
+        playground_share_group_delete_completion "$completion_current" "$@"
+        return
+        ;;
+      --help | -h)
+        completion_blocked_flags["--help"]=1
+        shift
+        ;;
+      *)
+        return
+        ;;
+    esac
+  done
+  completion_candidates "$completion_current" enable list describe consume config reset-offsets delete
+
+  if [[ $completion_current == -* ]]; then
+    completion_flag_candidates --help "$completion_current" --help -h
+  fi
+
+}
+
+# :command.completion_function
+playground_share_group_enable_completion() {
+  local completion_current="$1"
+  shift
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --help | -h)
+        completion_blocked_flags["--help"]=1
+        shift
+        ;;
+      --dlq)
+        completion_blocked_flags["--dlq"]=1
+
+        shift
+        ;;
+      --verbose | -v)
+        completion_blocked_flags["--verbose"]=1
+
+        shift
+        ;;
+      --cluster)
+        shift
+        if [[ $# -eq 0 ]]; then
+          local -a completion_values=(
+            "us"
+            "europe"
+          )
+          completion_candidates "$completion_current" "${completion_values[@]}"
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--cluster"]=1
+
+        ;;
+      *)
+        return
+        ;;
+    esac
+  done
+
+  if [[ $completion_current == -* ]]; then
+    completion_flag_candidates --help "$completion_current" --help -h
+    completion_flag_candidates --dlq "$completion_current" --dlq
+    completion_flag_candidates --verbose "$completion_current" --verbose -v
+    completion_flag_candidates --cluster "$completion_current" --cluster
+  fi
+
+}
+
+# :command.completion_function
+playground_share_group_list_completion() {
+  local completion_current="$1"
+  shift
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --help | -h)
+        completion_blocked_flags["--help"]=1
+        shift
+        ;;
+      --verbose | -v)
+        completion_blocked_flags["--verbose"]=1
+
+        shift
+        ;;
+      --cluster)
+        shift
+        if [[ $# -eq 0 ]]; then
+          local -a completion_values=(
+            "us"
+            "europe"
+          )
+          completion_candidates "$completion_current" "${completion_values[@]}"
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--cluster"]=1
+
+        ;;
+      *)
+        return
+        ;;
+    esac
+  done
+
+  if [[ $completion_current == -* ]]; then
+    completion_flag_candidates --help "$completion_current" --help -h
+    completion_flag_candidates --verbose "$completion_current" --verbose -v
+    completion_flag_candidates --cluster "$completion_current" --cluster
+  fi
+
+}
+
+# :command.completion_function
+playground_share_group_describe_completion() {
+  local completion_current="$1"
+  shift
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --help | -h)
+        completion_blocked_flags["--help"]=1
+        shift
+        ;;
+      --group | -g)
+        shift
+        if [[ $# -eq 0 ]]; then
+          if completion_output="$({ playground get-share-group-list; } 2>/dev/null)"; then
+            completion_dynamic_candidates "$completion_current" "$completion_output"
+          fi
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--group"]=1
+
+        ;;
+      --members)
+        completion_blocked_flags["--members"]=1
+
+        shift
+        ;;
+      --state)
+        completion_blocked_flags["--state"]=1
+
+        shift
+        ;;
+      --wait-for-members)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--wait-for-members"]=1
+
+        ;;
+      --max-wait)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--max-wait"]=1
+
+        ;;
+      --verbose | -v)
+        completion_blocked_flags["--verbose"]=1
+
+        shift
+        ;;
+      --cluster)
+        shift
+        if [[ $# -eq 0 ]]; then
+          local -a completion_values=(
+            "us"
+            "europe"
+          )
+          completion_candidates "$completion_current" "${completion_values[@]}"
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--cluster"]=1
+
+        ;;
+      *)
+        return
+        ;;
+    esac
+  done
+
+  if [[ $completion_current == -* ]]; then
+    completion_flag_candidates --help "$completion_current" --help -h
+    completion_flag_candidates --group "$completion_current" --group -g
+    completion_flag_candidates --members "$completion_current" --members
+    completion_flag_candidates --state "$completion_current" --state
+    completion_flag_candidates --wait-for-members "$completion_current" --wait-for-members
+    completion_flag_candidates --max-wait "$completion_current" --max-wait
+    completion_flag_candidates --verbose "$completion_current" --verbose -v
+    completion_flag_candidates --cluster "$completion_current" --cluster
+  fi
+
+}
+
+# :command.completion_function
+playground_share_group_consume_completion() {
+  local completion_current="$1"
+  shift
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --help | -h)
+        completion_blocked_flags["--help"]=1
+        shift
+        ;;
+      --topic | -t)
+        shift
+        if [[ $# -eq 0 ]]; then
+          if completion_output="$({ playground get-topic-list; } 2>/dev/null)"; then
+            completion_dynamic_candidates "$completion_current" "$completion_output"
+          fi
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--topic"]=1
+
+        ;;
+      --group | -g)
+        shift
+        if [[ $# -eq 0 ]]; then
+          if completion_output="$({ playground get-share-group-list; } 2>/dev/null)"; then
+            completion_dynamic_candidates "$completion_current" "$completion_output"
+          fi
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--group"]=1
+
+        ;;
+      --release)
+        completion_blocked_flags["--release"]=1
+        completion_blocked_flags["--reject"]=1
+
+        shift
+        ;;
+      --reject)
+        completion_blocked_flags["--reject"]=1
+        completion_blocked_flags["--release"]=1
+
+        shift
+        ;;
+      --max-messages)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--max-messages"]=1
+
+        ;;
+      --timeout)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--timeout"]=1
+
+        ;;
+      --consumer-property)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+
+        ;;
+      --verbose | -v)
+        completion_blocked_flags["--verbose"]=1
+
+        shift
+        ;;
+      --cluster)
+        shift
+        if [[ $# -eq 0 ]]; then
+          local -a completion_values=(
+            "us"
+            "europe"
+          )
+          completion_candidates "$completion_current" "${completion_values[@]}"
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--cluster"]=1
+
+        ;;
+      *)
+        return
+        ;;
+    esac
+  done
+
+  if [[ $completion_current == -* ]]; then
+    completion_flag_candidates --help "$completion_current" --help -h
+    completion_flag_candidates --topic "$completion_current" --topic -t
+    completion_flag_candidates --group "$completion_current" --group -g
+    completion_flag_candidates --release "$completion_current" --release
+    completion_flag_candidates --reject "$completion_current" --reject
+    completion_flag_candidates --max-messages "$completion_current" --max-messages
+    completion_flag_candidates --timeout "$completion_current" --timeout
+    completion_flag_candidates --consumer-property "$completion_current" --consumer-property
+    completion_flag_candidates --verbose "$completion_current" --verbose -v
+    completion_flag_candidates --cluster "$completion_current" --cluster
+  fi
+
+}
+
+# :command.completion_function
+playground_share_group_config_completion() {
+  local completion_current="$1"
+  shift
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      get)
+        shift
+        playground_share_group_config_get_completion "$completion_current" "$@"
+        return
+        ;;
+      set)
+        shift
+        playground_share_group_config_set_completion "$completion_current" "$@"
+        return
+        ;;
+      --help | -h)
+        completion_blocked_flags["--help"]=1
+        shift
+        ;;
+      *)
+        return
+        ;;
+    esac
+  done
+  completion_candidates "$completion_current" get set
+
+  if [[ $completion_current == -* ]]; then
+    completion_flag_candidates --help "$completion_current" --help -h
+  fi
+
+}
+
+# :command.completion_function
+playground_share_group_config_get_completion() {
+  local completion_current="$1"
+  shift
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --help | -h)
+        completion_blocked_flags["--help"]=1
+        shift
+        ;;
+      --group | -g)
+        shift
+        if [[ $# -eq 0 ]]; then
+          if completion_output="$({ playground get-share-group-list; } 2>/dev/null)"; then
+            completion_dynamic_candidates "$completion_current" "$completion_output"
+          fi
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--group"]=1
+
+        ;;
+      --verbose | -v)
+        completion_blocked_flags["--verbose"]=1
+
+        shift
+        ;;
+      --cluster)
+        shift
+        if [[ $# -eq 0 ]]; then
+          local -a completion_values=(
+            "us"
+            "europe"
+          )
+          completion_candidates "$completion_current" "${completion_values[@]}"
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--cluster"]=1
+
+        ;;
+      *)
+        return
+        ;;
+    esac
+  done
+
+  if [[ $completion_current == -* ]]; then
+    completion_flag_candidates --help "$completion_current" --help -h
+    completion_flag_candidates --group "$completion_current" --group -g
+    completion_flag_candidates --verbose "$completion_current" --verbose -v
+    completion_flag_candidates --cluster "$completion_current" --cluster
+  fi
+
+}
+
+# :command.completion_function
+playground_share_group_config_set_completion() {
+  local completion_current="$1"
+  shift
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --help | -h)
+        completion_blocked_flags["--help"]=1
+        shift
+        ;;
+      --group | -g)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--group"]=1
+
+        ;;
+      --config)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+
+        ;;
+      --verbose | -v)
+        completion_blocked_flags["--verbose"]=1
+
+        shift
+        ;;
+      --cluster)
+        shift
+        if [[ $# -eq 0 ]]; then
+          local -a completion_values=(
+            "us"
+            "europe"
+          )
+          completion_candidates "$completion_current" "${completion_values[@]}"
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--cluster"]=1
+
+        ;;
+      *)
+        return
+        ;;
+    esac
+  done
+
+  if [[ $completion_current == -* ]]; then
+    completion_flag_candidates --help "$completion_current" --help -h
+    completion_flag_candidates --group "$completion_current" --group -g
+    completion_flag_candidates --config "$completion_current" --config
+    completion_flag_candidates --verbose "$completion_current" --verbose -v
+    completion_flag_candidates --cluster "$completion_current" --cluster
+  fi
+
+}
+
+# :command.completion_function
+playground_share_group_reset_offsets_completion() {
+  local completion_current="$1"
+  shift
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --help | -h)
+        completion_blocked_flags["--help"]=1
+        shift
+        ;;
+      --group | -g)
+        shift
+        if [[ $# -eq 0 ]]; then
+          if completion_output="$({ playground get-share-group-list; } 2>/dev/null)"; then
+            completion_dynamic_candidates "$completion_current" "$completion_output"
+          fi
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--group"]=1
+
+        ;;
+      --topic | -t)
+        shift
+        if [[ $# -eq 0 ]]; then
+          if completion_output="$({ playground get-topic-list; } 2>/dev/null)"; then
+            completion_dynamic_candidates "$completion_current" "$completion_output"
+          fi
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--topic"]=1
+
+        ;;
+      --to-earliest)
+        completion_blocked_flags["--to-earliest"]=1
+
+        shift
+        ;;
+      --to-latest)
+        completion_blocked_flags["--to-latest"]=1
+
+        shift
+        ;;
+      --to-datetime)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--to-datetime"]=1
+
+        ;;
+      --dry-run)
+        completion_blocked_flags["--dry-run"]=1
+
+        shift
+        ;;
+      --verbose | -v)
+        completion_blocked_flags["--verbose"]=1
+
+        shift
+        ;;
+      --cluster)
+        shift
+        if [[ $# -eq 0 ]]; then
+          local -a completion_values=(
+            "us"
+            "europe"
+          )
+          completion_candidates "$completion_current" "${completion_values[@]}"
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--cluster"]=1
+
+        ;;
+      *)
+        return
+        ;;
+    esac
+  done
+
+  if [[ $completion_current == -* ]]; then
+    completion_flag_candidates --help "$completion_current" --help -h
+    completion_flag_candidates --group "$completion_current" --group -g
+    completion_flag_candidates --topic "$completion_current" --topic -t
+    completion_flag_candidates --to-earliest "$completion_current" --to-earliest
+    completion_flag_candidates --to-latest "$completion_current" --to-latest
+    completion_flag_candidates --to-datetime "$completion_current" --to-datetime
+    completion_flag_candidates --dry-run "$completion_current" --dry-run
+    completion_flag_candidates --verbose "$completion_current" --verbose -v
+    completion_flag_candidates --cluster "$completion_current" --cluster
+  fi
+
+}
+
+# :command.completion_function
+playground_share_group_delete_completion() {
+  local completion_current="$1"
+  shift
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --help | -h)
+        completion_blocked_flags["--help"]=1
+        shift
+        ;;
+      --group | -g)
+        shift
+        if [[ $# -eq 0 ]]; then
+          if completion_output="$({ playground get-share-group-list; } 2>/dev/null)"; then
+            completion_dynamic_candidates "$completion_current" "$completion_output"
+          fi
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--group"]=1
+
+        ;;
+      --topic | -t)
+        shift
+        if [[ $# -eq 0 ]]; then
+          if completion_output="$({ playground get-topic-list; } 2>/dev/null)"; then
+            completion_dynamic_candidates "$completion_current" "$completion_output"
+          fi
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--topic"]=1
+
+        ;;
+      --verbose | -v)
+        completion_blocked_flags["--verbose"]=1
+
+        shift
+        ;;
+      --cluster)
+        shift
+        if [[ $# -eq 0 ]]; then
+          local -a completion_values=(
+            "us"
+            "europe"
+          )
+          completion_candidates "$completion_current" "${completion_values[@]}"
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--cluster"]=1
+
+        ;;
+      *)
+        return
+        ;;
+    esac
+  done
+
+  if [[ $completion_current == -* ]]; then
+    completion_flag_candidates --help "$completion_current" --help -h
+    completion_flag_candidates --group "$completion_current" --group -g
+    completion_flag_candidates --topic "$completion_current" --topic -t
+    completion_flag_candidates --verbose "$completion_current" --verbose -v
+    completion_flag_candidates --cluster "$completion_current" --cluster
+  fi
+
+}
+
+# :command.completion_function
 playground_flink_completion() {
   local completion_current="$1"
   shift
@@ -220670,6 +223691,7 @@ run() {
     "get-kafka-region-list") playground_get_kafka_region_list_command ;;
     "get-topic-list") playground_get_topic_list_command ;;
     "get-consumer-group-list") playground_get_consumer_group_list_command ;;
+    "get-share-group-list") playground_get_share_group_list_command ;;
     "get-flink-job-list") playground_get_flink_job_list_command ;;
     "get-ksqldb-source-list") playground_get_ksqldb_source_list_command ;;
     "get-catalog-tag-list") playground_get_catalog_tag_list_command ;;
@@ -221048,6 +224070,16 @@ run() {
     "consumer-group describe") playground_consumer_group_describe_command ;;
     "consumer-group reset-offsets") playground_consumer_group_reset_offsets_command ;;
     "consumer-group delete") playground_consumer_group_delete_command ;;
+    "share-group") playground_share_group_command ;;
+    "share-group enable") playground_share_group_enable_command ;;
+    "share-group list") playground_share_group_list_command ;;
+    "share-group describe") playground_share_group_describe_command ;;
+    "share-group consume") playground_share_group_consume_command ;;
+    "share-group config") playground_share_group_config_command ;;
+    "share-group config get") playground_share_group_config_get_command ;;
+    "share-group config set") playground_share_group_config_set_command ;;
+    "share-group reset-offsets") playground_share_group_reset_offsets_command ;;
+    "share-group delete") playground_share_group_delete_command ;;
     "flink") playground_flink_command ;;
     "flink sql") playground_flink_sql_command ;;
     "flink ui") playground_flink_ui_command ;;

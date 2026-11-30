@@ -1,0 +1,345 @@
+name: share-group
+expose: always
+group: Topic
+help: |-
+  📬 Share group commands (Queues for Kafka, KIP-932)
+
+  The consumers of a share group read the same partitions together: each
+  record is acquired by one consumer at a time and acknowledged one by one
+  (accept, release or reject), so the number of consumers is not limited by
+  the number of partitions. Share groups need CP 8.2 or later (enabled by
+  default from CP 8.4) or Confluent Cloud. Works on plaintext, secured
+  environments, cfk and Confluent Cloud.
+
+    enable          finalize share.version (--dlq: level 2)
+    list            share groups
+    describe        start offset and lag, --members, --state
+    consume         a share consumer: accept, --release, --reject
+    config          get or set the configs of a group
+    reset-offsets   move the start offset of a group
+    delete          delete a group, or its offsets for one topic
+
+  🎓 Tip: a share group starts at the latest offset by default, set
+  share.auto.offset.reset=earliest with 'playground share-group config set'
+  to read the records already in the topic.
+
+  🧪 Example: https://github.com/vdesabou/kafka-docker-playground/tree/master/other/queues-for-kafka
+commands:
+
+  - name: enable
+    group: Topic
+    help: |-
+      🔓 Enable share groups on the cluster
+
+      Finalizes the share.version feature with kafka-features upgrade.
+      Share groups are enabled by default from CP 8.4, CP 8.2 and 8.3
+      need share.version=1. Dead-letter queues for share groups (KIP-1191,
+      CP 8.4) need share.version=2: use --dlq.
+    flags:
+    - long: --dlq
+      required: false
+      help: |-
+        ☠️ Finalize share.version=2, needed for the dead-letter queues of share groups (CP 8.4 or later)
+    - import: src/flags/verbose.yml
+    - import: src/flags/cluster.yml
+    filters:
+    - not_ccloud_environment
+    examples:
+    - playground share-group enable
+    - playground share-group enable --dlq
+
+  - name: list
+    group: Topic
+    help: |-
+      📬 List share groups
+    flags:
+    - import: src/flags/verbose.yml
+    - import: src/flags/cluster.yml
+    examples:
+    - playground share-group list
+
+  - name: describe
+    group: Topic
+    help: |-
+      🔬 Describe share group
+
+      By default, shows the start offset and lag of every partition read by
+      the group, followed by the total lag. The start offset is the
+      earliest offset of the records still in flight: records after it may
+      already be acknowledged. Use --members for the members and their
+      assigned partitions, --state for the coordinator and the state.
+
+      --wait-for-members waits until the group has at least that many
+      members, then shows them: start the consumers in the background,
+      wait for them, then produce.
+
+      ⚠️ The assignor of a share group can leave a member without any
+      partition (#PARTITIONS 0), even when the topic has only one.
+    flags:
+    - long: --group
+      short: -g
+      required: false
+      arg: group
+      completions:
+        dynamic:
+        - playground get-share-group-list
+      help: |-
+        📬 Share group name
+
+        ℹ️ If not set, all share groups are described
+    - long: --members
+      required: false
+      help: |-
+        🧑‍🤝‍🧑 Display members of the group and their assigned partitions
+    - long: --state
+      required: false
+      help: |-
+        🚦 Display state of the group (coordinator, state, number of members)
+    - long: --wait-for-members
+      required: false
+      arg: nb
+      validate: integer
+      help: |-
+        ⏳ Wait until the group has at least this number of members (requires --group)
+    - long: --max-wait
+      required: false
+      arg: seconds
+      validate: integer
+      default: "60"
+      help: |-
+        ⏱️ Max time in seconds to wait with --wait-for-members (default is 60)
+    - import: src/flags/verbose.yml
+    - import: src/flags/cluster.yml
+    examples:
+    - playground share-group describe --group orders-workers
+    - playground share-group describe --group orders-workers --members
+    - playground share-group describe --group orders-workers --wait-for-members 3
+    x_example_outputs:
+    - command: playground share-group describe --group payments-workers
+      output: |-
+        12:30:24 ℹ️ 🔬 Describing share group payments-workers
+        GROUP            TOPIC           PARTITION  START-OFFSET  LAG
+        payments-workers payments        0          4             0
+        12:30:25 ℹ️ 🏁 Total lag for share group payments-workers: 0
+
+  - name: consume
+    group: Topic
+    help: |-
+      📥 Consume a topic with a share consumer
+
+      Wraps kafka-console-share-consumer and prints the offset, the
+      delivery count and the value of each record. By default every record
+      is accepted (acknowledged). --release gives it back, so it is
+      delivered again (to this consumer or another one) until
+      share.delivery.count.limit, like an application that fails to process
+      it. --reject never delivers it again, and sends it to the dead-letter
+      queue of the group if one is set.
+
+      The consumer stops after --max-messages records, or after --timeout
+      seconds without a record. It prints a summary line: 'Processed a total
+      of N messages'.
+
+      🎓 Tip: run several of them in the background (&) to see the records
+      of a single partition shared between consumers.
+    flags:
+    - long: --topic
+      short: -t
+      required: true
+      arg: topic
+      completions:
+        dynamic:
+        - playground get-topic-list
+      help: |-
+        🗳 Topic name
+    - long: --group
+      short: -g
+      required: true
+      arg: group
+      completions:
+        dynamic:
+        - playground get-share-group-list
+      help: |-
+        📬 Share group name
+    - long: --release
+      required: false
+      conflicts: [--reject]
+      help: |-
+        🔁 Release every record: it is delivered again, up to share.delivery.count.limit
+    - long: --reject
+      required: false
+      conflicts: [--release]
+      help: |-
+        🚫 Reject every record: it is never delivered again (dead-letter queue of the group, if set)
+    - long: --max-messages
+      required: false
+      arg: nb
+      validate: integer
+      help: |-
+        🔢 Stop after this number of records
+    - long: --timeout
+      required: false
+      arg: seconds
+      validate: integer
+      default: "30"
+      help: |-
+        ⏱️ Stop after this number of seconds without a record (default is 30)
+    - long: --consumer-property
+      required: false
+      arg: property
+      repeatable: true
+      help: |-
+        🔩 Share consumer property (key=value), e.g. share.acquire.mode=record_limit or max.poll.records=1
+
+        🎓 Tip: you can pass multiple properties by specifying --consumer-property multiple times
+    - import: src/flags/verbose.yml
+    - import: src/flags/cluster.yml
+    examples:
+    - playground share-group consume --topic orders --group orders-workers
+    - playground share-group consume --topic orders --group orders-workers --consumer-property share.acquire.mode=record_limit --consumer-property max.poll.records=1 &
+    - playground share-group consume --topic payments --group payments-workers --release --timeout 15
+    x_example_outputs:
+    - command: playground share-group consume --topic payments --group payments-workers --release --timeout 15
+      output: |-
+        12:29:50 ℹ️ 📥 Share consumer of group payments-workers on topic payments, releasing every record, stops after 15 seconds without a record
+        Offset:0	Delivery:1	payment-1
+        Offset:0	Delivery:2	payment-1
+        Offset:0	Delivery:3	payment-1
+        Processed a total of 3 messages
+
+  - name: config
+    group: Topic
+    help: |-
+      ⚙️ Configs of a share group
+
+      Wraps kafka-configs --entity-type groups. A group config can be set
+      before the group exists. The most useful ones:
+      share.auto.offset.reset (latest by default, earliest, by_duration:<duration>),
+      share.record.lock.duration.ms, share.delivery.count.limit (5 by default),
+      errors.deadletterqueue.topic.name and errors.deadletterqueue.copy.record.enable (CP 8.4).
+    commands:
+    - name: get
+      help: |-
+        🔎 Get the configs set on a share group
+      flags:
+      - long: --group
+        short: -g
+        required: true
+        arg: group
+        completions:
+          dynamic:
+          - playground get-share-group-list
+        help: |-
+          📬 Share group name
+      - import: src/flags/verbose.yml
+      - import: src/flags/cluster.yml
+      examples:
+      - playground share-group config get --group payments-workers
+    - name: set
+      help: |-
+        ✏️ Set a config on a share group
+      flags:
+      - long: --group
+        short: -g
+        required: true
+        arg: group
+        help: |-
+          📬 Share group name
+      - long: --config
+        required: true
+        arg: config
+        repeatable: true
+        help: |-
+          🔩 Config to set (key=value)
+
+          🎓 Tip: you can set multiple configs by specifying --config multiple times
+      - import: src/flags/verbose.yml
+      - import: src/flags/cluster.yml
+      examples:
+      - playground share-group config set --group orders-workers --config share.auto.offset.reset=earliest
+      - playground share-group config set --group payments-workers --config share.delivery.count.limit=3 --config errors.deadletterqueue.topic.name=dlq.payments
+
+  - name: reset-offsets
+    group: Topic
+    help: |-
+      ⏪ Reset the start offset of a share group
+
+      Wraps kafka-share-groups --reset-offsets: set exactly one of
+      --to-earliest, --to-latest or --to-datetime. All the topics of the
+      group are reset, unless --topic is set. The group must have no active
+      member. Use --dry-run to only see the new offsets.
+    flags:
+    - long: --group
+      short: -g
+      required: true
+      arg: group
+      completions:
+        dynamic:
+        - playground get-share-group-list
+      help: |-
+        📬 Share group name
+    - long: --topic
+      short: -t
+      required: false
+      arg: topic
+      completions:
+        dynamic:
+        - playground get-topic-list
+      help: |-
+        🗳 Topic to reset
+
+        ℹ️ If not set, all the topics of the group are reset
+    - long: --to-earliest
+      required: false
+      help: |-
+        ⏮️ Reset to the earliest offset
+    - long: --to-latest
+      required: false
+      help: |-
+        ⏭️ Reset to the latest offset (skip everything that is in the topic)
+    - long: --to-datetime
+      required: false
+      arg: datetime
+      help: |-
+        📅 Reset to the first offset at or after this date (YYYY-MM-DDTHH:mm:SS.sss, e.g. 2026-10-20T08:00:00.000)
+    - long: --dry-run
+      required: false
+      help: |-
+        🧪 Only display the new offsets, do not change them
+    - import: src/flags/verbose.yml
+    - import: src/flags/cluster.yml
+    examples:
+    - playground share-group reset-offsets --group orders-workers --to-earliest
+    - playground share-group reset-offsets --group orders-workers --topic orders --to-latest --dry-run
+
+  - name: delete
+    group: Topic
+    help: |-
+      🗑️ Delete a share group, or its offsets for one topic
+
+      Wraps kafka-share-groups --delete. With --topic, only the offsets of
+      that topic are deleted (--delete-offsets). The group must have no
+      active member.
+    flags:
+    - long: --group
+      short: -g
+      required: true
+      arg: group
+      completions:
+        dynamic:
+        - playground get-share-group-list
+      help: |-
+        📬 Share group name
+    - long: --topic
+      short: -t
+      required: false
+      arg: topic
+      completions:
+        dynamic:
+        - playground get-topic-list
+      help: |-
+        🗳 Only delete the offsets of this topic
+    - import: src/flags/verbose.yml
+    - import: src/flags/cluster.yml
+    examples:
+    - playground share-group delete --group orders-workers
+    - playground share-group delete --group orders-workers --topic orders
