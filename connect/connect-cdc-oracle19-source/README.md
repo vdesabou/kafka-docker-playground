@@ -34,7 +34,7 @@ playground run -f cdc-oracle19-cdb-table.sh
 | `cdc-oracle19-cdb-table-mtls.sh` | CDB, TLS encryption + mutual TLS (case #3 of the [Oracle JDBC thin SSL white paper](https://www.oracle.com/technetwork/topics/wp-oracle-jdbc-thin-ssl-130128.pdf)) |
 | `cdc-oracle19-pdb-table-mtls.sh` | PDB, TLS encryption + mutual TLS |
 | `cdc-oracle19-cdb-table-mtls-db-auth.sh` | CDB, TLS encryption + mutual TLS + database authentication with the client certificate (case #4 of the white paper) |
-| `cdc-oracle19-pdb-table-kerberos.sh` | PDB, Kerberos authentication against an MIT KDC, no database password ([details](#kerberos-setup-details)). Needs a Connect worker on JDK 23 or earlier: `--tag 7.7.1` |
+| `cdc-oracle19-pdb-table-kerberos.sh` | PDB, Kerberos authentication against an MIT KDC, no database password ([details](#kerberos-setup-details)). Needs a Connect worker on Java 21 or 17: `--tag 7.7.1` |
 | `cdc-oracle19-pdb-table-mtls-db-auth.sh` | PDB variant of the above. **Does not work**, see [Oracle CDC: mTLS with DB authentication cannot work with PDB](https://github.com/vdesabou/kafka-docker-playground/issues/833) |
 
 ## What the script does
@@ -200,11 +200,10 @@ KAFKA_OPTS: ... --add-exports=java.security.jgss/sun.security.krb5=ALL-UNNAMED
 ```
 
 > [!IMPORTANT]
-> The example **exits with code 111 (skipped) on a Connect worker running JDK 24 or later**, which is the
-> case from Confluent Platform 8.4. The Oracle thin driver authenticates through `Subject.getSubject()`,
-> which [JEP 486](https://openjdk.org/jeps/486) made permanently unsupported, and the connector fails with
-> `getSubject is not supported` whatever the Kerberos configuration. Run it with an earlier Confluent
-> Platform:
+> The example **exits with code 111 (skipped) on a Connect worker running Java 23 or later**, which is the
+> case from Confluent Platform 8.3 (its images ship Java 25). The Oracle thin driver authenticates through `Subject.getSubject()`,
+> which throws `UnsupportedOperationException` from Java 23 on ([JEP 486](https://openjdk.org/jeps/486) then removed the security manager entirely in Java 24), and the connector fails with
+> `getSubject is not supported` whatever the Kerberos configuration. Run it on Java 21 or 17:
 >
 > ```bash
 > playground run -f cdc-oracle19-pdb-table-kerberos.sh --tag 7.7.1
