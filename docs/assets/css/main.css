@@ -691,6 +691,8 @@ body.wide-page {
     --hr-border: 0;
 
     --pagination-border-top: 1px solid var(--kdp-line);
+    /* the theme hardcodes #fff here, and its own rule (body .pagination-item-title) wins over ours */
+    --pagination-title-color: var(--kdp-fg);
     --copycode-background: color-mix(in srgb, var(--kdp-cyan) 16%, transparent);
     --copycode-color: var(--kdp-ice);
     --docsifytabs-border-color: var(--kdp-line-2);
@@ -1226,11 +1228,12 @@ body {
     font-size: 0.72rem !important;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    opacity: 0.6;
+    /* the theme fades it to 0.3 (body .pagination-item-label, more specific than this rule): pale cyan on the ink,
+       which the light theme brings back up, too faint on paper */
 }
 
 .pagination-item-title {
-    color: var(--kdp-fg);
+    /* the colour comes from --pagination-title-color above: the rule of the theme is more specific than this one */
     font-size: 1.05rem !important;
     font-weight: 600;
 }
@@ -1395,6 +1398,19 @@ html[data-theme="light"] .markdown-section .alert.callout.attention { --kdp-call
 html[data-theme="light"] .markdown-section pre {
     border-color: color-mix(in srgb, var(--kdp-ice) 25%, transparent);
     box-shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 14px 30px -18px rgba(15, 35, 45, 0.45);
+}
+
+/* pagination: docsify-pagination fades the whole PREVIOUS card to 0.3 until it is hovered, and the NEXT label to
+   0.6. Pale ink on the dark theme, barely there on paper: raise them (its own selectors are specific) */
+html[data-theme="light"] .pagination-item:not(:last-child) a .pagination-item-label,
+html[data-theme="light"] .pagination-item:not(:last-child) a .pagination-item-subtitle,
+html[data-theme="light"] .pagination-item:not(:last-child) a .pagination-item-title,
+html[data-theme="light"] .pagination-item:last-child .pagination-item-label {
+    opacity: 0.75;
+}
+
+html[data-theme="light"] .pagination-item:not(:last-child) a:hover .pagination-item-label {
+    opacity: 0.9;
 }
 
 html[data-theme="light"] .docsify-copy-code-button {
