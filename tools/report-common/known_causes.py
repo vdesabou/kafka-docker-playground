@@ -188,6 +188,16 @@ KNOWN_CAUSES = [
      "title": "🪪 MDS / RBAC token error",
      "advice": "the client cannot get or validate its token from the metadata service (MDS): check its URL, the "
                "token keypair and the credentials of the principal"},
+    # a transactional producer refused on its transactional id: an exactly-once Connect source task (KIP-618, its
+    # transactional.id is <worker group.id>-<connector>-<task>), Kafka Streams exactly_once_v2, a transactional client.
+    # Before rbac_error, which also matches
+    {"name": "transactional_id_authorization", "severity": "high", "category": "RBAC Issues",
+     "pattern": r"TransactionalIdAuthorizationException|Transactional Id authorization failed",
+     "title": "🧾 Transactional id not authorized",
+     "advice": "a transactional producer needs WRITE and DESCRIBE on its TransactionalId (an ACL, or DeveloperWrite on "
+               "TransactionalId with RBAC), on top of WRITE on its topics. An exactly-once Connect source task "
+               "(exactly.once.source.support=enabled) uses <worker group.id>-<connector>-<task>, Kafka Streams "
+               "exactly_once_v2 <application.id>-<process id>-<thread>: a PREFIXED ACL covers them all"},
     {"name": "rbac_error", "severity": "high", "category": "RBAC Issues",
      "pattern": r"forbidden: User .{0,80} cannot|is forbidden|(?:Topic|Group|Cluster|TransactionalId)?AuthorizationException"
                 r"|not authorized to access|\b403 forbidden\b|http (?:status|code|error)[ :=]*403"
@@ -414,6 +424,18 @@ KNOWN_CAUSES = [
                "key.converter / value.converter against the producer (playground topic consume shows the real format)"},
     # the 3 most common Schema Registry errors, each with the playground schema command that explains it: before
     # serialization_error, the first match wins in the CFK analyzer (DataException: … error code: 40403 is a deleted schema)
+    # a converter that looks the version of the schema of a record up in the subject of ITS subject naming strategy:
+    # the id exists, but in another subject (the producer uses RecordNameStrategy / TopicRecordNameStrategy). Before
+    # schema_id_not_found, which also matches
+    {"name": "schema_version_not_in_subject", "severity": "high", "category": "Schema Registry Issues",
+     "pattern": r"Error retrieving (?:Avro|JSON|Protobuf) (?:value|key) schema version for id",
+     "title": "🔎 Schema id not in the subject the converter looks in",
+     "advice": "the converter (AvroConverter, JsonSchemaConverter, ProtobufConverter) looks the version of the schema of "
+               "the record up in the subject of its own subject naming strategy (<topic>-value with TopicNameStrategy, "
+               "the default): the id is registered under another subject when the producer uses another strategy "
+               "(RecordNameStrategy, TopicRecordNameStrategy). playground schema describe --id <id> shows its subjects; "
+               "set value.converter.value.subject.name.strategy (key.converter.key.subject.name.strategy) to the "
+               "producer's. A schema deleted from that subject gives the same error"},
     {"name": "schema_id_not_found", "severity": "high", "category": "Schema Registry Issues",
      "pattern": r"Error retrieving (?:Avro|JSON|Protobuf) (?:unknown )?schema(?: version)? for id|Schema \d+ not found"
                 r"|error code:? ?40403",
@@ -813,9 +835,9 @@ HINT_ORDER = [
     "📝 Broker could not register with the KRaft controllers", "🦓 ZooKeeper unreachable",
     KILLED_TASK_TITLE, "🧷 Config provider placeholder not resolved", "🧯 errors.tolerance exceeded", "🧩 Plugin not found", "📦 Class loading error",
     "🧬 Not enough replicas",
-    "🔑 Authentication failure", "🪪 MDS / RBAC token error", "🎟️ OAuth token cannot be obtained or validated", "🎫 Kerberos ticket cache past its renewable lifetime", "🎫 Kerberos keytab out of date (key changed on the KDC)", "🎫 Kerberos re-login failing", "🎫 Kerberos ticket not found or not valid", "☁️ Cloud credentials or permission refused", "🚫 Authorization failure",
+    "🔑 Authentication failure", "🪪 MDS / RBAC token error", "🎟️ OAuth token cannot be obtained or validated", "🎫 Kerberos ticket cache past its renewable lifetime", "🎫 Kerberos keytab out of date (key changed on the KDC)", "🎫 Kerberos re-login failing", "🎫 Kerberos ticket not found or not valid", "☁️ Cloud credentials or permission refused", "🧾 Transactional id not authorized", "🚫 Authorization failure",
     "🗝️ Empty or unreadable truststore", "🕰️ Certificate outside its validity period", "🔐 TLS handshake failure", "🧲 Unknown magic byte",
-    "🔍 Schema id not found", "🛡️ Incompatible schema refused", "📛 Subject not found",
+    "🔎 Schema id not in the subject the converter looks in", "🔍 Schema id not found", "🛡️ Incompatible schema refused", "📛 Subject not found",
     "🪄 Transformation (SMT) failed", "🕳️ Null value for a required field", "🔀 Serialization or conversion error", "🛂 Wrong security.protocol or SASL mechanism", "🪓 Connection terminated during authentication", "🌐 Host name not resolved (DNS)",
     "🔌 Connection failure", "🗄️ JDBC sink: table or column missing (auto.create / auto.evolve off)",
     "⚙️ Invalid client configuration", "⌛ Records not delivered in time", "🗺️ Topic not found in the metadata", "🐢 Consumer left its group: max.poll.interval.ms exceeded", "🔁 Group rebalances or coordinator lost", "📥 Producer buffer full",

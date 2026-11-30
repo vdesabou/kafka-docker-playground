@@ -1,0 +1,9 @@
+---
+services:
+  connect:
+    environment:
+      # in newer version, it is located in /usr/share/filestream-connectors
+      CONNECT_PLUGIN_PATH: /usr/share/java/,/usr/share/confluent-hub-components/,/usr/share/filestream-connectors
+      # exactly-once support for the source connectors of the worker (KIP-618): their records and offsets are written
+      # in transactions
+      CONNECT_EXACTLY_ONCE_SOURCE_SUPPORT: enabled

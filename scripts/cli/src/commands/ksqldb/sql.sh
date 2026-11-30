@@ -90,6 +90,11 @@ then
     else
         logerror "❌ $nb_errors ksqlDB statement(s) failed (the other statements were run):"
         printf '%s\n' "$errors" | sed 's/^/   /' >&2
+        # a pull query on a table declared on a topic: it is not materialized
+        if printf '%s\n' "$errors" | grep -q "table isn't queryable"
+        then
+            logerror "   🔎 a table declared on a topic (CREATE TABLE … WITH (KAFKA_TOPIC=…)) has no state store: pull queries need a materialized table. CREATE SOURCE TABLE (same columns, read-only, materialized by a query) keeps its name, CREATE TABLE … AS SELECT derives a new one"
+        fi
         logerror "   🎓 add --ignore-errors when the failure is expected"
         exit 1
     fi

@@ -195,6 +195,15 @@ do
                 next_steps+=("🎟️ the token endpoint refused the OAuth client of the worker${oauth_error:+ ($oauth_error)}: its sasl.jaas.config (clientId, clientSecret) and sasl.oauthbearer.token.endpoint.url: playground container get-properties -c $diagnose_connect_container")
             fi
         fi
+        # a converter that cannot find the version of a schema id in the subject of its naming strategy: the producer
+        # registers its schemas under another subject (RecordNameStrategy, TopicRecordNameStrategy)
+        if grep -q -E "Error retrieving (Avro|JSON|Protobuf) (value|key) schema version for id" "$cdir/status.json" 2>/dev/null
+        then
+            sv_id=$(grep -o -E "schema version for id (SchemaId\{[^}]*id=)?[0-9]+" "$cdir/status.json" 2>/dev/null | head -1 | grep -o -E "[0-9]+$")
+            sv_side=$(grep -o -E "Error retrieving (Avro|JSON|Protobuf) (value|key)" "$cdir/status.json" 2>/dev/null | head -1 | awk '{print $NF}')
+            sv_side="${sv_side:-value}"
+            next_steps+=("🔎 the converter looks the version of schema id ${sv_id:-<id>} up in the subject of its own naming strategy (TopicNameStrategy by default: <topic>-$sv_side), and it is not there: playground schema describe --id ${sv_id:-<id>} shows the subject(s) it is in. A producer with RecordNameStrategy or TopicRecordNameStrategy: set \"$sv_side.converter.$sv_side.subject.name.strategy\" on the connector to the same one (io.confluent.kafka.serializers.subject.RecordNameStrategy)")
+        fi
         # not authorized: the principal and the resource, and on RBAC the role bindings to look at and to create
         if [ $is_cloud -eq 0 ] && grep -q -E "(Topic|Group|TransactionalId|Cluster)AuthorizationException" "$cdir/status.json" 2>/dev/null
         then
@@ -214,7 +223,29 @@ do
                 [ -f "$authz_test_file" ] && authz_principal=$(grep -o -E '"principal\.service\.name"[[:space:]]*:[[:space:]]*"[^"$]*"' "$authz_test_file" | head -1 | sed -E 's/.*:[[:space:]]*"([^"]*)"$/\1/')
                 [[ -z "$authz_principal" ]] && authz_principal="<principal>" && authz_masked=" (<principal>: principal.service.name, playground connector show-config --connector $connector shows it)"
             fi
-            if [[ "$playground_environment" == rbac* || "$playground_environment" == cfk-rbac ]] && [[ -n "$authz_principal" ]]
+            # the transactional id of a source task: with exactly.once.source.support=enabled on the worker (KIP-618), the
+            # producer of each source task is transactional, transactional.id = <worker group.id>-<connector>-<task>
+            if grep -q "TransactionalIdAuthorizationException" "$cdir/status.json" 2>/dev/null
+            then
+                txn_group=$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$diagnose_connect_container" 2>/dev/null | grep "^CONNECT_GROUP_ID=" | cut -d= -f2-)
+                txn_principal=$(jq -r '."producer.override.sasl.jaas.config" // empty' "$cdir/config.json" 2>/dev/null | grep -o -E 'username="[^"]+"' | head -1 | cut -d'"' -f2)
+                txn_principal="${txn_principal:-${authz_principal:-<principal of the connector>}}"
+                # the rest api masks sasl.jaas.config: the username of the example that was run, when it is a literal there
+                if [[ "$txn_principal" == "<principal of the connector>" || "$txn_principal" == *"•"* || "$txn_principal" == "[hidden]" ]]
+                then
+                    txn_test_file=$(playground state get run.test_file 2>/dev/null)
+                    txn_principal=$([ -f "$txn_test_file" ] && grep -E '"producer\.override\.sasl\.jaas\.config"' "$txn_test_file" | grep -o -E 'username=\\?"[^"\\$]+' | head -1 | sed -E 's/^username=\\?"//')
+                    txn_principal="${txn_principal:-<principal of the connector>}"
+                fi
+                txn_prefix="${txn_group:-<worker group.id>}-$connector"
+                if [[ "$playground_environment" == rbac* || "$playground_environment" == cfk-rbac ]]
+                then
+                    txn_fix="playground rbac role-binding create --principal User:$txn_principal --role DeveloperWrite --resource TransactionalId:$txn_prefix --prefix"
+                else
+                    txn_fix="playground rbac acl create --principal User:$txn_principal --operation WRITE --operation DESCRIBE --resource TransactionalId:$txn_prefix --prefix"
+                fi
+                next_steps+=("🧾 the task cannot use its transactional id: with exactly.once.source.support=enabled on the worker, the producer of each source task is transactional (transactional.id ${txn_prefix}-<task>), and its principal needs WRITE and DESCRIBE on it, on top of WRITE on its topic and on the offsets topic: $txn_fix")
+            elif [[ "$playground_environment" == rbac* || "$playground_environment" == cfk-rbac ]] && [[ -n "$authz_principal" ]]
             then
                 authz_role="DeveloperRead"
                 [[ "$type" == "source" ]] && authz_role="DeveloperWrite"

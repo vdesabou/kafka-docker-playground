@@ -3227,6 +3227,34 @@ def test_certificate_not_yet_valid_clock_behind():
     check("SAN mismatch: not 🕰️", "🕰️ Certificate outside its validity period" not in got and "🔐 TLS handshake failure" in got, got)
 
 
+def test_transactional_id_not_authorized():
+    """academy 000042: an exactly-once source task refused on its transactional id is 🧾, not only 🚫"""
+    text = ("@@PGFILE@@|connect.log|100|1|0|2026-11-30T08:00:00|2026-11-30T09:00:00\n"
+            "@@PGREC@@|ERROR|1|10|10|2026-11-30T08:39:22|2026-11-30T08:39:22\n"
+            "[2026-11-30 08:39:22,100] ERROR [events-source|task-0] WorkerSourceTask{id=events-source-0} Task threw an uncaught and unrecoverable exception. Task is being killed and will not recover until manually restarted (org.apache.kafka.connect.runtime.WorkerTask:234)\n"
+            "    org.apache.kafka.common.errors.TransactionalIdAuthorizationException: Transactional Id authorization failed.\n"
+            "@@PGTS@@|2026-11-30T08:39:22\n")
+    with tempfile.TemporaryDirectory() as tmp:
+        res = log_report.analyze(log_report.parse_records(records_file(tmp, text)))
+    got = [h["title"] for h in res["known_causes"]]
+    check("transactional id: 🧾", "🧾 Transactional id not authorized" in got, got)
+
+
+def test_schema_version_not_in_subject_of_converter():
+    """academy 000041: the converter looks the version of a schema id up in the subject of its own naming strategy: 🔎,
+    not the deleted schema of 🔍"""
+    text = ("@@PGFILE@@|connect.log|100|1|0|2026-11-30T08:00:00|2026-11-30T09:00:00\n"
+            "@@PGREC@@|ERROR|1|10|10|2026-11-30T08:46:00|2026-11-30T08:46:00\n"
+            "[2026-11-30 08:46:00,100] ERROR [postgres-sink|task-0] Error converting message value in topic 'orders' partition 0 at offset 5 (org.apache.kafka.connect.runtime.WorkerSinkTask)\n"
+            "    Caused by: org.apache.kafka.common.errors.SerializationException: Error retrieving Avro value schema version for id SchemaId{schemaType='AVRO', id=2, guid='null', messageIndexes=null}\n"
+            "    Caused by: io.confluent.kafka.schemaregistry.client.rest.exceptions.RestClientException: Schema not found; error code: 40403\n"
+            "@@PGTS@@|2026-11-30T08:46:00\n")
+    with tempfile.TemporaryDirectory() as tmp:
+        res = log_report.analyze(log_report.parse_records(records_file(tmp, text)))
+    got = [h["title"] for h in res["known_causes"]]
+    check("version lookup: 🔎", "🔎 Schema id not in the subject the converter looks in" in got, got)
+
+
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]
     failed = 0
