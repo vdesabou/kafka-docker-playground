@@ -1,0 +1,55 @@
+---
+services:
+
+  minio:
+    image: pgsty/minio
+    hostname: minio
+    container_name: minio
+    ports:
+      - "9000:9000"
+    environment:
+      MINIO_ACCESS_KEY: AKIAIOSFODNN7EXAMPLE
+      MINIO_SECRET_KEY: wJalrXUtnFEMI7K7MDENG8bPxRfiCYEXAMPLEKEY
+    command: ["server", "/data"]
+
+  # the bucket must exist before the broker tiers anything
+  create-buckets:
+    image: pgsty/mc
+    hostname: create-buckets
+    container_name: create-buckets
+    depends_on:
+      - minio
+    entrypoint: >
+      /bin/sh -c "
+        until /usr/bin/mc alias set myminio http://minio:9000 AKIAIOSFODNN7EXAMPLE wJalrXUtnFEMI7K7MDENG8bPxRfiCYEXAMPLEKEY; do
+          sleep 2
+        done;
+        until /usr/bin/mc mb --ignore-existing myminio/tiered-storage; do
+          sleep 2
+        done;
+        exit 0;
+      "
+
+  broker:
+    environment:
+      # Tiered Storage with an S3 compatible object store (MinIO)
+      # https://docs.confluent.io/platform/current/clusters/tiered-storage.html
+      KAFKA_CONFLUENT_TIER_FEATURE: "true"
+      KAFKA_CONFLUENT_TIER_ENABLE: "true"
+      KAFKA_CONFLUENT_TIER_BACKEND: "S3"
+      KAFKA_CONFLUENT_TIER_S3_BUCKET: "tiered-storage"
+      KAFKA_CONFLUENT_TIER_S3_PREFIX: "tiered-storage-$TAG/"
+      # MinIO defaults to us-east-1
+      KAFKA_CONFLUENT_TIER_S3_REGION: "us-east-1"
+      KAFKA_CONFLUENT_TIER_S3_AWS_ENDPOINT_OVERRIDE: "http://minio:9000"
+      # required for CP 7.9.1 or later when an endpoint override is used
+      KAFKA_CONFLUENT_TIER_S3_IPV6_ENABLED: "false"
+      KAFKA_CONFLUENT_TIER_S3_FORCE_PATH_STYLE_ACCESS: "true"
+      # MinIO has no KMS: without this, every upload fails with "Server side encryption specified but KMS is not configured" (501 NotImplemented)
+      KAFKA_CONFLUENT_TIER_S3_SSE_ALGORITHM: "none"
+      KAFKA_CONFLUENT_TIER_METADATA_REPLICATION_FACTOR: 1
+      # check the hotset every 10 seconds instead of every 5 minutes, so that tiered segments leave the local disk quickly
+      KAFKA_LOG_RETENTION_CHECK_INTERVAL_MS: 10000
+      # credentials of MinIO: the broker uses these environment variables when broker.properties has none
+      AWS_ACCESS_KEY_ID: AKIAIOSFODNN7EXAMPLE
+      AWS_SECRET_ACCESS_KEY: wJalrXUtnFEMI7K7MDENG8bPxRfiCYEXAMPLEKEY

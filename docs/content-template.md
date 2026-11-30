@@ -369,6 +369,7 @@ Test Self-Managed connector mugration to Fully Managed using [playground connect
 - 🔀 [Partition reassignment and leader election](https://github.com/vdesabou/kafka-docker-playground/tree/master/other/topic-reassign-and-leader-election) with `playground topic reassign` and `playground topic elect-leader`, on 3 brokers :other/topic-reassign-and-leader-election:
 - 👻 Testing [KIP-108](https://cwiki.apache.org/confluence/display/KAFKA/KIP-108%3A+Create+Topic+Policy) [Create Topic Policy](https://github.com/vdesabou/kafka-docker-playground/tree/master/other/create-topic-policy) :other/create-topic-policy:
 - 💾 [Tiered storage with AWS S3](https://github.com/vdesabou/kafka-docker-playground/tree/master/other/tiered-storage-with-aws) :other/tiered-storage-with-aws:
+- 💾 [Tiered storage with MinIO](https://github.com/vdesabou/kafka-docker-playground/tree/master/other/tiered-storage-with-minio): segments uploaded to an S3 compatible bucket (`playground storage wait-for-objects`), deleted from the broker disk after `confluent.tier.local.hotset.ms`, and read back from the bucket by a consumer, without a cloud account :other/tiered-storage-with-minio:
 - 💬 [MQTT Proxy](https://github.com/vdesabou/kafka-docker-playground/tree/master/other/mqtt-proxy) ![not tested](https://img.shields.io/badge/CI-not%20tested!-violet)
 
 ### 🌍 Multi-Data-Center deployments
