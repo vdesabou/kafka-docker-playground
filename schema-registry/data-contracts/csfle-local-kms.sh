@@ -10,9 +10,9 @@ then
     exit 111
 fi
 
-if [ -z "$CONFLUENT_LICENSE" ]
+if [ -z "$CSFLE_LICENSE" ]
 then
-    logwarn "client-side field level encryption needs a Confluent Enterprise license with the CSFLE Add-On: set CONFLUENT_LICENSE (also used for confluent.license.addon.csfle)"
+    logwarn "client-side field level encryption needs a valid Confluent Enterprise license with the CSFLE Add-On: set CSFLE_LICENSE (used for confluent.license and confluent.license.addon.csfle)"
     exit 111
 fi
 

@@ -45,7 +45,7 @@ An incompatible change (field `ssn` renamed to `socialSecurityNumber`) without b
 The script checks that the consumer with `LOCAL_SECRET` sees the credit card number in clear, and that a consumer
 without it, or with another secret, gets the record with `creditCard` still encrypted.
 
-⚠️ CSFLE on Confluent Platform needs a Confluent Enterprise license with the CSFLE Add-On. Set `CONFLUENT_LICENSE`:
+⚠️ CSFLE on Confluent Platform needs a Confluent Enterprise license with the CSFLE Add-On. Set `CSFLE_LICENSE` to a valid Enterprise license key with the CSFLE Add-On:
 `docker-compose.plaintext.csfle.yml` passes it to Schema Registry as `confluent.license` and
 `confluent.license.addon.csfle` (the docs say both are the same key). Without it the script exits with code 111
 (skipped). Without the licenses, Schema Registry refuses the schema with the ENCRYPT rule:

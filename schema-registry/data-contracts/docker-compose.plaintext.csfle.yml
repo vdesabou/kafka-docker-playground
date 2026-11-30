@@ -6,5 +6,5 @@ services:
       SCHEMA_REGISTRY_RESOURCE_EXTENSION_CLASS: io.confluent.kafka.schemaregistry.rulehandler.RuleSetResourceExtension,io.confluent.dekregistry.DekRegistryResourceExtension
       # CSFLE needs a Confluent Enterprise license with the CSFLE Add-On: confluent.license.addon.csfle is the same key as confluent.license
       # (without them, registering a schema with an ENCRYPT rule fails: "Both enterprise and add-on CSFLE licenses are required.", error code 40201)
-      SCHEMA_REGISTRY_CONFLUENT_LICENSE: ${CONFLUENT_LICENSE}
-      SCHEMA_REGISTRY_CONFLUENT_LICENSE_ADDON_CSFLE: ${CONFLUENT_LICENSE}
+      SCHEMA_REGISTRY_CONFLUENT_LICENSE: ${CSFLE_LICENSE}
+      SCHEMA_REGISTRY_CONFLUENT_LICENSE_ADDON_CSFLE: ${CSFLE_LICENSE}
