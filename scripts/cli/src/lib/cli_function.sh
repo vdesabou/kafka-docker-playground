@@ -11844,7 +11844,7 @@ function account_simple_examples () {
   case "$1" in
     zendesk) echo "connect-zendesk-source, fm-zendesk-source" ;;
     jira) echo "connect-jira-source, fm-jira-source" ;;
-    marketo) echo "connect-marketo-source, fm-marketo-sink" ;;
+    marketo) echo "fm-marketo-sink" ;;
     clickhouse) echo "connect-clickhouse-sink, fm-clickhouse-sink" ;;
     couchbase) echo "fm-couchbase-sink, fm-couchbase-source" ;;
     mongodb-atlas) echo "fm-mongodb-atlas-sink, fm-mongodb-atlas-source" ;;

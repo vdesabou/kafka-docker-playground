@@ -1255,24 +1255,23 @@ subcommands:
       usage: playground account jira check
       options: []
   - name: marketo
-    description: "\U0001F4E3 Set up and check the Marketo account of the Marketo examples
-      (connect-marketo-source, fm-marketo-sink)\n\n  setup   validate and store MARKETO_ENDPOINT_URL,
-      MARKETO_CLIENT_ID and MARKETO_CLIENT_SECRET\n  check   verify them in a few
-      seconds: the OAuth token of the LaunchPoint service and the leads API (603:
-      missing API role)\n\nNothing to configure in Marketo: these examples only need
-      the values,\nin the right form, still valid (sandboxes expire).\n\n\U0001F4D6
-      https://kafka-docker-playground.io/#/how-to-use?id=%e2%98%81%ef%b8%8f-accounts-of-the-examples"
+    description: "\U0001F4E3 Set up and check the Marketo account of the Marketo example
+      (fm-marketo-sink)\n\n  setup   validate and store MARKETO_ENDPOINT_URL, MARKETO_CLIENT_ID
+      and MARKETO_CLIENT_SECRET\n  check   verify them in a few seconds: the OAuth
+      token of the LaunchPoint service and the leads API (603: missing API role)\n\nNothing
+      to configure in Marketo: this example only needs the values,\nin the right form,
+      still valid (sandboxes expire).\n\n\U0001F4D6 https://kafka-docker-playground.io/#/how-to-use?id=%e2%98%81%ef%b8%8f-accounts-of-the-examples"
     usage: playground account marketo COMMAND
     options: []
     subcommands:
     - name: setup
       description: "\U0001F6E0️ Validate and store the Marketo account of the Marketo
-        examples (connect-marketo-source, fm-marketo-sink)\n\nTakes MARKETO_ENDPOINT_URL,
-        MARKETO_CLIENT_ID and MARKETO_CLIENT_SECRET from the environment, then the
-        secrets store, else asks\nfor them (secrets without echo), puts them in the
-        form the examples use,\nvalidates them (the OAuth token of the LaunchPoint
-        service and the leads API (603: missing API role)), then stores them with
-        'playground secrets set'.\nNothing is stored when the login fails."
+        example (fm-marketo-sink)\n\nTakes MARKETO_ENDPOINT_URL, MARKETO_CLIENT_ID
+        and MARKETO_CLIENT_SECRET from the environment, then the secrets store, else
+        asks\nfor them (secrets without echo), puts them in the form the examples
+        use,\nvalidates them (the OAuth token of the LaunchPoint service and the leads
+        API (603: missing API role)), then stores them with 'playground secrets set'.\nNothing
+        is stored when the login fails."
       usage: playground account marketo setup [OPTIONS]
       options:
       - names:
@@ -1281,10 +1280,10 @@ subcommands:
         description: "\U0001F4CB Print the export commands instead of storing the
           variables"
     - name: check
-      description: "\U0001FA7A Check the Marketo account of the Marketo examples (connect-marketo-source,
-        fm-marketo-sink)\n\nRead-only, a few seconds: the OAuth token of the LaunchPoint
-        service and the leads API (603: missing API role). Each failure says why (sandboxes
-        expire...)\nand which examples it breaks.\n\nExits with 1 when the login fails."
+      description: "\U0001FA7A Check the Marketo account of the Marketo example (fm-marketo-sink)\n\nRead-only,
+        a few seconds: the OAuth token of the LaunchPoint service and the leads API
+        (603: missing API role). Each failure says why (sandboxes expire...)\nand
+        which examples it breaks.\n\nExits with 1 when the login fails."
       usage: playground account marketo check
       options: []
   - name: clickhouse

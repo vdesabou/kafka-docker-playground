@@ -128,7 +128,7 @@ playground_usage() {
   printf "  %s   ☁️ Set up the Databricks workspace of the Databricks examples, and check it\n" "$(green "account databricks")                        "
   printf "  %s   🎫 Set up and check the Zendesk account of the Zendesk examples (connect-zendesk-source, fm-zendesk-source)\n" "$(green "account zendesk")                           "
   printf "  %s   📋 Set up and check the Jira account of the Jira examples (connect-jira-source, fm-jira-source)\n" "$(green "account jira")                              "
-  printf "  %s   📣 Set up and check the Marketo account of the Marketo examples (connect-marketo-source, fm-marketo-sink)\n" "$(green "account marketo")                           "
+  printf "  %s   📣 Set up and check the Marketo account of the Marketo example (fm-marketo-sink)\n" "$(green "account marketo")                           "
   printf "  %s   🏠 Set up and check the ClickHouse Cloud account of the ClickHouse examples (connect-clickhouse-sink, fm-clickhouse-sink)\n" "$(green "account clickhouse")                        "
   printf "  %s   🛋️ Set up and check the Couchbase Capella account of the Couchbase examples (fm-couchbase-sink, fm-couchbase-source)\n" "$(green "account couchbase")                         "
   printf "  %s   🍃 Set up and check the MongoDB Atlas account of the MongoDB Atlas examples (fm-mongodb-atlas-sink, fm-mongodb-atlas-source)\n" "$(green "account mongodb-atlas")                     "
@@ -3789,9 +3789,9 @@ playground_account_usage() {
   printf "  %s   📋 Set up and check the Jira account of the Jira examples (connect-jira-source, fm-jira-source)\n" "$(green "jira")               "
   printf "  %s   🛠️ Validate and store the Jira account of the Jira examples (connect-jira-source, fm-jira-source)\n" "$(green "jira setup")         "
   printf "  %s   🩺 Check the Jira account of the Jira examples (connect-jira-source, fm-jira-source)\n" "$(green "jira check")         "
-  printf "  %s   📣 Set up and check the Marketo account of the Marketo examples (connect-marketo-source, fm-marketo-sink)\n" "$(green "marketo")            "
-  printf "  %s   🛠️ Validate and store the Marketo account of the Marketo examples (connect-marketo-source, fm-marketo-sink)\n" "$(green "marketo setup")      "
-  printf "  %s   🩺 Check the Marketo account of the Marketo examples (connect-marketo-source, fm-marketo-sink)\n" "$(green "marketo check")      "
+  printf "  %s   📣 Set up and check the Marketo account of the Marketo example (fm-marketo-sink)\n" "$(green "marketo")            "
+  printf "  %s   🛠️ Validate and store the Marketo account of the Marketo example (fm-marketo-sink)\n" "$(green "marketo setup")      "
+  printf "  %s   🩺 Check the Marketo account of the Marketo example (fm-marketo-sink)\n" "$(green "marketo check")      "
   printf "  %s   🏠 Set up and check the ClickHouse Cloud account of the ClickHouse examples (connect-clickhouse-sink, fm-clickhouse-sink)\n" "$(green "clickhouse")         "
   printf "  %s   🛠️ Validate and store the ClickHouse Cloud account of the ClickHouse examples (connect-clickhouse-sink, fm-clickhouse-sink)\n" "$(green "clickhouse setup")   "
   printf "  %s   🩺 Check the ClickHouse Cloud account of the ClickHouse examples (connect-clickhouse-sink, fm-clickhouse-sink)\n" "$(green "clickhouse check")   "
@@ -5159,9 +5159,9 @@ playground_account_jira_check_usage() {
 playground_account_marketo_usage() {
   if [[ -n $long_usage ]]; then
     printf "playground account marketo\n\n"
-    printf "  📣 Set up and check the Marketo account of the Marketo examples\n  (connect-marketo-source, fm-marketo-sink)\n  \n    setup   validate and store MARKETO_ENDPOINT_URL, MARKETO_CLIENT_ID and\n  MARKETO_CLIENT_SECRET\n    check   verify them in a few seconds: the OAuth token of the LaunchPoint\n  service and the leads API (603: missing API role)\n  \n  Nothing to configure in Marketo: these examples only need the values,\n  in the right form, still valid (sandboxes expire).\n  \n  📖\n  https://kafka-docker-playground.io/#/how-to-use?id=%%e2%%98%%81%%ef%%b8%%8f-accounts-of-the-examples\n\n"
+    printf "  📣 Set up and check the Marketo account of the Marketo example\n  (fm-marketo-sink)\n  \n    setup   validate and store MARKETO_ENDPOINT_URL, MARKETO_CLIENT_ID and\n  MARKETO_CLIENT_SECRET\n    check   verify them in a few seconds: the OAuth token of the LaunchPoint\n  service and the leads API (603: missing API role)\n  \n  Nothing to configure in Marketo: this example only needs the values,\n  in the right form, still valid (sandboxes expire).\n  \n  📖\n  https://kafka-docker-playground.io/#/how-to-use?id=%%e2%%98%%81%%ef%%b8%%8f-accounts-of-the-examples\n\n"
   else
-    printf "playground account marketo - 📣 Set up and check the Marketo account of the Marketo examples (connect-marketo-source, fm-marketo-sink)\n\n"
+    printf "playground account marketo - 📣 Set up and check the Marketo account of the Marketo example (fm-marketo-sink)\n\n"
   fi
 
   printf "%s\n" "$(bold "== Usage ==")"
@@ -5170,8 +5170,8 @@ playground_account_marketo_usage() {
   echo
   # :command.usage_commands
   printf "%s\n" "$(bold "== Commands ==")"
-  printf "  %s   🛠️ Validate and store the Marketo account of the Marketo examples (connect-marketo-source, fm-marketo-sink)\n" "$(green "setup")"
-  printf "  %s   🩺 Check the Marketo account of the Marketo examples (connect-marketo-source, fm-marketo-sink)\n" "$(green "check")"
+  printf "  %s   🛠️ Validate and store the Marketo account of the Marketo example (fm-marketo-sink)\n" "$(green "setup")"
+  printf "  %s   🩺 Check the Marketo account of the Marketo example (fm-marketo-sink)\n" "$(green "check")"
   echo
 
   # :command.long_usage
@@ -5191,9 +5191,9 @@ playground_account_marketo_usage() {
 playground_account_marketo_setup_usage() {
   if [[ -n $long_usage ]]; then
     printf "playground account marketo setup\n\n"
-    printf "  🛠️ Validate and store the Marketo account of the Marketo examples\n  (connect-marketo-source, fm-marketo-sink)\n  \n  Takes MARKETO_ENDPOINT_URL, MARKETO_CLIENT_ID and MARKETO_CLIENT_SECRET from\n  the environment, then the secrets store, else asks\n  for them (secrets without echo), puts them in the form the examples use,\n  validates them (the OAuth token of the LaunchPoint service and the leads API\n  (603: missing API role)), then stores them with 'playground secrets set'.\n  Nothing is stored when the login fails.\n\n"
+    printf "  🛠️ Validate and store the Marketo account of the Marketo example\n  (fm-marketo-sink)\n  \n  Takes MARKETO_ENDPOINT_URL, MARKETO_CLIENT_ID and MARKETO_CLIENT_SECRET from\n  the environment, then the secrets store, else asks\n  for them (secrets without echo), puts them in the form the examples use,\n  validates them (the OAuth token of the LaunchPoint service and the leads API\n  (603: missing API role)), then stores them with 'playground secrets set'.\n  Nothing is stored when the login fails.\n\n"
   else
-    printf "playground account marketo setup - 🛠️ Validate and store the Marketo account of the Marketo examples (connect-marketo-source, fm-marketo-sink)\n\n"
+    printf "playground account marketo setup - 🛠️ Validate and store the Marketo account of the Marketo example (fm-marketo-sink)\n\n"
   fi
 
   printf "%s\n" "$(bold "== Usage ==")"
@@ -5229,9 +5229,9 @@ playground_account_marketo_setup_usage() {
 playground_account_marketo_check_usage() {
   if [[ -n $long_usage ]]; then
     printf "playground account marketo check\n\n"
-    printf "  🩺 Check the Marketo account of the Marketo examples (connect-marketo-source,\n  fm-marketo-sink)\n  \n  Read-only, a few seconds: the OAuth token of the LaunchPoint service and the\n  leads API (603: missing API role). Each failure says why (sandboxes expire...)\n  and which examples it breaks.\n  \n  Exits with 1 when the login fails.\n\n"
+    printf "  🩺 Check the Marketo account of the Marketo example (fm-marketo-sink)\n  \n  Read-only, a few seconds: the OAuth token of the LaunchPoint service and the\n  leads API (603: missing API role). Each failure says why (sandboxes expire...)\n  and which examples it breaks.\n  \n  Exits with 1 when the login fails.\n\n"
   else
-    printf "playground account marketo check - 🩺 Check the Marketo account of the Marketo examples (connect-marketo-source, fm-marketo-sink)\n\n"
+    printf "playground account marketo check - 🩺 Check the Marketo account of the Marketo example (fm-marketo-sink)\n\n"
   fi
 
   printf "%s\n" "$(bold "== Usage ==")"
@@ -41533,7 +41533,7 @@ function account_simple_examples () {
   case "$1" in
     zendesk) echo "connect-zendesk-source, fm-zendesk-source" ;;
     jira) echo "connect-jira-source, fm-jira-source" ;;
-    marketo) echo "connect-marketo-source, fm-marketo-sink" ;;
+    marketo) echo "fm-marketo-sink" ;;
     clickhouse) echo "connect-clickhouse-sink, fm-clickhouse-sink" ;;
     couchbase) echo "fm-couchbase-sink, fm-couchbase-source" ;;
     mongodb-atlas) echo "fm-mongodb-atlas-sink, fm-mongodb-atlas-source" ;;
