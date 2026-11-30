@@ -113,6 +113,7 @@ commands:
 - import: src/commands/get-consumer-group-list.yml
 - import: src/commands/get-share-group-list.yml
 - import: src/commands/get-registered-cluster-list.yml
+- import: src/commands/get-client-metrics-list.yml
 
 - import: src/commands/get-flink-job-list.yml
 
@@ -248,6 +249,7 @@ commands:
 
 - import: src/commands/consumer-group.yml
 - import: src/commands/share-group.yml
+- import: src/commands/client-metrics.yml
 
 - import: src/commands/flink.yml
 

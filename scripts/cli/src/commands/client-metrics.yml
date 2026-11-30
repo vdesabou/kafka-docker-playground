@@ -1,0 +1,123 @@
+name: client-metrics
+expose: always
+group: Topic
+help: |-
+  📡 Client metrics subscriptions (KIP-714)
+
+  Kafka clients (Java 3.7+, librdkafka 2.6+) push their own metrics to the
+  brokers, for the metrics named in a subscription, at its interval, when its
+  match selector matches them (client_id, client_software_name, ...). The
+  broker hands them to a receiver: on Confluent Platform, the Confluent
+  telemetry reporter (confluent.telemetry.external.client.metrics.push.enabled),
+  which sends them to Control Center (Prometheus). Wraps kafka-client-metrics.
+  Works on plaintext, secured environments and cfk.
+
+    create          create or update a subscription (metrics, interval, match)
+    list            subscriptions
+    describe        metrics, interval and match of a subscription
+    delete          delete a subscription
+
+  🎓 Tip: the broker counts the pushes in
+  kafka.network:type=RequestMetrics,name=RequestsPerSec,request=PushTelemetry
+  (playground get-jmx-metrics -c broker -d kafka.network).
+
+  🧪 Example: https://github.com/vdesabou/kafka-docker-playground/tree/master/other/client-metrics
+commands:
+
+  - name: create
+    group: Topic
+    filters:
+    - not_ccloud_environment
+    help: |-
+      🆕 Create or update a client metrics subscription
+
+      Wraps kafka-client-metrics --alter: the subscription is created, or
+      updated when it exists. The clients get it on their next
+      GetTelemetrySubscriptions request (at most one push interval later).
+    flags:
+    - long: --name
+      required: true
+      arg: name
+      help: |-
+        📡 Subscription name
+    - long: --metric
+      required: true
+      arg: metric
+      repeatable: true
+      help: |-
+        📏 Metric name prefix to collect, e.g. org.apache.kafka.producer. (repeatable; '*' for every metric)
+    - long: --interval-ms
+      required: false
+      arg: interval
+      validate: integer
+      default: "60000"
+      help: |-
+        ⏱️ Push interval in milliseconds (default is 60000)
+    - long: --match
+      required: false
+      arg: selector
+      repeatable: true
+      help: |-
+        🎯 Only the clients matching this selector (repeatable, key=value with a regular expression as value):
+        client_id, client_instance_id, client_software_name, client_software_version, client_source_address,
+        client_source_port. Without it, every client matches
+    - import: src/flags/verbose.yml
+    - import: src/flags/cluster.yml
+    examples:
+    - playground client-metrics create --name producers --metric org.apache.kafka.producer. --interval-ms 5000 --match client_id=my-producer
+    - playground client-metrics create --name all --metric '*' --interval-ms 60000
+
+  - name: list
+    group: Topic
+    filters:
+    - not_ccloud_environment
+    help: |-
+      📡 List client metrics subscriptions
+    flags:
+    - import: src/flags/verbose.yml
+    - import: src/flags/cluster.yml
+    examples:
+    - playground client-metrics list
+
+  - name: describe
+    group: Topic
+    filters:
+    - not_ccloud_environment
+    help: |-
+      🔬 Describe client metrics subscriptions: metrics, interval and match
+    flags:
+    - long: --name
+      required: false
+      arg: name
+      completions:
+        dynamic:
+        - playground get-client-metrics-list
+      help: |-
+        📡 Subscription name
+
+        ℹ️ If not set, all subscriptions are described
+    - import: src/flags/verbose.yml
+    - import: src/flags/cluster.yml
+    examples:
+    - playground client-metrics describe --name producers
+    - playground client-metrics describe
+
+  - name: delete
+    group: Topic
+    filters:
+    - not_ccloud_environment
+    help: |-
+      🗑️ Delete a client metrics subscription
+    flags:
+    - long: --name
+      required: true
+      arg: name
+      completions:
+        dynamic:
+        - playground get-client-metrics-list
+      help: |-
+        📡 Subscription name
+    - import: src/flags/verbose.yml
+    - import: src/flags/cluster.yml
+    examples:
+    - playground client-metrics delete --name producers
