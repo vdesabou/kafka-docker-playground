@@ -1,0 +1,59 @@
+---
+services:
+
+  # the same MIT KDC image as connect/connect-jdbc-oracle19-source: Oracle matches the authenticated
+  # principal against an externally identified database user, so no Active Directory is involved
+  kdc-server:
+    build: ../../connect/connect-jdbc-oracle19-source/kerberos/kdc-server
+    hostname: kdc-server.kerberos-demo.local
+    container_name: kdc-server
+    environment:
+      REALM: EXAMPLE.COM
+      ORACLE_HOSTNAME: oracle.kerberos-demo.local
+      # LogMiner needs a common user, whose name must start with C##, and with Kerberos the principal
+      # is the user name: the principal itself has to be called c##connectuser
+      CLIENT_PRINCIPAL: c##connectuser
+      KADMIN_PRINCIPAL: kadmin/admin
+      KADMIN_PASSWORD: adminpassword
+      SUPPORTED_ENCRYPTION_TYPES: aes256-cts-hmac-sha1-96:normal
+    volumes:
+      # not enough entropy to create the realm otherwise
+      - /dev/urandom:/dev/random
+      - kerberos-shared:/shared
+
+  oracle:
+    image: ${ORACLE_IMAGE}
+    hostname: oracle.kerberos-demo.local
+    container_name: oracle
+    depends_on:
+      - kdc-server
+    ports:
+      - "1521:1521"
+    volumes:
+      - ../../connect/connect-cdc-oracle19-source/ora-setup-scripts-pdb-table:/opt/oracle/scripts/setup
+      - kerberos-shared:/shared
+    environment:
+      ORACLE_PWD: Admin123
+
+  connect:
+    depends_on:
+      - oracle
+    volumes:
+      - kerberos-shared:/shared
+    environment:
+      CONNECT_PLUGIN_PATH: /usr/share/confluent-hub-components/confluentinc-kafka-connect-oracle-cdc
+      # oracle.net.ano.AuthenticationService reaches into sun.security.krb5.internal, which the
+      # java.security.jgss module does not export: without these the connector fails with
+      # java.lang.IllegalAccessError ... cannot access class sun.security.krb5.internal.APReq
+      KAFKA_OPTS: -Ddynamic.worker.config.file=/dev/null -Djava.security.krb5.conf=/shared/krb5.conf
+        --add-exports=java.security.jgss/sun.security.krb5=ALL-UNNAMED
+        --add-exports=java.security.jgss/sun.security.krb5.internal=ALL-UNNAMED
+        --add-exports=java.security.jgss/sun.security.krb5.internal.crypto=ALL-UNNAMED
+        --add-opens=java.security.jgss/sun.security.krb5=ALL-UNNAMED
+
+volumes:
+  kerberos-shared:
+
+networks:
+  default:
+    name: kerberos-demo.local

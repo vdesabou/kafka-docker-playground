@@ -1,0 +1,51 @@
+---
+services:
+
+  # A plain MIT KDC is enough for Oracle: the database matches the authenticated Kerberos principal
+  # against the name of an externally identified user, so there is no directory to query.
+  kdc-server:
+    build: ../../connect/connect-jdbc-oracle19-source/kerberos/kdc-server
+    hostname: kdc-server.kerberos-demo.local
+    container_name: kdc-server
+    environment:
+      REALM: EXAMPLE.COM
+      ORACLE_HOSTNAME: oracle.kerberos-demo.local
+      CLIENT_PRINCIPAL: connectuser
+      KADMIN_PRINCIPAL: kadmin/admin
+      KADMIN_PASSWORD: adminpassword
+      SUPPORTED_ENCRYPTION_TYPES: aes256-cts-hmac-sha1-96:normal
+    volumes:
+      # not enough entropy to create the realm otherwise
+      - /dev/urandom:/dev/random
+      - kerberos-shared:/shared
+
+  oracle:
+    image: ${ORACLE_IMAGE}
+    hostname: oracle.kerberos-demo.local
+    container_name: oracle
+    depends_on:
+      - kdc-server
+    ports:
+      - "1521:1521"
+    volumes:
+      - ../../connect/connect-jdbc-oracle19-source/ora-setup-scripts:/opt/oracle/scripts/setup
+      - kerberos-shared:/shared
+    environment:
+      ORACLE_PWD: Admin123
+
+  connect:
+    depends_on:
+      - oracle
+    volumes:
+      - kerberos-shared:/shared
+    environment:
+      CONNECT_PLUGIN_PATH: /usr/share/confluent-hub-components/confluentinc-kafka-connect-jdbc
+      # the Oracle thin driver reads the MIT ticket cache directly: no JAAS entry, unlike SQL Server
+      KAFKA_OPTS: -Ddynamic.worker.config.file=/dev/null -Djava.security.krb5.conf=/shared/krb5.conf
+
+volumes:
+  kerberos-shared:
+
+networks:
+  default:
+    name: kerberos-demo.local

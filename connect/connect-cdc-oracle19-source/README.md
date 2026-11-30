@@ -34,6 +34,7 @@ playground run -f cdc-oracle19-cdb-table.sh
 | `cdc-oracle19-cdb-table-mtls.sh` | CDB, TLS encryption + mutual TLS (case #3 of the [Oracle JDBC thin SSL white paper](https://www.oracle.com/technetwork/topics/wp-oracle-jdbc-thin-ssl-130128.pdf)) |
 | `cdc-oracle19-pdb-table-mtls.sh` | PDB, TLS encryption + mutual TLS |
 | `cdc-oracle19-cdb-table-mtls-db-auth.sh` | CDB, TLS encryption + mutual TLS + database authentication with the client certificate (case #4 of the white paper) |
+| `cdc-oracle19-pdb-table-kerberos.sh` | PDB, Kerberos authentication against an MIT KDC, no database password ([details](#kerberos-setup-details)). Needs a Connect worker on JDK 23 or earlier: `--tag 7.7.1` |
 | `cdc-oracle19-pdb-table-mtls-db-auth.sh` | PDB variant of the above. **Does not work**, see [Oracle CDC: mTLS with DB authentication cannot work with PDB](https://github.com/vdesabou/kafka-docker-playground/issues/833) |
 
 ## What the script does
@@ -151,3 +152,60 @@ The user `C##MYUSER` is altered to be identified by the certificate DN:
 ```sql
 ALTER USER C##MYUSER IDENTIFIED EXTERNALLY AS 'CN=connect,C=US';
 ```
+
+## Kerberos setup details
+
+`cdc-oracle19-pdb-table-kerberos.sh` authenticates the connector with Kerberos instead of a database
+password:
+
+```json
+"oracle.username": "",
+"oracle.password": "",
+"oracle.kerberos.cache.file": "/shared/c##connectuser.ccache"
+```
+
+`oracle.kerberos.cache.file` is the
+[documented](https://docs.confluent.io/kafka-connectors/oracle-cdc/current/configuration-properties.html)
+way to use Kerberos with this connector, and `oracle.username` / `oracle.password` are left empty, as
+their own documentation suggests ("Blank typically only when using Kerberos for authentication").
+
+Oracle needs no Active Directory: it matches the authenticated principal against the name of an
+externally identified user, so a plain MIT KDC is enough. The example reuses the `kdc-server` image of
+`connect/connect-jdbc-oracle19-source`.
+
+Two things are specific to the CDC connector:
+
+- **The Kerberos principal is called `c##connectuser`.** LogMiner runs in the root container, so the
+  connector needs a common user, whose name must start with `C##` — and with Kerberos the principal *is*
+  the user name. The database user is therefore created as:
+
+  ```sql
+  CREATE USER "C##CONNECTUSER@EXAMPLE.COM" IDENTIFIED EXTERNALLY CONTAINER=ALL;
+  ```
+
+- **`table.topic.name.template` leaves the schema name out.** The schema is that same principal, and `#`
+  and `@` are not valid in a Kafka topic name: with the usual
+  `${databaseName}.${schemaName}.${tableName}` the connector silently produces
+  `ORCLPDB1.C__CONNECTUSER_EXAMPLE.COM.CUSTOMERS`. The example uses `oracle-cdc-${tableName}` instead.
+
+The Connect worker also needs the JVM to open two internal Kerberos packages to the Oracle driver,
+otherwise the connector fails with `java.lang.IllegalAccessError ... cannot access class
+sun.security.krb5.internal.APReq`:
+
+```yaml
+KAFKA_OPTS: ... --add-exports=java.security.jgss/sun.security.krb5=ALL-UNNAMED
+                --add-exports=java.security.jgss/sun.security.krb5.internal=ALL-UNNAMED
+                --add-exports=java.security.jgss/sun.security.krb5.internal.crypto=ALL-UNNAMED
+                --add-opens=java.security.jgss/sun.security.krb5=ALL-UNNAMED
+```
+
+> [!IMPORTANT]
+> The example **exits with code 111 (skipped) on a Connect worker running JDK 24 or later**, which is the
+> case from Confluent Platform 8.4. The Oracle thin driver authenticates through `Subject.getSubject()`,
+> which [JEP 486](https://openjdk.org/jeps/486) made permanently unsupported, and the connector fails with
+> `getSubject is not supported` whatever the Kerberos configuration. Run it with an earlier Confluent
+> Platform:
+>
+> ```bash
+> playground run -f cdc-oracle19-pdb-table-kerberos.sh --tag 7.7.1
+> ```
