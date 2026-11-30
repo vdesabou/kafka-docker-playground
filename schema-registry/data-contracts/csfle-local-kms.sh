@@ -10,6 +10,12 @@ then
     exit 111
 fi
 
+if [ -z "$CONFLUENT_LICENSE" ]
+then
+    logwarn "client-side field level encryption needs a Confluent Enterprise license with the CSFLE Add-On: set CONFLUENT_LICENSE (also used for confluent.license.addon.csfle)"
+    exit 111
+fi
+
 PLAYGROUND_ENVIRONMENT=${PLAYGROUND_ENVIRONMENT:-"plaintext"}
 playground start-environment --environment "${PLAYGROUND_ENVIRONMENT}" --docker-compose-override-file "${PWD}/docker-compose.plaintext.csfle.yml"
 
