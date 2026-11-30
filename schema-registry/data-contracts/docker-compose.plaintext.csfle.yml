@@ -1,0 +1,6 @@
+---
+services:
+  schema-registry:
+    environment:
+      # client-side field level encryption: the rule sets, and the DEK Registry that stores the encrypted data encryption keys
+      SCHEMA_REGISTRY_RESOURCE_EXTENSION_CLASS: io.confluent.kafka.schemaregistry.rulehandler.RuleSetResourceExtension,io.confluent.dekregistry.DekRegistryResourceExtension

@@ -940,9 +940,28 @@ commands:
       required: false
       help: |-
         📜 Also print the key and value schemas registered for the topic
+    - long: --deserializer-property
+      arg: deserializer-property
+      required: false
+      repeatable: true
+      help: |-
+        🧬 Deserializer configuration (key=value), passed with --property to the avro, json-schema or protobuf console consumer
+
+        Data contracts: use.latest.with.metadata=application.major.version=1 (a consumer pinned to a major version, migration rules run), rule.executors._default_.param.<name>=<value>...
+
+        🎓 Tip: you can pass multiple parameters by specifying --deserializer-property multiple times
+    - long: --env
+      arg: env
+      required: false
+      repeatable: true
+      help: |-
+        🌱 Environment variable (NAME=value) of the console consumer, e.g. LOCAL_SECRET=<base64 key> to decrypt the fields encrypted with the local KMS
+
+        🎓 Tip: you can pass multiple variables by specifying --env multiple times
     - import: src/flags/cluster.yml
     examples:
     - playground topic consume --topic filestream --min-expected-messages 2 --timeout 30
+    - playground topic consume --topic orders --deserializer-property use.latest.with.metadata=application.major.version=1
     x_example_outputs:
     - command: playground topic consume --topic filestream --min-expected-messages 2 --timeout 30
       output: |-
@@ -1375,6 +1394,25 @@ commands:
         - wrapper.for.nullables=true
         - wrapper.for.raw.primitives=false
 
+    - long: --serializer-property
+      arg: serializer-property
+      required: false
+      repeatable: true
+      help: |-
+        🧬 Serializer configuration (key=value), passed with --property to the avro, json-schema or protobuf console producer
+
+        Data contracts: use.latest.with.metadata=application.major.version=2, latest.compatibility.strict=false,
+        rule.executors._default_.param.<name>=<value> (KMS credentials of an ENCRYPT rule)...
+
+        🎓 Tip: you can pass multiple parameters by specifying --serializer-property multiple times
+    - long: --env
+      arg: env
+      required: false
+      repeatable: true
+      help: |-
+        🌱 Environment variable (NAME=value) of the console producer, e.g. LOCAL_SECRET=<base64 key> for the local KMS of client-side field level encryption
+
+        🎓 Tip: you can pass multiple variables by specifying --env multiple times
     - long: --producer-property
       arg: producer-property
       help: |-

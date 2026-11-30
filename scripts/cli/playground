@@ -10997,7 +10997,7 @@ playground_schema_get_compatibility_usage() {
 playground_schema_set_compatibility_usage() {
   if [[ -n $long_usage ]]; then
     printf "playground schema set-compatibility\n\n"
-    printf "  🛡️ Set the compatibility rule of a subject (--subject), or of the whole\n  registry (--global)\n  \n  Overrides the rule for one subject, or changes the default of every\n  subject without a rule of its own:\n  \n    BACKWARD     new schema can read data written with the previous one\n    FORWARD      previous schema can read data written with the new one\n    FULL         both\n    NONE         anything is accepted\n    *_TRANSITIVE checked against all past versions, not just the last\n  \n  Set it to NONE when you deliberately want to register an incompatible\n  schema, typically to reproduce what it does to consumers downstream.\n\n"
+    printf "  🛡️ Set the compatibility rule of a subject (--subject), or of the whole\n  registry (--global)\n  \n  Overrides the rule for one subject, or changes the default of every\n  subject without a rule of its own:\n  \n    BACKWARD     new schema can read data written with the previous one\n    FORWARD      previous schema can read data written with the new one\n    FULL         both\n    NONE         anything is accepted\n    *_TRANSITIVE checked against all past versions, not just the last\n  \n  Set it to NONE when you deliberately want to register an incompatible\n  schema, typically to reproduce what it does to consumers downstream.\n  \n  Data contracts: --compatibility-group application.major.version only\n  checks a new schema against the versions with the same value of that\n  metadata property, so a new major version (with migration rules) can be\n  incompatible with the previous one.\n\n"
   else
     printf "playground schema set-compatibility - 🛡️ Set the compatibility rule of a subject (--subject), or of the whole registry (--global)\n\n"
   fi
@@ -11037,6 +11037,11 @@ playground_schema_set_compatibility_usage() {
     echo
 
     # :flag.usage
+    printf "  %s\n" "$(magenta "--compatibility-group METADATA-PROPERTY")"
+    printf "    🧩 Compatibility group (data contracts): only the schemas with the same value\n    of this metadata property are checked for compatibility, e.g.\n    application.major.version\n"
+    echo
+
+    # :flag.usage
     printf "  %s\n" "$(magenta "--context CONTEXT")"
     printf "    🗂️ Schema Registry context (.europe, or europe): every call goes to\n    /contexts/<context>/…\n    \n    The subjects exported by Schema Linking land in a context of the destination\n    registry. Default: the default context.\n"
     echo
@@ -11056,6 +11061,7 @@ playground_schema_set_compatibility_usage() {
     printf "%s\n" "$(bold "Examples")"
     printf "  playground schema set-compatibility --subject orders-value --compatibility\n  NONE\n"
     printf "  playground schema set-compatibility --global --compatibility FULL\n"
+    printf "  playground schema set-compatibility --subject orders-value --compatibility\n  BACKWARD --compatibility-group application.major.version\n"
     echo
 
   fi
@@ -17595,6 +17601,16 @@ playground_topic_consume_usage() {
     echo
 
     # :flag.usage
+    printf "  %s\n" "$(magenta "--deserializer-property DESERIALIZER-PROPERTY (repeatable)")"
+    printf "    🧬 Deserializer configuration (key=value), passed with --property to the\n    avro, json-schema or protobuf console consumer\n    \n    Data contracts: use.latest.with.metadata=application.major.version=1 (a\n    consumer pinned to a major version, migration rules run),\n    rule.executors._default_.param.<name>=<value>...\n    \n    🎓 Tip: you can pass multiple parameters by specifying\n    --deserializer-property multiple times\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--env ENV (repeatable)")"
+    printf "    🌱 Environment variable (NAME=value) of the console consumer, e.g.\n    LOCAL_SECRET=<base64 key> to decrypt the fields encrypted with the local KMS\n    \n    🎓 Tip: you can pass multiple variables by specifying --env multiple times\n"
+    echo
+
+    # :flag.usage
     printf "  %s\n" "$(magenta "--cluster CLUSTER")"
     printf "    🌍 Cluster to use in an mdc-* environment (us or europe)\n    \n    Default: the PLAYGROUND_CLUSTER environment variable, else the value set\n    with 'playground state set run.cluster <cluster>'. Ignored in the other\n    environments.\n"
     printf "    %s\n" "Allowed: us, europe"
@@ -17608,6 +17624,7 @@ playground_topic_consume_usage() {
     # :command.usage_examples
     printf "%s\n" "$(bold "Examples")"
     printf "  playground topic consume --topic filestream --min-expected-messages 2\n  --timeout 30\n"
+    printf "  playground topic consume --topic orders --deserializer-property\n  use.latest.with.metadata=application.major.version=1\n"
     echo
 
   fi
@@ -17827,6 +17844,16 @@ playground_topic_produce_usage() {
     printf "  %s\n" "$(magenta "--validate-config VALIDATE-CONFIG (repeatable)")"
     printf "    🔩 Converter configuration parameters to use \n    \n    See docs:\n    https://docs.confluent.io/platform/current/schema-registry/connect.html#using-kconnect-long-with-sr\n    \n    🎓 Tip: you can pass multiple parameters by specifying --validate-config\n    multiple times\n"
     printf "    %s\n" "Allowed: scrub.invalid.names=true, enhanced.avro.schema.support=true, connect.meta.data=false, object.additional.properties=false, use.optional.for.nonrequired=true, ignore.default.for.nullables=true, generalized.sum.type.support=true, enhanced.protobuf.schema.support=true, generate.index.for.unions=false, int.for.enums=true, optional.for.nullables=true, generate.struct.for.nulls=true, wrapper.for.nullables=true, wrapper.for.raw.primitives=false"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--serializer-property SERIALIZER-PROPERTY (repeatable)")"
+    printf "    🧬 Serializer configuration (key=value), passed with --property to the avro,\n    json-schema or protobuf console producer\n    \n    Data contracts: use.latest.with.metadata=application.major.version=2,\n    latest.compatibility.strict=false,\n    rule.executors._default_.param.<name>=<value> (KMS credentials of an ENCRYPT\n    rule)...\n    \n    🎓 Tip: you can pass multiple parameters by specifying --serializer-property\n    multiple times\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--env ENV (repeatable)")"
+    printf "    🌱 Environment variable (NAME=value) of the console producer, e.g.\n    LOCAL_SECRET=<base64 key> for the local KMS of client-side field level\n    encryption\n    \n    🎓 Tip: you can pass multiple variables by specifying --env multiple times\n"
     echo
 
     # :flag.usage
@@ -76995,6 +77022,7 @@ playground_schema_set_compatibility_command() {
   subject="${args[--subject]}"
   global="${args[--global]}"
   compatibility="${args[--compatibility]}"
+  compatibility_group="${args[--compatibility-group]}"
   verbose="${args[--verbose]}"
 
   if [[ -n "$subject" ]] && [[ -n "$global" ]]
@@ -77018,9 +77046,18 @@ playground_schema_set_compatibility_command() {
   else
       log "🌍 Set the global compatibility of the registry to $compatibility"
   fi
-  sr_request PUT "$path" "{\"compatibility\": \"$compatibility\"}" || sr_exit_on_error
+  body=$(jq -n -c --arg c "$compatibility" --arg g "$compatibility_group" '{compatibility: $c} + (if $g == "" then {} else {compatibilityGroup: $g} end)')
+  if [[ -n "$compatibility_group" ]]
+  then
+      log "🧩 Compatibility group: only the schemas with the same value of metadata property $compatibility_group are checked"
+  fi
+  sr_request PUT "$path" "$body" || sr_exit_on_error
   # PUT /config answers {"compatibility": …} (GET answers compatibilityLevel)
   echo "$sr_response" | jq -r '.compatibility // .compatibilityLevel'
+  if [[ -n "$compatibility_group" ]]
+  then
+      echo "$sr_response" | jq -r 'if .compatibilityGroup then "compatibilityGroup: \(.compatibilityGroup)" else empty end'
+  fi
 
 }
 
@@ -92849,6 +92886,8 @@ playground_topic_consume_command() {
   count="${args[--count]}"
   no_decode="${args[--no-decode]}"
   print_schema="${args[--print-schema]}"
+  eval "deserializer_property=(${args[--deserializer-property]})"
+  eval "tool_env_vars=(${args[--env]})"
 
   if [[ -n "$json" ]] || [[ -n "$count" ]]
   then
@@ -93047,6 +93086,15 @@ playground_topic_consume_command() {
   fi
   tool_jvm_args="$tool_jvm_args${tool_jdk_jvm_args:+ $tool_jdk_jvm_args}"
   tool_env=(env "KAFKA_LOG4J_OPTS=$tool_jvm_args" "SCHEMA_REGISTRY_LOG4J_OPTS=$tool_jvm_args")
+  for tool_env_var in "${tool_env_vars[@]}"
+  do
+      if [[ "$tool_env_var" != *=* ]]
+      then
+          logerror "❌ --env $tool_env_var: expected NAME=value"
+          exit 1
+      fi
+      tool_env+=("$tool_env_var")
+  done
 
   get_topic_message_count() {
     local topic_name="$1"
@@ -93926,6 +93974,10 @@ playground_topic_consume_command() {
     if [ $has_value_schema_id -eq 1 ]
     then
       consumer_cmd+=("$property_name" print.schema.ids=true "$property_name" "schema.id.separator=$record_separator" --skip-message-on-error)
+      for property in "${deserializer_property[@]}"
+      do
+        consumer_cmd+=("$property_name" "$property")
+      done
       if [ $has_key_schema_id -eq 0 ]
       then
         consumer_cmd+=("$property_name" key.deserializer=org.apache.kafka.common.serialization.StringDeserializer)
@@ -94079,6 +94131,8 @@ playground_topic_produce_command() {
   # Convert the space delimited string to an array
   eval "validate_config=(${args[--validate-config]})"
   eval "producer_property=(${args[--producer-property]})"
+  eval "serializer_property=(${args[--serializer-property]})"
+  eval "tool_env_vars=(${args[--env]})"
   eval "references=(${args[--reference]})"
   duration="${args[--duration]}"
   background="${args[--background]}"
@@ -95625,6 +95679,15 @@ playground_topic_produce_command() {
   fi
   tool_jvm_args="$tool_jvm_args${tool_jdk_jvm_args:+ $tool_jdk_jvm_args}"
   tool_env=(env "KAFKA_LOG4J_OPTS=$tool_jvm_args" "SCHEMA_REGISTRY_LOG4J_OPTS=$tool_jvm_args")
+  for tool_env_var in "${tool_env_vars[@]}"
+  do
+      if [[ "$tool_env_var" != *=* ]]
+      then
+          logerror "❌ --env $tool_env_var: expected NAME=value"
+          exit 1
+      fi
+      tool_env+=("$tool_env_var")
+  done
 
   # build the console producer command once, as an array: values with spaces (sasl.jaas.config,
   # --producer-property) are kept as one argument, and --verbose prints exactly what runs
@@ -95753,6 +95816,13 @@ playground_topic_produce_command() {
           log "🎯 Setting schema ID in kafka header"
           producer_cmd+=("$property_name" value.schema.id.serializer=io.confluent.kafka.serializers.schema.id.HeaderSchemaIdSerializer)
       fi
+      for property in "${serializer_property[@]}"
+      do
+          producer_cmd+=("$property_name" "$property")
+      done
+  elif [ ${#serializer_property[@]} -gt 0 ]
+  then
+      logwarn "⚠️ --serializer-property is ignored: the records are not sent with a schema (avro, json-schema, protobuf)"
   fi
 
   producer_cmd+=("${producer_args[@]}")
@@ -142908,6 +142978,20 @@ playground_schema_set_compatibility_parse_requirements() {
         ;;
 
       # :flag.case
+      --compatibility-group)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--compatibility-group']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--compatibility-group requires an argument: --compatibility-group METADATA-PROPERTY" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
       --context)
 
         # :flag.case_arg
@@ -159379,6 +159463,44 @@ playground_topic_consume_parse_requirements() {
         ;;
 
       # :flag.case
+      --deserializer-property)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          escaped="$(printf '%q' "$2")"
+          if [[ -z ${args['--deserializer-property']+x} ]]; then
+            args['--deserializer-property']="$escaped"
+          else
+            args['--deserializer-property']="${args['--deserializer-property']} $escaped"
+          fi
+          shift
+          shift
+        else
+          printf "%s\n" "--deserializer-property requires an argument: --deserializer-property DESERIALIZER-PROPERTY" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --env)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          escaped="$(printf '%q' "$2")"
+          if [[ -z ${args['--env']+x} ]]; then
+            args['--env']="$escaped"
+          else
+            args['--env']="${args['--env']} $escaped"
+          fi
+          shift
+          shift
+        else
+          printf "%s\n" "--env requires an argument: --env ENV" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
       --cluster)
 
         # :flag.case_arg
@@ -159982,6 +160104,44 @@ playground_topic_produce_parse_requirements() {
           shift
         else
           printf "%s\n" "--validate-config requires an argument: --validate-config VALIDATE-CONFIG" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --serializer-property)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          escaped="$(printf '%q' "$2")"
+          if [[ -z ${args['--serializer-property']+x} ]]; then
+            args['--serializer-property']="$escaped"
+          else
+            args['--serializer-property']="${args['--serializer-property']} $escaped"
+          fi
+          shift
+          shift
+        else
+          printf "%s\n" "--serializer-property requires an argument: --serializer-property SERIALIZER-PROPERTY" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --env)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          escaped="$(printf '%q' "$2")"
+          if [[ -z ${args['--env']+x} ]]; then
+            args['--env']="$escaped"
+          else
+            args['--env']="${args['--env']} $escaped"
+          fi
+          shift
+          shift
+        else
+          printf "%s\n" "--env requires an argument: --env ENV" >&2
           exit 1
         fi
         ;;
@@ -200144,6 +200304,16 @@ playground_schema_set_compatibility_completion() {
         completion_blocked_flags["--compatibility"]=1
 
         ;;
+      --compatibility-group)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--compatibility-group"]=1
+
+        ;;
       --context)
         shift
         if [[ $# -eq 0 ]]; then
@@ -200181,6 +200351,7 @@ playground_schema_set_compatibility_completion() {
     completion_flag_candidates --global "$completion_current" --global
     completion_flag_candidates --verbose "$completion_current" --verbose -v
     completion_flag_candidates --compatibility "$completion_current" --compatibility
+    completion_flag_candidates --compatibility-group "$completion_current" --compatibility-group
     completion_flag_candidates --context "$completion_current" --context
     completion_flag_candidates --cluster "$completion_current" --cluster
   fi
@@ -208643,6 +208814,24 @@ playground_topic_consume_completion() {
 
         shift
         ;;
+      --deserializer-property)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+
+        ;;
+      --env)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+
+        ;;
       --cluster)
         shift
         if [[ $# -eq 0 ]]; then
@@ -208686,6 +208875,8 @@ playground_topic_consume_completion() {
     completion_flag_candidates --count "$completion_current" --count
     completion_flag_candidates --no-decode "$completion_current" --no-decode
     completion_flag_candidates --print-schema "$completion_current" --print-schema
+    completion_flag_candidates --deserializer-property "$completion_current" --deserializer-property
+    completion_flag_candidates --env "$completion_current" --env
     completion_flag_candidates --cluster "$completion_current" --cluster
   fi
 
@@ -209069,6 +209260,24 @@ playground_topic_produce_completion() {
         shift
 
         ;;
+      --serializer-property)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+
+        ;;
+      --env)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+
+        ;;
       --producer-property)
         shift
         if [[ $# -eq 0 ]]; then
@@ -209185,6 +209394,8 @@ playground_topic_produce_completion() {
     completion_flag_candidates --consume "$completion_current" --consume
     completion_flag_candidates --delete-topic "$completion_current" --delete-topic
     completion_flag_candidates --validate-config "$completion_current" --validate-config
+    completion_flag_candidates --serializer-property "$completion_current" --serializer-property
+    completion_flag_candidates --env "$completion_current" --env
     completion_flag_candidates --producer-property "$completion_current" --producer-property
     completion_flag_candidates --record-size "$completion_current" --record-size
     completion_flag_candidates --keep-size-limits "$completion_current" --keep-size-limits

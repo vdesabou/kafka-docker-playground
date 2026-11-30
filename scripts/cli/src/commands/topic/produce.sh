@@ -37,6 +37,8 @@ transaction_timeout="${args[--transaction-timeout]}"
 # Convert the space delimited string to an array
 eval "validate_config=(${args[--validate-config]})"
 eval "producer_property=(${args[--producer-property]})"
+eval "serializer_property=(${args[--serializer-property]})"
+eval "tool_env_vars=(${args[--env]})"
 eval "references=(${args[--reference]})"
 duration="${args[--duration]}"
 background="${args[--background]}"
@@ -1579,6 +1581,15 @@ else
 fi
 tool_jvm_args="$tool_jvm_args${tool_jdk_jvm_args:+ $tool_jdk_jvm_args}"
 tool_env=(env "KAFKA_LOG4J_OPTS=$tool_jvm_args" "SCHEMA_REGISTRY_LOG4J_OPTS=$tool_jvm_args")
+for tool_env_var in "${tool_env_vars[@]}"
+do
+    if [[ "$tool_env_var" != *=* ]]
+    then
+        logerror "❌ --env $tool_env_var: expected NAME=value"
+        exit 1
+    fi
+    tool_env+=("$tool_env_var")
+done
 
 # build the console producer command once, as an array: values with spaces (sasl.jaas.config,
 # --producer-property) are kept as one argument, and --verbose prints exactly what runs
@@ -1707,6 +1718,13 @@ then
         log "🎯 Setting schema ID in kafka header"
         producer_cmd+=("$property_name" value.schema.id.serializer=io.confluent.kafka.serializers.schema.id.HeaderSchemaIdSerializer)
     fi
+    for property in "${serializer_property[@]}"
+    do
+        producer_cmd+=("$property_name" "$property")
+    done
+elif [ ${#serializer_property[@]} -gt 0 ]
+then
+    logwarn "⚠️ --serializer-property is ignored: the records are not sent with a schema (avro, json-schema, protobuf)"
 fi
 
 producer_cmd+=("${producer_args[@]}")

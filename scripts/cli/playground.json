@@ -4395,7 +4395,7 @@
         },
         {
           "name": "set-compatibility",
-          "description": "🛡️ Set the compatibility rule of a subject (--subject), or of the whole registry (--global)\n\nOverrides the rule for one subject, or changes the default of every\nsubject without a rule of its own:\n\n  BACKWARD     new schema can read data written with the previous one\n  FORWARD      previous schema can read data written with the new one\n  FULL         both\n  NONE         anything is accepted\n  *_TRANSITIVE checked against all past versions, not just the last\n\nSet it to NONE when you deliberately want to register an incompatible\nschema, typically to reproduce what it does to consumers downstream.",
+          "description": "🛡️ Set the compatibility rule of a subject (--subject), or of the whole registry (--global)\n\nOverrides the rule for one subject, or changes the default of every\nsubject without a rule of its own:\n\n  BACKWARD     new schema can read data written with the previous one\n  FORWARD      previous schema can read data written with the new one\n  FULL         both\n  NONE         anything is accepted\n  *_TRANSITIVE checked against all past versions, not just the last\n\nSet it to NONE when you deliberately want to register an incompatible\nschema, typically to reproduce what it does to consumers downstream.\n\nData contracts: --compatibility-group application.major.version only\nchecks a new schema against the versions with the same value of that\nmetadata property, so a new major version (with migration rules) can be\nincompatible with the previous one.",
           "usage": "playground schema set-compatibility [OPTIONS]",
           "options": [
             {
@@ -4426,6 +4426,13 @@
               ],
               "argument": "COMPATIBILITY",
               "description": "Schema Registry compatibility rule\n\nRequired: ✓ Yes\nAllowed values: BACKWARD, BACKWARD_TRANSITIVE, FORWARD, FORWARD_TRANSITIVE, FULL, FULL_TRANSITIVE, NONE"
+            },
+            {
+              "names": [
+                "--compatibility-group"
+              ],
+              "argument": "METADATA-PROPERTY",
+              "description": "🧩 Compatibility group (data contracts): only the schemas with the same value of this metadata property are checked for compatibility, e.g. application.major.version"
             },
             {
               "names": [
@@ -8319,6 +8326,20 @@
             },
             {
               "names": [
+                "--deserializer-property"
+              ],
+              "argument": "DESERIALIZER-PROPERTY",
+              "description": "🧬 Deserializer configuration (key=value), passed with --property to the avro, json-schema or protobuf console consumer\n\nData contracts: use.latest.with.metadata=application.major.version=1 (a consumer pinned to a major version, migration rules run), rule.executors._default_.param.<name>=<value>...\n\n🎓 Tip: you can pass multiple parameters by specifying --deserializer-property multiple times\n\nRepeatable: ✓ Yes"
+            },
+            {
+              "names": [
+                "--env"
+              ],
+              "argument": "ENV",
+              "description": "🌱 Environment variable (NAME=value) of the console consumer, e.g. LOCAL_SECRET=<base64 key> to decrypt the fields encrypted with the local KMS\n\n🎓 Tip: you can pass multiple variables by specifying --env multiple times\n\nRepeatable: ✓ Yes"
+            },
+            {
+              "names": [
                 "--cluster"
               ],
               "argument": "CLUSTER",
@@ -8564,6 +8585,20 @@
               ],
               "argument": "VALIDATE-CONFIG",
               "description": "🔩 Converter configuration parameters to use \n\nSee docs: https://docs.confluent.io/platform/current/schema-registry/connect.html#using-kconnect-long-with-sr\n\n🎓 Tip: you can pass multiple parameters by specifying --validate-config multiple times\n\nRepeatable: ✓ Yes\nAllowed values: scrub.invalid.names=true, enhanced.avro.schema.support=true, connect.meta.data=false, object.additional.properties=false, use.optional.for.nonrequired=true, ignore.default.for.nullables=true, generalized.sum.type.support=true, enhanced.protobuf.schema.support=true, generate.index.for.unions=false, int.for.enums=true, optional.for.nullables=true, generate.struct.for.nulls=true, wrapper.for.nullables=true, wrapper.for.raw.primitives=false"
+            },
+            {
+              "names": [
+                "--serializer-property"
+              ],
+              "argument": "SERIALIZER-PROPERTY",
+              "description": "🧬 Serializer configuration (key=value), passed with --property to the avro, json-schema or protobuf console producer\n\nData contracts: use.latest.with.metadata=application.major.version=2, latest.compatibility.strict=false,\nrule.executors._default_.param.<name>=<value> (KMS credentials of an ENCRYPT rule)...\n\n🎓 Tip: you can pass multiple parameters by specifying --serializer-property multiple times\n\nRepeatable: ✓ Yes"
+            },
+            {
+              "names": [
+                "--env"
+              ],
+              "argument": "ENV",
+              "description": "🌱 Environment variable (NAME=value) of the console producer, e.g. LOCAL_SECRET=<base64 key> for the local KMS of client-side field level encryption\n\n🎓 Tip: you can pass multiple variables by specifying --env multiple times\n\nRepeatable: ✓ Yes"
             },
             {
               "names": [

@@ -4664,7 +4664,10 @@ subcommands:
       schema can read data written with the new one\n  FULL         both\n  NONE         anything
       is accepted\n  *_TRANSITIVE checked against all past versions, not just the
       last\n\nSet it to NONE when you deliberately want to register an incompatible\nschema,
-      typically to reproduce what it does to consumers downstream."
+      typically to reproduce what it does to consumers downstream.\n\nData contracts:
+      --compatibility-group application.major.version only\nchecks a new schema against
+      the versions with the same value of that\nmetadata property, so a new major
+      version (with migration rules) can be\nincompatible with the previous one."
     usage: playground schema set-compatibility [OPTIONS]
     options:
     - names:
@@ -4689,6 +4692,12 @@ subcommands:
 
         Required: ✓ Yes
         Allowed values: BACKWARD, BACKWARD_TRANSITIVE, FORWARD, FORWARD_TRANSITIVE, FULL, FULL_TRANSITIVE, NONE
+    - names:
+      - "--compatibility-group"
+      argument: METADATA-PROPERTY
+      description: "\U0001F9E9 Compatibility group (data contracts): only the schemas
+        with the same value of this metadata property are checked for compatibility,
+        e.g. application.major.version"
     - names:
       - "--context"
       argument: CONTEXT
@@ -9026,6 +9035,22 @@ subcommands:
       description: "\U0001F4DC Also print the key and value schemas registered for
         the topic"
     - names:
+      - "--deserializer-property"
+      argument: DESERIALIZER-PROPERTY
+      description: "\U0001F9EC Deserializer configuration (key=value), passed with
+        --property to the avro, json-schema or protobuf console consumer\n\nData contracts:
+        use.latest.with.metadata=application.major.version=1 (a consumer pinned to
+        a major version, migration rules run), rule.executors._default_.param.<name>=<value>...\n\n\U0001F393
+        Tip: you can pass multiple parameters by specifying --deserializer-property
+        multiple times\n\nRepeatable: ✓ Yes"
+    - names:
+      - "--env"
+      argument: ENV
+      description: "\U0001F331 Environment variable (NAME=value) of the console consumer,
+        e.g. LOCAL_SECRET=<base64 key> to decrypt the fields encrypted with the local
+        KMS\n\n\U0001F393 Tip: you can pass multiple variables by specifying --env
+        multiple times\n\nRepeatable: ✓ Yes"
+    - names:
       - "--cluster"
       argument: CLUSTER
       description: "\U0001F30D Cluster to use in an mdc-* environment (us or europe)\n\nDefault:
@@ -9281,6 +9306,22 @@ subcommands:
         ignore.default.for.nullables=true, generalized.sum.type.support=true, enhanced.protobuf.schema.support=true,
         generate.index.for.unions=false, int.for.enums=true, optional.for.nullables=true,
         generate.struct.for.nulls=true, wrapper.for.nullables=true, wrapper.for.raw.primitives=false"
+    - names:
+      - "--serializer-property"
+      argument: SERIALIZER-PROPERTY
+      description: "\U0001F9EC Serializer configuration (key=value), passed with --property
+        to the avro, json-schema or protobuf console producer\n\nData contracts: use.latest.with.metadata=application.major.version=2,
+        latest.compatibility.strict=false,\nrule.executors._default_.param.<name>=<value>
+        (KMS credentials of an ENCRYPT rule)...\n\n\U0001F393 Tip: you can pass multiple
+        parameters by specifying --serializer-property multiple times\n\nRepeatable:
+        ✓ Yes"
+    - names:
+      - "--env"
+      argument: ENV
+      description: "\U0001F331 Environment variable (NAME=value) of the console producer,
+        e.g. LOCAL_SECRET=<base64 key> for the local KMS of client-side field level
+        encryption\n\n\U0001F393 Tip: you can pass multiple variables by specifying
+        --env multiple times\n\nRepeatable: ✓ Yes"
     - names:
       - "--producer-property"
       argument: PRODUCER-PROPERTY
