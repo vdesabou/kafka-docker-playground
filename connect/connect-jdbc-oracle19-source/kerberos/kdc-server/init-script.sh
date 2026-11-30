@@ -1,0 +1,87 @@
+#!/bin/bash
+# Based on https://github.com/ist-dsi/docker-kerberos/blob/master/kdc-kadmin/init-script.sh
+# by Simão Martins and David Duarte, as used by connect/connect-sftp-source.
+#
+# On top of the realm, this one creates the two principals the example needs and exports their keytabs
+# to a volume shared with the Oracle and Connect containers:
+#   oracle/<oracle host>@REALM  the database service principal, read by SQLNET.KERBEROS5_KEYTAB
+#   connectuser@REALM           the client the JDBC connector authenticates as
+set -e
+
+REALM="${REALM:-EXAMPLE.COM}"
+ORACLE_HOSTNAME="${ORACLE_HOSTNAME:-oracle.kerberos-demo.local}"
+CLIENT_PRINCIPAL="${CLIENT_PRINCIPAL:-connectuser}"
+SHARED="${SHARED:-/shared}"
+KADMIN_PRINCIPAL_FULL=$KADMIN_PRINCIPAL@$REALM
+KDC_KADMIN_SERVER=$(hostname -f)
+
+mkdir -p "$SHARED"
+
+tee /etc/krb5.conf <<EOF
+[libdefaults]
+	default_realm = $REALM
+	dns_lookup_kdc = no
+	dns_lookup_realm = no
+	rdns = false
+	forwardable = true
+
+[realms]
+	$REALM = {
+		kdc_ports = 88,750
+		kadmind_port = 749
+		kdc = $KDC_KADMIN_SERVER
+		admin_server = $KDC_KADMIN_SERVER
+	}
+
+[domain_realm]
+	.kerberos-demo.local = $REALM
+	kerberos-demo.local = $REALM
+EOF
+
+tee /etc/krb5kdc/kdc.conf <<EOF
+[realms]
+	$REALM = {
+		acl_file = /etc/krb5kdc/kadm5.acl
+		max_renewable_life = 7d 0h 0m 0s
+		supported_enctypes = $SUPPORTED_ENCRYPTION_TYPES
+		default_principal_flags = +preauth
+	}
+EOF
+
+tee /etc/krb5kdc/kadm5.acl <<EOF
+$KADMIN_PRINCIPAL_FULL *
+EOF
+
+echo "=== creating the realm $REALM ==="
+MASTER_PASSWORD=$(tr -cd '[:alnum:]' < /dev/urandom | fold -w30 | head -n1)
+krb5_newrealm <<EOF
+$MASTER_PASSWORD
+$MASTER_PASSWORD
+EOF
+
+kadmin.local -q "delete_principal -force $KADMIN_PRINCIPAL_FULL"
+kadmin.local -q "addprinc -pw $KADMIN_PASSWORD $KADMIN_PRINCIPAL_FULL"
+
+echo "=== creating the Oracle service principal and the client principal ==="
+# -randkey: the keytab is the only credential, nobody types a password
+kadmin.local -q "addprinc -randkey oracle/${ORACLE_HOSTNAME}@${REALM}"
+kadmin.local -q "addprinc -randkey ${CLIENT_PRINCIPAL}@${REALM}"
+
+rm -f "${SHARED}/oracle.keytab" "${SHARED}/${CLIENT_PRINCIPAL}.keytab"
+kadmin.local -q "ktadd -k ${SHARED}/oracle.keytab oracle/${ORACLE_HOSTNAME}@${REALM}"
+kadmin.local -q "ktadd -k ${SHARED}/${CLIENT_PRINCIPAL}.keytab ${CLIENT_PRINCIPAL}@${REALM}"
+
+# the Oracle and Connect containers do not run as root
+chmod 644 "${SHARED}/oracle.keytab" "${SHARED}/${CLIENT_PRINCIPAL}.keytab"
+cp /etc/krb5.conf "${SHARED}/krb5.conf"
+chmod 644 "${SHARED}/krb5.conf"
+
+echo "=== keytabs ==="
+klist -ke "${SHARED}/oracle.keytab"
+klist -ke "${SHARED}/${CLIENT_PRINCIPAL}.keytab"
+
+touch "${SHARED}/.ready"
+echo "✅ KDC ready for realm ${REALM}"
+
+krb5kdc
+kadmind -nofork

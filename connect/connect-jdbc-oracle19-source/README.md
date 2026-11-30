@@ -25,6 +25,7 @@ playground run -f oracle19.sh
 | `oracle19-ssl.sh` | SSL encryption (TCPS on port 1532), server DN verified |
 | `oracle19-mtls.sh` | SSL encryption + mutual TLS (case #3 in this [document](https://www.oracle.com/technetwork/topics/wp-oracle-jdbc-thin-ssl-130128.pdf)) |
 | `oracle19-mtls-db-auth.sh` | SSL encryption + mutual TLS + DB authentication with the client certificate (case #4 in the same document) |
+| `oracle19-kerberos.sh` | Kerberos authentication against an MIT KDC, no database password ([details](#kerberos-setup-details)). Needs a Connect worker on JDK 23 or earlier: `--tag 7.7.1` |
 
 The [Oracle JDBC thin driver SSL white paper](https://www.oracle.com/technetwork/topics/wp-oracle-jdbc-thin-ssl-130128.pdf) is the best resource for Oracle DB and SSL.
 
@@ -202,3 +203,63 @@ ALTER USER C##MYUSER IDENTIFIED EXTERNALLY AS 'CN=connect,C=US';
 ```
 
 The connector does not set `connection.user` / `connection.password`, and sets `"connection.oracle.net.authentication_services": "(TCPS)"`.
+
+## Kerberos setup details
+
+`oracle19-kerberos.sh` authenticates the connector with Kerberos instead of a database password:
+
+```json
+"connection.url": "jdbc:oracle:thin:@oracle.kerberos-demo.local:1521/ORCLPDB1",
+"connection.oracle.net.authentication_services": "(KERBEROS5)",
+"connection.oracle.net.kerberos5_cc_name": "/shared/connectuser.ccache",
+"connection.oracle.net.kerberos5_mutual_authentication": "true"
+```
+
+There is no `connection.user` and no `connection.password`. These are the properties documented in
+[JDBC Connector Drivers](https://docs.confluent.io/kafka-connectors/jdbc/current/jdbc-drivers.html#kerberos-authentication),
+passed to the Oracle thin driver by the `connection.` prefix.
+
+Unlike SQL Server, Oracle needs **no Active Directory**: it matches the authenticated Kerberos principal
+against the name of an externally identified database user, so a plain MIT KDC is enough
+(`kerberos/kdc-server/`, the same image as `connect/connect-sftp-source`). The KDC creates two principals
+and exports their keytabs to a volume shared with the other containers:
+
+| Principal | Used by |
+| --- | --- |
+| `oracle/oracle.kerberos-demo.local@EXAMPLE.COM` | the database, through `SQLNET.KERBEROS5_KEYTAB` |
+| `connectuser@EXAMPLE.COM` | the connector, through its ticket cache |
+
+The database side is turned on by appending to `sqlnet.ora`:
+
+```text
+SQLNET.AUTHENTICATION_SERVICES=(BEQ,KERBEROS5)
+SQLNET.KERBEROS5_CONF=/shared/krb5.conf
+SQLNET.KERBEROS5_CONF_MIT=TRUE
+SQLNET.KERBEROS5_KEYTAB=/shared/oracle.keytab
+SQLNET.AUTHENTICATION_KERBEROS5_SERVICE=oracle
+```
+
+and the user is created with no password at all:
+
+```sql
+ALTER SESSION SET CONTAINER=ORCLPDB1;
+CREATE USER "CONNECTUSER@EXAMPLE.COM" IDENTIFIED EXTERNALLY;
+```
+
+It is created in the **ORCLPDB1** pluggable database, not in the CDB root like the other scripts of this
+folder: a common user name has to start with `C##`, which a Kerberos principal does not.
+
+The connector reads a ticket cache rather than a keytab, so the example creates one with
+`kinit -k -t /shared/connectuser.keytab -c /shared/connectuser.ccache`, which is what
+`connection.oracle.net.kerberos5_cc_name` points at.
+
+> [!IMPORTANT]
+> The example **exits with code 111 (skipped) on a Connect worker running JDK 24 or later**, which is the
+> case from Confluent Platform 8.4. The Oracle thin driver authenticates through `Subject.getSubject()`,
+> which [JEP 486](https://openjdk.org/jeps/486) made permanently unsupported, and the connector fails with
+> `Could not connect to database. getSubject is not supported` whatever the Kerberos configuration.
+> `-Djava.security.manager=allow` does not help on JDK 24+. Run it with an earlier Confluent Platform:
+>
+> ```bash
+> playground run -f oracle19-kerberos.sh --tag 7.7.1
+> ```
