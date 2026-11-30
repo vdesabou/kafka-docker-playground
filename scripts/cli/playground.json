@@ -8653,6 +8653,13 @@
             },
             {
               "names": [
+                "--replica-placement"
+              ],
+              "argument": "FILE",
+              "description": "🌍 Replica placement JSON file (Multi-Region Clusters: replicas, observers, observerPromotionPolicy), set as topic config confluent.placement.constraints\n\nEvery broker needs a broker.rack. Comments are not allowed in the file.\nSee https://docs.confluent.io/platform/current/multi-dc-deployments/multi-region.html#replica-placement"
+            },
+            {
+              "names": [
                 "--cluster"
               ],
               "argument": "CLUSTER",
