@@ -291,6 +291,7 @@ Onprem (self-managed) connector examples support both Docker Compose and CFK (Co
   - <img src="https://github.com/vdesabou/kafka-docker-playground/raw/master/images/icons/mqtt.png" width="15"> [MQTT Source](https://github.com/vdesabou/kafka-docker-playground/tree/master/ccloud/fm-mqtt-source) :ccloud/fm-mqtt-source:
   - <img src="https://github.com/vdesabou/kafka-docker-playground/raw/master/images/icons/mqtt.png" width="15"> [MQTT Sink](https://github.com/vdesabou/kafka-docker-playground/tree/master/ccloud/fm-mqtt-sink) :ccloud/fm-mqtt-sink:
   - <img src="https://github.com/vdesabou/kafka-docker-playground/raw/master/images/icons/neo4j.png" width="15"> [Neo4J Sink](https://github.com/vdesabou/kafka-docker-playground/tree/master/ccloud/fm-neo4j-sink) :ccloud/fm-neo4j-sink:
+  - <img src="https://github.com/vdesabou/kafka-docker-playground/raw/master/images/icons/newrelic.png" width="15"> [New Relic Metrics Sink](https://github.com/vdesabou/kafka-docker-playground/tree/master/ccloud/fm-new-relic-metrics-sink) :ccloud/fm-new-relic-metrics-sink:
   - <img src="https://github.com/vdesabou/kafka-docker-playground/raw/master/images/icons/rabbitmq.svg" width="15">  [RabbitMQ Source](https://github.com/vdesabou/kafka-docker-playground/tree/master/ccloud/fm-rabbitmq-source) (also with 🔑 SSL) :ccloud/fm-rabbitmq-source:
   - <img src="https://github.com/vdesabou/kafka-docker-playground/raw/master/images/icons/rabbitmq.svg" width="15">  [RabbitMQ Sink](https://github.com/vdesabou/kafka-docker-playground/tree/master/ccloud/fm-rabbitmq-sink) (also with 🔑 SSL) :ccloud/fm-rabbitmq-sink:
   - <img src="https://github.com/vdesabou/kafka-docker-playground/raw/master/images/icons/redis.png" width="15"> [Redis Sink](https://github.com/vdesabou/kafka-docker-playground/tree/master/ccloud/fm-redis-sink) :ccloud/fm-redis-sink:
@@ -326,7 +327,6 @@ Onprem (self-managed) connector examples support both Docker Compose and CFK (Co
 
   - [AlloyDB Sink](https://docs.confluent.io/cloud/current/connectors/cc-alloydb-sink.html) as it requires VM to deploy a proxy
   - [Google Cloud Dataproc Sink](https://docs.confluent.io/cloud/current/connectors/cc-gcp-dataproc-sink.html) as it [reached end of life on March 31, 2026](https://docs.confluent.io/cloud/current/connectors/cc-gcp-dataproc-sink.html)
-  - [New Relic Metrics Sink](https://docs.confluent.io/cloud/current/connectors/cc-new-relic-metrics-sink.html) as I can't make it work 😀
   - [Pinecone Sink](https://docs.confluent.io/cloud/current/connectors/cc-pinecone-sink.html) as it is a custom connector (Preview), not a Fully Managed connector
   - [Amazon DocumentDB Sink](https://docs.confluent.io/cloud/current/connectors/cc-amazon-document-db-sink/cc-document-db-sink.html) as Amazon DocumentDB [does not allow external network connections from the internet](https://docs.confluent.io/cloud/current/connectors/cc-amazon-document-db-sink/cc-document-db-sink.html#private-networking-setup)
 
