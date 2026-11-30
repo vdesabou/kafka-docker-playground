@@ -75,7 +75,7 @@ subcommands:
     false,\n                                     -days <n>, -vendor <vendor|all>)\n
     \ open-ccloud-connector-in-browser   open fully managed connectors, and in\n  open-grafana-in-browser
     \           which browser\n\n\U0001F393 Tip: all of them can also be changed from
-    the '⚙️ CLI preferences'\nentry of the 'playground run' menu."
+    the '\U0001F527 CLI preferences'\nentry of the 'playground run' menu."
   usage: playground config COMMAND
   options: []
   subcommands:

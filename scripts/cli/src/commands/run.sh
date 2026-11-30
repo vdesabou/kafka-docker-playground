@@ -21,30 +21,31 @@ connector_jar="${args[--connector-jar]}"
 # boolean flag: its line here, plus the flag in bashly.yml.
 #
 # flag | variable | value | ENABLE_* from the shell is the flag (1/0) | refused on (ccloud, fully_managed, -) |
-# hidden in the menu on (ccloud, fully_managed, -, or the name of a 0/1 variable) | menu group | emoji | text
+# hidden in the menu on (ccloud, fully_managed, -, or the name of a 0/1 variable) | menu group | emoji | text |
+# help (the preview of the entry in the menu)
 boolean_flags_table='
---enable-ksqldb|ENABLE_KSQLDB|true|1|ccloud|fully_managed|options|🎏|ksqlDB
---enable-control-center|ENABLE_CONTROL_CENTER|true|1|-|fully_managed|options|💠|Control Center
---enable-conduktor|ENABLE_CONDUKTOR|true|1|-|fully_managed|options|🐺|Conduktor Platform
---enable-rest-proxy|ENABLE_RESTPROXY|true|1|ccloud|ccloud|options|🧲|Rest Proxy
---enable-jmx-grafana|ENABLE_JMX_GRAFANA|true|1|-|ccloud|options|📊|Grafana
---enable-multiple-brokers|ENABLE_KAFKA_NODES|true|1|ccloud|ccloud|options|🔢|Multiple brokers
---enable-multiple-connect-workers|ENABLE_CONNECT_NODES|true|1|ccloud|ccloud|options|🥉|Multiple connect workers
---enable-multiple-controllers|ENABLE_CONTROLLER_NODES|true|1|ccloud|ccloud|options|🗳️|Multiple controllers (KRaft or ZooKeeper)
---enable-kcat|ENABLE_KCAT|true|1|ccloud|ccloud|options|🐈|kcat
---enable-sql-datagen|ENABLE_SQL_DATAGEN|true|0|-|sql_datagen|options|🌀|SQL Datagen injection
---benchmark|ENABLE_BENCHMARK|true|0|-|benchmark_available|options|🏎️|Benchmark the connector
---enable-flink|ENABLE_FLINK|true|1|ccloud|ccloud|options|🐹|Flink
---connect-community-image|CP_CONNECT_IMAGE|confluentinc/cp-kafka-connect|0|fully_managed|fully_managed|images|🌱|Community connect image
---kafka-community-image|CP_KAFKA_IMAGE|confluentinc/cp-kafka|0|ccloud|ccloud|images|🌿|Community kafka image
---enable-kraft|ENABLE_KRAFT|true|0|ccloud|ccloud|images|📡|KRaft (CP 7.4 to 7.9)
---enable-legacy-control-center|ENABLE_LEGACY_CONTROL_CENTER|true|1|-|fully_managed|images|🧓|Legacy Control Center (CP < 8)
+--enable-ksqldb|ENABLE_KSQLDB|true|1|ccloud|fully_managed|options|🎏|ksqlDB|starts ksqldb-server and ksqldb-cli, REST API on http://127.0.0.1:8088 (then: playground ksqldb)
+--enable-control-center|ENABLE_CONTROL_CENTER|true|1|-|fully_managed|options|💠|Control Center|starts Control Center on http://127.0.0.1:9021 (Next Gen, or the legacy one with the 🧓 option)
+--enable-conduktor|ENABLE_CONDUKTOR|true|1|-|fully_managed|options|🐺|Conduktor Platform|starts Conduktor Console on http://127.0.0.1:8080/console (admin/admin)
+--enable-rest-proxy|ENABLE_RESTPROXY|true|1|ccloud|ccloud|options|🧲|Rest Proxy|starts rest-proxy on http://127.0.0.1:8082
+--enable-jmx-grafana|ENABLE_JMX_GRAFANA|true|1|-|ccloud|options|📊|Grafana|starts Grafana on http://127.0.0.1:3000 (admin/password), Prometheus on :9090 and Pyroscope on :4040, with the JMX metrics of every component
+--enable-multiple-brokers|ENABLE_KAFKA_NODES|true|1|ccloud|ccloud|options|🔢|Multiple brokers|3 brokers instead of 1: the internal topics get 3 replicas and a min ISR of 2, like in production
+--enable-multiple-connect-workers|ENABLE_CONNECT_NODES|true|1|ccloud|ccloud|options|🥉|Multiple connect workers|3 connect workers (connect, connect2, connect3) in the same group instead of 1
+--enable-multiple-controllers|ENABLE_CONTROLLER_NODES|true|1|ccloud|ccloud|options|👑|Multiple controllers (KRaft or ZooKeeper)|a quorum of 3 KRaft controllers (3 ZooKeeper nodes with CP < 8 in ZooKeeper mode) instead of 1
+--enable-kcat|ENABLE_KCAT|true|1|ccloud|ccloud|options|🐈|kcat|starts a kcat container: docker exec kcat kcat -b broker:9092 -L
+--enable-sql-datagen|ENABLE_SQL_DATAGEN|true|0|-|sql_datagen|options|🌀|SQL Datagen injection|once the example succeeded, injects rows in its database for a few minutes (SQL_DATAGEN_DURATION, SQL_DATAGEN_SESSIONS) while Grafana shows the connector
+--benchmark|ENABLE_BENCHMARK|true|0|-|benchmark_available|options|🏁|Benchmark the connector|once the example succeeded, runs playground connector benchmark on its connector (flags in BENCHMARK_ARGS): throughput and HTML report
+--enable-flink|ENABLE_FLINK|true|1|ccloud|ccloud|options|🐹|Flink|starts the Flink job manager and task manager, UI and REST API on http://127.0.0.1:18081 (then: playground flink sql)
+--connect-community-image|CP_CONNECT_IMAGE|confluentinc/cp-kafka-connect|0|fully_managed|fully_managed|images|🌱|Community connect image|confluentinc/cp-kafka-connect instead of cp-server-connect (no monitoring interceptors)
+--kafka-community-image|CP_KAFKA_IMAGE|confluentinc/cp-kafka|0|ccloud|ccloud|images|🌿|Community kafka image|confluentinc/cp-kafka instead of cp-server (no Metrics Reporter, no Telemetry Reporter)
+--enable-kraft|ENABLE_KRAFT|true|0|ccloud|ccloud|images|📡|KRaft (CP 7.4 to 7.9)|KRaft instead of ZooKeeper, only useful for CP 7.4 to 7.9 (CP 8 is always KRaft)
+--enable-legacy-control-center|ENABLE_LEGACY_CONTROL_CENTER|true|1|-|fully_managed|images|🧓|Legacy Control Center (CP < 8)|confluentinc/cp-enterprise-control-center (CP < 8 only) instead of Control Center Next Gen, implies Control Center
 '
-declare -a bf_flag=() bf_variable=() bf_value=() bf_adopt=() bf_refused=() bf_hidden=() bf_group=() bf_emoji=() bf_text=()
+declare -a bf_flag=() bf_variable=() bf_value=() bf_adopt=() bf_refused=() bf_hidden=() bf_group=() bf_emoji=() bf_text=() bf_help=()
 # how each flag got enabled: flag, shell, menu or hook (sql-datagen enabling Grafana); empty when disabled
 declare -a bf_source=() bf_menu_label=()
 nb_boolean_flags=0
-while IFS='|' read -r bf_line_flag bf_line_variable bf_line_value bf_line_adopt bf_line_refused bf_line_hidden bf_line_group bf_line_emoji bf_line_text
+while IFS='|' read -r bf_line_flag bf_line_variable bf_line_value bf_line_adopt bf_line_refused bf_line_hidden bf_line_group bf_line_emoji bf_line_text bf_line_help
 do
   # bashly indents the body of the command, the lines of the table too
   bf_line_flag="${bf_line_flag//[[:space:]]/}"
@@ -58,6 +59,7 @@ do
   bf_group[nb_boolean_flags]="$bf_line_group"
   bf_emoji[nb_boolean_flags]="$bf_line_emoji"
   bf_text[nb_boolean_flags]="$bf_line_text"
+  bf_help[nb_boolean_flags]="$bf_line_help"
   bf_source[nb_boolean_flags]=""
   nb_boolean_flags=$((nb_boolean_flags + 1))
 done <<< "$boolean_flags_table"
@@ -223,6 +225,125 @@ function force_enable_boolean_flags () {
   done
 }
 
+# playground run menu: the help of an entry ($1), at the top of its preview (the status of the run follows it)
+function run_menu_entry_help () {
+  local entry="$1"
+  local bold=$'\033[1m' dim=$'\033[2m' yellow=$'\033[33m' reset=$'\033[0m'
+  local help="" i
+  case "$entry" in
+    "─"*) return ;;
+  esac
+  menu_parse_entry "$entry"
+  if [ -n "$menu_entry_box" ]
+  then
+    for ((i = 0; i < nb_boolean_flags; i++))
+    do
+      if [[ "$entry" == *"${bf_menu_label[i]}"* ]]
+      then
+        help="${bf_help[i]}"
+      fi
+    done
+  fi
+  case "$entry" in
+    "$MENU_LETS_GO") help="runs $example with the options below" ;;
+    "$MENU_PROBLEM")
+      if [ ${#missing_env_list[@]} -gt 0 ]
+      then
+        help="select it to type the missing value(s): each one can be saved in playground secrets for the next time"
+      else
+        help="the example cannot be run with these options: fix the error(s) below first"
+      fi
+    ;;
+    "$MENU_OPEN_FILE") help="opens $filename in your editor (playground config editor)" ;;
+    "$MENU_OPEN_DOCS") help="the README of the example on kafka-docker-playground.io" ;;
+    "$MENU_SWITCH_EXAMPLE") help="the same options with another example of $(basename "$test_file_directory"):\n$sibling_examples" ;;
+    "$MENU_REPRO_BOOTSTRAP") help="creates a reproduction model from this example (playground repro bootstrap -f $filename), in the reproduction-models folder" ;;
+    "$MENU_CONFIG") help="your preferences, kept between sessions: editor, clipboard, kill the containers before each run, run log, browser..." ;;
+    "$MENU_GO_BACK") help="back to the list of examples" ;;
+    "$MENU_UNSET_CLUSTER_NAME") help="forgets the cluster name, cloud, region, type and credentials: a new cluster is created for the run" ;;
+  esac
+  case "$menu_entry_flag" in
+    --tag) help="Confluent Platform version of every component (default: $default_tag). The picker shows the changes of each version" ;;
+    --connect-tag) help="version of the connect image only, the brokers stay on --tag: to test a connect upgrade" ;;
+    --schema-registry-tag) help="version of the schema-registry image only, the rest stays on --tag" ;;
+    --ksqldb-tag) help="version of ksqldb-server and ksqldb-cli only, the rest stays on --tag" ;;
+    --control-center-tag) help="Control Center Next Gen version, for example 2.2.0 (default: latest), or a CP version with the legacy Control Center" ;;
+    --client-version) help="version of the client the example builds: the Apache Kafka clients of a java application (default: the one of the CP version), librdkafka, confluent-kafka-python..." ;;
+    --connector-tag) help="version of the connector plugin(s) from Confluent Hub (default: latest). The picker shows the changelog of each version" ;;
+    --connector-zip) help="installs the connector from a zip (a customer build, a snapshot) instead of Confluent Hub: replaces the connector version" ;;
+    --connector-jar) help="replaces a jar of the installed connector (a patched build), on top of the connector version or zip" ;;
+    --environment) help="the environment the example starts (default: plaintext): security (sasl-ssl, kerberos, rbac-sasl-plain...), cfk (Kubernetes), ccloud..." ;;
+    --connect-log-level) help="log level of packages of connect, set once it is started (playground debug log-level set), for example io.confluent.connect.s3=TRACE" ;;
+    --ccloud-service-account) help="the fully managed connectors use a service account (kafka.auth.mode=SERVICE_ACCOUNT) with the ACLs of the docs instead of an API key. Then: playground rbac acl --connector <connector>" ;;
+    --ccloud-service-account-acls) help="the ACLs of the service accounts: docs (derived from the connector config), full, or none" ;;
+    --ccloud-service-account-id) help="an existing service account, used as is by the connectors (no ACL created)" ;;
+    --cluster-type) help="type of the new cluster: basic (default), standard or dedicated" ;;
+    --cluster-cloud) help="cloud provider of the new cluster: aws (default), gcp or azure" ;;
+    --cluster-region) help="region of the new cluster (default: the default region of the provider)" ;;
+    --cluster-environment) help="Confluent Cloud environment of the cluster (default: a new one)" ;;
+    --cluster-name) help="an existing cluster, instead of a new one: environment, cloud, region and Kafka credentials are needed. 'playground account ccloud setup' creates yours once" ;;
+    --cluster-creds) help="Kafka api key and secret of the existing cluster, <API_KEY>:<API_KEY_SECRET> (never displayed)" ;;
+    --cluster-schema-registry-creds) help="Schema Registry api key and secret, <SR_API_KEY>:<SR_API_KEY_SECRET> (default: new ones are created)" ;;
+  esac
+  [ -z "$help" ] && return
+  printf '%b\n' "${bold}${help}${reset}"
+  if [ -n "$menu_entry_flag" ]
+  then
+    if [ -n "$menu_entry_value" ]
+    then
+      printf '%s\n' "${dim}flag:${reset} $menu_entry_flag  ${dim}current:${reset} ${yellow}${menu_entry_value}${reset}  ${dim}(ctrl-x resets it)${reset}"
+    elif [ "$menu_entry_box" == "on" ]
+    then
+      printf '%s\n' "${dim}flag:${reset} $menu_entry_flag  ${dim}on (select it again or ctrl-x to turn it off)${reset}"
+    else
+      printf '%s\n' "${dim}flag:${reset} $menu_entry_flag"
+    fi
+  fi
+  printf '%s\n' "${dim}──────────${reset}"
+}
+
+# playground run menu, ctrl-x: options back to their default ($1, one entry per line). The toggles that are on stay in
+# res, turned off by the toggle handlers like a selection
+function run_menu_reset_entries () {
+  local entries="$1"
+  local entry
+  res=""
+  while IFS= read -r entry
+  do
+    [ -z "$entry" ] && continue
+    menu_parse_entry "$entry"
+    if [ "$menu_entry_box" == "on" ]
+    then
+      res+="$entry"$'\n'
+      continue
+    fi
+    case "$menu_entry_flag" in
+      --tag) unset TAG; tag="" ;;
+      --connect-tag) unset CP_CONNECT_TAG; connect_tag="" ;;
+      --schema-registry-tag) unset CP_SCHEMA_REGISTRY_TAG; schema_registry_tag="" ;;
+      --ksqldb-tag) unset CP_KSQL_TAG CP_KSQL_CLI_TAG; ksqldb_tag="" ;;
+      --control-center-tag) unset CP_CONTROL_CENTER_TAG; control_center_tag="" ;;
+      --client-version) unset CLIENT_VERSION; client_version="" ;;
+      --connector-tag) unset CONNECTOR_TAG; connector_tag="" ;;
+      --connector-zip) unset CONNECTOR_ZIP; connector_zip="" ;;
+      --connector-jar) unset CONNECTOR_JAR; connector_jar="" ;;
+      --environment) unset PLAYGROUND_ENVIRONMENT; environment="" ;;
+      --connect-log-level) unset PLAYGROUND_CONNECT_LOG_LEVELS; connect_log_level="" ;;
+      --cluster-type) unset CLUSTER_TYPE; cluster_type="" ;;
+      --cluster-cloud) unset CLUSTER_CLOUD; cluster_cloud="" ;;
+      --cluster-region) unset CLUSTER_REGION; cluster_region="" ;;
+      --cluster-environment) unset ENVIRONMENT; cluster_environment="" ;;
+      --cluster-name) unset CLUSTER_NAME; cluster_name="" ;;
+      --cluster-creds) unset CLUSTER_CREDS; cluster_creds="" ;;
+      --cluster-schema-registry-creds) unset SCHEMA_REGISTRY_CREDS; cluster_schema_registry_creds="" ;;
+      --ccloud-service-account-acls) unset PG_CCLOUD_SERVICE_ACCOUNT_ACLS; ccloud_service_account_acls="" ;;
+      --ccloud-service-account-id) unset PG_CCLOUD_SERVICE_ACCOUNT_ID; ccloud_service_account_id="" ;;
+      *) continue ;;
+    esac
+    maybe_remove_flag "$menu_entry_flag"
+  done <<< "$entries"
+}
+
 connect_log_level="${args[--connect-log-level]}"
 
 cluster_type="${args[--cluster-type]}"
@@ -382,7 +503,7 @@ previous_test_file=$(playground state get run.test_file)
 playground state set run.test_file "$test_file"
 # until the example is really started (menu validated, flags checked), quitting
 # (esc, ctrl-c, an invalid combination) must not leave run.test_file on it
-trap 'playground state set run.test_file "$previous_test_file"' EXIT
+trap 'playground state set run.test_file "$previous_test_file"; [ -n "$run_menu_preview_dir" ] && rm -rf "$run_menu_preview_dir"' EXIT
 test_file_directory="$(dirname "${test_file}")"
 filename=$(basename -- "$test_file")
 
@@ -757,12 +878,10 @@ then
     then
       fzf_option_wrap="--preview-window=30%,wrap"
       fzf_option_pointer="--pointer=👉"
-      fzf_option_empty_pointer=""
       fzf_option_rounded="--border=rounded"
     else
       fzf_option_wrap=""
       fzf_option_pointer=""
-      fzf_option_empty_pointer=""
       fzf_option_rounded=""
     fi
   else
@@ -771,12 +890,10 @@ then
     then
       fzf_option_wrap="--preview-window=20%,wrap"
       fzf_option_pointer="--pointer=👉"
-      fzf_option_empty_pointer=""
       fzf_option_rounded="--border=rounded"
     else
       fzf_option_wrap=""
       fzf_option_pointer=""
-      fzf_option_empty_pointer=""
       fzf_option_rounded=""
     fi
   fi
@@ -808,7 +925,6 @@ then
     MENU_OPEN_DOCS="🌐 Open the docs in browser"
   fi
   set -e
-  # readonly MENU_SEPARATOR="--------------------------------------------------" #4
 
   MENU_TAG="$(menu_label "🎯" "CP version (all components)" "--tag")"
   MENU_CONNECT_TAG="$(menu_label "🔗" "CP version (connect only)" "--connect-tag")"
@@ -821,34 +937,34 @@ then
   MENU_CONNECTOR_JAR="$(menu_label "🤎" "Connector jar" "--connector-jar")"
   MENU_ENVIRONMENT="$(menu_label "🔐" "Environment" "--environment")"
 
-  readonly MENU_SEPARATOR="--------------------------------------------------"
+  readonly MENU_SEPARATOR="$(menu_separator)"
 
   create_boolean_flag_menu_labels
   MENU_CCLOUD_SERVICE_ACCOUNT="$(menu_label "👤" "Connector service account" "--ccloud-service-account" 4)"
 
 
-  readonly MENU_SEPARATOR_FEATURES="--------------------options-----------------------"
+  readonly MENU_SEPARATOR_FEATURES="$(menu_separator options)"
 
   MENU_CLUSTER_TYPE="$(menu_label "🔋" "Cluster type" "--cluster-type")"
   MENU_CLUSTER_CLOUD="$(menu_label "⛅" "Cloud provider" "--cluster-cloud")"
   MENU_CLUSTER_REGION="$(menu_label "🧭" "Cloud region" "--cluster-region")"
-  MENU_CLUSTER_ENVIRONMENT="$(menu_label "🌐" "Environment id" "--cluster-environment")"
+  MENU_CLUSTER_ENVIRONMENT="$(menu_label "🏢" "Environment id" "--cluster-environment")"
 
   MENU_CLUSTER_NAME="$(menu_label "🎰" "Cluster name" "--cluster-name")"
   MENU_CLUSTER_CREDS="$(menu_label "🔒" "Kafka api key & secret" "--cluster-creds")"
-  MENU_CLUSTER_SR_CREDS="$(menu_label "🔰" "Schema registry api key & secret" "--cluster-schema-registry-creds")"
+  MENU_CLUSTER_SR_CREDS="$(menu_label "🎫" "Schema registry api key & secret" "--cluster-schema-registry-creds")"
   MENU_CCLOUD_SERVICE_ACCOUNT_ACLS="$(menu_label "🚦" "Service account ACLs" "--ccloud-service-account-acls")"
   MENU_CCLOUD_SERVICE_ACCOUNT_ID="$(menu_label "🪪" "Existing service account" "--ccloud-service-account-id")"
 
   MENU_UNSET_CLUSTER_NAME="❌🎰🎯 Unset cluster name (will also reset cloud region, cluster type and cloud provider)"
 
-  readonly MENU_SEPARATOR_CLOUD="-----------------confluent cloud------------------"
-  readonly MENU_SEPARATOR_IMAGES="------------------images & modes------------------"
+  readonly MENU_SEPARATOR_CLOUD="$(menu_separator "confluent cloud")"
+  readonly MENU_SEPARATOR_IMAGES="$(menu_separator "images & modes")"
   MENU_CONNECT_LOG_LEVEL="$(menu_label "🔊" "Connect log level(s)" "--connect-log-level")"
   readonly MENU_SWITCH_EXAMPLE="🔀 Switch to another example in the same folder"
   readonly MENU_REPRO_BOOTSTRAP="🧪 Create a reproduction model from this example"
-  readonly MENU_CONFIG="⚙️  CLI preferences (playground config)"
-  readonly MENU_SEPARATOR_ACTIONS="---------------------actions----------------------"
+  readonly MENU_CONFIG="🔧 CLI preferences (playground config)"
+  readonly MENU_SEPARATOR_ACTIONS="$(menu_separator actions)"
 
   readonly MENU_GO_BACK="🔙 Go back"
 
@@ -897,6 +1013,23 @@ then
 
   # other examples in the same folder (variants of this one)
   sibling_examples=$(find "$test_file_directory" -maxdepth 1 -name "*.sh" ! -name "stop.sh" ! -name "$filename" -exec basename {} \; | sort)
+
+  # do not change while the menu is open: computed once
+  default_tag=$(grep "# default tag" "$root_folder/scripts/utils.sh" | head -1 | cut -d "=" -f 2 | cut -d " " -f 1)
+  arm64_support=$(arm64_support)
+  nb_runs=$(get_cli_metric nb_runs)
+  clipboard_command=$(get_clipboard_command)
+  # the preview of each entry is a file (fzf runs 'cat' on it: no value of the preview is ever evaluated by a shell)
+  run_menu_preview_dir=$(mktemp -d "${TMPDIR:-/tmp}/playground-run-menu.XXXXXX")
+  # the entry picked last: the cursor is put back on it at the next redraw
+  menu_last_base=""
+  # header: the keys of the menu
+  menu_keys="⏎ select · tab multi-select · ctrl-r run · ctrl-o open files · ctrl-x reset option"
+  if [ -n "$clipboard_command" ]
+  then
+    menu_keys+=" · ctrl-y copy command"
+  fi
+  menu_keys+=" · esc quit"
 
   # Precompute mandatory env var names from the example (once)
   declare -a mandatory_env_vars=()
@@ -1128,6 +1261,12 @@ then
       fi
     done < <(get_run_flag_combination_problems)
 
+    if [[ "$arm64_support" == *"❌"* ]]
+    then
+      has_error=1
+    fi
+
+    # the missing variables first: selecting the entry asks for them
     if [ ${#missing_env_list[@]} -gt 0 ]
     then
       oldifs=$IFS
@@ -1140,22 +1279,18 @@ then
       else
         MENU_PROBLEM="❌ ${missing_env_list_string} are missing! Click here to fix it"
       fi
-
+    elif [[ "$arm64_support" == *"❌"* ]]
+    then
+      MENU_PROBLEM="❌💻 this example is not working with ARM64 !"
     else
       MENU_PROBLEM="❌ The example cannot be executed, check error(s) 👉"
     fi
 
+    # credentials masked: the preview is on screen (screen shares, recordings)
     oldifs=$IFS
     IFS=$'\n' flag_string="${array_flag_list[*]}"
     IFS=$oldifs
-
-    arm64_support=$(arm64_support)
-
-    if [[ "$arm64_support" == *"❌"* ]]
-    then
-      has_error=1
-      MENU_PROBLEM="❌💻 this example is not working with ARM64 !"
-    fi
+    flag_string=$(mask_creds_in_command "$flag_string")
 
     #
     # 🍔 build the menu: an entry is only added when it applies to this example
@@ -1241,8 +1376,133 @@ then
     add_menu_group "$MENU_SEPARATOR_ACTIONS" "${group[@]}"
 
     options+=("$MENU_GO_BACK")
-    preview="${ccloud_preview}\n${combination_preview}${missing_env}\n${arm64_support}\n🚀 number of examples ran so far: $(get_cli_metric nb_runs)\n\n⛳ flag list:\n$flag_string\n"
-    res=$(printf '%s\n' "${options[@]}" | fzf --multi --margin=1%,1%,1%,1% $fzf_option_rounded --info=inline --cycle --prompt="🚀" --header="select option(s) for $example (use tab to select more than one)" --color="bg:-1,bg+:-1,info:#BDBB72,border:#FFFFFF,spinner:0,hl:#beb665,fg:#00f7f7,header:#5CC9F5,fg+:#beb665,pointer:#E12672,marker:#5CC9F5,prompt:#98BEDE" $fzf_option_wrap $fzf_option_pointer --preview "echo -e \"$preview\"")
+
+    # the equivalent command, shell-quoted like the history line, credentials masked: in the preview, and ctrl-y
+    run_menu_command="playground run -f $(printf '%q' "$test_file")"
+    flag_list_to_args
+    if [ ${#flag_args[@]} -gt 0 ]
+    then
+      run_menu_command+="$(printf ' %q' "${flag_args[@]}")"
+    fi
+    run_menu_command=$(mask_creds_in_command "$run_menu_command")
+    printf '%s\n' "$run_menu_command" > "$run_menu_preview_dir/command"
+
+    # the status of the run, below the help of each entry
+    {
+      printf '%b' "${ccloud_preview}\n${combination_preview}${missing_env}\n${arm64_support}\n${nb_runs:+🚀 number of examples ran so far: $nb_runs\n}"
+      printf '\n⛳ flag list:\n%s\n' "$flag_string"
+      printf '\n💻 command%s:\n%s\n' "${clipboard_command:+ (ctrl-y to copy it)}" "$run_menu_command"
+    } > "$run_menu_preview_dir/status"
+
+    # one line per entry: "<id>\t<entry, colored>". <id> is the index in options, "s<index>" for a separator (skipped by
+    # the cursor, enter does nothing). The help of each entry goes in the file <id> of the preview folder
+    menu_lines=""
+    menu_cursor=1
+    nb_options_on=0
+    for i in "${!options[@]}"
+    do
+      entry="${options[i]}"
+      if [[ "$entry" == "─"* ]]
+      then
+        menu_id="s$i"
+      else
+        menu_id="$i"
+      fi
+      menu_display_line "$entry"
+      menu_lines+="$menu_id"$'\t'"$menu_display"$'\n'
+      menu_parse_entry "$entry"
+      if [ -n "$menu_last_base" ] && [ "$menu_entry_base" == "$menu_last_base" ]
+      then
+        menu_cursor=$((i + 1))
+      fi
+      if [ "$menu_entry_box" == "on" ]
+      then
+        nb_options_on=$((nb_options_on + 1))
+      fi
+      run_menu_entry_help "$entry" > "$run_menu_preview_dir/$menu_id"
+    done
+
+    # header: the example and what it will run with, then the keys
+    menu_summary="🚀 $example"
+    if [ $is_fully_managed == 0 ]
+    then
+      menu_summary+=" · CP ${TAG:-$default_tag}"
+    fi
+    if [ $is_ccloud == 1 ]
+    then
+      menu_summary+=" · ccloud"
+    elif [ -n "$supported_environments" ]
+    then
+      menu_summary+=" · ${PLAYGROUND_ENVIRONMENT:-plaintext}"
+    fi
+    if [ -n "$CONNECTOR_ZIP" ]
+    then
+      menu_summary+=" · connector ${CONNECTOR_ZIP##*/}"
+    elif [ $connector_example == 1 ] && [ $is_fully_managed == 0 ]
+    then
+      menu_summary+=" · connector ${CONNECTOR_TAG:-latest}"
+    fi
+    if [ $nb_options_on -gt 0 ]
+    then
+      menu_summary+=" · $nb_options_on option(s) on"
+    fi
+
+    menu_fzf_options=(--multi --ansi --delimiter=$'\t' --with-nth=2.. --expect=ctrl-r,ctrl-o,ctrl-x --preview "cat '$run_menu_preview_dir'/{1} '$run_menu_preview_dir/status'")
+    # load, pos and transform: fzf 0.45
+    if version_gt $fzf_version "0.45"
+    then
+      menu_fzf_options+=(--bind "load:pos($menu_cursor)" --bind 'enter:transform:case {1} in s*) ;; *) echo accept ;; esac')
+      for menu_key in up down ctrl-k ctrl-j ctrl-p ctrl-n
+      do
+        case "$menu_key" in
+          up|ctrl-k|ctrl-p) menu_action=up ;;
+          *) menu_action=down ;;
+        esac
+        menu_fzf_options+=(--bind "$menu_key:$menu_action+transform:case {1} in s*) echo $menu_action ;; esac")
+      done
+      if [ -n "$clipboard_command" ]
+      then
+        menu_fzf_options+=(--bind "ctrl-y:execute-silent($clipboard_command < '$run_menu_preview_dir/command')+change-prompt(📋 copied! )")
+      fi
+    fi
+
+    set +e
+    # the transform and execute bindings are bash, whatever the shell of the user
+    menu_output=$(printf '%s' "$menu_lines" | SHELL="$BASH" run_menu_fzf "🚀" "$menu_summary"$'\n'"$menu_keys" "${menu_fzf_options[@]}")
+    menu_rc=$?
+    set -e
+    if [ $menu_rc -eq 130 ]
+    then
+      # esc or ctrl-c
+      exit 0
+    fi
+
+    # the entries picked, by their id
+    menu_key="${menu_output%%$'\n'*}"
+    res=""
+    while IFS=$'\t' read -r menu_id _
+    do
+      if [ -z "$menu_id" ] || [[ "$menu_id" == s* ]] || [ -z "${options[menu_id]+set}" ]
+      then
+        continue
+      fi
+      res+="${options[menu_id]}"$'\n'
+      menu_parse_entry "${options[menu_id]}"
+      menu_last_base="$menu_entry_base"
+    done < <(printf '%s\n' "$menu_output" | tail -n +2)
+
+    case "$menu_key" in
+      ctrl-r)
+        if [ $has_error == 0 ]
+        then
+          res="$MENU_LETS_GO"
+        else
+          res=""
+        fi
+      ;;
+      ctrl-o) res="$MENU_OPEN_FILE" ;;
+      ctrl-x) run_menu_reset_entries "$res" ;;
+    esac
 
     if [[ $res == *"$MENU_LETS_GO"* ]]
     then
@@ -1256,15 +1516,21 @@ then
         if [ -z "${!mandatory_environment_variable:-}" ]
         then
           set +e
-          mandatory_environment_variable_value=$(echo "" | fzf --margin=1%,1%,1%,1% $fzf_option_rounded --info=inline --cycle --prompt="🔐" --header="Enter the value for environment variable $mandatory_environment_variable" --color="bg:-1,bg+:-1,info:#BDBB72,border:#FFFFFF,spinner:0,hl:#beb665,fg:#00f7f7,header:#5CC9F5,fg+:#beb665,pointer:#E12672,marker:#5CC9F5,prompt:#98BEDE" $fzf_option_wrap $fzf_option_empty_pointer --print-query)
+          mandatory_environment_variable_value=$(echo "" | run_menu_fzf "🔒" "Enter the value for environment variable $mandatory_environment_variable (esc: back to the menu)" --no-pointer --print-query)
+          menu_picker_rc=$?
           set -e
+          if [ $menu_picker_rc -eq 130 ]
+          then
+            # esc: back to the menu, the next variables are not asked
+            break
+          fi
 
           export $mandatory_environment_variable="$mandatory_environment_variable_value"
 
           if [ -n "$mandatory_environment_variable_value" ]
           then
             set +e
-            save_answer=$(printf "yes\nno" | fzf --margin=1%,1%,1%,1% $fzf_option_rounded --info=inline --cycle --prompt="💾" --header="Save $mandatory_environment_variable for next time? (playground secrets)" --color="bg:-1,bg+:-1,info:#BDBB72,border:#FFFFFF,spinner:0,hl:#beb665,fg:#00f7f7,header:#5CC9F5,fg+:#beb665,pointer:#E12672,marker:#5CC9F5,prompt:#98BEDE" $fzf_option_wrap $fzf_option_pointer)
+            save_answer=$(printf "yes\nno" | run_menu_fzf "💾" "Save $mandatory_environment_variable for next time? (playground secrets)")
             set -e
             if [ "$save_answer" == "yes" ]
             then
@@ -1298,6 +1564,7 @@ then
     if [[ $res == *"$MENU_GO_BACK"* ]]
     then
       trap - EXIT
+      rm -rf "$run_menu_preview_dir"
       playground state set run.test_file "$previous_test_file"
       playground run
       exit $?
@@ -1306,12 +1573,13 @@ then
     if [[ $res == *"$MENU_SWITCH_EXAMPLE"* ]]
     then
       set +e
-      sibling_example=$(echo "$sibling_examples" | fzf --margin=1%,1%,1%,1% $fzf_option_rounded --info=inline --cycle --prompt="🔀" --header="select another example in $(basename "$test_file_directory")" --color="bg:-1,bg+:-1,info:#BDBB72,border:#FFFFFF,spinner:0,hl:#beb665,fg:#00f7f7,header:#5CC9F5,fg+:#beb665,pointer:#E12672,marker:#5CC9F5,prompt:#98BEDE" $fzf_option_wrap $fzf_option_pointer)
+      sibling_example=$(echo "$sibling_examples" | run_menu_fzf "🔀" "select another example in $(basename "$test_file_directory")")
       set -e
       if [ -n "$sibling_example" ]
       then
         # same flags, reopening the menu for the selected example
         trap - EXIT
+        rm -rf "$run_menu_preview_dir"
         playground state set run.test_file "$previous_test_file"
         flag_list_to_args
         playground run -f "$test_file_directory/$sibling_example" --force-interactive-re-run "${flag_args[@]}"
@@ -1322,6 +1590,7 @@ then
     if [[ $res == *"$MENU_REPRO_BOOTSTRAP"* ]]
     then
       trap - EXIT
+      rm -rf "$run_menu_preview_dir"
       playground state set run.test_file "$previous_test_file"
       playground repro bootstrap -f "$test_file"
       exit $?
@@ -1335,7 +1604,7 @@ then
     if [[ $res == *"$MENU_CONNECT_LOG_LEVEL"* ]]
     then
       set +e
-      log_level_package=$( (echo "❌ reset connect log level(s)"; get_example_connector_packages "$test_file"; echo "org.apache.kafka.connect.runtime"; echo "org.apache.kafka.clients") | fzf --margin=1%,1%,1%,1% $fzf_option_rounded --info=inline --cycle --prompt="📦" --header="select a package, or type one and use <option+enter>" --color="bg:-1,bg+:-1,info:#BDBB72,border:#FFFFFF,spinner:0,hl:#beb665,fg:#00f7f7,header:#5CC9F5,fg+:#beb665,pointer:#E12672,marker:#5CC9F5,prompt:#98BEDE" $fzf_option_wrap $fzf_option_pointer --bind "alt-enter:print-query")
+      log_level_package=$( (echo "❌ reset connect log level(s)"; get_example_connector_packages "$test_file"; echo "org.apache.kafka.connect.runtime"; echo "org.apache.kafka.clients") | run_menu_fzf "📦" "select a package, or type one and use <option+enter>" --bind "alt-enter:print-query")
       set -e
       if [[ "$log_level_package" == "❌"* ]]
       then
@@ -1347,7 +1616,7 @@ then
       elif [ -n "$log_level_package" ]
       then
         set +e
-        log_level=$(printf '%s\n' TRACE DEBUG INFO WARN | fzf --margin=1%,1%,1%,1% $fzf_option_rounded --info=inline --cycle --prompt="🔊" --header="select the log level for $log_level_package" --color="bg:-1,bg+:-1,info:#BDBB72,border:#FFFFFF,spinner:0,hl:#beb665,fg:#00f7f7,header:#5CC9F5,fg+:#beb665,pointer:#E12672,marker:#5CC9F5,prompt:#98BEDE" $fzf_option_wrap $fzf_option_pointer)
+        log_level=$(printf '%s\n' TRACE DEBUG INFO WARN | run_menu_fzf "🔊" "select the log level for $log_level_package")
         set -e
         if [ -n "$log_level" ]
         then
@@ -1393,7 +1662,7 @@ then
         "docs  the ACLs of the documentation, derived from the connector config" \
         "full  every operation on every topic, group and transactional id" \
         "none  no ACL, add them with playground rbac acl create --connector <connector>" \
-        | fzf --margin=1%,1%,1%,1% $fzf_option_rounded --info=inline --cycle --prompt="🚦" --header="select the ACLs of the service accounts" --color="bg:-1,bg+:-1,info:#BDBB72,border:#FFFFFF,spinner:0,hl:#beb665,fg:#00f7f7,header:#5CC9F5,fg+:#beb665,pointer:#E12672,marker:#5CC9F5,prompt:#98BEDE" $fzf_option_wrap $fzf_option_pointer | awk '{print $1}')
+        | run_menu_fzf "🚦" "select the ACLs of the service accounts" | awk '{print $1}')
       set -e
       if [[ -n "$ccloud_service_account_acls" ]]
       then
@@ -1413,7 +1682,7 @@ then
       set +e
       # service accounts of the organization, or type an id
       ccloud_service_account_id=$( { echo "new  create a new service account per connector, with its ACLs"; confluent iam service-account list -o json 2>/dev/null | jq -r '.[] | "\(.id)  \(.name)"'; } \
-        | fzf --margin=1%,1%,1%,1% $fzf_option_rounded --info=inline --cycle --prompt="🪪" --header="select or type the id of the service account used as is by the connectors (no ACL created)" --color="bg:-1,bg+:-1,info:#BDBB72,border:#FFFFFF,spinner:0,hl:#beb665,fg:#00f7f7,header:#5CC9F5,fg+:#beb665,pointer:#E12672,marker:#5CC9F5,prompt:#98BEDE" $fzf_option_wrap $fzf_option_pointer --print-query | tail -n 1 | awk '{print $1}')
+        | run_menu_fzf "🪪" "select or type the id of the service account used as is by the connectors (no ACL created)" --print-query | tail -n 1 | awk '{print $1}')
       set -e
       if [[ -n "$ccloud_service_account_id" ]]
       then
@@ -1430,9 +1699,8 @@ then
     if [[ $res == *"$MENU_ENVIRONMENT"* ]]
     then
       # only the environments this example supports; esc: back to the menu, the previous value kept
-      options=($supported_environments)
       set +e
-      picked_environment=$(printf '%s\n' "${options[@]}" | fzf --margin=1%,1%,1%,1% $fzf_option_rounded --info=inline --cycle --prompt="🔐" --header="select an environment" --color="bg:-1,bg+:-1,info:#BDBB72,border:#FFFFFF,spinner:0,hl:#beb665,fg:#00f7f7,header:#5CC9F5,fg+:#beb665,pointer:#E12672,marker:#5CC9F5,prompt:#98BEDE" $fzf_option_wrap $fzf_option_pointer)
+      picked_environment=$(printf '%s\n' $supported_environments | run_menu_fzf "🔐" "select an environment")
       set -e
       if [ -n "$picked_environment" ]
       then
@@ -1443,123 +1711,132 @@ then
       fi
     fi
 
+    # the pickers: esc keeps the previous value (ctrl-x in the menu resets an option)
     if [[ $res == *"$MENU_TAG"* ]]
     then
-      maybe_remove_flag "--tag"
-
-      tag=$(playground get-tag-list)
-      if [[ $tag == *"@"* ]]
+      set +e
+      picked_tag=$(playground get-tag-list)
+      set -e
+      picked_tag=${picked_tag#*@}
+      picked_tag=${picked_tag%% *}
+      if [ -n "$picked_tag" ]
       then
-        tag=${tag#*@}
+        maybe_remove_flag "--tag"
+        tag=$picked_tag
+        array_flag_list+=("--tag=$tag")
+        export TAG=$tag
       fi
-      if [[ $tag == *" "* ]]
-      then
-        tag=${tag%% *}
-      fi
-      array_flag_list+=("--tag=$tag")
-      export TAG=$tag
     fi
 
     if [[ $res == *"$MENU_CONNECT_TAG"* ]]
     then
-      maybe_remove_flag "--connect-tag"
-
-      connect_tag=$(playground get-tag-list --connect-only)
-      if [[ $connect_tag == *"@"* ]]
+      set +e
+      picked_tag=$(playground get-tag-list --connect-only)
+      set -e
+      picked_tag=${picked_tag#*@}
+      picked_tag=${picked_tag%% *}
+      if [ -n "$picked_tag" ]
       then
-        connect_tag=${connect_tag#*@}
+        maybe_remove_flag "--connect-tag"
+        connect_tag=$picked_tag
+        array_flag_list+=("--connect-tag=$connect_tag")
+        export CP_CONNECT_TAG=$connect_tag
       fi
-      if [[ $connect_tag == *" "* ]]
-      then
-        connect_tag=${connect_tag%% *}
-      fi
-      array_flag_list+=("--connect-tag=$connect_tag")
-      export CP_CONNECT_TAG=$connect_tag
     fi
 
     if [[ $res == *"$MENU_SCHEMA_REGISTRY_TAG"* ]]
     then
-      maybe_remove_flag "--schema-registry-tag"
-      schema_registry_tag=$(playground get-tag-list)
-      schema_registry_tag=${schema_registry_tag#*@}
-      schema_registry_tag=${schema_registry_tag%% *}
-      if [ -n "$schema_registry_tag" ]
+      set +e
+      picked_tag=$(playground get-tag-list)
+      set -e
+      picked_tag=${picked_tag#*@}
+      picked_tag=${picked_tag%% *}
+      if [ -n "$picked_tag" ]
       then
+        maybe_remove_flag "--schema-registry-tag"
+        schema_registry_tag=$picked_tag
         array_flag_list+=("--schema-registry-tag=$schema_registry_tag")
         export CP_SCHEMA_REGISTRY_TAG=$schema_registry_tag
-      else
-        unset CP_SCHEMA_REGISTRY_TAG
       fi
     fi
 
     if [[ $res == *"$MENU_KSQLDB_TAG"* ]]
     then
-      maybe_remove_flag "--ksqldb-tag"
-      ksqldb_tag=$(playground get-tag-list)
-      ksqldb_tag=${ksqldb_tag#*@}
-      ksqldb_tag=${ksqldb_tag%% *}
-      if [ -n "$ksqldb_tag" ]
+      set +e
+      picked_tag=$(playground get-tag-list)
+      set -e
+      picked_tag=${picked_tag#*@}
+      picked_tag=${picked_tag%% *}
+      if [ -n "$picked_tag" ]
       then
+        maybe_remove_flag "--ksqldb-tag"
+        ksqldb_tag=$picked_tag
         array_flag_list+=("--ksqldb-tag=$ksqldb_tag")
         export CP_KSQL_TAG=$ksqldb_tag
         export CP_KSQL_CLI_TAG=$ksqldb_tag
-      else
-        unset CP_KSQL_TAG CP_KSQL_CLI_TAG
       fi
     fi
 
     if [[ $res == *"$MENU_CONTROL_CENTER_TAG"* ]]
     then
-      maybe_remove_flag "--control-center-tag"
+      picked_tag=""
+      menu_picker_rc=0
+      set +e
       if [ -n "$ENABLE_LEGACY_CONTROL_CENTER" ]
       then
         # legacy Control Center: CP versions
-        control_center_tag=$(playground get-tag-list)
-        control_center_tag=${control_center_tag#*@}
-        control_center_tag=${control_center_tag%% *}
+        picked_tag=$(playground get-tag-list)
+        picked_tag=${picked_tag#*@}
+        picked_tag=${picked_tag%% *}
+        if [ -z "$picked_tag" ]
+        then
+          menu_picker_rc=130
+        fi
       else
         # Control Center Next Gen has its own versions
-        set +e
-        control_center_tag=$(echo "" | fzf --margin=1%,1%,1%,1% $fzf_option_rounded --info=inline --cycle --prompt="💠" --header="Enter the Control Center Next Gen version (for example 2.2.0), empty for latest" --color="bg:-1,bg+:-1,info:#BDBB72,border:#FFFFFF,spinner:0,hl:#beb665,fg:#00f7f7,header:#5CC9F5,fg+:#beb665,pointer:#E12672,marker:#5CC9F5,prompt:#98BEDE" $fzf_option_wrap $fzf_option_empty_pointer --print-query)
-        set -e
+        picked_tag=$(echo "" | run_menu_fzf "💠" "Enter the Control Center Next Gen version (for example 2.2.0), empty for latest" --no-pointer --print-query)
+        menu_picker_rc=$?
+        picked_tag="${picked_tag//[[:space:]]/}"
       fi
-      if [ -n "$control_center_tag" ]
+      set -e
+      if [ $menu_picker_rc -ne 130 ]
       then
-        array_flag_list+=("--control-center-tag=$control_center_tag")
-        export CP_CONTROL_CENTER_TAG=$control_center_tag
-      else
-        unset CP_CONTROL_CENTER_TAG
+        maybe_remove_flag "--control-center-tag"
+        control_center_tag=$picked_tag
+        if [ -n "$control_center_tag" ]
+        then
+          array_flag_list+=("--control-center-tag=$control_center_tag")
+          export CP_CONTROL_CENTER_TAG=$control_center_tag
+        else
+          unset CP_CONTROL_CENTER_TAG
+        fi
       fi
     fi
 
     if [[ $res == *"$MENU_CLIENT_VERSION"* ]]
     then
-      maybe_remove_flag "--client-version"
       set +e
       # the published versions of the client that the example builds, newest first (a version can also be typed)
-      client_version=$(get_client_version_with_fzf "" "$test_file")
+      picked_client_version=$(get_client_version_with_fzf "" "$test_file")
       set -e
-      if [ -n "$client_version" ] && [ -n "$(validate_client_version "$client_version")" ]
+      if [ -n "$picked_client_version" ] && [ -n "$(validate_client_version "$picked_client_version")" ]
       then
-        logwarn "❌ --client-version $client_version ignored: $(validate_client_version "$client_version")"
-        client_version=""
+        logwarn "❌ --client-version $picked_client_version ignored: $(validate_client_version "$picked_client_version")"
+        picked_client_version=""
       fi
-      if [ -n "$client_version" ]
+      if [ -n "$picked_client_version" ]
       then
+        maybe_remove_flag "--client-version"
+        client_version=$picked_client_version
         array_flag_list+=("--client-version=$client_version")
         export CLIENT_VERSION=$client_version
-      else
-        unset CLIENT_VERSION
       fi
     fi
 
     if [[ $res == *"$MENU_CONNECTOR_TAG"* ]]
     then
-      maybe_remove_flag "--connector-zip"
-      maybe_remove_flag "--connector-tag"
-      # utils.sh refuses CONNECTOR_TAG and CONNECTOR_ZIP together
-      unset CONNECTOR_ZIP CONNECTOR_TAG
       connector_tags=""
+      connector_tag_cancelled=0
       if [ -z "${connector_paths:-}" ]; then get_connector_paths; fi
       for connector_path in ${connector_paths//,/ }
       do
@@ -1573,19 +1850,35 @@ then
           continue
         fi
 
+        # esc: fzf exits with 130, which would end playground run with set -e
+        set +e
         ret=$(choose_connector_tag "$owner/$name")
-        connector_tag=$(echo "$ret" | cut -d ' ' -f 2 | sed 's/^v//')
+        set -e
+        picked_connector_tag=$(echo "$ret" | cut -d ' ' -f 2 | sed 's/^v//')
+        if [ -z "$picked_connector_tag" ]
+        then
+          connector_tag_cancelled=1
+          break
+        fi
 
         if [ -z "$connector_tags" ]; then
-          connector_tags="$connector_tag"
+          connector_tags="$picked_connector_tag"
         else
-          connector_tags="$connector_tags,$connector_tag"
+          connector_tags="$connector_tags,$picked_connector_tag"
         fi
       done
 
-      connector_tag="$connector_tags"
-      array_flag_list+=("--connector-tag=$connector_tag")
-      export CONNECTOR_TAG="$connector_tag"
+      if [ $connector_tag_cancelled == 0 ] && [ -n "$connector_tags" ]
+      then
+        maybe_remove_flag "--connector-zip"
+        maybe_remove_flag "--connector-tag"
+        # utils.sh refuses CONNECTOR_TAG and CONNECTOR_ZIP together
+        unset CONNECTOR_ZIP
+        connector_zip=""
+        connector_tag="$connector_tags"
+        array_flag_list+=("--connector-tag=$connector_tag")
+        export CONNECTOR_TAG="$connector_tag"
+      fi
     fi
 
     if [[ $res == *"$MENU_CONNECTOR_ZIP"* ]]
@@ -1626,9 +1919,8 @@ then
 
     if [[ $res == *"$MENU_CLUSTER_TYPE"* ]]
     then
-      options=(basic standard dedicated)
       set +e
-      picked_cluster_type=$(printf '%s\n' "${options[@]}" | fzf --margin=1%,1%,1%,1% $fzf_option_rounded --info=inline --cycle --prompt="🔋" --header="select a cluster type" --color="bg:-1,bg+:-1,info:#BDBB72,border:#FFFFFF,spinner:0,hl:#beb665,fg:#00f7f7,header:#5CC9F5,fg+:#beb665,pointer:#E12672,marker:#5CC9F5,prompt:#98BEDE" $fzf_option_wrap $fzf_option_pointer)
+      picked_cluster_type=$(printf '%s\n' basic standard dedicated | run_menu_fzf "🔋" "select a cluster type")
       set -e
       if [ -n "$picked_cluster_type" ]
       then
@@ -1641,9 +1933,8 @@ then
 
     if [[ $res == *"$MENU_CLUSTER_CLOUD"* ]]
     then
-      options=(aws gcp azure)
       set +e
-      picked_cluster_cloud=$(printf '%s\n' "${options[@]}" | fzf --margin=1%,1%,1%,1% $fzf_option_rounded --info=inline --cycle --prompt="🔋" --header="select a cloud provider" --color="bg:-1,bg+:-1,info:#BDBB72,border:#FFFFFF,spinner:0,hl:#beb665,fg:#00f7f7,header:#5CC9F5,fg+:#beb665,pointer:#E12672,marker:#5CC9F5,prompt:#98BEDE" $fzf_option_wrap $fzf_option_pointer)
+      picked_cluster_cloud=$(printf '%s\n' aws gcp azure | run_menu_fzf "⛅" "select a cloud provider")
       set -e
       if [ -n "$picked_cluster_cloud" ]
       then
@@ -1656,73 +1947,89 @@ then
 
     if [[ $res == *"$MENU_CLUSTER_REGION"* ]]
     then
-      maybe_remove_flag "--cluster-region"
-      cluster_region=$(playground get-kafka-region-list $cluster_cloud)
-      
-      if [[ $cluster_region == *"@"* ]]
+      set +e
+      picked_cluster_region=$(playground get-kafka-region-list $cluster_cloud)
+      set -e
+      picked_cluster_region=${picked_cluster_region#*@}
+      picked_cluster_region=${picked_cluster_region//[$' \t']/}
+      picked_cluster_region=${picked_cluster_region#*/}
+      if [ -n "$picked_cluster_region" ]
       then
-        cluster_region=${cluster_region#*@}
+        maybe_remove_flag "--cluster-region"
+        cluster_region=$picked_cluster_region
+        array_flag_list+=("--cluster-region $cluster_region")
+        export CLUSTER_REGION=$cluster_region
       fi
-      cluster_region=${cluster_region//[$' \t']/}
-      cluster_region=${cluster_region#*/}
-      array_flag_list+=("--cluster-region $cluster_region")
-      export CLUSTER_REGION=$cluster_region
     fi
 
     if [[ $res == *"$MENU_CLUSTER_ENVIRONMENT"* ]]
     then
-      maybe_remove_flag "--cluster-environment"
-      cluster_environment=$(playground get-ccloud-environment-list)
-      
-      if [[ $cluster_environment == *"@"* ]]
+      set +e
+      picked_cluster_environment=$(playground get-ccloud-environment-list)
+      set -e
+      picked_cluster_environment=${picked_cluster_environment#*@}
+      if [[ $picked_cluster_environment == *"/"* ]]
       then
-        cluster_environment=${cluster_environment#*@}
+        picked_cluster_environment=${picked_cluster_environment//[$' \t']/}
+        picked_cluster_environment=${picked_cluster_environment%%/*}
       fi
-      if [[ $cluster_environment == *"/"* ]]
+      if [ -n "$picked_cluster_environment" ]
       then
-        cluster_environment=${cluster_environment//[$' \t']/}
-        cluster_environment=${cluster_environment%%/*}
+        maybe_remove_flag "--cluster-environment"
+        cluster_environment=$picked_cluster_environment
+        array_flag_list+=("--cluster-environment $cluster_environment")
+        export ENVIRONMENT=$cluster_environment
       fi
-      array_flag_list+=("--cluster-environment $cluster_environment")
-      export ENVIRONMENT=$cluster_environment
     fi
 
     if [[ $res == *"$MENU_CLUSTER_NAME"* ]]
     then
-      maybe_remove_flag "--cluster-name"
-      cluster_name=$(playground get-ccloud-cluster-list)
-      
-      if [[ $cluster_name == *"@"* ]]
+      set +e
+      picked_cluster_name=$(playground get-ccloud-cluster-list)
+      set -e
+      picked_cluster_name=${picked_cluster_name#*@}
+      if [[ $picked_cluster_name == *"/"* ]]
       then
-        cluster_name=${cluster_name#*@}
+        picked_cluster_name=${picked_cluster_name//[$' \t']/}
+        picked_cluster_name=${picked_cluster_name#*/}
       fi
-      if [[ $cluster_name == *"/"* ]]
+      if [ -n "$picked_cluster_name" ]
       then
-        cluster_name=${cluster_name//[$' \t']/}
-        cluster_name=${cluster_name#*/}
+        maybe_remove_flag "--cluster-name"
+        cluster_name=$picked_cluster_name
+        array_flag_list+=("--cluster-name $cluster_name")
+        export CLUSTER_NAME=$cluster_name
       fi
-      array_flag_list+=("--cluster-name $cluster_name")
-      export CLUSTER_NAME=$cluster_name
     fi
 
     if [[ $res == *"$MENU_CLUSTER_CREDS"* ]]
     then
-      maybe_remove_flag "--cluster-creds"
       set +e
-      cluster_creds=$(echo "" | fzf --margin=1%,1%,1%,1% $fzf_option_rounded --info=inline --cycle --prompt="🔐" --header="Enter the Kafka api key and secret to use, it should be separated with colon (example: <API_KEY>:<API_KEY_SECRET>)" --color="bg:-1,bg+:-1,info:#BDBB72,border:#FFFFFF,spinner:0,hl:#beb665,fg:#00f7f7,header:#5CC9F5,fg+:#beb665,pointer:#E12672,marker:#5CC9F5,prompt:#98BEDE" $fzf_option_wrap $fzf_option_empty_pointer --print-query)
+      picked_creds=$(echo "" | run_menu_fzf "🔒" "Enter the Kafka api key and secret to use, it should be separated with colon (example: <API_KEY>:<API_KEY_SECRET>)" --no-pointer --print-query)
       set -e
-      array_flag_list+=("--cluster-creds $cluster_creds")
-      export CLUSTER_CREDS=$cluster_creds
+      picked_creds="${picked_creds//[[:space:]]/}"
+      if [ -n "$picked_creds" ]
+      then
+        maybe_remove_flag "--cluster-creds"
+        cluster_creds=$picked_creds
+        array_flag_list+=("--cluster-creds $cluster_creds")
+        export CLUSTER_CREDS=$cluster_creds
+      fi
     fi
 
     if [[ $res == *"$MENU_CLUSTER_SR_CREDS"* ]]
     then
-      maybe_remove_flag "--cluster-schema-registry-creds"
       set +e
-      cluster_schema_registry_creds=$(echo "" | fzf --margin=1%,1%,1%,1% $fzf_option_rounded --info=inline --cycle --prompt="🔐" --header="Enter the Schema Registry api key and secret to use, it should be separated with colon (example: <SR_API_KEY>:<SR_API_KEY_SECRET>)" --color="bg:-1,bg+:-1,info:#BDBB72,border:#FFFFFF,spinner:0,hl:#beb665,fg:#00f7f7,header:#5CC9F5,fg+:#beb665,pointer:#E12672,marker:#5CC9F5,prompt:#98BEDE" $fzf_option_wrap $fzf_option_empty_pointer --print-query)
+      picked_creds=$(echo "" | run_menu_fzf "🔒" "Enter the Schema Registry api key and secret to use, it should be separated with colon (example: <SR_API_KEY>:<SR_API_KEY_SECRET>)" --no-pointer --print-query)
       set -e
-      array_flag_list+=("--cluster-schema-registry-creds $cluster_schema_registry_creds")
-      export SCHEMA_REGISTRY_CREDS=$cluster_schema_registry_creds
+      picked_creds="${picked_creds//[[:space:]]/}"
+      if [ -n "$picked_creds" ]
+      then
+        maybe_remove_flag "--cluster-schema-registry-creds"
+        cluster_schema_registry_creds=$picked_creds
+        array_flag_list+=("--cluster-schema-registry-creds $cluster_schema_registry_creds")
+        export SCHEMA_REGISTRY_CREDS=$cluster_schema_registry_creds
+      fi
     fi
 
     if [[ $res == *"$MENU_UNSET_CLUSTER_NAME"* ]]
@@ -1747,6 +2054,8 @@ then
       cluster_schema_registry_creds=""
     fi
   done # end while loop stop
+  rm -rf "$run_menu_preview_dir"
+  run_menu_preview_dir=""
 
   force_enable_boolean_flags
 
