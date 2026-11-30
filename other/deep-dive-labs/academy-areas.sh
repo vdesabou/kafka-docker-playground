@@ -4,7 +4,7 @@ DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" >/dev/null && pwd )"
 source ${DIR}/../../scripts/utils.sh
 source ${DIR}/lab-utils.bash
 
-# lab of the Schema Registry, ksqlDB, SASL, TLS, Python client, RBAC, OAuth, Kerberos and Kafka Streams exercises of https://kafka-docker-playground.io/#/academy (the
+# lab of the Schema Registry, ksqlDB, SASL, TLS, Python client, RBAC, OAuth, Kerberos, Kafka Streams, subject naming strategy, transactional id ACL and pull query exercises of https://kafka-docker-playground.io/#/academy (the
 # 🌊 Streams, SR & Non-Java and 🔐 Platform, Security & Cloud Infra support areas): runs their reproduction models and
 # asserts the symptom each exercise is about, then the fix the page gives. The SASL, TLS, Python, RBAC, OAuth and
 # Kerberos models start their own environment (sasl-plain, 2way-ssl, rbac-sasl-plain, sasl-oauthbearer, kerberos)
@@ -262,5 +262,75 @@ lab_expect_contains 'y-c1'
 lab_expect_contains 'y-c3'
 lab_run playground streams status
 lab_expect_not_contains "reads topics with different partition counts" "co-partitioned now"
+
+log "Exercise: ksqlDB, the lookup of one customer is refused (a table not materialized)"
+run_model environment-plaintext ksqldb-repro-000043-pull-query-refused-table-not-materialized.sh
+lab_expect_contains "table isn't queryable"
+lab_expect_contains "🔎 a table declared on a topic (CREATE TABLE … WITH (KAFKA_TOPIC=…)) has no state store"
+lab_run playground ksqldb sql << 'EOF'
+DROP TABLE customers;
+CREATE SOURCE TABLE customers (id VARCHAR PRIMARY KEY, name VARCHAR, tier VARCHAR) WITH (KAFKA_TOPIC='customers', VALUE_FORMAT='JSON');
+EOF
+sleep 10
+lab_run playground ksqldb sql <<< "SELECT * FROM customers WHERE id = 'c1';"
+lab_expect_contains "customer c1"
+
+log "Exercise: Schema Registry, the sink fails with Schema not found (subject naming strategy)"
+run_model connect-connect-jdbc-postgresql-sink postgres-sink-repro-000041-sink-schema-not-found-subject-name-strategy.sh
+lab_expect_contains "Error retrieving Avro value schema version for id"
+lab_run playground connector diagnose --connector postgres-sink
+lab_expect_contains "🔎 the converter looks the version of schema id 2 up in the subject of its own naming strategy"
+lab_run playground schema describe --id 2
+lab_expect_contains "com.acme.Order v1"
+playground connector create-or-update --connector postgres-sink << 'EOF'
+{
+  "connector.class": "io.confluent.connect.jdbc.JdbcSinkConnector",
+  "tasks.max": "1",
+  "connection.url": "jdbc:postgresql://postgres/postgres?user=myuser&password=mypassword&ssl=false",
+  "topics": "orders",
+  "auto.create": "true",
+  "auto.evolve": "true",
+  "value.converter": "io.confluent.connect.avro.AvroConverter",
+  "value.converter.schema.registry.url": "http://schema-registry:8081",
+  "value.converter.value.subject.name.strategy": "io.confluent.kafka.serializers.subject.RecordNameStrategy"
+}
+EOF
+lab_run playground db wait-for-rows --table orders --min-expected-rows 10
+lab_expect_contains "contains 10 rows"
+# the page: a connector reading the topic from the beginning with RecordNameStrategy fails on the old records (id 1)
+set +e
+playground connector create-or-update --connector postgres-sink-replay << 'EOF'
+{
+  "connector.class": "io.confluent.connect.jdbc.JdbcSinkConnector",
+  "tasks.max": "1",
+  "connection.url": "jdbc:postgresql://postgres/postgres?user=myuser&password=mypassword&ssl=false",
+  "topics": "orders",
+  "table.name.format": "orders_replay",
+  "auto.create": "true",
+  "auto.evolve": "true",
+  "value.converter": "io.confluent.connect.avro.AvroConverter",
+  "value.converter.schema.registry.url": "http://schema-registry:8081",
+  "value.converter.value.subject.name.strategy": "io.confluent.kafka.serializers.subject.RecordNameStrategy"
+}
+EOF
+set -e
+sleep 10
+lab_run playground connector status --connector postgres-sink-replay
+lab_expect_contains "FAILED"
+lab_run playground connector diagnose --connector postgres-sink-replay
+lab_expect_contains "schema id 1"
+
+log "Exercise: ACLs, the exactly-once source connector cannot use its transactional id"
+run_model environment-ldap-authorizer-sasl-plain ldap-authorizer-repro-000042-exactly-once-source-transactional-id-not-authorized.sh
+lab_expect_contains "TransactionalIdAuthorizationException: Transactional Id authorization failed."
+lab_run playground connector diagnose --connector events-source
+# the principal comes from the example that was run (playground run), the lab runs the model with bash
+lab_expect_contains "--operation WRITE --operation DESCRIBE --resource TransactionalId:connect-cluster-events-source --prefix"
+lab_run playground rbac acl create --principal User:charlie --operation WRITE --operation DESCRIBE --resource TransactionalId:connect-cluster-events-source --prefix
+lab_run playground connector restart --connector events-source
+lab_run playground topic consume --topic events --min-expected-messages 5 --timeout 60
+lab_expect_contains "event 5"
+lab_run playground broker transactions list
+lab_expect_contains "connect-cluster-events-source-0"
 
 log "✅ academy areas lab: the exercises behave as the page says"

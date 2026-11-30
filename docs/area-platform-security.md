@@ -160,4 +160,5 @@ Real issues of this area to reproduce and troubleshoot yourself, with the soluti
 * ⭐⭐ [TLS: the Connect worker does not come back after a hardware swap](/academy?id=tls-the-connect-worker-does-not-come-back-after-a-hardware-swap)
 * ⭐⭐ [Network: after a maintenance, the sink connector is stuck on some partitions](/academy?id=network-after-a-maintenance-the-sink-connector-is-stuck-on-some-partitions)
 * ⭐⭐⭐ [Kerberos: the connector fails after a restart, Checksum failed](/academy?id=kerberos-the-connector-fails-after-a-restart-checksum-failed)
+* ⭐⭐⭐ [ACLs: the exactly-once source connector cannot use its transactional id](/academy?id=acls-the-exactly-once-source-connector-cannot-use-its-transactional-id)
 * ⭐ [Python client: the producer cannot connect, and says almost nothing](/academy?id=python-client-the-producer-cannot-connect-and-says-almost-nothing) (also 🌊 Streams, schemas & non-Java)

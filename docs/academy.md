@@ -66,7 +66,9 @@ The questions, commands and deep dives of this area: [🔗 Connect](/area-connec
 * ⭐⭐ *[OAuth: the connector cannot get its token after a secret rotation](/academy?id=oauth-the-connector-cannot-get-its-token-after-a-secret-rotation)*
 * ⭐⭐ *[TLS: the Connect worker does not come back after a hardware swap](/academy?id=tls-the-connect-worker-does-not-come-back-after-a-hardware-swap)*
 * ⭐⭐ *[Network: after a maintenance, the sink connector is stuck on some partitions](/academy?id=network-after-a-maintenance-the-sink-connector-is-stuck-on-some-partitions)*
+* ⭐⭐ *[Schema Registry: the sink fails with Schema not found, but the schema exists](/academy?id=schema-registry-the-sink-fails-with-schema-not-found-but-the-schema-exists)*
 * ⭐⭐⭐ *[Kerberos: the connector fails after a restart, Checksum failed](/academy?id=kerberos-the-connector-fails-after-a-restart-checksum-failed)*
+* ⭐⭐⭐ *[ACLs: the exactly-once source connector cannot use its transactional id](/academy?id=acls-the-exactly-once-source-connector-cannot-use-its-transactional-id)*
 
 ### 🖥️ Brokers, clients and observability
 
@@ -91,7 +93,9 @@ The questions, commands and deep dives of this area: [🌊 Streams, schemas and 
 * ⭐ [Schema Registry: the new version of the producer is refused](/academy?id=schema-registry-the-new-version-of-the-producer-is-refused)
 * ⭐ [ksqlDB: the new table stays empty](/academy?id=ksqldb-the-new-table-stays-empty)
 * ⭐ [Python client: the producer cannot connect, and says almost nothing](/academy?id=python-client-the-producer-cannot-connect-and-says-almost-nothing)
+* ⭐ [ksqlDB: the lookup of one customer is refused, the table isn't queryable](/academy?id=ksqldb-the-lookup-of-one-customer-is-refused-the-table-isnt-queryable)
 * ⭐⭐ [Kafka Streams: one application stopped on a bad record, the other one keeps going](/academy?id=kafka-streams-one-application-stopped-on-a-bad-record-the-other-one-keeps-going)
+* ⭐⭐ [Schema Registry: the sink fails with Schema not found, but the schema exists](/academy?id=schema-registry-the-sink-fails-with-schema-not-found-but-the-schema-exists)
 * ⭐⭐⭐ [Kafka Streams: the enriched orders of most customers never come out](/academy?id=kafka-streams-the-enriched-orders-of-most-customers-never-come-out)
 * ⭐ *[Avro Converter: Unknown magic byte](/academy?id=avro-converter-unknown-magic-byte)*
 * ⭐⭐⭐ *[JDBC sink: an incompatible schema breaks the connector](/academy?id=jdbc-sink-an-incompatible-schema-breaks-the-connector)*
@@ -107,6 +111,7 @@ The questions, commands and deep dives of this area: [🛡️ Platform, security
 * ⭐⭐ [TLS: the Connect worker does not come back after a hardware swap](/academy?id=tls-the-connect-worker-does-not-come-back-after-a-hardware-swap)
 * ⭐⭐ [Network: after a maintenance, the sink connector is stuck on some partitions](/academy?id=network-after-a-maintenance-the-sink-connector-is-stuck-on-some-partitions)
 * ⭐⭐⭐ [Kerberos: the connector fails after a restart, Checksum failed](/academy?id=kerberos-the-connector-fails-after-a-restart-checksum-failed)
+* ⭐⭐⭐ [ACLs: the exactly-once source connector cannot use its transactional id](/academy?id=acls-the-exactly-once-source-connector-cannot-use-its-transactional-id)
 * ⭐ *[Python client: the producer cannot connect, and says almost nothing](/academy?id=python-client-the-producer-cannot-connect-and-says-almost-nothing)*
 
 ## ⭐ Beginner
@@ -2196,6 +2201,104 @@ Note the librdkafka names: `sasl.mechanisms` (plural, the Java client says `sasl
 
 <!-- tabs:end -->
 
+
+### ksqlDB: the lookup of one customer is refused, the table isn't queryable
+
+<!-- tabs:start -->
+#### **🔥 Description**
+
+The support team's lookup service asks ksqlDB for the latest profile of one customer:
+`SELECT * FROM customers WHERE id = 'c1';`. The table `customers` was declared on the topic `customers` this morning,
+and the query is refused.
+
+💡 What you'll learn:
+
+* Pull queries and push queries
+* What a materialized table is, and which tables are
+* `CREATE SOURCE TABLE`
+
+#### **🤯 Details**
+
+👥 Support area: 🌊 Streams, schemas & non-Java
+
+Versions used:
+
+* 🎯 CP: 8.4.1
+
+Reproduction model: [ksqldb-repro-000043-pull-query-refused-table-not-materialized.sh](https://github.com/vdesabou/kafka-docker-playground/blob/master/academy/environment-plaintext/ksqldb-repro-000043-pull-query-refused-table-not-materialized.sh)
+
+#### **📍 Step 1**
+
+Run the example:
+
+```bash
+playground run -f academy/environment-plaintext/ksqldb-repro-000043-pull-query-refused-table-not-materialized.sh
+```
+
+```bash
+❌ The `CUSTOMERS` table isn't queryable. To derive a queryable table, you can do 'CREATE TABLE QUERYABLE_CUSTOMERS AS SELECT * FROM CUSTOMERS'. See https://cnfl.io/queries for more info.
+Add EMIT CHANGES if you intended to issue a push query.
+```
+
+❔Questions:
+
+* What is the difference between this query and one with `EMIT CHANGES`?
+* Why is this table not queryable?
+
+#### **📍 Step 2**
+<!-- select:start -->
+<!-- select-menu-labels: 🙋 See solution for previous step? -->
+#### --No--
+#### --Yes--
+
+> What is the difference?
+
+Without `EMIT CHANGES`, it is a **pull query**: the current value, now, then the query ends, like a lookup in a
+database. With `EMIT CHANGES`, a **push query**: it reads the topic and streams every change until it is stopped.
+A pull query on a table is answered from a state store (RocksDB) on the ksqlDB server.
+
+> Why is it not queryable?
+
+`CREATE TABLE … WITH (KAFKA_TOPIC=…)` only declares the table: no query reads the topic, no state store holds its
+rows. [playground ksqldb sql](/playground%20ksqldb%20sql) says it under the error:
+
+```bash
+   🔎 a table declared on a topic (CREATE TABLE … WITH (KAFKA_TOPIC=…)) has no state store: pull queries need a materialized table. CREATE SOURCE TABLE (same columns, read-only, materialized by a query) keeps its name, CREATE TABLE … AS SELECT derives a new one
+```
+
+<!-- select:end -->
+
+* Make the lookup work, with the same table name.
+
+#### **📍 Step 3**
+<!-- select:start -->
+<!-- select-menu-labels: 🙋 See solution for previous step? -->
+#### --No--
+#### --Yes--
+
+```bash
+playground ksqldb sql << 'EOF'
+DROP TABLE customers;
+CREATE SOURCE TABLE customers (id VARCHAR PRIMARY KEY, name VARCHAR, tier VARCHAR) WITH (KAFKA_TOPIC='customers', VALUE_FORMAT='JSON');
+EOF
+ Created query with ID CST_CUSTOMERS_3
+playground ksqldb sql <<< "SELECT * FROM customers WHERE id = 'c1';"
+|ID      |NAME          |TIER    |
+|c1      |customer c1   |gold    |
+```
+
+`CREATE SOURCE TABLE` starts a query (`CST_…`) that reads the topic into a state store; the table is read-only (no
+`INSERT INTO`). `CREATE TABLE … AS SELECT` would derive a new table, written to a new topic.
+
+<!-- select:end -->
+🥁 So...did you learn which tables a pull query can read?
+
+#### **🎓 Next Steps**
+
+* A pull query on a stream is allowed, but scans the whole topic each time: `SELECT * FROM <stream> WHERE …;`
+* The same lookup over HTTP: `curl -X POST http://ksqldb-server:8088/query-stream -d '{"sql":"SELECT * FROM customers WHERE id = '\''c1'\'';"}'`.
+
+<!-- tabs:end -->
 
 ## ⭐⭐ Intermediate
 
@@ -4720,6 +4823,135 @@ old versions. A consumer must not rely on compaction for correctness: it reads t
 
 <!-- tabs:end -->
 
+### Schema Registry: the sink fails with Schema not found, but the schema exists
+
+<!-- tabs:start -->
+#### **🔥 Description**
+
+A JDBC sink connector writes the Avro orders of the topic `orders` into PostgreSQL. The producer team released a new
+version this morning, to put several event types in the topic later. Since then, the connector fails with
+`Schema not found`. The producer team shows the schema in the registry: it is there, with its id.
+
+💡 What you'll learn:
+
+* What a subject naming strategy is, and who uses it: the producer, and the consumer too
+* How a converter finds the version of the schema of a record
+* How to find the subjects of a schema id
+
+#### **🤯 Details**
+
+👥 Support area: 🌊 Streams, schemas & non-Java · 🔗 Connect
+
+Versions used:
+
+* 🎯 CP: 8.4.1
+
+Reproduction model: [postgres-sink-repro-000041-sink-schema-not-found-subject-name-strategy.sh](https://github.com/vdesabou/kafka-docker-playground/blob/master/academy/connect-connect-jdbc-postgresql-sink/postgres-sink-repro-000041-sink-schema-not-found-subject-name-strategy.sh)
+
+#### **📍 Step 1**
+
+Run the example:
+
+```bash
+playground run -f academy/connect-connect-jdbc-postgresql-sink/postgres-sink-repro-000041-sink-schema-not-found-subject-name-strategy.sh
+```
+
+```bash
+postgres-sink                  ✅ RUNNING  0:🛑 FAILED                   tasks: org.apache.kafka.connect.errors.ConnectException: Tolerance exceeded in error handler
+Caused by: org.apache.kafka.connect.errors.DataException: Failed to deserialize data for topic orders to Avro:
+Caused by: org.apache.kafka.common.errors.SerializationException: Error retrieving Avro value schema version for id SchemaId{schemaType='AVRO', id=2, guid='null', messageIndexes=null}
+Caused by: io.confluent.kafka.schemaregistry.client.rest.exceptions.RestClientException: Schema not found; error code: 40403
+```
+
+❔Questions:
+
+* Schema id 2 exists: what is the converter looking for?
+* What did the new producer change?
+
+#### **📍 Step 2**
+<!-- select:start -->
+<!-- select-menu-labels: 🙋 See solution for previous step? -->
+#### --No--
+#### --Yes--
+
+> What is the converter looking for?
+
+Not the schema: its **version**, in a subject. The AvroConverter of the worker reads the schema id of each record,
+then looks the version of that schema up in the subject of its own subject naming strategy, `TopicNameStrategy`:
+`orders-value`. [playground connector diagnose](/playground%20connector%20diagnose) says it:
+
+```bash
+   🔎 the converter looks the version of schema id 2 up in the subject of its own naming strategy (TopicNameStrategy by default: <topic>-value), and it is not there: playground schema describe --id 2 shows the subject(s) it is in…
+```
+
+> What did the producer change?
+
+Its subject naming strategy:
+
+```bash
+playground schema list
+SUBJECT         VERSIONS  LATEST  ID  TYPE  COMPATIBILITY  MODE
+com.acme.Order  1         v1      2   AVRO  BACKWARD 🌍    READWRITE 🌍
+orders-value    1         v1      1   AVRO  BACKWARD 🌍    READWRITE 🌍
+playground schema describe --id 2
+💯 schema id 2: AVRO com.acme.Order
+   🔰 com.acme.Order v1
+```
+
+With `RecordNameStrategy`, the subject of a schema is its record name (`com.acme.Order`), not `<topic>-value`: one
+topic can then hold several record types, each with its own subject and compatibility rule. Every consumer that
+resolves subjects must use the same strategy. [playground analyze logs](/playground%20analyze%20logs):
+`[HIGH] 🔎 Schema id not in the subject the converter looks in`.
+
+<!-- select:end -->
+
+* Make the connector read the new records, without changing the producer.
+
+#### **📍 Step 3**
+<!-- select:start -->
+<!-- select-menu-labels: 🙋 See solution for previous step? -->
+#### --No--
+#### --Yes--
+
+Give the converter of the connector the strategy of the producer. The `value.converter.*` settings of a connector are
+only used when it sets `value.converter` too, otherwise the worker's converter keeps the worker's settings:
+
+```bash
+playground connector create-or-update --connector postgres-sink << 'EOF'
+{
+  "connector.class": "io.confluent.connect.jdbc.JdbcSinkConnector",
+  "tasks.max": "1",
+  "connection.url": "jdbc:postgresql://postgres/postgres?user=myuser&password=mypassword&ssl=false",
+  "topics": "orders",
+  "auto.create": "true",
+  "auto.evolve": "true",
+  "value.converter": "io.confluent.connect.avro.AvroConverter",
+  "value.converter.schema.registry.url": "http://schema-registry:8081",
+  "value.converter.value.subject.name.strategy": "io.confluent.kafka.serializers.subject.RecordNameStrategy"
+}
+EOF
+✅ 🌎onprem connector postgres-sink is RUNNING (1 task(s)) after 5 seconds
+playground db sql <<< "SELECT count(*), count(note) FROM orders;"
+ count | count
+-------+-------
+    10 |     2
+```
+
+It works because the task resumes after its committed offset: the 5 old orders were already written. A connector that
+reads the topic from the beginning with `RecordNameStrategy` fails on them the other way round: schema id 1 is only
+in `orders-value`. A topic with records of both strategies needs the old schema registered under the new subject too
+(`playground schema register`), or one strategy from the start.
+
+<!-- select:end -->
+🥁 So...did you learn that a consumer has a subject naming strategy too?
+
+#### **🎓 Next Steps**
+
+* `TopicRecordNameStrategy`: `<topic>-<record name>`, one subject per record type and topic.
+* The compatibility rule is per subject: with a new strategy, the first schema of the new subject is checked against nothing.
+
+<!-- tabs:end -->
+
 ## ⭐⭐⭐ Advanced
 
 ### JDBC sink RUNNING, but no data in the table
@@ -6297,6 +6529,108 @@ join creates a repartition topic co-partitioned with the table, and Kafka Stream
 
 <!-- tabs:end -->
 
+### ACLs: the exactly-once source connector cannot use its transactional id
+
+<!-- tabs:start -->
+#### **🔥 Description**
+
+The Connect workers were switched to exactly-once support for source connectors (`exactly.once.source.support=enabled`).
+A FileStream source connector runs as its own principal, `charlie`, and the security team granted it what the ticket
+asked for: `WRITE` and `DESCRIBE` on its topic `events`, and on the offsets topic of the workers. The task fails at
+once.
+
+💡 What you'll learn:
+
+* What exactly-once support changes for a source task: a transactional producer
+* Which ACLs a transactional producer needs, and its transactional id in Connect
+* How to grant a prefixed ACL
+
+#### **🤯 Details**
+
+👥 Support area: 🛡️ Platform & security · 🔗 Connect
+
+Versions used:
+
+* 🎯 CP: 8.4.1
+
+* 🔐 Environment: `ldap-authorizer-sasl-plain` (SASL/PLAIN, LDAP authorizer: `charlie` is in no group, only its ACLs count)
+
+Reproduction model: [ldap-authorizer-repro-000042-exactly-once-source-transactional-id-not-authorized.sh](https://github.com/vdesabou/kafka-docker-playground/blob/master/academy/environment-ldap-authorizer-sasl-plain/ldap-authorizer-repro-000042-exactly-once-source-transactional-id-not-authorized.sh)
+
+#### **📍 Step 1**
+
+Run the example:
+
+```bash
+playground run -f academy/environment-ldap-authorizer-sasl-plain/ldap-authorizer-repro-000042-exactly-once-source-transactional-id-not-authorized.sh
+```
+
+```bash
+events-source                  ✅ RUNNING  0:🛑 FAILED                   tasks: org.apache.kafka.common.errors.TransactionalIdAuthorizationException: Transactional Id authorization failed.
+```
+
+❔Questions:
+
+* `charlie` can write to `events`: what else does it need?
+* Which name must the ACL have?
+
+#### **📍 Step 2**
+<!-- select:start -->
+<!-- select-menu-labels: 🙋 See solution for previous step? -->
+#### --No--
+#### --Yes--
+
+> What else does it need?
+
+With exactly-once support, the producer of each source task is **transactional**: it writes the records and their
+source offsets in one transaction. A transactional producer needs `WRITE` and `DESCRIBE` on its `TransactionalId`
+resource, on top of `WRITE` on the topics. [playground connector diagnose](/playground%20connector%20diagnose):
+
+```bash
+   🧾 the task cannot use its transactional id: with exactly.once.source.support=enabled on the worker, the producer of each source task is transactional (transactional.id connect-cluster-events-source-<task>), and its principal needs WRITE and DESCRIBE on it, on top of WRITE on its topic and on the offsets topic: playground rbac acl create --principal User:charlie --operation WRITE --operation DESCRIBE --resource TransactionalId:connect-cluster-events-source --prefix
+```
+
+[playground analyze logs](/playground%20analyze%20logs): `[HIGH] 🧾 Transactional id not authorized`.
+
+> Which name?
+
+`<group.id of the worker>-<connector>-<task number>`: `connect-cluster-events-source-0` here. A **prefixed** ACL on
+`connect-cluster-events-source` covers every task, also when `tasks.max` grows.
+
+<!-- select:end -->
+
+* Grant it, and get the events into the topic.
+
+#### **📍 Step 3**
+<!-- select:start -->
+<!-- select-menu-labels: 🙋 See solution for previous step? -->
+#### --No--
+#### --Yes--
+
+```bash
+playground rbac acl create --principal User:charlie --operation WRITE --operation DESCRIBE --resource TransactionalId:connect-cluster-events-source --prefix
+	(principal=User:charlie, host=*, operation=WRITE, permissionType=ALLOW)
+	(principal=User:charlie, host=*, operation=DESCRIBE, permissionType=ALLOW)
+playground connector restart --connector events-source
+events-source                  ✅ RUNNING  0:🟢 RUNNING
+playground topic consume --topic events --min-expected-messages 5 --timeout 60
+…|Value:event 1
+…
+```
+
+On Confluent Cloud or with RBAC, the same with a role binding: `DeveloperWrite` on the `TransactionalId` prefix.
+Kafka Streams with `exactly_once_v2` needs the same, on `<application.id>-…`.
+
+<!-- select:end -->
+🥁 So...did you learn which ACLs a transactional producer needs?
+
+#### **🎓 Next Steps**
+
+* `playground broker transactions list`: the transactional id of each task, once it runs (`connect-cluster-events-source-0`).
+* `transaction.boundary=connector` lets the connector define the transactions, when it supports it.
+
+<!-- tabs:end -->
+
 ## 🗂️ All the exercises
 
 | Level | Area | Exercise | What you learn | Main commands |
@@ -6315,6 +6649,7 @@ join creates a repartition topic co-partitioned with the table, and Kafka Stream
 | ⭐ | 🌊 Streams, schemas & non-Java | [ksqlDB: the new table stays empty](/academy?id=ksqldb-the-new-table-stays-empty) | where a persistent query starts reading, `auto.offset.reset` | `ksqldb sql`, `ksqldb wait` |
 | ⭐ | 🛡️ Platform & security · 🔗 Connect | [SASL: the sink connector is refused after a password rotation](/academy?id=sasl-the-sink-connector-is-refused-after-a-password-rotation) | the credentials of a connector: the worker's or its own | `connector diagnose`, `connector show-config`, `analyze logs` |
 | ⭐ | 🌊 Streams, schemas & non-Java · 🛡️ Platform & security | [Python client: the producer cannot connect, and says almost nothing](/academy?id=python-client-the-producer-cannot-connect-and-says-almost-nothing) | librdkafka on a SASL listener, `security.protocol` | `container exec`, `analyze logs` |
+| ⭐ | 🌊 Streams, schemas & non-Java | [ksqlDB: the lookup of one customer is refused, the table isn't queryable](/academy?id=ksqldb-the-lookup-of-one-customer-is-refused-the-table-isnt-queryable) | pull and push queries, materialized tables, `CREATE SOURCE TABLE` | `ksqldb sql` |
 | ⭐⭐ | 🔗 Connect | [StackOverflowError with S3 sink connector](/academy?id=stackoverflowerror-with-s3-sink-connector) | bootstrap a reproduction model from a customer config | `repro bootstrap`, `topic produce` |
 | ⭐⭐ | 🔗 Connect | [JDBC source: the updated rows never reach the topic](/academy?id=jdbc-source-the-updated-rows-never-reach-the-topic) | the modes of the JDBC source, source offsets | `connector offsets get`, `db sql`, `topic consume` |
 | ⭐⭐ | 🔗 Connect | [HTTP sink: tasks.max is 4, but only one task works](/academy?id=http-sink-tasksmax-is-4-but-only-one-task-works) | tasks and partitions, new partitions on a running connector, batching | `connector tasks`, `connector show-lag`, `topic add-partitions` |
@@ -6331,6 +6666,7 @@ join creates a repartition topic co-partitioned with the table, and Kafka Stream
 | ⭐⭐ | 🛡️ Platform & security · 🔗 Connect | [TLS: the Connect worker does not come back after a hardware swap](/academy?id=tls-the-connect-worker-does-not-come-back-after-a-hardware-swap) | the validity period of a certificate, the clock of the host that checks it | `container logs --errors`, `debug clock`, `tools cert inspect`, `analyze logs` |
 | ⭐⭐ | 🛡️ Platform & security · 🔗 Connect | [Network: after a maintenance, the sink connector is stuck on some partitions](/academy?id=network-after-a-maintenance-the-sink-connector-is-stuck-on-some-partitions) | partition leaders and advertised addresses, DNS caching | `connector diagnose`, `topic describe`, `debug dns` |
 | ⭐⭐ | 🖥️ Brokers & clients | [Broker: the compacted topic keeps every old version](/academy?id=broker-the-compacted-topic-keeps-every-old-version) | segments, the active segment, the log cleaner | `topic dump-log`, `topic describe`, `topic alter` |
+| ⭐⭐ | 🌊 Streams, schemas & non-Java · 🔗 Connect | [Schema Registry: the sink fails with Schema not found, but the schema exists](/academy?id=schema-registry-the-sink-fails-with-schema-not-found-but-the-schema-exists) | subject naming strategies, on the producer and on the consumer | `connector diagnose`, `schema list`, `schema describe --id` |
 | ⭐⭐⭐ | 🔗 Connect | [JDBC sink RUNNING, but no data in the table](/academy?id=jdbc-sink-running-but-no-data-in-the-table) | a connector stuck without error: lag, thread dumps, database locks | `connector show-lag`, `analyze thread-dump`, `db sql` |
 | ⭐⭐⭐ | 🔗 Connect | [JDBC sink: duplicates in the table after a worker crash](/academy?id=jdbc-sink-duplicates-in-the-table-after-a-worker-crash) | at-least-once delivery, idempotent sinks | `connector reconcile`, `container kill` |
 | ⭐⭐⭐ | 🔗 Connect | [HTTP sink timeouts: is it the server or the network?](/academy?id=http-sink-timeouts-is-it-the-server-or-the-network) | a slow server or a slow network, timeouts and retries | `tools http-server requests`, `debug tcp-dump`, `debug degrade-traffic` |
@@ -6341,3 +6677,4 @@ join creates a repartition topic co-partitioned with the table, and Kafka Stream
 | ⭐⭐⭐ | 🛡️ Platform & security · 🔗 Connect | [Kerberos: the connector fails after a restart, Checksum failed](/academy?id=kerberos-the-connector-fails-after-a-restart-checksum-failed) | keytabs and key versions, a key rotation on the KDC | `connector diagnose`, `container exec` (`klist`, `kadmin`), `analyze logs` |
 | ⭐⭐⭐ | 🖥️ Brokers & clients | [ZooKeeper to KRaft migration: the broker refuses to start in migration mode](/academy?id=zookeeper-to-kraft-migration-the-broker-refuses-to-start-in-migration-mode) | the phases of a migration, what Confluent Server needs on top of Apache Kafka | `container logs --errors`, `analyze logs`, `container set-environment-variables` |
 | ⭐⭐⭐ | 🌊 Streams, schemas & non-Java | [Kafka Streams: the enriched orders of most customers never come out](/academy?id=kafka-streams-the-enriched-orders-of-most-customers-never-come-out) | co-partitioning, internal topics and their partitions, application reset | `streams status`, `topic describe`, `kafka-streams-application-reset` |
+| ⭐⭐⭐ | 🛡️ Platform & security · 🔗 Connect | [ACLs: the exactly-once source connector cannot use its transactional id](/academy?id=acls-the-exactly-once-source-connector-cannot-use-its-transactional-id) | exactly-once source tasks, transactional ids, prefixed ACLs | `connector diagnose`, `rbac acl create --prefix`, `analyze logs` |

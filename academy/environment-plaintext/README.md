@@ -17,9 +17,10 @@ cluster, in its compose override or with the CLI:
 | `broker-repro-000040-compacted-topic-keeps-old-versions.sh` | a compacted topic whose records all sit in the active segment (`segment.ms` 7 days by default): nothing is compacted (one broker is enough) | [the compacted topic keeps every old version](https://kafka-docker-playground.io/#/academy?id=broker-the-compacted-topic-keeps-every-old-version) |
 | `schema-registry-repro-000026-producer-refused-incompatible-schema.sh` | a new required field without default, under the `BACKWARD` rule | [the new version of the producer is refused](https://kafka-docker-playground.io/#/academy?id=schema-registry-the-new-version-of-the-producer-is-refused) |
 | `ksqldb-repro-000027-ksqldb-table-stays-empty.sh` | a `CREATE TABLE … AS SELECT` without `SET 'auto.offset.reset' = 'earliest'` | [the new table stays empty](https://kafka-docker-playground.io/#/academy?id=ksqldb-the-new-table-stays-empty) |
+| `ksqldb-repro-000043-pull-query-refused-table-not-materialized.sh` | a pull query on a table declared on a topic (`CREATE TABLE … WITH (KAFKA_TOPIC=…)`), not materialized | [the lookup of one customer is refused](https://kafka-docker-playground.io/#/academy?id=ksqldb-the-lookup-of-one-customer-is-refused-the-table-isnt-queryable) |
 
 ```bash
 playground run -f academy/environment-plaintext/broker-repro-000017-broker-never-joins-duplicate-node-id.sh
 ```
 
-The labs `other/deep-dive-labs/academy-broker.sh` (000017 to 000022, 000034, 000035 and 000040) and `academy-areas.sh` (000026 to 000029) replay them and their fixes every night.
+The labs `other/deep-dive-labs/academy-broker.sh` (000017 to 000022, 000034, 000035 and 000040) and `academy-areas.sh` (000026 to 000029, 000043) replay them and their fixes every night.
