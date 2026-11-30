@@ -2110,7 +2110,8 @@ BURST_WORDS = {"isr_shrink": ("📉", "ISR shrink", "ISR shrinks"), "isr_expand"
                "log_cleaner": ("🧽", "log cleaner failure", "log cleaner failures"),
                "quota_throttle": ("🚦", "throttled request", "throttled requests"),
                "response_dropped": ("📭", "response to a client already gone", "responses to clients already gone"),
-               "auth_failure": ("🚷", "failed client authentication", "failed client authentications")}
+               "auth_failure": ("🚷", "failed client authentication", "failed client authentications"),
+               "tier_upload_retry": ("☁️", "Tiered Storage upload retried", "Tiered Storage uploads retried")}
 
 
 # the broker signals that can cause the errors that follow them: a partition whose ISR shrank (NotEnoughReplicas for the
@@ -2564,14 +2565,15 @@ LIFECYCLE_KINDS = {"worker_rebalance": "worker group rebalances", "consumer_rejo
                    "log_cleaner": "log cleaner failures", "quota_throttle": "requests throttled by a quota",
                    "response_dropped": "responses to clients already gone",
                    "auth_failure": "failed client authentications (INFO of the broker)",
+                   "tier_upload_retry": "Tiered Storage uploads retried (INFO of the broker: no segment reaches the bucket)",
                    "sink_empty_rotation": "sink rotations with empty offsets (start offsets {} and end offsets {})"}
 # the signals of a broker under pressure, read from INFO / WARN lines (the digest of the errors misses them): keyed by the
 # broker (the leader of the partition, the one that did not answer), with the partitions or peers as reason
 BROKER_KINDS = ("isr_shrink", "isr_expand", "replica_fetch_error", "request_timeout", "log_cleaner", "quota_throttle",
-                "response_dropped", "auth_failure")
+                "response_dropped", "auth_failure", "tier_upload_retry")
 # the broker kinds that make a storm when they repeat (STORM_MIN and STORM_PER_HOUR, as the rebalances)
 BROKER_STORM_KINDS = ("isr_shrink", "isr_expand", "replica_fetch_error", "request_timeout", "quota_throttle", "response_dropped",
-                      "auth_failure")
+                      "auth_failure", "tier_upload_retry")
 
 
 def broker_who(who: str, label: str) -> str:
@@ -2728,6 +2730,7 @@ INFO_COVERED = [
     (re.compile(r"Error sending fetch request|Error in response for fetch request"), "replica_fetch_error"),
     (re.compile(r"due to request timeout"), "request_timeout"),
     (re.compile(r"no open connection, connection id"), "response_dropped"),
+    (re.compile(r"retrying ArchiveTask\("), "tier_upload_retry"),
     (re.compile(r"has failed, removing it from the group|members who haven.t joined|pending sync request expiration"), "member_eviction"),
 ]
 # the events near which a burst is the startup, a stop or a rebalance of the process, not an anomaly
@@ -2892,7 +2895,7 @@ def lifecycle(res: dict, files: List[dict]) -> dict:
                 c_who = broker_of(f["label"])
             r = rows.setdefault((c["kind"], c_who), {"kind": c["kind"], "who": c_who, "count": 0, "first": None,
                                                        "last": None, "connectors": Counter(), "reasons": Counter(), "times": [],
-                                                       "leaves": 0, "occ": []})
+                                                       "leaves": 0, "occ": [], "causes": Counter()})
             r["count"] += c["count"]
             r["leaves"] += c.get("leaves") or 0
         for ev in f.get("events") or []:
@@ -2920,6 +2923,10 @@ def lifecycle(res: dict, files: List[dict]) -> dict:
             if ev["kind"] in BROKER_KINDS:
                 if broker_reason(ev.get("detail") or ""):
                     r["reasons"][broker_reason(ev["detail"])] += 1
+                # ☁️ the cause of a Tiered Storage upload retried, added by the digest from the exception lines that follow
+                # it: "broker · tiered-0 (AmazonS3Exception: …)"
+                if ev["kind"] == "tier_upload_retry" and " (" in (ev.get("detail") or ""):
+                    r["causes"][ev["detail"].split(" (", 1)[1][:-1]] += 1
             elif " · " in (ev.get("detail") or ""):
                 r["reasons"][ev["detail"].split(" · ", 1)[1].strip()] += 1
     for key, exact in auth_by.items():
@@ -2946,7 +2953,13 @@ def lifecycle(res: dict, files: List[dict]) -> dict:
             reason = (f"{reason} · " if reason else "") + SINK_LIVELOCK_TEXT
         # 🚷 the failed authentications of a broker (INFO lines, never records): the known cause their error explains
         # ("Unexpected Kafka request of type METADATA during SASL handshake" is a client without SASL on a SASL listener)
-        known = auth_failure_known_cause(reason) if r["kind"] == "auth_failure" else None
+        known = signal_known_cause(reason) if r["kind"] == "auth_failure" else None
+        if r["kind"] == "tier_upload_retry":
+            cause = r["causes"].most_common(1)[0][0] if r["causes"] else None
+            if cause:
+                reason = (f"{reason} · " if reason else "") + cause
+            # the uploads failing (the generic cause) or the precise one the exception names (the longest text matched)
+            known = signal_known_cause("TierObjectStoreRetriableException: Failed to upload segment · " + (cause or ""))
         out.append({"kind": r["kind"], "who": r["who"], "count": r["count"], "first": r["first"], "last": r["last"],
                     "per_hour": per_hour, "connector": r["connectors"].most_common(1)[0][0] if r["connectors"] else None,
                     "reason": reason, "leaving": leaving, "livelock": livelock, "known_cause": known,
@@ -2970,9 +2983,10 @@ def lifecycle(res: dict, files: List[dict]) -> dict:
     return {"rows": out, "storms": [r for r in out if r["storm"]], "loops": loops, "hours": round(hours, 3)}
 
 
-def auth_failure_known_cause(reason: Optional[str]) -> Optional[str]:
-    """the known cause that the error of failed client authentications of a broker explains, the most precise one (the
-    longest text matched: "failed authentication" of 🔑 matches every row), None when none does"""
+def signal_known_cause(reason: Optional[str]) -> Optional[str]:
+    """the known cause that the text of a broker signal explains (the error of failed client authentications, the cause of
+    Tiered Storage uploads retried), the most precise one (the longest text matched: "failed authentication" of 🔑 matches
+    every row of failed authentications), None when none does"""
     if not reason:
         return None
     spans = [(len(m.group(0)), title) for pattern, _, title, _ in HINTS for m in [re.search(pattern, reason)] if m]
@@ -2999,12 +3013,12 @@ def lifecycle_text(lc: Optional[dict], top: int = 6) -> List[str]:
 
 def broker_signals_text(lc: Optional[dict], top: int = 8) -> List[str]:
     """🐢 the signals of a broker under pressure (rows of the lifecycle of the broker kinds), storms first"""
-    # the log cleaner first (each failure matters, never a storm), then the storms
+    # the log cleaner and the Tiered Storage uploads first (each failure matters), then the storms
     rows = sorted((r for r in (lc or {}).get("rows") or [] if r["kind"] in BROKER_KINDS),
-                  key=lambda r: (r["kind"] != "log_cleaner", not r["storm"]))
+                  key=lambda r: (r["kind"] not in ("log_cleaner", "tier_upload_retry"), not r["storm"]))
     if not rows:
         return []
-    out = ["🐢 Broker signals (INFO / WARN lines: ISR changes, fetch errors, request timeouts, log cleaner, quotas, failed authentications)"]
+    out = ["🐢 Broker signals (INFO / WARN lines: ISR changes, fetch errors, request timeouts, log cleaner, quotas, failed authentications, Tiered Storage uploads)"]
     for r in rows[:top]:
         rate = f", {r['per_hour']:g}/h" if r.get("per_hour") is not None else ""
         out.append(f"   {'🌀 STORM ' if r['storm'] else ''}{r['who'] or '?'}: {r['count']:,} {LIFECYCLE_KINDS[r['kind']]}{rate}"
@@ -3054,7 +3068,7 @@ LIFECYCLE_LOOK = {"worker_rebalance": ("🔁", "#7c3aed"), "consumer_rejoin": ("
                   "member_eviction": ("🚪", "#9333ea"), "isr_shrink": ("📉", "#e11d48"), "isr_expand": ("📈", "#0d9488"),
                   "replica_fetch_error": ("🪝", "#c2410c"), "request_timeout": ("⏱️", "#b91c1c"), "log_cleaner": ("🧽", "#7c2d12"),
                   "quota_throttle": ("🚦", "#ca8a04"), "response_dropped": ("📭", "#6b7280"), "auth_failure": ("🚷", "#be123c"),
-                  "sink_empty_rotation": ("🔂", "#a16207")}
+                  "tier_upload_retry": ("☁️", "#0369a1"), "sink_empty_rotation": ("🔂", "#a16207")}
 
 LIFECYCLE_CSS = """<style>
 .lc-table{border-collapse:separate;border-spacing:0 6px;margin-top:-6px}

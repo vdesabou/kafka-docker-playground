@@ -37013,10 +37013,11 @@ function log_awk() {
 #              broker config changed while it runs (DynamicConfigPublisher of KRaft, no restart)
 #   @@PGEVT@@<tab>replica_move<tab>line<tab>timestamp<tab><tab>broker <id> · topic: partition:broker,…: throttled replicas set on a
 #              topic (its partitions are being moved: reassignment, Self-Balancing, RF increase with a throttle)
-#   @@PGEVT@@<tab>isr_shrink|isr_expand|replica_fetch_error|request_timeout|log_cleaner|quota_throttle|response_dropped<tab>line<tab>
-#              timestamp<tab><tab>broker <id> · partition, peer or what: the signals of a broker under pressure (INFO / WARN
-#              lines: ISR changes, followers failing to fetch, requests timing out, log cleaner stopped, quota throttling,
-#              responses to clients already gone), 300 of each kind at most
+#   @@PGEVT@@<tab>isr_shrink|isr_expand|replica_fetch_error|request_timeout|log_cleaner|quota_throttle|response_dropped|
+#              tier_upload_retry<tab>line<tab>timestamp<tab><tab>broker <id> · partition, peer or what: the signals of a broker
+#              under pressure (INFO / WARN lines: ISR changes, followers failing to fetch, requests timing out, log cleaner
+#              stopped, quota throttling, responses to clients already gone, Tiered Storage uploads retried: "broker ·
+#              tiered-0 (AmazonS3Exception: …)", the cause read from the exception lines that follow), 300 of each kind at most
 #   @@PGEVTN@@<tab>kind<tab>connector or group<tab>count: how many of them in the whole file
 # then the INFO lines as templates (it_add: numbers, ids, quoted values, lists masked, the [connector|task-0] context apart):
 #   @@PGINFON@@<tab>INFO lines<tab>templates<tab>lines of new templates past the cap of 3000
@@ -37493,6 +37494,31 @@ function summarize_log_errors() {
     }
     # a failed authentication seen by a broker: "broker 1 · /10.0.0.1 failed re-authentication: <error>" (the error of
     # "(errorMessage=…)", "(userId=…, errorMessage=…)", or an older "(…)" after the channel), its broker in au_who
+    # the cause of a Tiered Storage upload retried, from an exception line: "AmazonS3Exception: Server side encryption
+    # specified but KMS is not configured (KMS not configured for a server side encrypted objects)" (the class without its
+    # package, the request ids and the ObjectMetadata(…) of the segment dropped)
+    function tu_cause_of(line,    c, p, cls, msg) {
+        c = line
+        sub(/^Caused by: */, "", c)
+        p = index(c, ": ")
+        cls = p ? substr(c, 1, p - 1) : c
+        msg = p ? substr(c, p + 2) : ""
+        sub(/.*\./, "", cls)
+        sub(/ \(Service: .*/, "", msg)
+        sub(/;? *Request ID.*/, "", msg)
+        if (index(msg, "Failed to upload segment") == 1) msg = "Failed to upload segment"
+        if (length(msg) > 200) msg = substr(msg, 1, 200) "..."
+        return cls (msg != "" ? ": " msg : "")
+    }
+    # ☁️ the line of the digest about the Tiered Storage uploads retried (INFO lines, not records), empty when none
+    function tu_summary(    k, parts, n) {
+        if (tu_n == 0 || connectors != "") return
+        n = 0
+        for (k in tu_parts) { if (++n <= 3) parts = parts (parts == "" ? "" : ", ") k }
+        if (n > 3) parts = parts " (+" (n - 3) " more)"
+        printf "☁️ %d Tiered Storage upload(s) retried by the broker (INFO lines, not records) for %s%s\n", tu_n, parts, (tu_cause != "" ? ", last cause: " tu_cause : "")
+        if (index(tu_cause, "KMS is not configured")) printf "   👉 an S3 compatible store without KMS (MinIO...): set confluent.tier.s3.sse.algorithm=none\n"
+    }
     function au_detail(line,    p, what, ip, msg) {
         p = index(line, "authentication with /")
         what = substr(line, p - 3, 3) == "re-" ? "re-authentication" : "authentication"
@@ -37941,9 +37967,22 @@ function summarize_log_errors() {
                 ev[++nev] = rb_kind "\t" rb_line "\t" timestamp_of($0) "\t\t" rb_detail
             }
         }
+        # ☁️ Tiered Storage uploads retried by the broker: INFO lines only ("retrying ArchiveTask(…) after 3000ms"), never a
+        # record, so the digest of the errors said nothing while no segment reached the bucket. Counted in every mode (the
+        # line of the digest, tu_summary), the cause read from the exception lines that follow it: the message of
+        # "TierObjectStoreRetriableException: Failed to upload segment", then the first "Caused by:" (AmazonS3Exception: Server
+        # side encryption specified but KMS is not configured…). With a records file, the event noted gets it too (tu_ev)
+        if (index($0, "retrying ArchiveTask(")) {
+            tu_n++; tu_pend = NR; tu_ev = 0
+            if (match($0, /ArchiveTask\([^:,)]+:[^,)]+/)) { tu_part = substr($0, RSTART, RLENGTH); sub(/^[^:]*:/, "", tu_part); tu_parts[tu_part]++ }
+        } else if (tu_pend && NR - tu_pend <= 8 && (substr($0, 1, 10) == "Caused by:" || index($0, "TierObjectStoreRetriableException: "))) {
+            tu_cause = tu_cause_of($0)
+            if (substr($0, 1, 10) == "Caused by:") tu_pend = 0
+            if (tu_ev) ev[tu_ev] = tu_evbase " (" tu_cause ")"
+        }
         # the lifecycle of the INFO lines: rebalances of the worker group, rejoins of the consumer groups, connectors and
         # tasks started, a worker or a broker (re)started. Counted, and the first 300 of each kind noted with their time
-        if (records_file != "" && $0 ~ /Rebalance started|Request joining group|Starting connector |Starting task |Kafka Connect started|Kafka Connect (distributed )?worker initialization took|Kafka Server started|\] started \(kafka\.server|Transition from STARTING to STARTED|\] shutting down \(kafka\.server|to SHUTTING_DOWN|Terminating process due to signal SIG|Transition from SHUTDOWN to STARTING|\] starting \(kafka\.server|Kafka Connect stopping|Failed to start Connect|Becoming the active controller|elected as the controller|has failed, removing it from the group|members who haven.t joined|on pending sync request expiration|Pause |GC pause|Full GC|\[GC \(|Shrinking ISR|Expanding ISR|Error sending fetch request|Error in response for fetch request|due to request timeout|kafka-log-cleaner-thread|uncleanable|\|THROTTLE\||ThrottlingQuotaExceeded|no open connection, connection id|DynamicConfigPublisher|Starting commit and rotation|Committed [^ ]+ for /) {
+        if (records_file != "" && $0 ~ /Rebalance started|Request joining group|Starting connector |Starting task |Kafka Connect started|Kafka Connect (distributed )?worker initialization took|Kafka Server started|\] started \(kafka\.server|Transition from STARTING to STARTED|\] shutting down \(kafka\.server|to SHUTTING_DOWN|Terminating process due to signal SIG|Transition from SHUTDOWN to STARTING|\] starting \(kafka\.server|Kafka Connect stopping|Failed to start Connect|Becoming the active controller|elected as the controller|has failed, removing it from the group|members who haven.t joined|on pending sync request expiration|Pause |GC pause|Full GC|\[GC \(|Shrinking ISR|Expanding ISR|Error sending fetch request|Error in response for fetch request|due to request timeout|kafka-log-cleaner-thread|uncleanable|\|THROTTLE\||ThrottlingQuotaExceeded|no open connection, connection id|retrying ArchiveTask\(|DynamicConfigPublisher|Starting commit and rotation|Committed [^ ]+ for /) {
             lc_kind = ""; lc_who = ""; lc_detail = ""
             lc_conn = ""
             if ((index($0, "|task-") || index($0, "|worker")) && match($0, /\[[^] |]+\|(task-[0-9]+|worker)/)) { lc_conn = substr($0, RSTART + 1, RLENGTH - 1); sub(/\|.*/, "", lc_conn) }
@@ -38097,6 +38136,14 @@ function summarize_log_errors() {
                 if (match($0, /(leader|follower)\.replication\.throttled\.replicas -> [0-9][0-9:,]*/)) { lc_repl = substr($0, RSTART, RLENGTH); sub(/.*-> /, "", lc_repl); sub(/,$/, "", lc_repl) }
                 if (match($0, /broker id=[0-9]+/)) lc_who = "broker " substr($0, RSTART + 10, RLENGTH - 10)
                 lc_detail = lc_who " · " lc_topic ": " substr(lc_repl, 1, 200)
+            } else if (index($0, "retrying ArchiveTask(")) {
+                # a Tiered Storage upload that fails and is retried (kafka.tier.tasks.archive.ArchiveTask, INFO, never an ERROR):
+                # "retrying ArchiveTask(<topic id>:tiered-0, state=kafka.tier.tasks.archive.Upload, …) after 3000ms", then the
+                # exception lines (TierObjectStoreRetriableException: Failed to upload segment, Caused by: AmazonS3Exception: …),
+                # read below into the detail of the event (tu_cause). Segments stay on the broker disk until it works
+                lc_kind = "tier_upload_retry"; lc_who = "broker"; lc_part = "?"
+                if (match($0, /ArchiveTask\([^:,)]+:[^,)]+/)) { lc_part = substr($0, RSTART, RLENGTH); sub(/^[^:]*:/, "", lc_part) }
+                lc_detail = lc_who " · " lc_part
             } else if (index($0, "no open connection, connection id")) {
                 # the broker finished a request after its client went away (it timed out first): the broker is slow to
                 # answer (kafka.network.Processor, INFO)
@@ -38116,7 +38163,7 @@ function summarize_log_errors() {
                 if (gc_ms >= 1000) { lc_kind = "gc_pause"; lc_who = "jvm"; lc_detail = int(gc_ms) " " gc_what }
             }
             if (lc_kind != "") {
-                lc_key = lc_kind "\t" (lc_kind == "worker_rebalance" || lc_kind == "consumer_rejoin" || lc_kind ~ /^(process_start|process_start_failed|process_stop|process_starting|controller_change|gc_pause|member_eviction|isr_shrink|isr_expand|replica_fetch_error|request_timeout|log_cleaner|quota_throttle|response_dropped|dynamic_config|replica_move)$/ ? lc_who : lc_conn)
+                lc_key = lc_kind "\t" (lc_kind == "worker_rebalance" || lc_kind == "consumer_rejoin" || lc_kind ~ /^(process_start|process_start_failed|process_stop|process_starting|controller_change|gc_pause|member_eviction|isr_shrink|isr_expand|replica_fetch_error|request_timeout|log_cleaner|quota_throttle|response_dropped|tier_upload_retry|dynamic_config|replica_move)$/ ? lc_who : lc_conn)
                 if (!(lc_key in lc_count)) lc_keys[++nlc_keys] = lc_key
                 lc_count[lc_key]++
                 # a consumer closed on purpose (a short-lived consumer of a connector, opened and closed again and again):
@@ -38128,7 +38175,9 @@ function summarize_log_errors() {
                     # read before timestamp_of(), whose match() changes RSTART / RLENGTH
                     lc_line = NR
                     ev[++nev] = lc_kind "\t" lc_line "\t" timestamp_of($0) "\t" lc_conn "\t" lc_detail
-                } else if (lc_kind ~ /^(isr_shrink|isr_expand|replica_fetch_error|request_timeout|log_cleaner|quota_throttle|response_dropped)$/) {
+                    # the cause of a Tiered Storage upload retried comes on the lines that follow: added to this event then
+                    if (lc_kind == "tier_upload_retry") { tu_ev = nev; tu_evbase = ev[nev] }
+                } else if (lc_kind ~ /^(isr_shrink|isr_expand|replica_fetch_error|request_timeout|log_cleaner|quota_throttle|response_dropped|tier_upload_retry)$/) {
                     # the signals of a broker after the first 300: the last 150 kept too (a ring, written at the end),
                     # so that the incident at the end of a log of thousands of ISR shrinks has its bursts
                     if (!(lc_kind in lc_ring_seen)) { lc_ring_seen[lc_kind] = 1; lc_ring_kinds[++nlc_ring] = lc_kind }
@@ -38276,10 +38325,12 @@ function summarize_log_errors() {
         }
         if (nshown_keys == 0) {
             printf "✅ no %s record found in %d lines%s\n", (include_warnings == "" ? "ERROR/FATAL" : "ERROR/FATAL/WARN"), NR, (connectors == "" ? "" : sprintf(" for --connector %s (%d distinct record(s) of other connectors or without connector context)", connectors, nkeys))
+            tu_summary()
             exit 0
         }
         if (connectors == "") printf "🔎 %d distinct record(s), %d occurrence(s), in %d lines\n", nkeys, total_occurrences, NR
         else printf "🔎 %d distinct record(s), %d occurrence(s) for --connector %s (%d distinct record(s) in the file), in %d lines\n", nshown_keys, shown_occurrences, connectors, nkeys, NR
+        tu_summary()
         # (said from 10 % of the lines: a line logged twice to the millisecond here and there is not two appenders)
         if (dup_lines > 0 && dup_lines * 10 >= NR) printf "⚠️ %d duplicated line(s) collapsed (the same line logged twice in a row: two appenders?)\n", dup_lines
         if (newest_first) printf "⚠️ newest-first export (the times go down): first / last seen are given in the order of time\n"

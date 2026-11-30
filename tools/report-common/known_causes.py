@@ -62,6 +62,23 @@ KNOWN_CAUSES = [
                "compacted topics (__consumer_offsets, connect-offsets, _schemas, changelogs) stop being compacted and "
                "grow until the disk is full. Fix the cause, then restart the broker to restart its cleaner; watch "
                "kafka.log:type=LogCleanerManager,name=time-since-last-run-ms and max-dirty-percent"},
+    # Tiered Storage uploads of Confluent Server that fail: logged at INFO only, as retries of the archive task ("retrying
+    # ArchiveTask(…) after 3000ms", then TierObjectStoreRetriableException: Failed to upload segment, Caused by: …), the
+    # tier_upload_retry signal of the log report. The S3 compatible store without KMS first (MinIO): its message is precise
+    {"name": "tier_upload_sse_without_kms", "severity": "high", "category": "Storage Issues",
+     "pattern": r"Server side encryption specified but KMS is not configured",
+     "title": "☁️ Tiered Storage: server-side encryption refused by the object store",
+     "advice": "Confluent Server asks for S3 server-side encryption (confluent.tier.s3.sse.algorithm, AES256 by default) and "
+               "the object store has no KMS (MinIO and other S3 compatible stores, 501 NotImplemented): set "
+               "confluent.tier.s3.sse.algorithm=none on the brokers. Until then no segment is uploaded and the local disk "
+               "keeps growing"},
+    {"name": "tier_upload_failed", "severity": "high", "category": "Storage Issues",
+     "pattern": r"Failed to upload segment|TierObjectStoreRetriableException",
+     "title": "☁️ Tiered Storage uploads failing",
+     "advice": "the broker cannot write the segments to the object store and keeps retrying (INFO lines only): check the "
+               "bucket (confluent.tier.s3.bucket, it must exist), the credentials, the region (confluent.tier.s3.region), "
+               "and for an S3 compatible store confluent.tier.s3.aws.endpoint.override and "
+               "confluent.tier.s3.force.path.style.access=true. On a repro, playground storage ls lists what reached the bucket"},
     {"name": "storage_error", "severity": "critical", "category": "Storage Issues",
      "pattern": r"no space left on device|disk.{0,20}full|KafkaStorageException|log director(?:y|ies).{0,60}offline"
                 r"|PersistentVolumeClaim.{0,80}pending",

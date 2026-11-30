@@ -234,7 +234,19 @@ def overview(records: str, sources: str, exports: Optional[str], top: int) -> di
                                 example=pattern_example[p], files=len(pattern_files[p]))
                     for p, c in patterns.most_common(top)]
     top_loggers = [OrderedDict(count=c, logger=lg) for lg, c in loggers.most_common(5)]
-    return OrderedDict(files=files, top_messages=top_messages, top_loggers=top_loggers, hints=hints(files))
+    return OrderedDict(files=files, top_messages=top_messages, top_loggers=top_loggers, hints=hints(files),
+                       broker_signals=broker_signals(records))
+
+
+def broker_signals(records: str) -> List[str]:
+    """🐢 the signals of a broker read from its INFO / WARN lines (the events of the digest in the records file), the block
+    of the log report: without any record they are what explains the incident (☁️ Tiered Storage uploads retried, logged at
+    INFO only: no segment reaches the bucket and the overview showed them as a top message without their cause)"""
+    try:
+        res = lr.analyze(lr.parse_records(records))
+        return lr.broker_signals_text(res.get("lifecycle"))
+    except Exception:  # noqa: BLE001 - the overview stays useful without them
+        return []
 
 
 def hints(files: List[dict]) -> List[str]:
@@ -282,6 +294,8 @@ def text(res: dict, levels: str) -> str:
         lines.append("   🏷️ Top loggers")
         for lg in res["top_loggers"]:
             lines.append(f"      {lg['count']:>6}× {lg['logger']}")
+    for s in res.get("broker_signals") or []:
+        lines.append(f"   {s}")
     if res["hints"]:
         lines.append("   👉 What to ask for next")
         for h in res["hints"]:

@@ -278,6 +278,50 @@ do
         echo "❌ $awk_cmd: MDS writer of mds-writer.log: $got instead of $expected"
         failed=1
     fi
+    # ☁️ Tiered Storage uploads retried by the broker (INFO lines only, the CI run of other/tiered-storage-with-minio against
+    # a MinIO without KMS): a tier_upload_retry event per retry with the partition and the cause of the exception lines that
+    # follow (Caused by: wins over the TierObjectStoreRetriableException line), the line of the digest in both modes, and
+    # nothing for the healthy lines of the archiver
+    {
+        printf '%s\n' '[2026-11-30 12:42:00,000] INFO Sum of TierArchiver lag of all partitions: 0 (kafka.tier.tasks.archive.TierArchiver)' \
+            '[2026-11-30 12:42:00,001] INFO The top 0 lagging topic-partitions in TierDeletionManager are:  (kafka.tier.tasks.delete.TierDeletionManager)' \
+            '[2026-11-30 12:42:00,002] INFO established leadership for UDs00NkfRJWUEjVpIwJlTw:_confluent-telemetry-metrics-10 (kafka.tier.tasks.archive.ArchiveTask)'
+        for i in 1 2 3
+        do
+            printf '%s\n' "[2026-11-30 12:43:0$i,257] INFO retrying ArchiveTask(UDs00NkfRJWUEjVpIwJlTw:tiered-0, state=kafka.tier.tasks.archive.Upload, epoch=0, cancelled=false) after 3000ms (kafka.tier.tasks.archive.ArchiveTask)" \
+                'kafka.tier.exceptions.TierObjectStoreRetriableException: Failed to upload segment: ObjectMetadata(topic=UDs00NkfRJWUEjVpIwJlTw:tiered-0, objectIdAsBase64=n99XuEB-TIiDok6VJXPBNg, tierEpoch=0, baseOffset=0, hasAbortedTxns=false, hasProducerState=true, hasEpochState=true, segmentAndMetadataLayout=SegmentAndMetadataLayout(fragmentDescriptionsList=[FragmentDescriptionWrapper(fragmentType=SEGMENT, ObjectType=SEGMENT, filePosition=0, size=1041818), ])) due to file: /var/lib/kafka/data/tiered-0/00000000000000000000.log' \
+                'Caused by: com.amazonaws.services.s3.model.AmazonS3Exception: Server side encryption specified but KMS is not configured (KMS not configured for a server side encrypted objects) (Service: Amazon S3; Status Code: 501; Error Code: NotImplemented; Request ID: 18ECD335BF5F861D; S3 Extended Request ID: dd9025bab4ad464b; Proxy: null), S3 Extended Request ID: dd9025bab4ad464b'
+        done
+        # a retry without Caused by: the message of the TierObjectStoreRetriableException
+        printf '%s\n' '[2026-11-30 12:44:00,000] INFO retrying ArchiveTask(AbCdEfGhIjKlMnOpQrStUv:orders-3, state=kafka.tier.tasks.archive.Upload, epoch=0, cancelled=false) after 2000ms (kafka.tier.tasks.archive.ArchiveTask)' \
+            'kafka.tier.exceptions.TierObjectStoreRetriableException: Failed to upload segment: ObjectMetadata(topic=AbCdEfGhIjKlMnOpQrStUv:orders-3) due to file: /var/lib/kafka/data/orders-3/00000000000000000000.log'
+    } > "$tmp/tier-upload.log"
+    : > "$out.tier"
+    tier_digest=$(PATH="$bin:$PATH" bash -c 'source "$1"; PG_LOG_DIGEST_RECORDS_FILE="$2" summarize_log_errors 40 < "$3"' _ "$tmp/digest.sh" "$out.tier" "$tmp/tier-upload.log" 2>&1)
+    got=$(awk -F '\t' '$1 == "@@PGEVT@@" {print $2 "=" $6} $1 == "@@PGEVTN@@" {print $2 " " $3 " " $4}' "$out.tier" | tr '\n' ',')
+    expected='tier_upload_retry=broker · tiered-0 (AmazonS3Exception: Server side encryption specified but KMS is not configured (KMS not configured for a server side encrypted objects)),tier_upload_retry=broker · tiered-0 (AmazonS3Exception: Server side encryption specified but KMS is not configured (KMS not configured for a server side encrypted objects)),tier_upload_retry=broker · tiered-0 (AmazonS3Exception: Server side encryption specified but KMS is not configured (KMS not configured for a server side encrypted objects)),tier_upload_retry=broker · orders-3 (TierObjectStoreRetriableException: Failed to upload segment),tier_upload_retry broker 4,'
+    if [ "$got" != "$expected" ]
+    then
+        echo "❌ $awk_cmd: Tiered Storage upload retries of tier-upload.log: $got instead of $expected"
+        failed=1
+    fi
+    # the line of the digest, with and without a records file (container logs --errors): the healthy lines say nothing
+    tier_plain=$(PATH="$bin:$PATH" bash -c 'source "$1"; summarize_log_errors 40 < "$2"' _ "$tmp/digest.sh" "$tmp/tier-upload.log" 2>&1)
+    for d in "$tier_digest" "$tier_plain"
+    do
+        if ! printf '%s\n' "$d" | grep -qxF '☁️ 4 Tiered Storage upload(s) retried by the broker (INFO lines, not records) for orders-3, tiered-0, last cause: TierObjectStoreRetriableException: Failed to upload segment' &&
+           ! printf '%s\n' "$d" | grep -qxF '☁️ 4 Tiered Storage upload(s) retried by the broker (INFO lines, not records) for tiered-0, orders-3, last cause: TierObjectStoreRetriableException: Failed to upload segment'
+        then
+            echo "❌ $awk_cmd: the Tiered Storage line of the digest of tier-upload.log: $(printf '%s' "$d" | tr '\n' '|')"
+            failed=1
+        fi
+    done
+    printf '%s\n' '[2026-11-30 12:42:00,000] INFO Sum of TierArchiver lag of all partitions: 0 (kafka.tier.tasks.archive.TierArchiver)' > "$tmp/tier-healthy.log"
+    if PATH="$bin:$PATH" bash -c 'source "$1"; summarize_log_errors 40 < "$2"' _ "$tmp/digest.sh" "$tmp/tier-healthy.log" 2>&1 | grep -q "Tiered Storage"
+    then
+        echo "❌ $awk_cmd: a healthy archiver line gave a Tiered Storage line in the digest"
+        failed=1
+    fi
     # the signals of a broker under pressure (ISR changes, followers that cannot fetch, requests timing out, log cleaner,
     # responses to clients already gone, quota throttling): keyed by the broker, with the partition or the peer. The fetch
     # error of a consumer (same FetchSessionHandler line) is not a follower that cannot fetch
