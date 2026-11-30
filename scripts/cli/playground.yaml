@@ -9051,6 +9051,16 @@ subcommands:
         KMS\n\n\U0001F393 Tip: you can pass multiple variables by specifying --env
         multiple times\n\nRepeatable: ✓ Yes"
     - names:
+      - "--consumer-property"
+      argument: CONSUMER-PROPERTY
+      description: "\U0001F529 Consumer configuration (key=value) of the console consumer,
+        on top of the security of the environment (it takes precedence over it)\n\nExample:
+        --consumer-property 'sasl.jaas.config=org.apache.kafka.common.security.scram.ScramLoginModule
+        required username=\"<token id>\" password=\"<hmac>\" tokenauth=\"true\";'
+        (a client that logs in with a delegation token)\n\n\U0001F393 Tip: you can
+        pass multiple parameters by specifying --consumer-property multiple times\n\nRepeatable:
+        ✓ Yes"
+    - names:
       - "--cluster"
       argument: CLUSTER
       description: "\U0001F30D Cluster to use in an mdc-* environment (us or europe)\n\nDefault:
@@ -9977,13 +9987,14 @@ subcommands:
         values: us, europe"
 - name: broker
   description: "\U0001F5A5️ Broker commands\n\n  config            read and change
-    dynamic broker configs\n  health            brokers down, partition problems,
-    KRaft quorum\n  stop / start      stop (or kill) a broker, start it again\n  rolling-restart
-    \  restart the brokers one by one, safely\n  transactions      list transactions,
-    find and abort hanging ones\n  describe          brokers, KRaft quorum, feature
-    levels, API versions\n  metrics           key JMX metrics of each broker\n\nNot
-    available on Confluent Cloud. In mdc-* environments, pick the cluster\nwith --cluster
-    us|europe.\n\n\U0001F36A Deep dive: https://kafka-docker-playground.io/#/deep-dive-broker"
+    dynamic broker configs\n  scram             SCRAM credentials of the users\n  delegation-token
+    \ create, describe, renew and expire delegation tokens\n  health            brokers
+    down, partition problems, KRaft quorum\n  stop / start      stop (or kill) a broker,
+    start it again\n  rolling-restart   restart the brokers one by one, safely\n  transactions
+    \     list transactions, find and abort hanging ones\n  describe          brokers,
+    KRaft quorum, feature levels, API versions\n  metrics           key JMX metrics
+    of each broker\n\nNot available on Confluent Cloud. In mdc-* environments, pick
+    the cluster\nwith --cluster us|europe.\n\n\U0001F36A Deep dive: https://kafka-docker-playground.io/#/deep-dive-broker"
   usage: playground broker COMMAND
   options: []
   subcommands:
@@ -10199,6 +10210,142 @@ subcommands:
         argument: MECHANISM
         description: "\U0001F9C2 SCRAM mechanism\n\nDefault value: SCRAM-SHA-256\nAllowed
           values: SCRAM-SHA-256, SCRAM-SHA-512"
+      - names:
+        - "--verbose"
+        - "-v"
+        argument: ''
+        description: "\U0001F41E Show command being ran."
+      - names:
+        - "--cluster"
+        argument: CLUSTER
+        description: "\U0001F30D Cluster to use in an mdc-* environment (us or europe)\n\nDefault:
+          the PLAYGROUND_CLUSTER environment variable, else the value set with 'playground
+          state set run.cluster <cluster>'. Ignored in the other environments.\n\nAllowed
+          values: us, europe"
+  - name: delegation-token
+    description: "\U0001F39F️ Delegation tokens\n\nCreate, describe, renew and expire
+      delegation tokens (wraps\nkafka-delegation-tokens). A delegation token is a
+      shared secret\nbetween the brokers and a client: the client logs in with SASL/SCRAM,\nwith
+      the token id as username, the HMAC as password and\ntokenauth=\"true\" in its
+      JAAS config.\n\n  create    a token for the principal of the CLI, with its renewers\n
+      \ describe  the tokens, their expiry and max dates\n  renew     push the expiry
+      date of a token\n  expire    expire a token (-1: invalidated right away)\n\nThe
+      brokers need delegation.token.master.key (the same on every broker)\nand a SASL
+      listener with SCRAM. Token requests must come from a SASL or\nSSL authenticated
+      client, not from a client that logged in with a token.\n\n\U0001F9EA Example:
+      https://github.com/vdesabou/kafka-docker-playground/tree/master/other/delegation-tokens"
+    usage: playground broker delegation-token COMMAND
+    options: []
+    subcommands:
+    - name: create
+      description: "\U0001F195 Create a delegation token\n\nPrints the token id, HMAC,
+        owner, renewers, issue, expiry and max\ndates. --json prints {\"token_id\",
+        \"hmac\", ...} only, for a script."
+      usage: playground broker delegation-token create [OPTIONS]
+      options:
+      - names:
+        - "--renewer-principal"
+        argument: PRINCIPAL
+        description: "\U0001F9D1 Renewer of the token, in principalType:name format
+          (e.g. User:alice)"
+      - names:
+        - "--max-life-time-period"
+        argument: MS
+        description: |-
+          ⏳ Max life of the token in milliseconds (-1: delegation.token.max.lifetime.ms of the brokers, 7 days by default)
+
+          Default value: -1
+      - names:
+        - "--json"
+        argument: ''
+        description: "\U0001F4C4 Print the tokens as JSON"
+      - names:
+        - "--verbose"
+        - "-v"
+        argument: ''
+        description: "\U0001F41E Show command being ran."
+      - names:
+        - "--cluster"
+        argument: CLUSTER
+        description: "\U0001F30D Cluster to use in an mdc-* environment (us or europe)\n\nDefault:
+          the PLAYGROUND_CLUSTER environment variable, else the value set with 'playground
+          state set run.cluster <cluster>'. Ignored in the other environments.\n\nAllowed
+          values: us, europe"
+    - name: describe
+      description: "\U0001F50E Describe the delegation tokens\n\nAll the tokens the
+        principal of the CLI owns or can describe, or the\nones of --owner-principal."
+      usage: playground broker delegation-token describe [OPTIONS]
+      options:
+      - names:
+        - "--owner-principal"
+        argument: PRINCIPAL
+        description: "\U0001F9D1 Owner (or renewer) of the tokens, in principalType:name
+          format"
+      - names:
+        - "--json"
+        argument: ''
+        description: "\U0001F4C4 Print the tokens as JSON"
+      - names:
+        - "--verbose"
+        - "-v"
+        argument: ''
+        description: "\U0001F41E Show command being ran."
+      - names:
+        - "--cluster"
+        argument: CLUSTER
+        description: "\U0001F30D Cluster to use in an mdc-* environment (us or europe)\n\nDefault:
+          the PLAYGROUND_CLUSTER environment variable, else the value set with 'playground
+          state set run.cluster <cluster>'. Ignored in the other environments.\n\nAllowed
+          values: us, europe"
+    - name: renew
+      description: "\U0001F501 Renew a delegation token\n\nPushes the expiry date
+        of the token (never beyond its max date). Only\nits owner and its renewers
+        can renew it."
+      usage: playground broker delegation-token renew [OPTIONS]
+      options:
+      - names:
+        - "--hmac"
+        argument: HMAC
+        description: "\U0001F511 HMAC of the token\n\nRequired: ✓ Yes"
+      - names:
+        - "--renew-time-period"
+        argument: MS
+        description: |-
+          ⏳ Renew time period in milliseconds (-1: delegation.token.expiry.time.ms of the brokers, 24 hours by default)
+
+          Default value: -1
+      - names:
+        - "--verbose"
+        - "-v"
+        argument: ''
+        description: "\U0001F41E Show command being ran."
+      - names:
+        - "--cluster"
+        argument: CLUSTER
+        description: "\U0001F30D Cluster to use in an mdc-* environment (us or europe)\n\nDefault:
+          the PLAYGROUND_CLUSTER environment variable, else the value set with 'playground
+          state set run.cluster <cluster>'. Ignored in the other environments.\n\nAllowed
+          values: us, europe"
+    - name: expire
+      description: |-
+        ⌛ Expire a delegation token
+
+        With --expiry-time-period -1 (the default) the token is invalidated
+        right away: a client logging in with it is refused. Only its owner
+        and its renewers can expire it.
+      usage: playground broker delegation-token expire [OPTIONS]
+      options:
+      - names:
+        - "--hmac"
+        argument: HMAC
+        description: "\U0001F511 HMAC of the token\n\nRequired: ✓ Yes"
+      - names:
+        - "--expiry-time-period"
+        argument: MS
+        description: |-
+          ⏳ Expiry time period in milliseconds (-1: invalidated right away)
+
+          Default value: -1
       - names:
         - "--verbose"
         - "-v"
