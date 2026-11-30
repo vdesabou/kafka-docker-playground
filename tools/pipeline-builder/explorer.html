@@ -9,8 +9,9 @@
   var root = document.documentElement, saved = null;
   try { saved = localStorage.getItem("pg-report-theme"); } catch (e) {}
   root.dataset.theme = saved === "dark" || saved === "light" ? saved : (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
-  // embedded in the Examples page of the docs (always dark): same theme, no theme switch
-  if (window.parent !== window) { root.dataset.theme = "dark"; root.classList.add("embedded"); }
+  // embedded in the Examples page of the docs: the docs use the same key, so the frame opens in the theme of the
+  // page (its own switch is in the header, hidden when embedded; the page sends kdp-theme when the reader switches)
+  if (window.parent !== window) root.classList.add("embedded");
 })();
 </script>
 <style>
@@ -54,8 +55,11 @@ html.embedded body{min-height:0;background:transparent}
 html.embedded header,html.embedded footer{display:none}
 html.embedded .wrap{max-width:none;padding:0 2px}
 html.embedded main{padding:2px 0 12px}
-html.embedded{color-scheme:dark;--card:rgba(255,255,255,.035);--card2:rgba(255,255,255,.05);--line:rgba(255,255,255,.1);--shadow:none}
-html.embedded .dd-panel{background:#1c2130}
+html.embedded{--shadow:none}
+html.embedded[data-theme="dark"]{color-scheme:dark;--card:rgba(255,255,255,.035);--card2:rgba(255,255,255,.05);--line:rgba(255,255,255,.1)}
+html.embedded[data-theme="light"]{color-scheme:light;--card:rgba(13,92,115,.035);--card2:rgba(13,92,115,.055);--line:rgba(13,92,115,.14)}
+html.embedded[data-theme="dark"] .dd-panel{background:#1c2130}
+html.embedded[data-theme="light"] .dd-panel{background:#ffffff}
 html.embedded #list{height:auto;min-height:0;max-height:none;overflow:visible;margin:10px 0 0;padding:0}
 html.embedded .sticky{position:relative;top:0;transition:transform .12s ease-out}
 html.embedded .toast{position:absolute;bottom:auto}
@@ -296,7 +300,13 @@ if (EMBEDDED) {
   if (window.ResizeObserver) { const ro = new ResizeObserver(sendHeight); ro.observe(document.body); ro.observe($("detail")); }
   window.addEventListener("load", sendHeight);
   window.addEventListener("message", e => {
-    if (e.source !== parent || !e.data || e.data.type !== "kdp-viewport") return;
+    if (e.source !== parent || !e.data) return;
+    // the reader switched the theme in the docs page: the frame follows it (same localStorage key on reload)
+    if (e.data.type === "kdp-theme" && (e.data.theme === "dark" || e.data.theme === "light")) {
+      document.documentElement.dataset.theme = e.data.theme;
+      return;
+    }
+    if (e.data.type !== "kdp-viewport") return;
     viewport = {top: +e.data.top || 0, height: +e.data.height || 0};
     followViewport();
   });

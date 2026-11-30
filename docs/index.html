@@ -14,8 +14,21 @@
     <meta property="og:image" content="https://kafka-docker-playground.io/assets/favicon/favicon-310.png">
     <meta name="twitter:card" content="summary">
 
+    <!-- ☀️🌙 light or dark: the choice of the reader, kept in localStorage under "pg-report-theme" — the key the
+         examples explorer and the pipeline builder of this site use too, and the one the HTML reports of the CLI
+         write — otherwise the setting of their system. Set here, before the stylesheets paint, so the page never
+         flashes in the other theme. The switch itself is a plugin below, in the sidebar -->
+    <script>
+      (function () {
+        var root = document.documentElement, saved = null;
+        try { saved = localStorage.getItem('pg-report-theme'); } catch (e) {}
+        root.dataset.theme = saved === 'dark' || saved === 'light' ? saved :
+          (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      })();
+    </script>
+
     <!-- Stylesheets -->
-    <!-- Theme: Simple Dark -->
+    <!-- Theme: Simple Dark (the light theme is html[data-theme="light"] of assets/css/main.css) -->
     <!-- CDN dependencies are pinned to exact versions with an integrity hash: to upgrade, change the version and
          recompute the hash (curl -s URL | openssl dgst -sha384 -binary | openssl base64 -A) -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/docsify-themeable@0.9.0/dist/css/theme-simple-dark.css" integrity="sha384-G+RAlt+LEfAH/nY+DZh3+XIhRboypMI32hiJ9BwnmjF41May5BWQKyrDrEkNdV/i" crossorigin="anonymous">
@@ -55,6 +68,10 @@
       :root {
         --docsifyselect-menu-background: hsl(206, 18%, 17%);
         --docsifyselect-menu-label-text-transform: none;
+      }
+
+      html[data-theme="light"] {
+        --docsifyselect-menu-background: hsl(206, 30%, 96%);
       }
     </style>
 </head>
@@ -321,6 +338,76 @@
             }
           });
         },
+        // ☀️🌙 theme switch, in the sidebar on the right of the search box (the title row is full: the brand name
+        // alone is wider than it). The theme itself is set in <head> (before the first paint) and kept in
+        // localStorage under "pg-report-theme", the key the examples explorer and the pipeline builder read too.
+        // Without a click, the theme follows the system, and keeps following it while it changes
+        function (hook) {
+          var KEY = 'pg-report-theme';
+          var root = document.documentElement;
+          var button = null;
+
+          function tellExplorer() {
+            var frame = document.querySelector('.explorer-frame');
+            if (frame && frame.contentWindow) {
+              frame.contentWindow.postMessage({type: 'kdp-theme', theme: root.dataset.theme}, window.location.origin);
+            }
+          }
+
+          function paint() {
+            var dark = root.dataset.theme === 'dark';
+            var meta = document.querySelector('meta[name="theme-color"]');
+            if (meta) {
+              meta.setAttribute('content', dark ? '#0e1418' : '#ffffff');
+            }
+            if (button) {
+              button.textContent = dark ? '☀️' : '🌙';
+              button.title = dark ? 'Switch to the light theme' : 'Switch to the dark theme';
+              button.setAttribute('aria-label', button.title);
+            }
+          }
+
+          hook.mounted(function () {
+            // right of the search box, before its results panel, which takes the line below
+            var input = document.querySelector('.sidebar .search .input-wrap');
+            var fallback = document.querySelector('.sidebar .app-name');
+            if (!input && !fallback) {
+              return;
+            }
+            button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'kdp-theme-toggle';
+            if (input) {
+              input.insertAdjacentElement('afterend', button);
+            } else {
+              fallback.appendChild(button);
+            }
+            paint();
+            button.addEventListener('click', function () {
+              root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+              try {
+                localStorage.setItem(KEY, root.dataset.theme);
+              } catch (e) {}
+              paint();
+              tellExplorer();
+            });
+            var media = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
+            if (media && media.addEventListener) {
+              media.addEventListener('change', function (event) {
+                var saved = null;
+                try {
+                  saved = localStorage.getItem(KEY);
+                } catch (e) {}
+                if (saved === 'dark' || saved === 'light') {
+                  return;   // the reader chose: their choice wins over the system
+                }
+                root.dataset.theme = event.matches ? 'dark' : 'light';
+                paint();
+                tellExplorer();
+              });
+            }
+          });
+        },
         // the Examples page (examples.md) embeds the examples explorer in an iframe: the selection of the explorer is
         // written in the URL of the page (#/examples?ex=…&tab=…, without reloading it), a link with a selection opens
         // the explorer on it (the iframe of examples.md has no src: set here only, with the selection, one navigation and
@@ -364,6 +451,13 @@
               }
             });
             var hash = params.toString();
+            // the explorer reads the theme from localStorage, like this page: tell it anyway, for the reader who
+            // switched here before the frame existed (nothing is written when the theme only follows the system)
+            frame.addEventListener('load', function () {
+              if (frame.contentWindow) {
+                frame.contentWindow.postMessage({type: 'kdp-theme', theme: document.documentElement.dataset.theme}, window.location.origin);
+              }
+            }, {once: true});
             frame.src = 'examples-explorer.html' + (hash ? '#' + hash : '');
           });
         },
