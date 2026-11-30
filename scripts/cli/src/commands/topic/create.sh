@@ -2,6 +2,24 @@ topic="${args[--topic]}"
 nb_partitions="${args[--nb-partitions]}"
 verbose="${args[--verbose]}"
 if_not_exists="${args[--if-not-exists]}"
+replica_placement="${args[--replica-placement]}"
+
+if [[ -n "$replica_placement" ]]
+then
+    # compact JSON: no space, so that it survives the unquoted expansion of the arguments of kafka-topics
+    if ! placement=$(jq -c . "$replica_placement" 2>/dev/null) || [[ -z "$placement" ]]
+    then
+        logerror "❌ $replica_placement is not valid JSON (comments are not allowed)"
+        exit 1
+    fi
+    if [[ "$placement" == *" "* ]]
+    then
+        logerror "❌ $replica_placement: rack names with a space are not supported"
+        exit 1
+    fi
+    log "🌍 Replica placement: $placement"
+    other_args+=(--config "confluent.placement.constraints=$placement")
+fi
 
 get_security_broker "--command-config"
 get_environment_used

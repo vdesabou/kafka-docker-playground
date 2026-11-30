@@ -17931,6 +17931,11 @@ playground_topic_create_usage() {
     echo
 
     # :flag.usage
+    printf "  %s\n" "$(magenta "--replica-placement FILE")"
+    printf "    🌍 Replica placement JSON file (Multi-Region Clusters: replicas, observers,\n    observerPromotionPolicy), set as topic config\n    confluent.placement.constraints\n    \n    Every broker needs a broker.rack. Comments are not allowed in the file.\n    See\n    https://docs.confluent.io/platform/current/multi-dc-deployments/multi-region.html#replica-placement\n"
+    echo
+
+    # :flag.usage
     printf "  %s\n" "$(magenta "--cluster CLUSTER")"
     printf "    🌍 Cluster to use in an mdc-* environment (us or europe)\n    \n    Default: the PLAYGROUND_CLUSTER environment variable, else the value set\n    with 'playground state set run.cluster <cluster>'. Ignored in the other\n    environments.\n"
     printf "    %s\n" "Allowed: us, europe"
@@ -17950,7 +17955,7 @@ playground_topic_create_usage() {
 
     # :command.usage_examples
     printf "%s\n" "$(bold "Examples")"
-    printf "  playground topic create --topic atopic\n  playground topic create --topic atopic --nb-partitions 8 --config\n  retention.ms=30000 --config cleanup.policy=compact\n  playground topic create --topic atopic --if-not-exists\n"
+    printf "  playground topic create --topic atopic\n  playground topic create --topic atopic --nb-partitions 8 --config\n  retention.ms=30000 --config cleanup.policy=compact\n  playground topic create --topic atopic --if-not-exists\n  playground topic create --topic orders --replica-placement placement.json\n  --config min.insync.replicas=2\n"
     echo
 
   fi
@@ -96047,6 +96052,24 @@ playground_topic_create_command() {
   nb_partitions="${args[--nb-partitions]}"
   verbose="${args[--verbose]}"
   if_not_exists="${args[--if-not-exists]}"
+  replica_placement="${args[--replica-placement]}"
+
+  if [[ -n "$replica_placement" ]]
+  then
+      # compact JSON: no space, so that it survives the unquoted expansion of the arguments of kafka-topics
+      if ! placement=$(jq -c . "$replica_placement" 2>/dev/null) || [[ -z "$placement" ]]
+      then
+          logerror "❌ $replica_placement is not valid JSON (comments are not allowed)"
+          exit 1
+      fi
+      if [[ "$placement" == *" "* ]]
+      then
+          logerror "❌ $replica_placement: rack names with a space are not supported"
+          exit 1
+      fi
+      log "🌍 Replica placement: $placement"
+      other_args+=(--config "confluent.placement.constraints=$placement")
+  fi
 
   get_security_broker "--command-config"
   get_environment_used
@@ -160307,6 +160330,20 @@ playground_topic_create_parse_requirements() {
         ;;
 
       # :flag.case
+      --replica-placement)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--replica-placement']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--replica-placement requires an argument: --replica-placement FILE" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
       --cluster)
 
         # :flag.case_arg
@@ -160357,6 +160394,15 @@ playground_topic_create_parse_requirements() {
     validation_output="$(validate_integer "${args['--nb-partitions']:-}")"
     if [[ -n "${validation_output}" ]]; then
       printf "validation error in %s:\n%s\n" "--nb-partitions NB-PARTITIONS" "$validation_output" >&2
+      exit 1
+    fi
+  fi
+
+  # :flag.validations
+  if [[ -v args['--replica-placement'] ]]; then
+    validation_output="$(validate_file_exists "${args['--replica-placement']:-}")"
+    if [[ -n "${validation_output}" ]]; then
+      printf "validation error in %s:\n%s\n" "--replica-placement FILE" "$validation_output" >&2
       exit 1
     fi
   fi
@@ -209165,6 +209211,16 @@ playground_topic_create_completion() {
 
         shift
         ;;
+      --replica-placement)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--replica-placement"]=1
+
+        ;;
       --cluster)
         shift
         if [[ $# -eq 0 ]]; then
@@ -209192,6 +209248,7 @@ playground_topic_create_completion() {
     completion_flag_candidates --topic "$completion_current" --topic -t
     completion_flag_candidates --nb-partitions "$completion_current" --nb-partitions
     completion_flag_candidates --if-not-exists "$completion_current" --if-not-exists
+    completion_flag_candidates --replica-placement "$completion_current" --replica-placement
     completion_flag_candidates --cluster "$completion_current" --cluster
   fi
 

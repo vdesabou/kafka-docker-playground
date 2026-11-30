@@ -1,0 +1,19 @@
+---
+services:
+  # region west: brokers 1 and 2 (the synchronous replicas)
+  broker:
+    environment:
+      KAFKA_BROKER_RACK: west
+      # follower fetching: a consumer with client.rack=east reads from the replica (or observer) of its region
+      KAFKA_REPLICA_SELECTOR_CLASS: org.apache.kafka.common.replica.RackAwareReplicaSelector
+
+  broker2:
+    environment:
+      KAFKA_BROKER_RACK: west
+      KAFKA_REPLICA_SELECTOR_CLASS: org.apache.kafka.common.replica.RackAwareReplicaSelector
+
+  # region east: broker 3 (the observer)
+  broker3:
+    environment:
+      KAFKA_BROKER_RACK: east
+      KAFKA_REPLICA_SELECTOR_CLASS: org.apache.kafka.common.replica.RackAwareReplicaSelector
