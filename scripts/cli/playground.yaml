@@ -11600,6 +11600,121 @@ subcommands:
         the PLAYGROUND_CLUSTER environment variable, else the value set with 'playground
         state set run.cluster <cluster>'. Ignored in the other environments.\n\nAllowed
         values: us, europe"
+- name: client-metrics
+  description: "\U0001F4E1 Client metrics subscriptions (KIP-714)\n\nKafka clients
+    (Java 3.7+, librdkafka 2.6+) push their own metrics to the\nbrokers, for the metrics
+    named in a subscription, at its interval, when its\nmatch selector matches them
+    (client_id, client_software_name, ...). The\nbroker hands them to a receiver:
+    on Confluent Platform, the Confluent\ntelemetry reporter (confluent.telemetry.external.client.metrics.push.enabled),\nwhich
+    sends them to Control Center (Prometheus). Wraps kafka-client-metrics.\nWorks
+    on plaintext, secured environments and cfk.\n\n  create          create or update
+    a subscription (metrics, interval, match)\n  list            subscriptions\n  describe
+    \       metrics, interval and match of a subscription\n  delete          delete
+    a subscription\n\n\U0001F393 Tip: the broker counts the pushes in\nkafka.network:type=RequestMetrics,name=RequestsPerSec,request=PushTelemetry\n(playground
+    get-jmx-metrics -c broker -d kafka.network).\n\n\U0001F9EA Example: https://github.com/vdesabou/kafka-docker-playground/tree/master/other/client-metrics"
+  usage: playground client-metrics COMMAND
+  options: []
+  subcommands:
+  - name: create
+    description: "\U0001F195 Create or update a client metrics subscription\n\nWraps
+      kafka-client-metrics --alter: the subscription is created, or\nupdated when
+      it exists. The clients get it on their next\nGetTelemetrySubscriptions request
+      (at most one push interval later)."
+    usage: playground client-metrics create [OPTIONS]
+    options:
+    - names:
+      - "--name"
+      argument: NAME
+      description: "\U0001F4E1 Subscription name\n\nRequired: ✓ Yes"
+    - names:
+      - "--metric"
+      argument: METRIC
+      description: "\U0001F4CF Metric name prefix to collect, e.g. org.apache.kafka.producer.
+        (repeatable; '*' for every metric)\n\nRequired: ✓ Yes\nRepeatable: ✓ Yes"
+    - names:
+      - "--interval-ms"
+      argument: INTERVAL
+      description: |-
+        ⏱️ Push interval in milliseconds (default is 60000)
+
+        Default value: 60000
+    - names:
+      - "--match"
+      argument: SELECTOR
+      description: "\U0001F3AF Only the clients matching this selector (repeatable,
+        key=value with a regular expression as value):\nclient_id, client_instance_id,
+        client_software_name, client_software_version, client_source_address,\nclient_source_port.
+        Without it, every client matches\n\nRepeatable: ✓ Yes"
+    - names:
+      - "--verbose"
+      - "-v"
+      argument: ''
+      description: "\U0001F41E Show command being ran."
+    - names:
+      - "--cluster"
+      argument: CLUSTER
+      description: "\U0001F30D Cluster to use in an mdc-* environment (us or europe)\n\nDefault:
+        the PLAYGROUND_CLUSTER environment variable, else the value set with 'playground
+        state set run.cluster <cluster>'. Ignored in the other environments.\n\nAllowed
+        values: us, europe"
+  - name: list
+    description: "\U0001F4E1 List client metrics subscriptions"
+    usage: playground client-metrics list [OPTIONS]
+    options:
+    - names:
+      - "--verbose"
+      - "-v"
+      argument: ''
+      description: "\U0001F41E Show command being ran."
+    - names:
+      - "--cluster"
+      argument: CLUSTER
+      description: "\U0001F30D Cluster to use in an mdc-* environment (us or europe)\n\nDefault:
+        the PLAYGROUND_CLUSTER environment variable, else the value set with 'playground
+        state set run.cluster <cluster>'. Ignored in the other environments.\n\nAllowed
+        values: us, europe"
+  - name: describe
+    description: "\U0001F52C Describe client metrics subscriptions: metrics, interval
+      and match"
+    usage: playground client-metrics describe [OPTIONS]
+    options:
+    - names:
+      - "--name"
+      argument: NAME
+      description: "\U0001F4E1 Subscription name\n\nℹ️ If not set, all subscriptions
+        are described"
+    - names:
+      - "--verbose"
+      - "-v"
+      argument: ''
+      description: "\U0001F41E Show command being ran."
+    - names:
+      - "--cluster"
+      argument: CLUSTER
+      description: "\U0001F30D Cluster to use in an mdc-* environment (us or europe)\n\nDefault:
+        the PLAYGROUND_CLUSTER environment variable, else the value set with 'playground
+        state set run.cluster <cluster>'. Ignored in the other environments.\n\nAllowed
+        values: us, europe"
+  - name: delete
+    description: "\U0001F5D1️ Delete a client metrics subscription"
+    usage: playground client-metrics delete [OPTIONS]
+    options:
+    - names:
+      - "--name"
+      argument: NAME
+      description: "\U0001F4E1 Subscription name\n\nRequired: ✓ Yes"
+    - names:
+      - "--verbose"
+      - "-v"
+      argument: ''
+      description: "\U0001F41E Show command being ran."
+    - names:
+      - "--cluster"
+      argument: CLUSTER
+      description: "\U0001F30D Cluster to use in an mdc-* environment (us or europe)\n\nDefault:
+        the PLAYGROUND_CLUSTER environment variable, else the value set with 'playground
+        state set run.cluster <cluster>'. Ignored in the other environments.\n\nAllowed
+        values: us, europe"
 - name: flink
   description: "\U0001F43F️ Flink commands\n\nRun Flink SQL and manage the jobs of
     the Flink cluster started with\n'playground run --enable-flink' (jobmanager REST
