@@ -90,9 +90,9 @@ playground config container-kill-all-before-run true
 # if empty (listing failed or no result yet), fall back to aws s3 ls per test
 s3_existing_results=$(aws s3 ls "s3://kafka-docker-playground/ci/$TAG-" --region us-east-1 2>/dev/null | awk '{print $NF}')
 
-# list open GH issues and the connector versions README once, instead of once per directory
+# list open GH issues and the connector versions (Confluent Hub) once, instead of once per directory
 open_issues=$(gh issue list --state open --limit 500 --json number,title 2>/dev/null)
-curl -s https://raw.githubusercontent.com/vdesabou/kafka-docker-playground-connect/master/README.md -o /tmp/README.txt
+get_connector_versions_from_hub /tmp/README.txt
 
 for dir in $test_list
 do

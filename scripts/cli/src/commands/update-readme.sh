@@ -54,7 +54,7 @@ gh_msg_file_final=$tmp_dir/gh_final.txt
 
 cp $content_template_file $content_file
 
-curl -s https://raw.githubusercontent.com/vdesabou/kafka-docker-playground-connect/master/README.md -o $tmp_dir/README.txt
+get_connector_versions_from_hub $tmp_dir/README.txt
 
 ci_folder="$tmp_dir/ci"
 log "Getting ci result files (${tags})"
