@@ -532,6 +532,7 @@ Using Multi-Data-Center setup with 🇺🇸 and 🇪🇺 clusters
 
 - 🗃️ [Audit Logs](https://github.com/vdesabou/kafka-docker-playground/tree/master/other/audit-logs) :other/audit-logs:
 - 🚦 [MDS centralized ACLs with RBAC](https://github.com/vdesabou/kafka-docker-playground/tree/master/other/rbac-centralized-acls) centralized ACLs vs kafka-acls, DENY over a role binding, LDAP group ACLs :other/rbac-centralized-acls:
+- 🏷️ [RBAC cluster registry](https://github.com/vdesabou/kafka-docker-playground/tree/master/other/rbac-cluster-registry): register the Kafka cluster by name in MDS (`playground rbac cluster-registry`), a role binding with `--cluster-name` instead of the cluster id, a user allowed through it and one denied, unregister :other/rbac-cluster-registry:
 - 🪪 [mTLS: a certificate renewal breaks the ACLs](https://github.com/vdesabou/kafka-docker-playground/tree/master/other/mtls-principal-mapping) `ssl.principal.mapping.rules`, the principal of a renewed certificate falls back to the full DN :other/mtls-principal-mapping:
 - 🎫 [Kerberos: the ticket expires, the client breaks at the next reconnect](https://github.com/vdesabou/kafka-docker-playground/tree/master/other/kerberos-ticket-expiry) 3 minute tickets: keytab vs ticket cache (`kinit -R`), a keytab out of date, `connections.max.reauth.ms` :other/kerberos-ticket-expiry:
 - 🗝️ [Confluent Schema Registry Security Plugin](https://github.com/vdesabou/kafka-docker-playground/tree/master/other/schema-registry-security-plugin) with Confluent Platform :other/schema-registry-security-plugin:

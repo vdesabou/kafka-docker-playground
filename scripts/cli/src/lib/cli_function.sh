@@ -3447,6 +3447,8 @@ function mds_role_binding() {
   local resource="${args[--resource]}"
   local prefix="${args[--prefix]}"
   local scope="${args[--scope]}"
+  local cluster_name="${args[--cluster-name]}"
+  local scope_label=""
   local pattern_type="LITERAL"
   local action="Creating"
   local resource_type=""
@@ -3471,20 +3473,28 @@ function mds_role_binding() {
     return 1
   fi
 
-  if [[ -z "$scope" ]]
+  if [[ -n "$cluster_name" ]]
   then
-    case "$resource_type" in
-      Subject) scope="schema-registry" ;;
-      Connector) scope="connect" ;;
-      KsqlCluster) scope="ksqldb" ;;
-      *) scope="kafka" ;;
-    esac
+    # a cluster of the cluster registry: its name replaces the cluster ids in the scope
+    mds_scope=$(jq -nc --arg n "$cluster_name" '{clusterName: $n}')
+    scope_label="registered cluster $cluster_name"
+  else
+    if [[ -z "$scope" ]]
+    then
+      case "$resource_type" in
+        Subject) scope="schema-registry" ;;
+        Connector) scope="connect" ;;
+        KsqlCluster) scope="ksqldb" ;;
+        *) scope="kafka" ;;
+      esac
+    fi
+    get_mds_scope "$scope" || return 1
+    scope_label="$scope cluster"
   fi
-  get_mds_scope "$scope" || return 1
 
   if [[ -z "$resource" ]]
   then
-    log "🔐 $action role binding $role for $principal on $scope cluster"
+    log "🔐 $action role binding $role for $principal on $scope_label"
     mds_request "$method" "/security/1.0/principals/$principal/roles/$role" "$mds_scope" || return 1
   else
     local pattern_log=""
@@ -3492,7 +3502,7 @@ function mds_role_binding() {
     then
       pattern_log=" (prefixed)"
     fi
-    log "🔐 $action role binding $role for $principal on $resource_type:$resource_name$pattern_log ($scope cluster)"
+    log "🔐 $action role binding $role for $principal on $resource_type:$resource_name$pattern_log ($scope_label)"
     local body=$(jq -nc --argjson scope "$mds_scope" --arg type "$resource_type" --arg name "$resource_name" --arg pattern "$pattern_type" \
       '{scope: $scope, resourcePatterns: [{resourceType: $type, name: $name, patternType: $pattern}]}')
     mds_request "$method" "/security/1.0/principals/$principal/roles/$role/bindings" "$body" || return 1
