@@ -885,7 +885,13 @@ then
       fzf_option_rounded=""
     fi
   else
-    MAX_LENGTH=$((${terminal_columns}-65))
+    # the main menu has a 35% preview here (menu_preview_window): the labels leave room for the flags
+    # (a line is MAX_LENGTH + 35 columns with the longest flag, plus about 8 of margins, border and pointer)
+    MAX_LENGTH=$(( terminal_columns * 65 / 100 - 44 ))
+    if [ $MAX_LENGTH -lt 30 ]
+    then
+      MAX_LENGTH=30
+    fi
     if version_gt $fzf_version "0.38"
     then
       fzf_option_wrap="--preview-window=20%,wrap"
@@ -954,7 +960,7 @@ then
   MENU_CLUSTER_CREDS="$(menu_label "🔒" "Kafka api key & secret" "--cluster-creds")"
   MENU_CLUSTER_SR_CREDS="$(menu_label "🎫" "Schema registry api key & secret" "--cluster-schema-registry-creds")"
   MENU_CCLOUD_SERVICE_ACCOUNT_ACLS="$(menu_label "🚦" "Service account ACLs" "--ccloud-service-account-acls")"
-  MENU_CCLOUD_SERVICE_ACCOUNT_ID="$(menu_label "🪪" "Existing service account" "--ccloud-service-account-id")"
+  MENU_CCLOUD_SERVICE_ACCOUNT_ID="$(menu_label "🆔" "Existing service account" "--ccloud-service-account-id")"
 
   MENU_UNSET_CLUSTER_NAME="❌🎰🎯 Unset cluster name (will also reset cloud region, cluster type and cloud provider)"
 
@@ -1024,12 +1030,12 @@ then
   # the entry picked last: the cursor is put back on it at the next redraw
   menu_last_base=""
   # header: the keys of the menu
-  menu_keys="⏎ select · tab multi-select · ctrl-r run · ctrl-o open files · ctrl-x reset option"
+  menu_keys="ctrl-r run · ctrl-o open · ctrl-x reset"
   if [ -n "$clipboard_command" ]
   then
-    menu_keys+=" · ctrl-y copy command"
+    menu_keys+=" · ctrl-y copy"
   fi
-  menu_keys+=" · esc quit"
+  menu_keys+=" · tab multi · esc quit"
 
   # Precompute mandatory env var names from the example (once)
   declare -a mandatory_env_vars=()
@@ -1107,7 +1113,7 @@ then
         #
 
         ccloud_preview="✨ ${YELLOW}cluster-name is not set, a new ccloud cluster will be created...${NC}\n"
-        ccloud_preview="${ccloud_preview}🏗️ ${CYAN}tip: 'playground account ccloud setup' creates your own clusters once, one per cloud, reused by every example${NC}\n\n"
+        ccloud_preview="${ccloud_preview}💡 ${CYAN}tip: 'playground account ccloud setup' creates your own clusters once, one per cloud, reused by every example${NC}\n\n"
 
         if [ -z $ENVIRONMENT ] && [[ ! -n "$cluster_environment" ]]
         then
@@ -1423,7 +1429,7 @@ then
     done
 
     # header: the example and what it will run with, then the keys
-    menu_summary="🚀 $example"
+    menu_summary="🚀 $(basename "$test_file_directory")/$filename"
     if [ $is_fully_managed == 0 ]
     then
       menu_summary+=" · CP ${TAG:-$default_tag}"
@@ -1448,6 +1454,24 @@ then
     fi
 
     menu_fzf_options=(--multi --ansi --delimiter=$'\t' --with-nth=2.. --expect=ctrl-r,ctrl-o,ctrl-x --preview "cat '$run_menu_preview_dir'/{1} '$run_menu_preview_dir/status'")
+    if version_gt $fzf_version "0.38"
+    then
+      # the help of the entry and the status of the run: wider than the 20% of the pickers on a narrow terminal
+      if [[ $terminal_columns -gt 180 ]]
+      then
+        menu_fzf_options+=(--preview-window=30%,wrap)
+      else
+        menu_fzf_options+=(--preview-window=35%,wrap)
+      fi
+    fi
+    # the summary in the label of the border (the whole width of the window), else in the header
+    if [ -n "$fzf_option_rounded" ]
+    then
+      menu_fzf_options+=(--border-label " $menu_summary " --border-label-pos 3)
+      menu_header="$menu_keys"
+    else
+      menu_header="$menu_summary"$'\n'"$menu_keys"
+    fi
     # load, pos and transform: fzf 0.45
     if version_gt $fzf_version "0.45"
     then
@@ -1468,7 +1492,7 @@ then
 
     set +e
     # the transform and execute bindings are bash, whatever the shell of the user
-    menu_output=$(printf '%s' "$menu_lines" | SHELL="$BASH" run_menu_fzf "🚀" "$menu_summary"$'\n'"$menu_keys" "${menu_fzf_options[@]}")
+    menu_output=$(printf '%s' "$menu_lines" | SHELL="$BASH" run_menu_fzf "🚀" "$menu_header" "${menu_fzf_options[@]}")
     menu_rc=$?
     set -e
     if [ $menu_rc -eq 130 ]
@@ -1682,7 +1706,7 @@ then
       set +e
       # service accounts of the organization, or type an id
       ccloud_service_account_id=$( { echo "new  create a new service account per connector, with its ACLs"; confluent iam service-account list -o json 2>/dev/null | jq -r '.[] | "\(.id)  \(.name)"'; } \
-        | run_menu_fzf "🪪" "select or type the id of the service account used as is by the connectors (no ACL created)" --print-query | tail -n 1 | awk '{print $1}')
+        | run_menu_fzf "🆔" "select or type the id of the service account used as is by the connectors (no ACL created)" --print-query | tail -n 1 | awk '{print $1}')
       set -e
       if [[ -n "$ccloud_service_account_id" ]]
       then
