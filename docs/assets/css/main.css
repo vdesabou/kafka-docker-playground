@@ -57,10 +57,10 @@ figure.thumbnails img {
 }
 
 .report-card {
-    border: 1px solid rgba(255,255,255,0.12);
+    border: 1px solid var(--kdp-line-2);
     border-radius: 6px;
     overflow: hidden;
-    background: rgba(255,255,255,0.03);
+    background: var(--kdp-surface);
 }
 
 .report-card > a > img {
@@ -69,7 +69,7 @@ figure.thumbnails img {
     aspect-ratio: 14 / 9;
     object-fit: cover;
     object-position: top;
-    border-bottom: 1px solid rgba(255,255,255,0.12);
+    border-bottom: 1px solid var(--kdp-line-2);
     transition: opacity 0.2s;
 }
 
@@ -113,7 +113,7 @@ figure.thumbnails img {
 }
 
 .report-hero .report-card {
-    background: rgba(15, 23, 42, 0.35);
+    background: var(--kdp-hero-card);
 }
 
 /* 📸 the tour of a report (deep dives): a screenshot of one section, linked to the live report, and what it shows */
@@ -126,10 +126,10 @@ figure.thumbnails img {
 
 .report-tour figure {
     margin: 0;
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    border: 1px solid var(--kdp-line-2);
     border-radius: 8px;
     overflow: hidden;
-    background: rgba(255, 255, 255, 0.03);
+    background: var(--kdp-surface);
 }
 
 .report-tour figure img {
@@ -138,7 +138,7 @@ figure.thumbnails img {
     aspect-ratio: 14 / 9;
     object-fit: cover;
     object-position: top;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    border-bottom: 1px solid var(--kdp-line-2);
     transition: opacity 0.2s;
 }
 
@@ -212,7 +212,7 @@ body.wide-page {
 .page-toc a {
     display: block;
     padding: 0.25em 0 0.25em 0.8rem;
-    border-left: 2px solid rgba(255,255,255,0.12);
+    border-left: 2px solid var(--kdp-line-2);
     color: var(--sidebar-nav-link-color);
     text-decoration: none;
     overflow-wrap: anywhere;
@@ -273,7 +273,7 @@ body.wide-page {
 
     .sidebar-resizer:hover::after,
     body.sidebar-resizing .sidebar-resizer::after {
-        background: rgba(215, 239, 246, 0.5);
+        background: color-mix(in srgb, var(--kdp-ice) 50%, transparent);
     }
 
     body.close .sidebar-resizer {
@@ -307,17 +307,17 @@ body.wide-page {
     font-size: 1.05rem;
     font-weight: 700;
     letter-spacing: -0.03em;
-    color: #ffffff;
+    color: var(--kdp-fg);
 }
 
 .sidebar .app-name-link .kdp-name i {
     font-style: normal;
-    color: rgba(255, 255, 255, 0.45);
+    color: color-mix(in srgb, var(--kdp-fg) 45%, transparent);
 }
 
 .sidebar .app-name-link .kdp-name em {
     font-style: normal;
-    background: linear-gradient(90deg, #d7eff6, #ffc45c);
+    background: var(--kdp-gradient);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
@@ -342,17 +342,17 @@ body.wide-page {
 }
 
 .home-title .home-name {
-    color: #ffffff;
+    color: var(--kdp-fg);
 }
 
 .home-title .home-name i {
     font-style: normal;
-    color: rgba(255, 255, 255, 0.45);
+    color: color-mix(in srgb, var(--kdp-fg) 45%, transparent);
 }
 
 .home-title .home-name em {
     font-style: normal;
-    background: linear-gradient(90deg, #d7eff6, #ffc45c);
+    background: var(--kdp-gradient);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
@@ -365,7 +365,7 @@ body.wide-page {
     max-width: 100%;
     margin: 0.5rem 0 2.5rem;
     padding: 3rem 1rem 2.4rem;
-    background: radial-gradient(ellipse at 50% 0%, rgba(215, 239, 246, 0.14), transparent 65%);
+    background: radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--kdp-ice) 14%, transparent), transparent 65%);
     text-align: center;
 }
 
@@ -375,12 +375,12 @@ body.wide-page {
     font-weight: 700;
     line-height: 1.15;
     letter-spacing: -0.02em;
-    color: #ffffff;
+    color: var(--kdp-fg);
 }
 
 .markdown-section .home-hero p.home-hero-title span {
     white-space: nowrap;
-    background: linear-gradient(90deg, #d7eff6, #ffc45c);
+    background: var(--kdp-gradient);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
@@ -391,7 +391,7 @@ body.wide-page {
     margin: 0 auto 1.6rem;
     font-size: 1.15rem;
     line-height: 1.55;
-    color: rgba(255, 255, 255, 0.72);
+    color: color-mix(in srgb, var(--kdp-fg) 72%, transparent);
 }
 
 .home-buttons {
@@ -403,17 +403,17 @@ body.wide-page {
 
 .markdown-section a.home-button {
     padding: 0.6rem 1.15rem;
-    border: 1px solid rgba(215, 239, 246, 0.45);
+    border: 1px solid color-mix(in srgb, var(--kdp-ice) 45%, transparent);
     border-radius: 8px;
-    color: #d7eff6;
+    color: var(--kdp-ice);
     text-decoration: none;
     font-weight: 500;
     transition: background 0.15s, color 0.15s, border-color 0.15s;
 }
 
 .markdown-section a.home-button:hover {
-    border-color: #d7eff6;
-    background: rgba(215, 239, 246, 0.1);
+    border-color: var(--kdp-ice);
+    background: color-mix(in srgb, var(--kdp-ice) 10%, transparent);
 }
 
 .markdown-section a.home-button.primary {
@@ -430,7 +430,7 @@ body.wide-page {
 .home-player {
     max-width: 100%;
     margin: 2.2rem auto 0;
-    border: 1px solid rgba(215, 239, 246, 0.16);
+    border: 1px solid color-mix(in srgb, var(--kdp-ice) 16%, transparent);
     border-radius: 10px;
     background: #12191e;
     box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
@@ -492,14 +492,14 @@ body.wide-page {
     flex-wrap: wrap;
     margin-top: 2.2rem;
     padding-top: 1.6rem;
-    border-top: 1px solid rgba(215, 239, 246, 0.1);
+    border-top: 1px solid var(--kdp-line);
 }
 
 .markdown-section .home-numbers a {
     display: flex;
     flex-direction: column;
     padding: 0 1.1rem;
-    border-left: 1px solid rgba(215, 239, 246, 0.12);
+    border-left: 1px solid var(--kdp-line);
     text-decoration: none;
 }
 
@@ -510,7 +510,7 @@ body.wide-page {
 .home-numbers b {
     font-size: 1.7rem;
     font-weight: 700;
-    background: linear-gradient(90deg, #d7eff6, #ffc45c);
+    background: var(--kdp-gradient);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
@@ -518,7 +518,7 @@ body.wide-page {
 
 .home-numbers span {
     font-size: 0.8rem;
-    color: rgba(255, 255, 255, 0.55);
+    color: color-mix(in srgb, var(--kdp-fg) 55%, transparent);
 }
 
 @media (max-width: 40em) {
@@ -543,12 +543,12 @@ body.wide-page {
 .markdown-section details.cli-subcommands summary {
     width: fit-content;
     font-size: 0.85rem;
-    color: rgba(255, 255, 255, 0.55);
+    color: color-mix(in srgb, var(--kdp-fg) 55%, transparent);
     cursor: pointer;
 }
 
 .markdown-section details.cli-subcommands summary:hover {
-    color: #d7eff6;
+    color: var(--kdp-ice);
 }
 
 .markdown-section details.cli-subcommands ul {
@@ -573,10 +573,10 @@ body.wide-page {
     align-items: center;
     gap: 0.45rem;
     padding: 0.4rem 0.9rem;
-    border: 1px solid rgba(215, 239, 246, 0.3);
+    border: 1px solid color-mix(in srgb, var(--kdp-ice) 30%, transparent);
     border-radius: 6px;
-    background: rgba(215, 239, 246, 0.06);
-    color: #d7eff6;
+    background: color-mix(in srgb, var(--kdp-ice) 6%, transparent);
+    color: var(--kdp-ice);
     font: inherit;
     font-size: 0.9rem;
     font-weight: 500;
@@ -585,18 +585,18 @@ body.wide-page {
 }
 
 .markdown-section button.kdp-solution-button:hover {
-    border-color: rgba(215, 239, 246, 0.6);
-    background: rgba(215, 239, 246, 0.12);
+    border-color: color-mix(in srgb, var(--kdp-ice) 60%, transparent);
+    background: color-mix(in srgb, var(--kdp-ice) 12%, transparent);
 }
 
 .markdown-section button.kdp-solution-button:focus-visible {
-    outline: 2px solid rgba(215, 239, 246, 0.6);
+    outline: 2px solid color-mix(in srgb, var(--kdp-ice) 60%, transparent);
     outline-offset: 2px;
 }
 
 .markdown-section button.kdp-solution-button[aria-expanded="true"] {
     background: transparent;
-    color: rgba(215, 239, 246, 0.7);
+    color: color-mix(in srgb, var(--kdp-ice) 70%, transparent);
 }
 
 .markdown-section button.kdp-solution-button .kdp-solution-chevron {
@@ -615,14 +615,20 @@ body.wide-page {
 :root {
     --kdp-ink: #0e1418;
     --kdp-ink-2: #0a0f12;
-    --kdp-surface: rgba(255, 255, 255, 0.035);
-    --kdp-surface-2: rgba(255, 255, 255, 0.06);
-    --kdp-line: rgba(215, 239, 246, 0.10);
-    --kdp-line-2: rgba(215, 239, 246, 0.18);
+    --kdp-surface: color-mix(in srgb, var(--kdp-fg) 3.5%, transparent);
+    --kdp-surface-2: color-mix(in srgb, var(--kdp-fg) 6%, transparent);
+    --kdp-line: color-mix(in srgb, var(--kdp-ice) 10%, transparent);
+    --kdp-line-2: color-mix(in srgb, var(--kdp-ice) 18%, transparent);
     --kdp-cyan: #8bd8ef;
     --kdp-ice: #d7eff6;
     --kdp-amber: #ffc45c;
     --kdp-gradient: linear-gradient(90deg, var(--kdp-ice), var(--kdp-amber));
+    /* the two themes differ by these three: --kdp-fg is the base of every translucent text and overlay (white over
+       the ink, near-black over the paper), --kdp-heading-2 the h4 / table head colour, --kdp-hero-card the card of
+       the featured report. The light values are at the end of this file (html[data-theme="light"]) */
+    --kdp-fg: #ffffff;
+    --kdp-heading-2: #e6f1f5;
+    --kdp-hero-card: rgba(15, 23, 42, 0.35);
 
     --base-font-family: "Inter Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
     --code-font-family: "JetBrains Mono Variable", ui-monospace, Menlo, Consolas, monospace;
@@ -630,11 +636,11 @@ body.wide-page {
     --base-line-height: 1.72;
     --base-background-color: var(--kdp-ink);
     --base-color: #c5d1d8;
-    --heading-color: #ffffff;
+    --heading-color: var(--kdp-fg);
     --strong-color: #eef6f9;
     --link-color: var(--kdp-cyan);
     --link-text-decoration: none;
-    --selection-color: rgba(139, 216, 239, 0.28);
+    --selection-color: color-mix(in srgb, var(--kdp-cyan) 28%, transparent);
     --mark-background: rgba(255, 196, 92, 0.85);
 
     --heading-h1-font-weight: 750;
@@ -646,7 +652,7 @@ body.wide-page {
 
     --code-font-size: 0.9em;
     --pre-font-size: 14px;
-    --code-inline-background: rgba(139, 216, 239, 0.08);
+    --code-inline-background: color-mix(in srgb, var(--kdp-cyan) 8%, transparent);
     --code-inline-color: #bfe9f6;
     --code-inline-border-radius: 5px;
     --code-inline-padding: 0.12em 0.42em;
@@ -672,10 +678,10 @@ body.wide-page {
     --sidebar-background: var(--kdp-ink-2);
     --sidebar-border-color: var(--kdp-line);
     --sidebar-border-width: 0 1px 0 0;
-    --sidebar-nav-link-color: rgba(222, 234, 240, 0.72);
+    --sidebar-nav-link-color: color-mix(in srgb, var(--kdp-fg) 72%, transparent);
     --sidebar-nav-link-text-decoration--hover: none;
     --sidebar-nav-link-text-decoration--active: none;
-    --sidebar-nav-strong-color: rgba(222, 234, 240, 0.5);
+    --sidebar-nav-strong-color: color-mix(in srgb, var(--kdp-fg) 50%, transparent);
 
     --search-input-border-color: var(--kdp-line-2);
     --search-input-background-color: var(--kdp-surface);
@@ -685,11 +691,11 @@ body.wide-page {
     --hr-border: 0;
 
     --pagination-border-top: 1px solid var(--kdp-line);
-    --copycode-background: rgba(139, 216, 239, 0.16);
+    --copycode-background: color-mix(in srgb, var(--kdp-cyan) 16%, transparent);
     --copycode-color: var(--kdp-ice);
     --docsifytabs-border-color: var(--kdp-line-2);
     --docsifytabs-tab-background: var(--kdp-surface);
-    --docsifytabs-tab-color: rgba(222, 234, 240, 0.6);
+    --docsifytabs-tab-color: color-mix(in srgb, var(--kdp-fg) 60%, transparent);
     --docsifytabs-tab-highlight-color: var(--kdp-cyan);
     --zoomimage-overlay-background: rgba(5, 8, 10, 0.92);
 }
@@ -700,8 +706,8 @@ html {
 
 body {
     background:
-        radial-gradient(60rem 30rem at 85% -10%, rgba(139, 216, 239, 0.07), transparent 70%),
-        radial-gradient(40rem 24rem at 30% -8%, rgba(255, 196, 92, 0.045), transparent 70%),
+        radial-gradient(60rem 30rem at 85% -10%, color-mix(in srgb, var(--kdp-cyan) 7%, transparent), transparent 70%),
+        radial-gradient(40rem 24rem at 30% -8%, color-mix(in srgb, var(--kdp-amber) 5%, transparent), transparent 70%),
         var(--kdp-ink) no-repeat;
     background-attachment: fixed;
     -webkit-font-smoothing: antialiased;
@@ -716,7 +722,7 @@ body {
 /* thin scrollbars that match the ink */
 * {
     scrollbar-width: thin;
-    scrollbar-color: rgba(215, 239, 246, 0.16) transparent;
+    scrollbar-color: color-mix(in srgb, var(--kdp-ice) 16%, transparent) transparent;
 }
 
 ::-webkit-scrollbar {
@@ -727,11 +733,11 @@ body {
 ::-webkit-scrollbar-thumb {
     border: 3px solid transparent;
     border-radius: 10px;
-    background: rgba(215, 239, 246, 0.16) padding-box;
+    background: color-mix(in srgb, var(--kdp-ice) 16%, transparent) padding-box;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-    background-color: rgba(215, 239, 246, 0.3);
+    background-color: color-mix(in srgb, var(--kdp-ice) 30%, transparent);
 }
 
 /* reading progress bar (plugin in index.html) */
@@ -789,7 +795,7 @@ body {
     left: 0;
     width: 100%;
     height: 1px;
-    background: linear-gradient(90deg, rgba(215, 239, 246, 0.22), rgba(215, 239, 246, 0.04) 60%, transparent);
+    background: linear-gradient(90deg, color-mix(in srgb, var(--kdp-ice) 22%, transparent), color-mix(in srgb, var(--kdp-ice) 4%, transparent) 60%, transparent);
 }
 
 .markdown-section h2::after {
@@ -810,7 +816,7 @@ body {
 
 .markdown-section h4 {
     font-size: 1.06rem;
-    color: #e6f1f5;
+    color: var(--kdp-heading-2);
 }
 
 /* code inside a heading (the deep dives, the CLI pages): heading-sized and coloured, no grey box */
@@ -881,11 +887,11 @@ body {
 }
 
 .markdown-section ul li::marker {
-    color: rgba(139, 216, 239, 0.55);
+    color: color-mix(in srgb, var(--kdp-cyan) 55%, transparent);
 }
 
 .markdown-section ol li::marker {
-    color: rgba(139, 216, 239, 0.75);
+    color: color-mix(in srgb, var(--kdp-cyan) 75%, transparent);
     font-weight: 600;
 }
 
@@ -908,7 +914,7 @@ body {
 
 /* --- code -------------------------------------------------------------------------------------------------- */
 .markdown-section :not(pre) > code {
-    border: 1px solid rgba(139, 216, 239, 0.12);
+    border: 1px solid color-mix(in srgb, var(--kdp-cyan) 12%, transparent);
     font-weight: 450;
 }
 
@@ -985,8 +991,8 @@ body {
 }
 
 .markdown-section thead th {
-    background: rgba(139, 216, 239, 0.07);
-    color: #f2f8fa;
+    background: color-mix(in srgb, var(--kdp-cyan) 7%, transparent);
+    color: var(--kdp-heading-2);
     font-size: 0.82em;
     font-weight: 650;
     letter-spacing: 0.04em;
@@ -1000,7 +1006,7 @@ body {
 }
 
 .markdown-section tbody tr:hover {
-    background: rgba(139, 216, 239, 0.045);
+    background: color-mix(in srgb, var(--kdp-cyan) 5%, transparent);
 }
 
 .markdown-section tbody tr:last-child td {
@@ -1089,7 +1095,7 @@ body {
     border: 1px solid var(--kdp-line);
     border-radius: 999px;
     background: var(--kdp-surface) !important;
-    color: rgba(215, 239, 246, 0.6) !important;
+    color: color-mix(in srgb, var(--kdp-ice) 60%, transparent) !important;
     font-size: 0.78em;
     transition: border-color 0.15s, color 0.15s !important;
 }
@@ -1122,14 +1128,14 @@ body {
 }
 
 .sidebar .search .input-wrap:focus-within {
-    border-color: rgba(139, 216, 239, 0.55);
-    box-shadow: 0 0 0 3px rgba(139, 216, 239, 0.12);
+    border-color: color-mix(in srgb, var(--kdp-cyan) 55%, transparent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--kdp-cyan) 12%, transparent);
 }
 
 .sidebar .search input {
     border: 0 !important;
     background-color: transparent !important;
-    color: #e6f1f5;
+    color: var(--kdp-heading-2);
 }
 
 .sidebar .search .results-panel .matching-post {
@@ -1137,7 +1143,7 @@ body {
 }
 
 .sidebar .search .matching-post h2 {
-    color: #ffffff;
+    color: var(--kdp-fg);
 }
 
 .sidebar-nav > ul > li > p,
@@ -1148,7 +1154,7 @@ body {
     font-weight: 700;
     letter-spacing: 0.1em;
     text-transform: uppercase;
-    color: rgba(222, 234, 240, 0.45);
+    color: color-mix(in srgb, var(--kdp-fg) 45%, transparent);
 }
 
 .sidebar-nav li > a {
@@ -1158,14 +1164,14 @@ body {
 }
 
 .sidebar-nav li > a:hover {
-    color: #ffffff !important;
-    background: rgba(215, 239, 246, 0.05);
+    color: var(--kdp-fg) !important;
+    background: color-mix(in srgb, var(--kdp-ice) 5%, transparent);
 }
 
 .sidebar-nav li.active > a {
-    color: #ffffff !important;
+    color: var(--kdp-fg) !important;
     font-weight: 600;
-    background: linear-gradient(90deg, rgba(139, 216, 239, 0.16), rgba(139, 216, 239, 0.02));
+    background: linear-gradient(90deg, color-mix(in srgb, var(--kdp-cyan) 16%, transparent), color-mix(in srgb, var(--kdp-cyan) 2%, transparent));
 }
 
 .sidebar-toggle {
@@ -1207,7 +1213,7 @@ body {
 }
 
 .pagination-item a:hover {
-    border-color: rgba(139, 216, 239, 0.4);
+    border-color: color-mix(in srgb, var(--kdp-cyan) 40%, transparent);
     background: var(--kdp-surface-2) !important;
     transform: translateY(-2px);
 }
@@ -1224,7 +1230,7 @@ body {
 }
 
 .pagination-item-title {
-    color: #ffffff;
+    color: var(--kdp-fg);
     font-size: 1.05rem !important;
     font-weight: 600;
 }
@@ -1236,7 +1242,7 @@ body {
 }
 
 .docsify-tabs__tab--active {
-    color: #ffffff !important;
+    color: var(--kdp-fg) !important;
 }
 
 .docsify-tabs__content {
@@ -1262,11 +1268,11 @@ body {
 
 .home-player {
     position: relative;
-    box-shadow: 0 0 0 1px rgba(215, 239, 246, 0.06), 0 30px 80px -20px rgba(0, 0, 0, 0.7), 0 0 90px -30px rgba(139, 216, 239, 0.35) !important;
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--kdp-ice) 6%, transparent), 0 30px 80px -20px rgba(0, 0, 0, 0.7), 0 0 90px -30px color-mix(in srgb, var(--kdp-cyan) 35%, transparent) !important;
 }
 
 .markdown-section a.home-button.primary {
-    box-shadow: 0 8px 24px -8px rgba(255, 196, 92, 0.55);
+    box-shadow: 0 8px 24px -8px color-mix(in srgb, var(--kdp-amber) 55%, transparent);
     transition: transform 0.15s, box-shadow 0.15s, filter 0.15s;
 }
 
@@ -1280,4 +1286,128 @@ body {
 
 .markdown-section .home-numbers a:hover {
     transform: translateY(-2px);
+}
+
+/* --- the theme toggle (plugin in index.html), in the sidebar on the right of the search box ------------------- */
+/* the row of the search box: the box takes the width it can, the switch sits at its right, the results of a search
+   go on the line below (the panel is the next child of .search) */
+.sidebar .search {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+.sidebar .search .input-wrap {
+    flex: 1;
+    min-width: 0;
+    margin-right: 0.5rem;
+}
+
+.sidebar .search .results-panel {
+    flex-basis: 100%;
+    min-width: 0;   /* the results wrap inside the sidebar instead of widening the row */
+}
+
+button.kdp-theme-toggle {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    margin-right: 0.9rem;   /* the gutter the search box keeps on its left */
+    padding: 0;
+    border: 1px solid var(--kdp-line-2);
+    border-radius: 8px;
+    background: var(--kdp-surface);
+    color: inherit;
+    font-size: 0.9rem;
+    line-height: 1;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s, transform 0.15s;
+}
+
+button.kdp-theme-toggle:hover {
+    border-color: color-mix(in srgb, var(--kdp-cyan) 55%, transparent);
+    background: var(--kdp-surface-2);
+    transform: translateY(-1px);
+}
+
+button.kdp-theme-toggle:focus-visible {
+    outline: 2px solid var(--kdp-cyan);
+    outline-offset: 2px;
+}
+
+/* ============================================================================================================
+   ☀️ Light theme (html[data-theme="light"], set by the switch of the sidebar: the choice is kept in localStorage
+   under "pg-report-theme", the key the examples explorer and the pipeline builder read too, so the whole site
+   switches together). Everything above is written against the tokens below and against --kdp-fg / --kdp-ice /
+   --kdp-cyan / --kdp-amber (color-mix), so the light theme is mostly a palette flip. Code blocks stay dark in
+   both themes: they are terminals, with their three dots and their copy button.
+   ============================================================================================================ */
+html[data-theme="light"] {
+    --kdp-ink: #ffffff;
+    --kdp-ink-2: #f2f7f9;
+    --kdp-fg: #0d1b22;
+    --kdp-cyan: #0a7490;
+    --kdp-ice: #0d5c73;
+    --kdp-amber: #a35a00;
+    --kdp-gradient: linear-gradient(90deg, #0e7490, #b45309);
+    --kdp-heading-2: #15303b;
+    --kdp-hero-card: rgba(255, 255, 255, 0.72);
+
+    --base-color: #3b4a53;
+    --strong-color: #0a171d;
+    --code-inline-color: #0a5e76;
+    --mark-background: rgba(255, 196, 92, 0.55);
+    --mark-color: #10212a;
+
+    /* docsify-themeable: the stylesheet loaded is theme-simple-dark, these are the values of theme-simple
+       (its greyscale and the few colours that are not derived from it) */
+    --mono-hue: 113;
+    --mono-saturation: 0%;
+    --mono-base: hsl(var(--mono-hue), var(--mono-saturation), 50%);
+    --mono-shade1: hsl(var(--mono-hue), var(--mono-saturation), 40%);
+    --mono-shade2: hsl(var(--mono-hue), var(--mono-saturation), 30%);
+    --mono-shade3: hsl(var(--mono-hue), var(--mono-saturation), 20%);
+    --mono-tint1: hsl(var(--mono-hue), var(--mono-saturation), 70%);
+    --mono-tint2: hsl(var(--mono-hue), var(--mono-saturation), 89%);
+    --mono-tint3: hsl(var(--mono-hue), var(--mono-saturation), 97%);
+    --search-input-background-image: url("data:image/svg+xml,%3Csvg height='20px' width='20px' viewBox='0 0 24 24' fill='none' stroke='rgba(0, 0, 0, 0.3)' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round' preserveAspectRatio='xMidYMid meet' xmlns='http://www.w3.org/2000/svg'%3E%3Ccircle cx='10.5' cy='10.5' r='7.5' vector-effect='non-scaling-stroke'%3E%3C/circle%3E%3Cline x1='21' y1='21' x2='15.8' y2='15.8' vector-effect='non-scaling-stroke'%3E%3C/line%3E%3C/svg%3E");
+    --search-input-placeholder-color: rgba(0, 0, 0, 0.4);
+    --search-clear-icon-color1: rgba(0, 0, 0, 0.3);
+    --spinner-track-color: rgba(0, 0, 0, 0.15);
+    --notice-important-background: hsl(340, 60%, 96%);
+    --notice-tip-background: hsl(204, 60%, 96%);
+
+    /* the copy button and the language label sit on a code block, which stays dark */
+    --copycode-background: rgba(139, 216, 239, 0.16);
+    --copycode-color: #d7eff6;
+}
+
+/* callouts (flexible-alerts): the pale accents of the dark theme are not readable on paper */
+html[data-theme="light"] .markdown-section .alert.callout.note { --kdp-callout: #0a7490; }
+html[data-theme="light"] .markdown-section .alert.callout.tip { --kdp-callout: #047857; }
+html[data-theme="light"] .markdown-section .alert.callout.warning { --kdp-callout: #b45309; }
+html[data-theme="light"] .markdown-section .alert.callout.attention { --kdp-callout: #be123c; }
+
+/* code blocks stay dark: their frame and their copy button keep a light-on-dark contrast */
+html[data-theme="light"] .markdown-section pre {
+    border-color: color-mix(in srgb, var(--kdp-ice) 25%, transparent);
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 14px 30px -18px rgba(15, 35, 45, 0.45);
+}
+
+html[data-theme="light"] .docsify-copy-code-button {
+    border-color: rgba(215, 239, 246, 0.18) !important;
+}
+
+/* home page: a filled button instead of the pale gradient of the dark theme, and a softer glow under the player */
+html[data-theme="light"] .markdown-section a.home-button.primary {
+    background: linear-gradient(90deg, #0e7490, #0891b2);
+    color: #ffffff;
+    box-shadow: 0 8px 24px -10px rgba(14, 116, 144, 0.65);
+}
+
+html[data-theme="light"] .home-player {
+    box-shadow: 0 0 0 1px rgba(13, 92, 115, 0.12), 0 24px 60px -26px rgba(15, 35, 45, 0.4), 0 0 90px -40px color-mix(in srgb, var(--kdp-cyan) 35%, transparent) !important;
 }
