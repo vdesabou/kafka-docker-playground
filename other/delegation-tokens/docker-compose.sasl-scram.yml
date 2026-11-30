@@ -1,0 +1,22 @@
+---
+services:
+
+  # delegation tokens: signed and verified with this secret, the same on every node (without it, or with an empty
+  # string, the feature is disabled: "DelegationTokenDisabledException: Delegation Token feature is not enabled.").
+  # With KRaft the tokens are stored in the metadata log: the controller needs the secret too, not only the brokers.
+  # delegation.token.secret.key is the current name of the deprecated delegation.token.master.key
+  controller:
+    environment:
+      KAFKA_DELEGATION_TOKEN_SECRET_KEY: "playground-delegation-token-secret"
+
+  broker:
+    environment:
+      KAFKA_DELEGATION_TOKEN_SECRET_KEY: "playground-delegation-token-secret"
+
+  broker2:
+    environment:
+      KAFKA_DELEGATION_TOKEN_SECRET_KEY: "playground-delegation-token-secret"
+
+  broker3:
+    environment:
+      KAFKA_DELEGATION_TOKEN_SECRET_KEY: "playground-delegation-token-secret"

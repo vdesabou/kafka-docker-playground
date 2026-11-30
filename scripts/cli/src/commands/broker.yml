@@ -5,6 +5,8 @@ help: |-
   🖥️ Broker commands
 
     config            read and change dynamic broker configs
+    scram             SCRAM credentials of the users
+    delegation-token  create, describe, renew and expire delegation tokens
     health            brokers down, partition problems, KRaft quorum
     stop / start      stop (or kill) a broker, start it again
     rolling-restart   restart the brokers one by one, safely
@@ -248,6 +250,131 @@ commands:
       - import: src/flags/cluster.yml
       examples:
       - playground broker scram delete --user orders-app --mechanism SCRAM-SHA-512
+
+- name: delegation-token
+  expose: always
+  group: Kafka
+  filters:
+  - not_ccloud_environment
+  help: |-
+    🎟️ Delegation tokens
+
+    Create, describe, renew and expire delegation tokens (wraps
+    kafka-delegation-tokens). A delegation token is a shared secret
+    between the brokers and a client: the client logs in with SASL/SCRAM,
+    with the token id as username, the HMAC as password and
+    tokenauth="true" in its JAAS config.
+
+      create    a token for the principal of the CLI, with its renewers
+      describe  the tokens, their expiry and max dates
+      renew     push the expiry date of a token
+      expire    expire a token (-1: invalidated right away)
+
+    The brokers need delegation.token.master.key (the same on every broker)
+    and a SASL listener with SCRAM. Token requests must come from a SASL or
+    SSL authenticated client, not from a client that logged in with a token.
+
+    🧪 Example: https://github.com/vdesabou/kafka-docker-playground/tree/master/other/delegation-tokens
+  commands:
+
+    - name: create
+      group: Kafka
+      help: |-
+        🆕 Create a delegation token
+
+        Prints the token id, HMAC, owner, renewers, issue, expiry and max
+        dates. --json prints {"token_id", "hmac", ...} only, for a script.
+      flags:
+      - long: --renewer-principal
+        required: false
+        arg: principal
+        help: |-
+          🧑 Renewer of the token, in principalType:name format (e.g. User:alice)
+      - long: --max-life-time-period
+        required: false
+        arg: ms
+        default: "-1"
+        help: |-
+          ⏳ Max life of the token in milliseconds (-1: delegation.token.max.lifetime.ms of the brokers, 7 days by default)
+      - &token-json
+        long: --json
+        required: false
+        help: |-
+          📄 Print the tokens as JSON
+      - import: src/flags/verbose.yml
+      - import: src/flags/cluster.yml
+      examples:
+      - playground broker delegation-token create
+      - playground broker delegation-token create --renewer-principal User:alice --max-life-time-period 3600000
+      - playground broker delegation-token create --json | jq -r .hmac
+
+    - name: describe
+      group: Kafka
+      help: |-
+        🔎 Describe the delegation tokens
+
+        All the tokens the principal of the CLI owns or can describe, or the
+        ones of --owner-principal.
+      flags:
+      - long: --owner-principal
+        required: false
+        arg: principal
+        help: |-
+          🧑 Owner (or renewer) of the tokens, in principalType:name format
+      - *token-json
+      - import: src/flags/verbose.yml
+      - import: src/flags/cluster.yml
+      examples:
+      - playground broker delegation-token describe
+      - playground broker delegation-token describe --owner-principal User:client --json
+
+    - name: renew
+      group: Kafka
+      help: |-
+        🔁 Renew a delegation token
+
+        Pushes the expiry date of the token (never beyond its max date). Only
+        its owner and its renewers can renew it.
+      flags:
+      - &token-hmac
+        long: --hmac
+        required: true
+        arg: hmac
+        help: |-
+          🔑 HMAC of the token
+      - long: --renew-time-period
+        required: false
+        arg: ms
+        default: "-1"
+        help: |-
+          ⏳ Renew time period in milliseconds (-1: delegation.token.expiry.time.ms of the brokers, 24 hours by default)
+      - import: src/flags/verbose.yml
+      - import: src/flags/cluster.yml
+      examples:
+      - playground broker delegation-token renew --hmac <hmac>
+      - playground broker delegation-token renew --hmac <hmac> --renew-time-period 3600000
+
+    - name: expire
+      group: Kafka
+      help: |-
+        ⌛ Expire a delegation token
+
+        With --expiry-time-period -1 (the default) the token is invalidated
+        right away: a client logging in with it is refused. Only its owner
+        and its renewers can expire it.
+      flags:
+      - *token-hmac
+      - long: --expiry-time-period
+        required: false
+        arg: ms
+        default: "-1"
+        help: |-
+          ⏳ Expiry time period in milliseconds (-1: invalidated right away)
+      - import: src/flags/verbose.yml
+      - import: src/flags/cluster.yml
+      examples:
+      - playground broker delegation-token expire --hmac <hmac>
+      - playground broker delegation-token expire --hmac <hmac> --expiry-time-period 60000
 
 - name: health
   group: Kafka

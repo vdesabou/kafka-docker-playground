@@ -12582,6 +12582,54 @@ function run_transactional_copier () {
 
 # runs a kafka-* tool whose connection options go before its subcommand (kafka-transactions,
 # kafka-metadata-quorum, kafka-features): $1 tool, $2 subcommand, then the arguments of the subcommand
+# the rows of the token table printed by kafka-delegation-tokens --create and --describe (header TOKENID, then one line
+# per token): token id, HMAC (empty when the table has no HMAC column), owner, the columns between the owner and the
+# dates (requester, renewers), issue date, expiry date, max date, separated by tabs
+function delegation_token_rows () {
+  # a token row ends with its 3 dates (ISSUEDATE EXPIRYDATE MAXDATE, 2026-11-30T17:05): no dependency on the header,
+  # whose columns changed between versions (REQUESTER since KIP-373). Columns: TOKENID HMAC OWNER [REQUESTER] RENEWERS…
+  awk '
+    function is_date(s) { return s ~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T/ }
+    NF >= 6 && is_date($NF) && is_date($(NF-1)) && is_date($(NF-2)) {
+      first_renewer = ($4 ~ /^User:|^[A-Za-z]+:/ && NF >= 8) ? 5 : 4
+      middle = ""
+      for (i = first_renewer; i <= NF - 3; i++) middle = middle (middle == "" ? "" : " ") $i
+      printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", $1, $2, $3, middle, $(NF-2), $(NF-1), $NF
+    }'
+}
+
+# delegation token rows ($1, from delegation_token_rows) as a JSON array
+function delegation_token_rows_to_json () {
+  echo -n "$1" | jq -R -s 'split("\n") | map(select(length > 0) | split("\t")
+    | {token_id: .[0], hmac: (if .[1] == "" then null else .[1] end), owner: .[2], renewers: .[3],
+       issue_date: .[4], expiry_date: .[5], max_date: .[6]})'
+}
+
+# explain a failed kafka-delegation-tokens call (its output in $1) and exit 1
+function delegation_token_failed () {
+  local output="$1" action="$2"
+  local error
+  error=$(echo "$output" | grep -v -E "^[[:space:]]+at " | grep -m1 -E "Error|Exception|Missing required" || true)
+  logerror "❌ could not $action the delegation token: ${error:-$(echo "$output" | tail -1)}"
+  if echo "$output" | grep -q -E "command-config"
+  then
+    logerror "   token requests must come from a SASL or SSL authenticated client: use an environment with SASL/SCRAM (playground run with --environment sasl-scram)"
+  elif echo "$output" | grep -q -E "DelegationTokenDisabled|Delegation Token feature is not enabled"
+  then
+    logerror "   no delegation.token.secret.key (the same secret on the controllers and on every broker, KRaft stores the tokens in the metadata log): set it (KAFKA_DELEGATION_TOKEN_SECRET_KEY) and restart them"
+  elif echo "$output" | grep -q -E "DelegationTokenNotFound"
+  then
+    logerror "   no token with this HMAC: it expired, or was never created on this cluster (playground broker delegation-token describe)"
+  elif echo "$output" | grep -q -E "DelegationTokenOwnerMismatch"
+  then
+    logerror "   only the owner and the renewers of a token can renew or expire it"
+  elif echo "$output" | grep -q -E "DelegationTokenAuthorization|UnsupportedByAuthentication|DelegationTokenRequestNotAllowed"
+  then
+    logerror "   token requests are refused from a client that logged in with a delegation token, and from a PLAINTEXT client"
+  fi
+  exit 1
+}
+
 function run_kafka_admin_subcommand_tool () {
   local tool="$1" subcommand="$2"
   shift 2

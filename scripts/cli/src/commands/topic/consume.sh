@@ -20,6 +20,7 @@ no_decode="${args[--no-decode]}"
 print_schema="${args[--print-schema]}"
 eval "deserializer_property=(${args[--deserializer-property]})"
 eval "tool_env_vars=(${args[--env]})"
+eval "consumer_property=(${args[--consumer-property]})"
 
 if [[ -n "$json" ]] || [[ -n "$count" ]]
 then
@@ -1100,6 +1101,11 @@ do
   # $security only holds options without spaces
   read -r -a security_args <<< "$security"
   consumer_cmd+=("${security_args[@]}")
+  # --consumer-property: after the security of the environment, the console consumer gives it precedence
+  for property in "${consumer_property[@]}"
+  do
+    consumer_cmd+=("$consumer_property_name" "$property")
+  done
 
   consumer_cmd+=("$property_name" print.timestamp=true "$property_name" print.partition=true "$property_name" print.offset=true "$property_name" print.headers=true "$property_name" "headers.separator=$headers_separator" "$property_name" headers.deserializer=org.apache.kafka.common.serialization.StringDeserializer "$property_name" print.key=true "$property_name" "key.separator=$record_separator")
   if [ $has_value_schema_id -eq 1 ]

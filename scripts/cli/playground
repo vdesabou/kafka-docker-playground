@@ -304,6 +304,7 @@ playground_usage() {
   printf "  %s   🖥️ Broker commands\n" "$(green "broker")                                    "
   printf "  %s   ⚙️ Dynamic broker config commands\n" "$(green "broker config")                             "
   printf "  %s   🧂 SCRAM credentials of the users\n" "$(green "broker scram")                              "
+  printf "  %s   🎟️ Delegation tokens\n" "$(green "broker delegation-token")                   "
   printf "  %s   🩺 Check the health of the cluster\n" "$(green "broker health")                             "
   printf "  %s   🛑 Stop a broker\n" "$(green "broker stop")                               "
   printf "  %s   ▶️ Start a broker stopped with 'playground broker stop'\n" "$(green "broker start")                              "
@@ -17635,6 +17636,11 @@ playground_topic_consume_usage() {
     echo
 
     # :flag.usage
+    printf "  %s\n" "$(magenta "--consumer-property CONSUMER-PROPERTY (repeatable)")"
+    printf "    🔩 Consumer configuration (key=value) of the console consumer, on top of the\n    security of the environment (it takes precedence over it)\n    \n    Example: --consumer-property\n    'sasl.jaas.config=org.apache.kafka.common.security.scram.ScramLoginModule\n    required username=\"<token id>\" password=\"<hmac>\" tokenauth=\"true\";' (a\n    client that logs in with a delegation token)\n    \n    🎓 Tip: you can pass multiple parameters by specifying --consumer-property\n    multiple times\n"
+    echo
+
+    # :flag.usage
     printf "  %s\n" "$(magenta "--cluster CLUSTER")"
     printf "    🌍 Cluster to use in an mdc-* environment (us or europe)\n    \n    Default: the PLAYGROUND_CLUSTER environment variable, else the value set\n    with 'playground state set run.cluster <cluster>'. Ignored in the other\n    environments.\n"
     printf "    %s\n" "Allowed: us, europe"
@@ -18993,7 +18999,7 @@ playground_quota_delete_usage() {
 playground_broker_usage() {
   if [[ -n $long_usage ]]; then
     printf "playground broker\n\n"
-    printf "  🖥️ Broker commands\n  \n    config            read and change dynamic broker configs\n    health            brokers down, partition problems, KRaft quorum\n    stop / start      stop (or kill) a broker, start it again\n    rolling-restart   restart the brokers one by one, safely\n    transactions      list transactions, find and abort hanging ones\n    describe          brokers, KRaft quorum, feature levels, API versions\n    metrics           key JMX metrics of each broker\n  \n  Not available on Confluent Cloud. In mdc-* environments, pick the cluster\n  with --cluster us|europe.\n  \n  🍪 Deep dive: https://kafka-docker-playground.io/#/deep-dive-broker\n\n"
+    printf "  🖥️ Broker commands\n  \n    config            read and change dynamic broker configs\n    scram             SCRAM credentials of the users\n    delegation-token  create, describe, renew and expire delegation tokens\n    health            brokers down, partition problems, KRaft quorum\n    stop / start      stop (or kill) a broker, start it again\n    rolling-restart   restart the brokers one by one, safely\n    transactions      list transactions, find and abort hanging ones\n    describe          brokers, KRaft quorum, feature levels, API versions\n    metrics           key JMX metrics of each broker\n  \n  Not available on Confluent Cloud. In mdc-* environments, pick the cluster\n  with --cluster us|europe.\n  \n  🍪 Deep dive: https://kafka-docker-playground.io/#/deep-dive-broker\n\n"
   else
     printf "playground broker - 🖥️ Broker commands\n\n"
   fi
@@ -19012,6 +19018,11 @@ playground_broker_usage() {
   printf "  %s   📋 List the users and their SCRAM mechanisms\n" "$(green "scram list")                     "
   printf "  %s   🔑 Add or replace the SCRAM credential of a user for a mechanism\n" "$(green "scram set")                      "
   printf "  %s   🗑️ Remove the SCRAM credential of a user for a mechanism\n" "$(green "scram delete")                   "
+  printf "  %s   🎟️ Delegation tokens\n" "$(green "delegation-token")               "
+  printf "  %s   🆕 Create a delegation token\n" "$(green "delegation-token create")        "
+  printf "  %s   🔎 Describe the delegation tokens\n" "$(green "delegation-token describe")      "
+  printf "  %s   🔁 Renew a delegation token\n" "$(green "delegation-token renew")         "
+  printf "  %s   ⌛ Expire a delegation token\n" "$(green "delegation-token expire")        "
   printf "  %s   🩺 Check the health of the cluster\n" "$(green "health")                         "
   printf "  %s   🛑 Stop a broker\n" "$(green "stop")                           "
   printf "  %s   ▶️ Start a broker stopped with 'playground broker stop'\n" "$(green "start")                          "
@@ -19442,6 +19453,269 @@ playground_broker_scram_delete_usage() {
     # :command.usage_examples
     printf "%s\n" "$(bold "Examples")"
     printf "  playground broker scram delete --user orders-app --mechanism SCRAM-SHA-512\n"
+    echo
+
+  fi
+}
+
+# :command.usage
+playground_broker_delegation_token_usage() {
+  if [[ -n $long_usage ]]; then
+    printf "playground broker delegation-token\n\n"
+    printf "  🎟️ Delegation tokens\n  \n  Create, describe, renew and expire delegation tokens (wraps\n  kafka-delegation-tokens). A delegation token is a shared secret\n  between the brokers and a client: the client logs in with SASL/SCRAM,\n  with the token id as username, the HMAC as password and\n  tokenauth=\"true\" in its JAAS config.\n  \n    create    a token for the principal of the CLI, with its renewers\n    describe  the tokens, their expiry and max dates\n    renew     push the expiry date of a token\n    expire    expire a token (-1: invalidated right away)\n  \n  The brokers need delegation.token.master.key (the same on every broker)\n  and a SASL listener with SCRAM. Token requests must come from a SASL or\n  SSL authenticated client, not from a client that logged in with a token.\n  \n  🧪 Example:\n  https://github.com/vdesabou/kafka-docker-playground/tree/master/other/delegation-tokens\n\n"
+  else
+    printf "playground broker delegation-token - 🎟️ Delegation tokens\n\n"
+  fi
+
+  printf "%s\n" "$(bold "== Usage ==")"
+  printf "  playground broker delegation-token COMMAND\n"
+  printf "  playground broker delegation-token [COMMAND] --help | -h\n"
+  echo
+  # :command.usage_commands
+  printf "%s\n" "$(bold "Kafka commands:")"
+  printf "  %s   🆕 Create a delegation token\n" "$(green "create")  "
+  printf "  %s   🔎 Describe the delegation tokens\n" "$(green "describe")"
+  printf "  %s   🔁 Renew a delegation token\n" "$(green "renew")   "
+  printf "  %s   ⌛ Expire a delegation token\n" "$(green "expire")  "
+  echo
+
+  # :command.long_usage
+  if [[ -n "$long_usage" ]]; then
+    # :command.usage_options
+    printf "%s\n" "$(bold "== Options ==")"
+
+    # :command.usage_fixed_flags
+    printf "  %s\n" "$(magenta "--help, -h")"
+    printf "    Show this help\n"
+    echo
+
+  fi
+}
+
+# :command.usage
+playground_broker_delegation_token_create_usage() {
+  if [[ -n $long_usage ]]; then
+    printf "playground broker delegation-token create\n\n"
+    printf "  🆕 Create a delegation token\n  \n  Prints the token id, HMAC, owner, renewers, issue, expiry and max\n  dates. --json prints {\"token_id\", \"hmac\", ...} only, for a script.\n\n"
+  else
+    printf "playground broker delegation-token create - 🆕 Create a delegation token\n\n"
+  fi
+
+  printf "%s\n" "$(bold "== Usage ==")"
+  printf "  playground broker delegation-token create [OPTIONS]\n"
+  printf "  playground broker delegation-token create --help | -h\n"
+  echo
+
+  # :command.long_usage
+  if [[ -n "$long_usage" ]]; then
+    # :command.usage_options
+    printf "%s\n" "$(bold "== Options ==")"
+
+    # :command.usage_flags
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--renewer-principal PRINCIPAL")"
+    printf "    🧑 Renewer of the token, in principalType:name format (e.g. User:alice)\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--max-life-time-period MS")"
+    printf "    ⏳ Max life of the token in milliseconds (-1:\n    delegation.token.max.lifetime.ms of the brokers, 7 days by default)\n"
+    printf "    %s\n" "Default: -1"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--json")"
+    printf "    📄 Print the tokens as JSON\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--verbose, -v")"
+    printf "    🐞 Show command being ran.\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--cluster CLUSTER")"
+    printf "    🌍 Cluster to use in an mdc-* environment (us or europe)\n    \n    Default: the PLAYGROUND_CLUSTER environment variable, else the value set\n    with 'playground state set run.cluster <cluster>'. Ignored in the other\n    environments.\n"
+    printf "    %s\n" "Allowed: us, europe"
+    echo
+
+    # :command.usage_fixed_flags
+    printf "  %s\n" "$(magenta "--help, -h")"
+    printf "    Show this help\n"
+    echo
+
+    # :command.usage_examples
+    printf "%s\n" "$(bold "Examples")"
+    printf "  playground broker delegation-token create\n"
+    printf "  playground broker delegation-token create --renewer-principal User:alice\n  --max-life-time-period 3600000\n"
+    printf "  playground broker delegation-token create --json | jq -r .hmac\n"
+    echo
+
+  fi
+}
+
+# :command.usage
+playground_broker_delegation_token_describe_usage() {
+  if [[ -n $long_usage ]]; then
+    printf "playground broker delegation-token describe\n\n"
+    printf "  🔎 Describe the delegation tokens\n  \n  All the tokens the principal of the CLI owns or can describe, or the\n  ones of --owner-principal.\n\n"
+  else
+    printf "playground broker delegation-token describe - 🔎 Describe the delegation tokens\n\n"
+  fi
+
+  printf "%s\n" "$(bold "== Usage ==")"
+  printf "  playground broker delegation-token describe [OPTIONS]\n"
+  printf "  playground broker delegation-token describe --help | -h\n"
+  echo
+
+  # :command.long_usage
+  if [[ -n "$long_usage" ]]; then
+    # :command.usage_options
+    printf "%s\n" "$(bold "== Options ==")"
+
+    # :command.usage_flags
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--owner-principal PRINCIPAL")"
+    printf "    🧑 Owner (or renewer) of the tokens, in principalType:name format\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--json")"
+    printf "    📄 Print the tokens as JSON\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--verbose, -v")"
+    printf "    🐞 Show command being ran.\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--cluster CLUSTER")"
+    printf "    🌍 Cluster to use in an mdc-* environment (us or europe)\n    \n    Default: the PLAYGROUND_CLUSTER environment variable, else the value set\n    with 'playground state set run.cluster <cluster>'. Ignored in the other\n    environments.\n"
+    printf "    %s\n" "Allowed: us, europe"
+    echo
+
+    # :command.usage_fixed_flags
+    printf "  %s\n" "$(magenta "--help, -h")"
+    printf "    Show this help\n"
+    echo
+
+    # :command.usage_examples
+    printf "%s\n" "$(bold "Examples")"
+    printf "  playground broker delegation-token describe\n"
+    printf "  playground broker delegation-token describe --owner-principal User:client\n  --json\n"
+    echo
+
+  fi
+}
+
+# :command.usage
+playground_broker_delegation_token_renew_usage() {
+  if [[ -n $long_usage ]]; then
+    printf "playground broker delegation-token renew\n\n"
+    printf "  🔁 Renew a delegation token\n  \n  Pushes the expiry date of the token (never beyond its max date). Only\n  its owner and its renewers can renew it.\n\n"
+  else
+    printf "playground broker delegation-token renew - 🔁 Renew a delegation token\n\n"
+  fi
+
+  printf "%s\n" "$(bold "== Usage ==")"
+  printf "  playground broker delegation-token renew [OPTIONS]\n"
+  printf "  playground broker delegation-token renew --help | -h\n"
+  echo
+
+  # :command.long_usage
+  if [[ -n "$long_usage" ]]; then
+    # :command.usage_options
+    printf "%s\n" "$(bold "== Options ==")"
+
+    # :command.usage_flags
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--hmac HMAC (required)")"
+    printf "    🔑 HMAC of the token\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--renew-time-period MS")"
+    printf "    ⏳ Renew time period in milliseconds (-1: delegation.token.expiry.time.ms of\n    the brokers, 24 hours by default)\n"
+    printf "    %s\n" "Default: -1"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--verbose, -v")"
+    printf "    🐞 Show command being ran.\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--cluster CLUSTER")"
+    printf "    🌍 Cluster to use in an mdc-* environment (us or europe)\n    \n    Default: the PLAYGROUND_CLUSTER environment variable, else the value set\n    with 'playground state set run.cluster <cluster>'. Ignored in the other\n    environments.\n"
+    printf "    %s\n" "Allowed: us, europe"
+    echo
+
+    # :command.usage_fixed_flags
+    printf "  %s\n" "$(magenta "--help, -h")"
+    printf "    Show this help\n"
+    echo
+
+    # :command.usage_examples
+    printf "%s\n" "$(bold "Examples")"
+    printf "  playground broker delegation-token renew --hmac <hmac>\n"
+    printf "  playground broker delegation-token renew --hmac <hmac> --renew-time-period\n  3600000\n"
+    echo
+
+  fi
+}
+
+# :command.usage
+playground_broker_delegation_token_expire_usage() {
+  if [[ -n $long_usage ]]; then
+    printf "playground broker delegation-token expire\n\n"
+    printf "  ⌛ Expire a delegation token\n  \n  With --expiry-time-period -1 (the default) the token is invalidated\n  right away: a client logging in with it is refused. Only its owner\n  and its renewers can expire it.\n\n"
+  else
+    printf "playground broker delegation-token expire - ⌛ Expire a delegation token\n\n"
+  fi
+
+  printf "%s\n" "$(bold "== Usage ==")"
+  printf "  playground broker delegation-token expire [OPTIONS]\n"
+  printf "  playground broker delegation-token expire --help | -h\n"
+  echo
+
+  # :command.long_usage
+  if [[ -n "$long_usage" ]]; then
+    # :command.usage_options
+    printf "%s\n" "$(bold "== Options ==")"
+
+    # :command.usage_flags
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--hmac HMAC (required)")"
+    printf "    🔑 HMAC of the token\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--expiry-time-period MS")"
+    printf "    ⏳ Expiry time period in milliseconds (-1: invalidated right away)\n"
+    printf "    %s\n" "Default: -1"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--verbose, -v")"
+    printf "    🐞 Show command being ran.\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--cluster CLUSTER")"
+    printf "    🌍 Cluster to use in an mdc-* environment (us or europe)\n    \n    Default: the PLAYGROUND_CLUSTER environment variable, else the value set\n    with 'playground state set run.cluster <cluster>'. Ignored in the other\n    environments.\n"
+    printf "    %s\n" "Allowed: us, europe"
+    echo
+
+    # :command.usage_fixed_flags
+    printf "  %s\n" "$(magenta "--help, -h")"
+    printf "    Show this help\n"
+    echo
+
+    # :command.usage_examples
+    printf "%s\n" "$(bold "Examples")"
+    printf "  playground broker delegation-token expire --hmac <hmac>\n"
+    printf "  playground broker delegation-token expire --hmac <hmac> --expiry-time-period\n  60000\n"
     echo
 
   fi
@@ -42537,6 +42811,54 @@ function run_transactional_copier () {
 
 # runs a kafka-* tool whose connection options go before its subcommand (kafka-transactions,
 # kafka-metadata-quorum, kafka-features): $1 tool, $2 subcommand, then the arguments of the subcommand
+# the rows of the token table printed by kafka-delegation-tokens --create and --describe (header TOKENID, then one line
+# per token): token id, HMAC (empty when the table has no HMAC column), owner, the columns between the owner and the
+# dates (requester, renewers), issue date, expiry date, max date, separated by tabs
+function delegation_token_rows () {
+  # a token row ends with its 3 dates (ISSUEDATE EXPIRYDATE MAXDATE, 2026-11-30T17:05): no dependency on the header,
+  # whose columns changed between versions (REQUESTER since KIP-373). Columns: TOKENID HMAC OWNER [REQUESTER] RENEWERS…
+  awk '
+    function is_date(s) { return s ~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T/ }
+    NF >= 6 && is_date($NF) && is_date($(NF-1)) && is_date($(NF-2)) {
+      first_renewer = ($4 ~ /^User:|^[A-Za-z]+:/ && NF >= 8) ? 5 : 4
+      middle = ""
+      for (i = first_renewer; i <= NF - 3; i++) middle = middle (middle == "" ? "" : " ") $i
+      printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", $1, $2, $3, middle, $(NF-2), $(NF-1), $NF
+    }'
+}
+
+# delegation token rows ($1, from delegation_token_rows) as a JSON array
+function delegation_token_rows_to_json () {
+  echo -n "$1" | jq -R -s 'split("\n") | map(select(length > 0) | split("\t")
+    | {token_id: .[0], hmac: (if .[1] == "" then null else .[1] end), owner: .[2], renewers: .[3],
+       issue_date: .[4], expiry_date: .[5], max_date: .[6]})'
+}
+
+# explain a failed kafka-delegation-tokens call (its output in $1) and exit 1
+function delegation_token_failed () {
+  local output="$1" action="$2"
+  local error
+  error=$(echo "$output" | grep -v -E "^[[:space:]]+at " | grep -m1 -E "Error|Exception|Missing required" || true)
+  logerror "❌ could not $action the delegation token: ${error:-$(echo "$output" | tail -1)}"
+  if echo "$output" | grep -q -E "command-config"
+  then
+    logerror "   token requests must come from a SASL or SSL authenticated client: use an environment with SASL/SCRAM (playground run with --environment sasl-scram)"
+  elif echo "$output" | grep -q -E "DelegationTokenDisabled|Delegation Token feature is not enabled"
+  then
+    logerror "   no delegation.token.secret.key (the same secret on the controllers and on every broker, KRaft stores the tokens in the metadata log): set it (KAFKA_DELEGATION_TOKEN_SECRET_KEY) and restart them"
+  elif echo "$output" | grep -q -E "DelegationTokenNotFound"
+  then
+    logerror "   no token with this HMAC: it expired, or was never created on this cluster (playground broker delegation-token describe)"
+  elif echo "$output" | grep -q -E "DelegationTokenOwnerMismatch"
+  then
+    logerror "   only the owner and the renewers of a token can renew or expire it"
+  elif echo "$output" | grep -q -E "DelegationTokenAuthorization|UnsupportedByAuthentication|DelegationTokenRequestNotAllowed"
+  then
+    logerror "   token requests are refused from a client that logged in with a delegation token, and from a PLAINTEXT client"
+  fi
+  exit 1
+}
+
 function run_kafka_admin_subcommand_tool () {
   local tool="$1" subcommand="$2"
   shift 2
@@ -93198,6 +93520,7 @@ playground_topic_consume_command() {
   print_schema="${args[--print-schema]}"
   eval "deserializer_property=(${args[--deserializer-property]})"
   eval "tool_env_vars=(${args[--env]})"
+  eval "consumer_property=(${args[--consumer-property]})"
 
   if [[ -n "$json" ]] || [[ -n "$count" ]]
   then
@@ -94279,6 +94602,11 @@ playground_topic_consume_command() {
     # $security only holds options without spaces
     read -r -a security_args <<< "$security"
     consumer_cmd+=("${security_args[@]}")
+    # --consumer-property: after the security of the environment, the console consumer gives it precedence
+    for property in "${consumer_property[@]}"
+    do
+      consumer_cmd+=("$consumer_property_name" "$property")
+    done
 
     consumer_cmd+=("$property_name" print.timestamp=true "$property_name" print.partition=true "$property_name" print.offset=true "$property_name" print.headers=true "$property_name" "headers.separator=$headers_separator" "$property_name" headers.deserializer=org.apache.kafka.common.serialization.StringDeserializer "$property_name" print.key=true "$property_name" "key.separator=$record_separator")
     if [ $has_value_schema_id -eq 1 ]
@@ -97689,6 +98017,124 @@ playground_broker_scram_delete_command() {
   log "🗑️ Removing the $mechanism credential of user $user"
   run_quota_kafka_configs $'--entity-type\tusers\t--entity-name\t'"$user" --alter --delete-config "$mechanism" || exit 1
   playground broker scram list --user "$user"
+
+}
+
+# :command.function
+playground_broker_delegation_token_create_command() {
+
+  # src/commands/broker/delegation-token/create.sh
+  renewer="${args[--renewer-principal]}"
+  max_life="${args[--max-life-time-period]}"
+  json="${args[--json]}"
+  verbose="${args[--verbose]}"
+
+  create_args=(--create --max-life-time-period "$max_life")
+  [[ -n "$renewer" ]] && create_args+=(--renewer-principal "$renewer")
+
+  [[ -z "$json" ]] && log "🎟️ Creating a delegation token${renewer:+ with renewer $renewer}"
+  output=$(run_kafka_admin_tool kafka-delegation-tokens "${create_args[@]}" 2>&1) || true
+  rows=$(echo "$output" | delegation_token_rows)
+  if [[ -z "$rows" ]]
+  then
+      delegation_token_failed "$output" "create"
+  fi
+
+  if [[ -n "$json" ]]
+  then
+      delegation_token_rows_to_json "$rows" | jq '.[0]'
+      exit 0
+  fi
+  {
+      printf 'TOKEN ID\tHMAC\tOWNER\tREQUESTER / RENEWERS\tISSUED\tEXPIRES\tMAX DATE\n'
+      printf '%s\n' "$rows"
+  } | column -t -s $'\t'
+  token_id=$(echo "$rows" | head -1 | cut -f1)
+  log "🔑 a client logs in with this token with SASL/SCRAM (the mechanism of the listener) and:"
+  echo "sasl.jaas.config=org.apache.kafka.common.security.scram.ScramLoginModule required username=\"$token_id\" password=\"<HMAC>\" tokenauth=\"true\";"
+
+}
+
+# :command.function
+playground_broker_delegation_token_describe_command() {
+
+  # src/commands/broker/delegation-token/describe.sh
+  owner="${args[--owner-principal]}"
+  json="${args[--json]}"
+  verbose="${args[--verbose]}"
+
+  describe_args=(--describe)
+  [[ -n "$owner" ]] && describe_args+=(--owner-principal "$owner")
+
+  [[ -z "$json" ]] && log "🔎 Delegation tokens${owner:+ of $owner}"
+  output=$(run_kafka_admin_tool kafka-delegation-tokens "${describe_args[@]}" 2>&1) || true
+  if echo "$output" | grep -v -E "^[[:space:]]+at " | grep -q -E "Error|Exception|Missing required"
+  then
+      delegation_token_failed "$output" "describe"
+  fi
+  rows=$(echo "$output" | delegation_token_rows)
+
+  if [[ -n "$json" ]]
+  then
+      delegation_token_rows_to_json "$rows"
+      exit 0
+  fi
+  if [[ -z "$rows" ]]
+  then
+      log "🎟️ no delegation token${owner:+ for $owner}"
+      if [[ -z "$owner" ]]
+      then
+          log "🎓 without --owner-principal, kafka-delegation-tokens only asks for the tokens of the \"current user\" and can list none: try --owner-principal User:<owner>"
+      fi
+      exit 0
+  fi
+  {
+      printf 'TOKEN ID\tHMAC\tOWNER\tREQUESTER / RENEWERS\tISSUED\tEXPIRES\tMAX DATE\n'
+      printf '%s\n' "$rows"
+  } | column -t -s $'\t'
+
+}
+
+# :command.function
+playground_broker_delegation_token_renew_command() {
+
+  # src/commands/broker/delegation-token/renew.sh
+  hmac="${args[--hmac]}"
+  renew_period="${args[--renew-time-period]}"
+  verbose="${args[--verbose]}"
+
+  log "🔁 Renewing the delegation token (renew time period: $renew_period ms)"
+  output=$(run_kafka_admin_tool kafka-delegation-tokens --renew --renew-time-period "$renew_period" --hmac "$hmac" 2>&1) || true
+  if echo "$output" | grep -v -E "^[[:space:]]+at " | grep -q -E "Error|Exception|Missing required"
+  then
+      delegation_token_failed "$output" "renew"
+  fi
+  echo "$output" | grep -v -E "^$|SLF4J|log4j"
+  log "✅ Delegation token renewed"
+
+}
+
+# :command.function
+playground_broker_delegation_token_expire_command() {
+
+  # src/commands/broker/delegation-token/expire.sh
+  hmac="${args[--hmac]}"
+  expiry_period="${args[--expiry-time-period]}"
+  verbose="${args[--verbose]}"
+
+  if [ "$expiry_period" == "-1" ]
+  then
+      log "⌛ Expiring the delegation token right away"
+  else
+      log "⌛ Expiring the delegation token in $expiry_period ms"
+  fi
+  output=$(run_kafka_admin_tool kafka-delegation-tokens --expire --expiry-time-period "$expiry_period" --hmac "$hmac" 2>&1) || true
+  if echo "$output" | grep -v -E "^[[:space:]]+at " | grep -q -E "Error|Exception|Missing required"
+  then
+      delegation_token_failed "$output" "expire"
+  fi
+  echo "$output" | grep -v -E "^$|SLF4J|log4j"
+  log "✅ Delegation token expired"
 
 }
 
@@ -160010,6 +160456,25 @@ playground_topic_consume_parse_requirements() {
         ;;
 
       # :flag.case
+      --consumer-property)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          escaped="$(printf '%q' "$2")"
+          if [[ -z ${args['--consumer-property']+x} ]]; then
+            args['--consumer-property']="$escaped"
+          else
+            args['--consumer-property']="${args['--consumer-property']} $escaped"
+          fi
+          shift
+          shift
+        else
+          printf "%s\n" "--consumer-property requires an argument: --consumer-property CONSUMER-PROPERTY" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
       --cluster)
 
         # :flag.case_arg
@@ -163494,6 +163959,13 @@ playground_broker_parse_requirements() {
       shift $#
       ;;
 
+    delegation-token)
+      action="delegation-token"
+      shift
+      playground_broker_delegation_token_parse_requirements "$@"
+      shift $#
+      ;;
+
     health)
       action="health"
       shift
@@ -164619,6 +165091,600 @@ playground_broker_scram_delete_parse_requirements() {
     printf "%s\n" "--mechanism must be one of: SCRAM-SHA-256, SCRAM-SHA-512" >&2
     exit 1
   fi
+  if [[ ${args['--cluster']:-} ]] && [[ ! ${args['--cluster']:-} =~ ^(us|europe)$ ]]; then
+    printf "%s\n" "--cluster must be one of: us, europe" >&2
+    exit 1
+  fi
+
+}
+
+# :command.parse_requirements
+playground_broker_delegation_token_parse_requirements() {
+  local key
+
+  # :command.fixed_flags_filter
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      --help | -h)
+        long_usage=yes
+        playground_broker_delegation_token_usage
+        exit
+        ;;
+
+      *)
+        break
+        ;;
+
+    esac
+  done
+
+  # :command.command_filter
+  action=${1:-}
+
+  case $action in
+    -*) ;;
+
+    create)
+      action="create"
+      shift
+      playground_broker_delegation_token_create_parse_requirements "$@"
+      shift $#
+      ;;
+
+    describe)
+      action="describe"
+      shift
+      playground_broker_delegation_token_describe_parse_requirements "$@"
+      shift $#
+      ;;
+
+    renew)
+      action="renew"
+      shift
+      playground_broker_delegation_token_renew_parse_requirements "$@"
+      shift $#
+      ;;
+
+    expire)
+      action="expire"
+      shift
+      playground_broker_delegation_token_expire_parse_requirements "$@"
+      shift $#
+      ;;
+
+    # :command.command_fallback
+    "")
+      playground_broker_delegation_token_usage >&2
+      exit 1
+      ;;
+
+    *)
+      printf "invalid command: %s\n" "$action" >&2
+      exit 1
+      ;;
+
+  esac
+
+  # :command.parse_requirements_while
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+
+      --)
+        shift
+        while [[ $# -gt 0 ]]; do
+          key="$1"
+          # :command.parse_requirements_case
+          # :command.parse_requirements_case_simple
+          printf "invalid argument: %s\n" "$key" >&2
+          exit 1
+
+        done
+        break
+        ;;
+
+      -?*)
+        printf "invalid option: %s\n" "$key" >&2
+        exit 1
+        ;;
+
+      *)
+        # :command.parse_requirements_case
+        # :command.parse_requirements_case_simple
+        printf "invalid argument: %s\n" "$key" >&2
+        exit 1
+
+        ;;
+
+    esac
+  done
+
+  # :command.user_filter
+  filter_error=$(filter_not_ccloud_environment)
+  if [[ -n $filter_error ]]; then
+    echo "$filter_error" >&2
+    exit 1
+  fi
+
+}
+
+# :command.parse_requirements
+playground_broker_delegation_token_create_parse_requirements() {
+  local key
+
+  # :command.fixed_flags_filter
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      --help | -h)
+        long_usage=yes
+        playground_broker_delegation_token_create_usage
+        exit
+        ;;
+
+      *)
+        break
+        ;;
+
+    esac
+  done
+
+  # :command.command_filter
+  action="broker delegation-token create"
+
+  # :command.parse_requirements_while
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      # :flag.case
+      --renewer-principal)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--renewer-principal']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--renewer-principal requires an argument: --renewer-principal PRINCIPAL" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --max-life-time-period)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--max-life-time-period']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--max-life-time-period requires an argument: --max-life-time-period MS" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --json)
+
+        # :flag.case_no_arg
+        args['--json']=1
+        shift
+        ;;
+
+      # :flag.case
+      --verbose | -v)
+
+        # :flag.case_no_arg
+        args['--verbose']=1
+        shift
+        ;;
+
+      # :flag.case
+      --cluster)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--cluster']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--cluster requires an argument: --cluster CLUSTER" >&2
+          exit 1
+        fi
+        ;;
+
+      --)
+        shift
+        while [[ $# -gt 0 ]]; do
+          key="$1"
+          # :command.parse_requirements_case
+          # :command.parse_requirements_case_simple
+          printf "invalid argument: %s\n" "$key" >&2
+          exit 1
+
+        done
+        break
+        ;;
+
+      -?*)
+        printf "invalid option: %s\n" "$key" >&2
+        exit 1
+        ;;
+
+      *)
+        # :command.parse_requirements_case
+        # :command.parse_requirements_case_simple
+        printf "invalid argument: %s\n" "$key" >&2
+        exit 1
+
+        ;;
+
+    esac
+  done
+
+  # :command.default_assignments
+  [[ -n ${args['--max-life-time-period']:-} ]] || args['--max-life-time-period']="-1"
+
+  # :command.whitelist_filter
+  if [[ ${args['--cluster']:-} ]] && [[ ! ${args['--cluster']:-} =~ ^(us|europe)$ ]]; then
+    printf "%s\n" "--cluster must be one of: us, europe" >&2
+    exit 1
+  fi
+
+}
+
+# :command.parse_requirements
+playground_broker_delegation_token_describe_parse_requirements() {
+  local key
+
+  # :command.fixed_flags_filter
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      --help | -h)
+        long_usage=yes
+        playground_broker_delegation_token_describe_usage
+        exit
+        ;;
+
+      *)
+        break
+        ;;
+
+    esac
+  done
+
+  # :command.command_filter
+  action="broker delegation-token describe"
+
+  # :command.parse_requirements_while
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      # :flag.case
+      --owner-principal)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--owner-principal']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--owner-principal requires an argument: --owner-principal PRINCIPAL" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --json)
+
+        # :flag.case_no_arg
+        args['--json']=1
+        shift
+        ;;
+
+      # :flag.case
+      --verbose | -v)
+
+        # :flag.case_no_arg
+        args['--verbose']=1
+        shift
+        ;;
+
+      # :flag.case
+      --cluster)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--cluster']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--cluster requires an argument: --cluster CLUSTER" >&2
+          exit 1
+        fi
+        ;;
+
+      --)
+        shift
+        while [[ $# -gt 0 ]]; do
+          key="$1"
+          # :command.parse_requirements_case
+          # :command.parse_requirements_case_simple
+          printf "invalid argument: %s\n" "$key" >&2
+          exit 1
+
+        done
+        break
+        ;;
+
+      -?*)
+        printf "invalid option: %s\n" "$key" >&2
+        exit 1
+        ;;
+
+      *)
+        # :command.parse_requirements_case
+        # :command.parse_requirements_case_simple
+        printf "invalid argument: %s\n" "$key" >&2
+        exit 1
+
+        ;;
+
+    esac
+  done
+
+  # :command.whitelist_filter
+  if [[ ${args['--cluster']:-} ]] && [[ ! ${args['--cluster']:-} =~ ^(us|europe)$ ]]; then
+    printf "%s\n" "--cluster must be one of: us, europe" >&2
+    exit 1
+  fi
+
+}
+
+# :command.parse_requirements
+playground_broker_delegation_token_renew_parse_requirements() {
+  local key
+
+  # :command.fixed_flags_filter
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      --help | -h)
+        long_usage=yes
+        playground_broker_delegation_token_renew_usage
+        exit
+        ;;
+
+      *)
+        break
+        ;;
+
+    esac
+  done
+
+  # :command.command_filter
+  action="broker delegation-token renew"
+
+  # :command.parse_requirements_while
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      # :flag.case
+      --hmac)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--hmac']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--hmac requires an argument: --hmac HMAC" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --renew-time-period)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--renew-time-period']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--renew-time-period requires an argument: --renew-time-period MS" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --verbose | -v)
+
+        # :flag.case_no_arg
+        args['--verbose']=1
+        shift
+        ;;
+
+      # :flag.case
+      --cluster)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--cluster']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--cluster requires an argument: --cluster CLUSTER" >&2
+          exit 1
+        fi
+        ;;
+
+      --)
+        shift
+        while [[ $# -gt 0 ]]; do
+          key="$1"
+          # :command.parse_requirements_case
+          # :command.parse_requirements_case_simple
+          printf "invalid argument: %s\n" "$key" >&2
+          exit 1
+
+        done
+        break
+        ;;
+
+      -?*)
+        printf "invalid option: %s\n" "$key" >&2
+        exit 1
+        ;;
+
+      *)
+        # :command.parse_requirements_case
+        # :command.parse_requirements_case_simple
+        printf "invalid argument: %s\n" "$key" >&2
+        exit 1
+
+        ;;
+
+    esac
+  done
+
+  # :command.required_flags_filter
+  if [[ -z ${args['--hmac']+x} ]]; then
+    printf "missing required flag: --hmac HMAC\n" >&2
+    exit 1
+  fi
+
+  # :command.default_assignments
+  [[ -n ${args['--renew-time-period']:-} ]] || args['--renew-time-period']="-1"
+
+  # :command.whitelist_filter
+  if [[ ${args['--cluster']:-} ]] && [[ ! ${args['--cluster']:-} =~ ^(us|europe)$ ]]; then
+    printf "%s\n" "--cluster must be one of: us, europe" >&2
+    exit 1
+  fi
+
+}
+
+# :command.parse_requirements
+playground_broker_delegation_token_expire_parse_requirements() {
+  local key
+
+  # :command.fixed_flags_filter
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      --help | -h)
+        long_usage=yes
+        playground_broker_delegation_token_expire_usage
+        exit
+        ;;
+
+      *)
+        break
+        ;;
+
+    esac
+  done
+
+  # :command.command_filter
+  action="broker delegation-token expire"
+
+  # :command.parse_requirements_while
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      # :flag.case
+      --hmac)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--hmac']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--hmac requires an argument: --hmac HMAC" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --expiry-time-period)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--expiry-time-period']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--expiry-time-period requires an argument: --expiry-time-period MS" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --verbose | -v)
+
+        # :flag.case_no_arg
+        args['--verbose']=1
+        shift
+        ;;
+
+      # :flag.case
+      --cluster)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--cluster']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--cluster requires an argument: --cluster CLUSTER" >&2
+          exit 1
+        fi
+        ;;
+
+      --)
+        shift
+        while [[ $# -gt 0 ]]; do
+          key="$1"
+          # :command.parse_requirements_case
+          # :command.parse_requirements_case_simple
+          printf "invalid argument: %s\n" "$key" >&2
+          exit 1
+
+        done
+        break
+        ;;
+
+      -?*)
+        printf "invalid option: %s\n" "$key" >&2
+        exit 1
+        ;;
+
+      *)
+        # :command.parse_requirements_case
+        # :command.parse_requirements_case_simple
+        printf "invalid argument: %s\n" "$key" >&2
+        exit 1
+
+        ;;
+
+    esac
+  done
+
+  # :command.required_flags_filter
+  if [[ -z ${args['--hmac']+x} ]]; then
+    printf "missing required flag: --hmac HMAC\n" >&2
+    exit 1
+  fi
+
+  # :command.default_assignments
+  [[ -n ${args['--expiry-time-period']:-} ]] || args['--expiry-time-period']="-1"
+
+  # :command.whitelist_filter
   if [[ ${args['--cluster']:-} ]] && [[ ! ${args['--cluster']:-} =~ ^(us|europe)$ ]]; then
     printf "%s\n" "--cluster must be one of: us, europe" >&2
     exit 1
@@ -209865,6 +210931,15 @@ playground_topic_consume_completion() {
         shift
 
         ;;
+      --consumer-property)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+
+        ;;
       --cluster)
         shift
         if [[ $# -eq 0 ]]; then
@@ -209910,6 +210985,7 @@ playground_topic_consume_completion() {
     completion_flag_candidates --print-schema "$completion_current" --print-schema
     completion_flag_candidates --deserializer-property "$completion_current" --deserializer-property
     completion_flag_candidates --env "$completion_current" --env
+    completion_flag_candidates --consumer-property "$completion_current" --consumer-property
     completion_flag_candidates --cluster "$completion_current" --cluster
   fi
 
@@ -211806,6 +212882,11 @@ playground_broker_completion() {
         playground_broker_scram_completion "$completion_current" "$@"
         return
         ;;
+      delegation-token)
+        shift
+        playground_broker_delegation_token_completion "$completion_current" "$@"
+        return
+        ;;
       health)
         shift
         playground_broker_health_completion "$completion_current" "$@"
@@ -211850,7 +212931,7 @@ playground_broker_completion() {
         ;;
     esac
   done
-  completion_candidates "$completion_current" config scram health stop start rolling-restart transactions describe metrics
+  completion_candidates "$completion_current" config scram delegation-token health stop start rolling-restart transactions describe metrics
 
   if [[ $completion_current == -* ]]; then
     completion_flag_candidates --help "$completion_current" --help -h
@@ -212380,6 +213461,319 @@ playground_broker_scram_delete_completion() {
     completion_flag_candidates --help "$completion_current" --help -h
     completion_flag_candidates --user "$completion_current" --user -u
     completion_flag_candidates --mechanism "$completion_current" --mechanism -m
+    completion_flag_candidates --verbose "$completion_current" --verbose -v
+    completion_flag_candidates --cluster "$completion_current" --cluster
+  fi
+
+}
+
+# :command.completion_function
+playground_broker_delegation_token_completion() {
+  local completion_current="$1"
+  shift
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      create)
+        shift
+        playground_broker_delegation_token_create_completion "$completion_current" "$@"
+        return
+        ;;
+      describe)
+        shift
+        playground_broker_delegation_token_describe_completion "$completion_current" "$@"
+        return
+        ;;
+      renew)
+        shift
+        playground_broker_delegation_token_renew_completion "$completion_current" "$@"
+        return
+        ;;
+      expire)
+        shift
+        playground_broker_delegation_token_expire_completion "$completion_current" "$@"
+        return
+        ;;
+      --help | -h)
+        completion_blocked_flags["--help"]=1
+        shift
+        ;;
+      *)
+        return
+        ;;
+    esac
+  done
+  completion_candidates "$completion_current" create describe renew expire
+
+  if [[ $completion_current == -* ]]; then
+    completion_flag_candidates --help "$completion_current" --help -h
+  fi
+
+}
+
+# :command.completion_function
+playground_broker_delegation_token_create_completion() {
+  local completion_current="$1"
+  shift
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --help | -h)
+        completion_blocked_flags["--help"]=1
+        shift
+        ;;
+      --renewer-principal)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--renewer-principal"]=1
+
+        ;;
+      --max-life-time-period)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--max-life-time-period"]=1
+
+        ;;
+      --json)
+        completion_blocked_flags["--json"]=1
+
+        shift
+        ;;
+      --verbose | -v)
+        completion_blocked_flags["--verbose"]=1
+
+        shift
+        ;;
+      --cluster)
+        shift
+        if [[ $# -eq 0 ]]; then
+          local -a completion_values=(
+            "us"
+            "europe"
+          )
+          completion_candidates "$completion_current" "${completion_values[@]}"
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--cluster"]=1
+
+        ;;
+      *)
+        return
+        ;;
+    esac
+  done
+
+  if [[ $completion_current == -* ]]; then
+    completion_flag_candidates --help "$completion_current" --help -h
+    completion_flag_candidates --renewer-principal "$completion_current" --renewer-principal
+    completion_flag_candidates --max-life-time-period "$completion_current" --max-life-time-period
+    completion_flag_candidates --json "$completion_current" --json
+    completion_flag_candidates --verbose "$completion_current" --verbose -v
+    completion_flag_candidates --cluster "$completion_current" --cluster
+  fi
+
+}
+
+# :command.completion_function
+playground_broker_delegation_token_describe_completion() {
+  local completion_current="$1"
+  shift
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --help | -h)
+        completion_blocked_flags["--help"]=1
+        shift
+        ;;
+      --owner-principal)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--owner-principal"]=1
+
+        ;;
+      --json)
+        completion_blocked_flags["--json"]=1
+
+        shift
+        ;;
+      --verbose | -v)
+        completion_blocked_flags["--verbose"]=1
+
+        shift
+        ;;
+      --cluster)
+        shift
+        if [[ $# -eq 0 ]]; then
+          local -a completion_values=(
+            "us"
+            "europe"
+          )
+          completion_candidates "$completion_current" "${completion_values[@]}"
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--cluster"]=1
+
+        ;;
+      *)
+        return
+        ;;
+    esac
+  done
+
+  if [[ $completion_current == -* ]]; then
+    completion_flag_candidates --help "$completion_current" --help -h
+    completion_flag_candidates --owner-principal "$completion_current" --owner-principal
+    completion_flag_candidates --json "$completion_current" --json
+    completion_flag_candidates --verbose "$completion_current" --verbose -v
+    completion_flag_candidates --cluster "$completion_current" --cluster
+  fi
+
+}
+
+# :command.completion_function
+playground_broker_delegation_token_renew_completion() {
+  local completion_current="$1"
+  shift
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --help | -h)
+        completion_blocked_flags["--help"]=1
+        shift
+        ;;
+      --hmac)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--hmac"]=1
+
+        ;;
+      --renew-time-period)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--renew-time-period"]=1
+
+        ;;
+      --verbose | -v)
+        completion_blocked_flags["--verbose"]=1
+
+        shift
+        ;;
+      --cluster)
+        shift
+        if [[ $# -eq 0 ]]; then
+          local -a completion_values=(
+            "us"
+            "europe"
+          )
+          completion_candidates "$completion_current" "${completion_values[@]}"
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--cluster"]=1
+
+        ;;
+      *)
+        return
+        ;;
+    esac
+  done
+
+  if [[ $completion_current == -* ]]; then
+    completion_flag_candidates --help "$completion_current" --help -h
+    completion_flag_candidates --hmac "$completion_current" --hmac
+    completion_flag_candidates --renew-time-period "$completion_current" --renew-time-period
+    completion_flag_candidates --verbose "$completion_current" --verbose -v
+    completion_flag_candidates --cluster "$completion_current" --cluster
+  fi
+
+}
+
+# :command.completion_function
+playground_broker_delegation_token_expire_completion() {
+  local completion_current="$1"
+  shift
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --help | -h)
+        completion_blocked_flags["--help"]=1
+        shift
+        ;;
+      --hmac)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--hmac"]=1
+
+        ;;
+      --expiry-time-period)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--expiry-time-period"]=1
+
+        ;;
+      --verbose | -v)
+        completion_blocked_flags["--verbose"]=1
+
+        shift
+        ;;
+      --cluster)
+        shift
+        if [[ $# -eq 0 ]]; then
+          local -a completion_values=(
+            "us"
+            "europe"
+          )
+          completion_candidates "$completion_current" "${completion_values[@]}"
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--cluster"]=1
+
+        ;;
+      *)
+        return
+        ;;
+    esac
+  done
+
+  if [[ $completion_current == -* ]]; then
+    completion_flag_candidates --help "$completion_current" --help -h
+    completion_flag_candidates --hmac "$completion_current" --hmac
+    completion_flag_candidates --expiry-time-period "$completion_current" --expiry-time-period
     completion_flag_candidates --verbose "$completion_current" --verbose -v
     completion_flag_candidates --cluster "$completion_current" --cluster
   fi
@@ -225630,6 +227024,11 @@ run() {
     "broker scram list") playground_broker_scram_list_command ;;
     "broker scram set") playground_broker_scram_set_command ;;
     "broker scram delete") playground_broker_scram_delete_command ;;
+    "broker delegation-token") playground_broker_delegation_token_command ;;
+    "broker delegation-token create") playground_broker_delegation_token_create_command ;;
+    "broker delegation-token describe") playground_broker_delegation_token_describe_command ;;
+    "broker delegation-token renew") playground_broker_delegation_token_renew_command ;;
+    "broker delegation-token expire") playground_broker_delegation_token_expire_command ;;
     "broker health") playground_broker_health_command ;;
     "broker stop") playground_broker_stop_command ;;
     "broker start") playground_broker_start_command ;;

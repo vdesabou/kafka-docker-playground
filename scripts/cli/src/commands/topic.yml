@@ -958,6 +958,16 @@ commands:
         🌱 Environment variable (NAME=value) of the console consumer, e.g. LOCAL_SECRET=<base64 key> to decrypt the fields encrypted with the local KMS
 
         🎓 Tip: you can pass multiple variables by specifying --env multiple times
+    - long: --consumer-property
+      arg: consumer-property
+      required: false
+      repeatable: true
+      help: |-
+        🔩 Consumer configuration (key=value) of the console consumer, on top of the security of the environment (it takes precedence over it)
+
+        Example: --consumer-property 'sasl.jaas.config=org.apache.kafka.common.security.scram.ScramLoginModule required username="<token id>" password="<hmac>" tokenauth="true";' (a client that logs in with a delegation token)
+
+        🎓 Tip: you can pass multiple parameters by specifying --consumer-property multiple times
     - import: src/flags/cluster.yml
     examples:
     - playground topic consume --topic filestream --min-expected-messages 2 --timeout 30
