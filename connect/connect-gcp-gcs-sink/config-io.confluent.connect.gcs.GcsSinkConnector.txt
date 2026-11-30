@@ -115,6 +115,30 @@ The schema compatibility rule to use when the connector is observing schema chan
 ==========================
 Connector
 ==========================
+🔘 format.json.schema.enable
+
+Whether to embed the Connect schema in JSON output files. When true, each line is written as {"schema":...,"payload":...}. Required for BACKUP_FULL_RECORD mode with JsonFormat to enable full restore round-trip.
+
+	 - Type: BOOLEAN
+	 - Default: false
+	 - Importance: MEDIUM
+	 - Required: false
+
+==========================
+Mode
+==========================
+🔘 mode
+
+The connector's operation mode. GENERIC: standard sink behavior. BACKUP_FULL_RECORD: consolidates key, value, headers and metadata into a single envelope record per message with pristine schema preservation.
+
+	 - Type: STRING
+	 - Default: GENERIC
+	 - Importance: MEDIUM
+	 - Required: false
+
+==========================
+Connector
+==========================
 🔘 parquet.codec
 
 The Parquet compression codec to be used for output files.
@@ -250,6 +274,15 @@ Flag to control whether to enable conditional writes during multipart upload. Th
 
 	 - Type: BOOLEAN
 	 - Default: true
+	 - Importance: LOW
+	 - Required: false
+
+🔘 gcs.schema.partition.affix.type
+
+Add the record value schema name as a 'schema_name=<name>' path segment, before (PREFIX) or after (SUFFIX) the partition path. NONE does not add the schema name to the path. Records without a schema name are written under 'schema_name=null'. Only NONE is supported when mode is BACKUP_FULL_RECORD.
+
+	 - Type: STRING
+	 - Default: NONE
 	 - Importance: LOW
 	 - Required: false
 
