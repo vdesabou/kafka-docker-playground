@@ -96,6 +96,13 @@ KNOWN_ERRORS = [
      "a stream thread did not poll within max.poll.interval.ms and left the group: the processing of one batch is too "
      "slow (a slow external call in a processor, a large max.poll.records, RocksDB stalls). Raise "
      "max.poll.interval.ms or make the processing faster"),
+    ("late_record", r"Skipping record for expired (?:window|segment)",
+     "⏰ Late record dropped (its window is closed)",
+     "the timestamp of the record is older than the stream time of its partition minus the grace period: its window "
+     "is closed, the record is dropped (dropped-records-total, nothing in the output). The stream time is per partition "
+     "(per task), moved by every key of it: a key delayed (a buffering gateway, a backlog) while other keys of the same "
+     "partition go on is dropped. A grace period that covers the lateness (TimeWindows.ofSizeAndGrace), at the cost of a "
+     "later final result"),
     ("deserialization", r"Exception caught during Deserialization|DeserializationExceptionHandler|deserialization error callback",
      "🧪 Deserialization error",
      "a record could not be deserialized with the configured serdes (poison pill, wrong format, schema not found): "

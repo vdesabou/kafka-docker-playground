@@ -132,5 +132,7 @@ Real issues of this area to reproduce and troubleshoot yourself, with the soluti
 * ⭐⭐ [TLS: the Connect worker does not come back after a hardware swap](/academy?id=tls-the-connect-worker-does-not-come-back-after-a-hardware-swap) (also 🛡️ Platform & security)
 * ⭐⭐ [Network: after a maintenance, the sink connector is stuck on some partitions](/academy?id=network-after-a-maintenance-the-sink-connector-is-stuck-on-some-partitions) (also 🛡️ Platform & security)
 * ⭐⭐ [Schema Registry: the sink fails with Schema not found, but the schema exists](/academy?id=schema-registry-the-sink-fails-with-schema-not-found-but-the-schema-exists) (also 🌊 Streams, schemas & non-Java)
+* ⭐⭐ [SCRAM: the new user of the connector is refused, with the right password](/academy?id=scram-the-new-user-of-the-connector-is-refused-with-the-right-password) (also 🛡️ Platform & security)
+* ⭐⭐ [Topic: the deleted topic comes back, with one partition](/academy?id=topic-the-deleted-topic-comes-back-with-one-partition) (also 🖥️ Brokers & clients)
 * ⭐⭐⭐ [Kerberos: the connector fails after a restart, Checksum failed](/academy?id=kerberos-the-connector-fails-after-a-restart-checksum-failed) (also 🛡️ Platform & security)
 * ⭐⭐⭐ [ACLs: the exactly-once source connector cannot use its transactional id](/academy?id=acls-the-exactly-once-source-connector-cannot-use-its-transactional-id) (also 🛡️ Platform & security)

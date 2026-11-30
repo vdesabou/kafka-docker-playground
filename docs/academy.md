@@ -67,6 +67,8 @@ The questions, commands and deep dives of this area: [🔗 Connect](/area-connec
 * ⭐⭐ *[TLS: the Connect worker does not come back after a hardware swap](/academy?id=tls-the-connect-worker-does-not-come-back-after-a-hardware-swap)*
 * ⭐⭐ *[Network: after a maintenance, the sink connector is stuck on some partitions](/academy?id=network-after-a-maintenance-the-sink-connector-is-stuck-on-some-partitions)*
 * ⭐⭐ *[Schema Registry: the sink fails with Schema not found, but the schema exists](/academy?id=schema-registry-the-sink-fails-with-schema-not-found-but-the-schema-exists)*
+* ⭐⭐ *[SCRAM: the new user of the connector is refused, with the right password](/academy?id=scram-the-new-user-of-the-connector-is-refused-with-the-right-password)*
+* ⭐⭐ *[Topic: the deleted topic comes back, with one partition](/academy?id=topic-the-deleted-topic-comes-back-with-one-partition)*
 * ⭐⭐⭐ *[Kerberos: the connector fails after a restart, Checksum failed](/academy?id=kerberos-the-connector-fails-after-a-restart-checksum-failed)*
 * ⭐⭐⭐ *[ACLs: the exactly-once source connector cannot use its transactional id](/academy?id=acls-the-exactly-once-source-connector-cannot-use-its-transactional-id)*
 
@@ -79,9 +81,11 @@ The questions, commands and deep dives of this area: [🖥️ Brokers, clients a
 * ⭐ [Broker: topic creation hangs, but produce works](/academy?id=broker-topic-creation-hangs-but-produce-works)
 * ⭐ [Producer: acks=all fails after a broker crash](/academy?id=producer-acksall-fails-after-a-broker-crash)
 * ⭐ [Producer: slow, without any error](/academy?id=producer-slow-without-any-error)
+* ⭐ [Producer: the orders with their attachment are refused, twice](/academy?id=producer-the-orders-with-their-attachment-are-refused-twice)
 * ⭐⭐ [Broker: some records are lost, always for the same partitions](/academy?id=broker-some-records-are-lost-always-for-the-same-partitions)
 * ⭐⭐ [Broker: a restarted broker takes ages to catch up](/academy?id=broker-a-restarted-broker-takes-ages-to-catch-up)
 * ⭐⭐ [Broker: the compacted topic keeps every old version](/academy?id=broker-the-compacted-topic-keeps-every-old-version)
+* ⭐⭐ [Topic: the deleted topic comes back, with one partition](/academy?id=topic-the-deleted-topic-comes-back-with-one-partition)
 * ⭐⭐⭐ [ZooKeeper to KRaft migration: the broker refuses to start in migration mode](/academy?id=zookeeper-to-kraft-migration-the-broker-refuses-to-start-in-migration-mode)
 * ⭐⭐ *[HTTP sink: the same records are sent again and again](/academy?id=http-sink-the-same-records-are-sent-again-and-again)*
 * ⭐⭐⭐ *[FileStream sink: read_committed, and nothing is written](/academy?id=filestream-sink-read_committed-and-nothing-is-written)*
@@ -96,8 +100,10 @@ The questions, commands and deep dives of this area: [🌊 Streams, schemas and 
 * ⭐ [ksqlDB: the lookup of one customer is refused, the table isn't queryable](/academy?id=ksqldb-the-lookup-of-one-customer-is-refused-the-table-isnt-queryable)
 * ⭐⭐ [Kafka Streams: one application stopped on a bad record, the other one keeps going](/academy?id=kafka-streams-one-application-stopped-on-a-bad-record-the-other-one-keeps-going)
 * ⭐⭐ [Schema Registry: the sink fails with Schema not found, but the schema exists](/academy?id=schema-registry-the-sink-fails-with-schema-not-found-but-the-schema-exists)
+* ⭐⭐ [Kafka Streams: the minute counts of one sensor miss the readings of a network outage](/academy?id=kafka-streams-the-minute-counts-of-one-sensor-miss-the-readings-of-a-network-outage)
 * ⭐⭐⭐ [Kafka Streams: the enriched orders of most customers never come out](/academy?id=kafka-streams-the-enriched-orders-of-most-customers-never-come-out)
 * ⭐ *[Avro Converter: Unknown magic byte](/academy?id=avro-converter-unknown-magic-byte)*
+* ⭐⭐ *[RBAC: the Avro sink connector is denied, on this server](/academy?id=rbac-the-avro-sink-connector-is-denied-on-this-server)*
 * ⭐⭐⭐ *[JDBC sink: an incompatible schema breaks the connector](/academy?id=jdbc-sink-an-incompatible-schema-breaks-the-connector)*
 
 ### 🛡️ Platform, security and Cloud infra
@@ -110,6 +116,8 @@ The questions, commands and deep dives of this area: [🛡️ Platform, security
 * ⭐⭐ [OAuth: the connector cannot get its token after a secret rotation](/academy?id=oauth-the-connector-cannot-get-its-token-after-a-secret-rotation)
 * ⭐⭐ [TLS: the Connect worker does not come back after a hardware swap](/academy?id=tls-the-connect-worker-does-not-come-back-after-a-hardware-swap)
 * ⭐⭐ [Network: after a maintenance, the sink connector is stuck on some partitions](/academy?id=network-after-a-maintenance-the-sink-connector-is-stuck-on-some-partitions)
+* ⭐⭐ [SCRAM: the new user of the connector is refused, with the right password](/academy?id=scram-the-new-user-of-the-connector-is-refused-with-the-right-password)
+* ⭐⭐ [RBAC: the Avro sink connector is denied, on this server](/academy?id=rbac-the-avro-sink-connector-is-denied-on-this-server)
 * ⭐⭐⭐ [Kerberos: the connector fails after a restart, Checksum failed](/academy?id=kerberos-the-connector-fails-after-a-restart-checksum-failed)
 * ⭐⭐⭐ [ACLs: the exactly-once source connector cannot use its transactional id](/academy?id=acls-the-exactly-once-source-connector-cannot-use-its-transactional-id)
 * ⭐ *[Python client: the producer cannot connect, and says almost nothing](/academy?id=python-client-the-producer-cannot-connect-and-says-almost-nothing)*
@@ -2297,6 +2305,111 @@ playground ksqldb sql <<< "SELECT * FROM customers WHERE id = 'c1';"
 
 * A pull query on a stream is allowed, but scans the whole topic each time: `SELECT * FROM <stream> WHERE …;`
 * The same lookup over HTTP: `curl -X POST http://ksqldb-server:8088/query-stream -d '{"sql":"SELECT * FROM customers WHERE id = '\''c1'\'';"}'`.
+
+<!-- tabs:end -->
+
+### Producer: the orders with their attachment are refused, twice
+
+<!-- tabs:start -->
+#### **🔥 Description**
+
+A new client attaches the scanned purchase order to each order: 1.5 MB per record. Small orders still go through,
+the large ones are refused. The developer raises the limit of the producer: they are still refused, with another
+message.
+
+💡 What you'll learn:
+
+* The size limits on the way of a record: the producer, the broker, the topic
+* What each `RecordTooLargeException` message points to
+* Why the consumers need no change
+
+#### **🤯 Details**
+
+👥 Support area: 🖥️ Brokers & clients
+
+Versions used:
+
+* 🎯 CP: 8.4.1
+
+Reproduction model: [broker-repro-000047-large-records-refused-producer-and-topic-limits.sh](https://github.com/vdesabou/kafka-docker-playground/blob/master/academy/environment-plaintext/broker-repro-000047-large-records-refused-producer-and-topic-limits.sh)
+
+#### **📍 Step 1**
+
+Run the example:
+
+```bash
+playground run -f academy/environment-plaintext/broker-repro-000047-large-records-refused-producer-and-topic-limits.sh
+```
+
+```bash
+🔥 ❌ 2 record(s) could not be sent to topic orders: org.apache.kafka.common.errors.RecordTooLargeException: The message is 1500075 bytes when serialized which is larger than 1048576, which is the value of the max.request.size configuration.
+```
+
+The developer then sends them with `--producer-property max.request.size=2000000`:
+
+```bash
+playground topic produce --topic orders --nb-messages 2 --record-size 1500000 --keep-size-limits --forced-value '{"order": %g, "attachment": "scan"}' --producer-property max.request.size=2000000
+🔥 ❌ 2 record(s) could not be sent to topic orders: org.apache.kafka.common.errors.RecordTooLargeException: The request included a message larger than the max message size the server will accept.
+```
+
+(`--keep-size-limits`: without it, `playground topic produce` raises both limits itself for a record above 1 MB.)
+
+❔Questions:
+
+* Who refuses the record the first time, and the second time?
+* Which setting fixes the second one?
+
+#### **📍 Step 2**
+<!-- select:start -->
+<!-- select-menu-labels: 🙋 See solution for previous step? -->
+#### --No--
+#### --Yes--
+
+> Who refuses it?
+
+The first time, the **producer**, before sending anything: the record is larger than its `max.request.size` (1 MB by
+default). The second time, the **broker**: the record is larger than `max.message.bytes` of the topic (not set here:
+`message.max.bytes` of the brokers, 1048588 bytes by default). [playground topic produce](/playground%20topic%20produce)
+says it under each error:
+
+```bash
+   🎓 the producer refused it before sending: raise its max.request.size (--producer-property max.request.size=<bytes>, and buffer.memory if the record is larger than it). The broker checks the record next, against max.message.bytes of the topic
+   🎓 the broker refused it: larger than max.message.bytes of topic orders (not set on the topic: message.max.bytes of the brokers, 1048588 by default). playground topic alter --topic orders --add-config max.message.bytes=<bytes>; …
+```
+
+> Which setting fixes the second one?
+
+`max.message.bytes` of the topic (for this topic only), or `message.max.bytes` of the brokers (for every topic).
+
+<!-- select:end -->
+
+* Let the large orders in, for this topic only.
+
+#### **📍 Step 3**
+<!-- select:start -->
+<!-- select-menu-labels: 🙋 See solution for previous step? -->
+#### --No--
+#### --Yes--
+
+```bash
+playground topic alter --topic orders --add-config max.message.bytes=2097152
+playground topic produce --topic orders --nb-messages 2 --record-size 1500000 --keep-size-limits --forced-value '{"order": %g, "attachment": "scan"}' --producer-property max.request.size=2000000
+📤 produced 2 records to topic orders
+playground topic consume --topic orders --min-expected-messages 5 --timeout 60
+```
+
+The consumer reads the 5 orders without any change: `max.partition.fetch.bytes` and `fetch.max.bytes` are not hard
+limits, a fetch always returns at least one batch, even larger (the same for the followers, `replica.fetch.max.bytes`).
+Large records cost memory everywhere they go; for files, the usual pattern is to store them elsewhere (an object store)
+and send their reference.
+
+<!-- select:end -->
+🥁 So...did you learn which limit each RecordTooLargeException points to?
+
+#### **🎓 Next Steps**
+
+* Compression (`--producer-property compression.type=zstd`): the producer checks the record before compression, the broker the compressed batch.
+* A connector hits the same limits: `producer.override.max.request.size` for a source connector.
 
 <!-- tabs:end -->
 
@@ -4952,6 +5065,428 @@ in `orders-value`. A topic with records of both strategies needs the old schema 
 
 <!-- tabs:end -->
 
+### SCRAM: the new user of the connector is refused, with the right password
+
+<!-- tabs:start -->
+#### **🔥 Description**
+
+The payments team got its own user for its sink connector, `payments-app`, created by the onboarding script of the
+security team. The connector logs in with it (`consumer.override.sasl.jaas.config`), with the password the security
+team sent. It is refused, and the security team checked the password twice.
+
+💡 What you'll learn:
+
+* How SCRAM credentials are stored: one per user and mechanism
+* Which mechanism a connector uses when it overrides only its credentials
+* How to list and set SCRAM credentials
+
+#### **🤯 Details**
+
+👥 Support area: 🛡️ Platform & security · 🔗 Connect
+
+Versions used:
+
+* 🎯 CP: 8.4.1
+
+* 🔐 Environment: `sasl-scram` (SASL/SCRAM-SHA-256 on every listener)
+
+Reproduction model: [sasl-scram-repro-000044-sink-refused-scram-credential-of-another-mechanism.sh](https://github.com/vdesabou/kafka-docker-playground/blob/master/academy/environment-sasl-scram/sasl-scram-repro-000044-sink-refused-scram-credential-of-another-mechanism.sh)
+
+#### **📍 Step 1**
+
+Run the example:
+
+```bash
+playground run -f academy/environment-sasl-scram/sasl-scram-repro-000044-sink-refused-scram-credential-of-another-mechanism.sh
+```
+
+```bash
+filestream-sink                ✅ RUNNING  0:🛑 FAILED                   tasks: org.apache.kafka.common.errors.SaslAuthenticationException: Authentication failed during authentication due to invalid credentials with SASL mechanism SCRAM-SHA-256
+```
+
+❔Questions:
+
+* The password is right: what else must match for SCRAM?
+* Which mechanism does the connector use?
+
+#### **📍 Step 2**
+<!-- select:start -->
+<!-- select-menu-labels: 🙋 See solution for previous step? -->
+#### --No--
+#### --Yes--
+
+> What else must match?
+
+The mechanism. The brokers keep one SCRAM credential per user **and per mechanism** (`SCRAM-SHA-256`,
+`SCRAM-SHA-512`), and a client can only log in with a mechanism its user has a credential for.
+[playground connector diagnose](/playground%20connector%20diagnose):
+
+```bash
+   🧂 SCRAM: the brokers keep one credential per user and mechanism, and the client logged in with SCRAM-SHA-256 (its sasl.mechanism: the worker's, unless consumer.override.sasl.mechanism is set): playground broker scram list --user payments-app shows the mechanisms payments-app has a credential for…
+```
+
+```bash
+playground broker scram list --user payments-app
+🧂 SCRAM credentials of payments-app
+USER          MECHANISMS
+payments-app  SCRAM-SHA-512 (iterations 8192)
+```
+
+> Which mechanism does the connector use?
+
+The worker's, `SCRAM-SHA-256`: the connector overrides `consumer.override.sasl.jaas.config` (user and password), not
+`consumer.override.sasl.mechanism`. The onboarding script was written for another cluster, in `SCRAM-SHA-512`. Here
+the listeners only enable `SCRAM-SHA-256` (`sasl.enabled.mechanisms`), so switching the connector to 512 would not
+work either.
+
+<!-- select:end -->
+
+* Give `payments-app` the credential it needs.
+
+#### **📍 Step 3**
+<!-- select:start -->
+<!-- select-menu-labels: 🙋 See solution for previous step? -->
+#### --No--
+#### --Yes--
+
+[playground broker scram set](/playground%20broker%20scram%20set):
+
+```bash
+playground broker scram set --user payments-app --mechanism SCRAM-SHA-256 --password payments-app-secret
+USER          MECHANISMS
+payments-app  SCRAM-SHA-256 (iterations 8192), SCRAM-SHA-512 (iterations 8192)
+playground connector restart --connector filestream-sink
+filestream-sink                ✅ RUNNING  0:🟢 RUNNING
+```
+
+The 3 payments are in `/tmp/output.json`. A wrong password gives the same message: the broker does not say which of
+the two is wrong.
+
+<!-- select:end -->
+🥁 So...did you learn that a SCRAM credential belongs to a user and a mechanism?
+
+#### **🎓 Next Steps**
+
+* `playground broker scram list`: the users of the environment (`broker`, `connect`, `client`…) have both mechanisms.
+* The same failure on PLAIN: [SASL: the sink connector is refused after a password rotation](/academy?id=sasl-the-sink-connector-is-refused-after-a-password-rotation).
+
+<!-- tabs:end -->
+
+### Kafka Streams: the minute counts of one sensor miss the readings of a network outage
+
+<!-- tabs:start -->
+#### **🔥 Description**
+
+`streams-windowed` counts the readings of each sensor per minute (tumbling windows of 1 minute, grace period of 30
+seconds, one final result per window). During a network outage of two minutes, a gateway buffered the readings of
+`sensor-b` and `sensor-c`, and sent them when it came back. The count of `sensor-c` for the minute is right; the one
+of `sensor-b` misses its 3 buffered readings.
+
+💡 What you'll learn:
+
+* Event time, stream time and the grace period of a window
+* Why the stream time is per partition, and what it means for a late key
+* Where Kafka Streams says it dropped a record
+
+#### **🤯 Details**
+
+👥 Support area: 🌊 Streams, schemas & non-Java
+
+Versions used:
+
+* 🎯 CP: 8.4.1
+* 🌊 Kafka Streams: 4.4.0
+
+Reproduction model: [streams-repro-000045-windowed-counts-miss-late-readings.sh](https://github.com/vdesabou/kafka-docker-playground/blob/master/academy/other-kafka-streams/streams-repro-000045-windowed-counts-miss-late-readings.sh)
+
+#### **📍 Step 1**
+
+Run the example:
+
+```bash
+playground run -f academy/other-kafka-streams/streams-repro-000045-windowed-counts-miss-late-readings.sh
+```
+
+```bash
+📒 windowed-output: the count of each sensor for the minute 00:00
+{"key":"sensor-a@2026-01-01T00:00:00Z","value":3}
+{"key":"sensor-b@2026-01-01T00:00:00Z","value":2}
+{"key":"sensor-c@2026-01-01T00:00:00Z","value":3}
+```
+
+`sensor-b` sent 5 readings for the minute, 3 of them buffered; `sensor-c` sent its 3 readings, all buffered.
+
+❔Questions:
+
+* Where did the 3 readings of `sensor-b` go?
+* Both were late by the same time: why is `sensor-c` counted?
+
+#### **📍 Step 2**
+<!-- select:start -->
+<!-- select-menu-labels: 🙋 See solution for previous step? -->
+#### --No--
+#### --Yes--
+
+> Where did they go?
+
+Dropped. [playground streams status](/playground%20streams%20status):
+
+```bash
+  ⏰ Late record dropped (its window is closed) x3 (streams2, …)
+     👉 the timestamp of the record is older than the stream time of its partition minus the grace period: its window is closed…
+```
+
+```bash
+WARN Skipping record for expired window. topic=[windowed-input] partition=[0] offset=[10] timestamp=[1767225645000] window=[1767225600000,1767225660000) expiration=[1767225700000] streamTime=[1767225730000]
+```
+
+A window accepts records until the **stream time** passes its end plus the grace period: 00:01:00 + 30 s = 00:01:30
+for the minute 00:00. The stream time is the highest timestamp seen so far; the reading of `sensor-b` (00:00:45)
+arrived when it was 00:02:10 (`streamTime`): every window that ends before 00:02:10 − 30 s = 00:01:40 (`expiration`)
+is closed.
+
+> Why is `sensor-c` counted?
+
+The stream time is kept **per partition** (per task), and moved by every key of it. `sensor-a` and `sensor-b` are in
+partition 0: `sensor-a`, on another gateway, kept sending, and moved the stream time of partition 0 to 00:02:10.
+`sensor-c` is in partition 2, where nothing had arrived before the gateway came back: no stream time yet, its
+window still open.
+
+<!-- select:end -->
+
+* What would keep the readings of `sensor-b`?
+
+#### **📍 Step 3**
+<!-- select:start -->
+<!-- select-menu-labels: 🙋 See solution for previous step? -->
+#### --No--
+#### --Yes--
+
+A grace period that covers the lateness you accept: 3 minutes for this outage (in the code,
+`TimeWindows.ofSizeAndGrace(Duration.ofMinutes(1), Duration.ofMinutes(3))`; in this application,
+`app.window.grace.ms=180000` in `other/kafka-streams/config/windowed.properties`, then a restart of the instances).
+The same outage on minute 00:10:
+
+```bash
+Key:sensor-a@2026-01-01T00:10:00Z|Value:3
+Key:sensor-b@2026-01-01T00:10:00Z|Value:5
+```
+
+The price: with `suppress`, the final count of each minute comes out 3 minutes after its end instead of 30 seconds,
+and the window store keeps the windows longer. The readings dropped before the change are not counted again.
+
+<!-- select:end -->
+🥁 So...did you learn why one late key is dropped and another is not?
+
+#### **🎓 Next Steps**
+
+* The whole windowed scenario (out-of-order records within the grace period, `suppress`): `other/kafka-streams/windowed.sh`.
+* `dropped-records-total` (task level) is the metric to monitor for late records.
+
+<!-- tabs:end -->
+
+### Topic: the deleted topic comes back, with one partition
+
+<!-- tabs:start -->
+#### **🔥 Description**
+
+The test data of `orders` (6 partitions) must go before the go-live. The team deletes the topic, to create it again
+empty, with 6 partitions. The creation fails: `topic orders already exist`. And `orders` now has one partition.
+Nobody else touched the cluster, and the FileStream sink connector reading `orders` kept running.
+
+💡 What you'll learn:
+
+* Who creates topics automatically, and with which settings
+* Why a running consumer recreates a deleted topic
+* How to delete a topic that is in use
+
+#### **🤯 Details**
+
+👥 Support area: 🖥️ Brokers & clients · 🔗 Connect
+
+Versions used:
+
+* 🎯 CP: 8.4.1
+
+Reproduction model: [filestream-sink-repro-000046-deleted-topic-comes-back-one-partition.sh](https://github.com/vdesabou/kafka-docker-playground/blob/master/academy/connect-connect-filestream-sink/filestream-sink-repro-000046-deleted-topic-comes-back-one-partition.sh)
+
+#### **📍 Step 1**
+
+Run the example:
+
+```bash
+playground run -f academy/connect-connect-filestream-sink/filestream-sink-repro-000046-deleted-topic-comes-back-one-partition.sh
+```
+
+```bash
+10:35:15 ℹ️ ❌ Deleting topic orders
+10:35:48 ℹ️ ... and created again, with 6 partitions
+10:35:49 🔥 ❌ topic orders already exist !
+Topic: orders	TopicId: wjxw85c2QXyDiDV8ZOjvFA	PartitionCount: 1	ReplicationFactor: 1	Configs: min.insync.replicas=1
+```
+
+❔Questions:
+
+* Who created `orders` again, and why with one partition?
+* How should the team have done it?
+
+#### **📍 Step 2**
+<!-- select:start -->
+<!-- select-menu-labels: 🙋 See solution for previous step? -->
+#### --No--
+#### --Yes--
+
+> Who created it again?
+
+The consumer of the connector. A consumer subscribed to a topic keeps asking the brokers for its metadata; when the
+topic does not exist, the brokers create it, because `auto.create.topics.enable` is `true` (the default), and the
+consumer allows it (`allow.auto.create.topics`, `true` by default). A topic created that way gets the defaults of the
+brokers: `num.partitions` (1), `default.replication.factor`. [playground topic delete](/playground%20topic%20delete)
+now checks it, right after the deletion:
+
+```bash
+⚠️ topic orders is back (1 partition(s)): a client still running created it again right after the deletion (auto.create.topics.enable=true on the brokers, the default: the default number of partitions, num.partitions). The sink connector(s) filestream-sink read it
+   stop them first (playground connector stop --connector <name>: a STOPPED connector has no task, so no consumer), then delete the topic again
+```
+
+A producer still writing to the topic does the same.
+
+<!-- select:end -->
+
+* Delete the topic for good, create it with 6 partitions, and restart the connector.
+
+#### **📍 Step 3**
+<!-- select:start -->
+<!-- select-menu-labels: 🙋 See solution for previous step? -->
+#### --No--
+#### --Yes--
+
+```bash
+playground connector stop --connector filestream-sink
+playground topic delete --topic orders
+playground topic create --topic orders --nb-partitions 6
+Created topic orders.
+playground connector resume --connector filestream-sink
+playground topic describe --topic orders
+PartitionCount: 6
+```
+
+A STOPPED connector (Kafka 3.5 and later) has no task, so no consumer. Deleting the connector works too (its consumer
+group and its offsets stay, until the group expires). On a production cluster, `auto.create.topics.enable=false` on
+the brokers prevents it: a client then gets `UNKNOWN_TOPIC_OR_PARTITION`, and topics are only created on purpose.
+
+<!-- select:end -->
+🥁 So...did you learn why a deleted topic comes back?
+
+#### **🎓 Next Steps**
+
+* The same with a producer: `playground topic produce` in a loop while the topic is deleted.
+* The offsets of the consumer group of the connector, after the topic is created again: `playground consumer-group describe --group connect-filestream-sink`.
+
+<!-- tabs:end -->
+
+### RBAC: the Avro sink connector is denied, on this server
+
+<!-- tabs:start -->
+#### **🔥 Description**
+
+The payments team runs its sink connector as its own service account, `appSA`, and reads Avro invoices with its own
+credentials for Schema Registry. The security team created the role bindings of the ticket: `DeveloperRead` on the
+topic `invoices` and on the consumer group of the connector. The task fails, with an error that names nothing.
+
+💡 What you'll learn:
+
+* Who checks what: the brokers (topics, groups) and Schema Registry (subjects)
+* Which permissions a converter needs
+* How to read a Schema Registry 40301
+
+#### **🤯 Details**
+
+👥 Support area: 🛡️ Platform & security · 🌊 Streams, schemas & non-Java
+
+Versions used:
+
+* 🎯 CP: 8.4.1
+
+* 🔐 Environment: `rbac-sasl-plain` (RBAC: Confluent Server authorizer, MDS, LDAP users)
+
+Reproduction model: [rbac-repro-000048-sink-denied-on-subject-schema-registry.sh](https://github.com/vdesabou/kafka-docker-playground/blob/master/academy/environment-rbac-sasl-plain/rbac-repro-000048-sink-denied-on-subject-schema-registry.sh)
+
+#### **📍 Step 1**
+
+Run the example:
+
+```bash
+playground run -f academy/environment-rbac-sasl-plain/rbac-repro-000048-sink-denied-on-subject-schema-registry.sh
+```
+
+```bash
+invoices-sink                  ✅ RUNNING  0:🛑 FAILED                   tasks: org.apache.kafka.connect.errors.ConnectException: Tolerance exceeded in error handler
+Caused by: io.confluent.kafka.schemaregistry.client.rest.exceptions.RestClientException: User is denied operation on this server.; error code: 40301
+```
+
+❔Questions:
+
+* Who denies it: a broker, or someone else?
+* Which permission is missing, and on which resource?
+
+#### **📍 Step 2**
+<!-- select:start -->
+<!-- select-menu-labels: 🙋 See solution for previous step? -->
+#### --No--
+#### --Yes--
+
+> Who denies it?
+
+**Schema Registry**: a `RestClientException` with an error code is an answer of its REST API, and `40301` means
+"forbidden". The consumer of the task got its records (the topic and group role bindings work); then the AvroConverter
+asked Schema Registry for the schema of the records, as `appSA` (`value.converter.basic.auth.user.info`), and was
+refused.
+
+> Which permission?
+
+`DeveloperRead` on the **subject** of the records. Schema Registry checks its own resources, the subjects; the role
+bindings on the topic do not cover them. "on this server" does not name the subject: it is the one of the topic,
+`invoices-value` with the default naming strategy. [playground connector diagnose](/playground%20connector%20diagnose):
+
+```bash
+   🔰 Schema Registry refused the converter (40301, 'denied operation on this server' does not name the subject): its user (appSA, value.converter.basic.auth.user.info) needs DeveloperRead on the subject of the records, invoices-value with TopicNameStrategy: playground rbac role-binding create --principal User:appSA --role DeveloperRead --resource Subject:invoices-value
+```
+
+[playground analyze logs](/playground%20analyze%20logs): `[HIGH] 🔰 Schema Registry refused the client`.
+
+<!-- select:end -->
+
+* Grant it, and get the invoices written.
+
+#### **📍 Step 3**
+<!-- select:start -->
+<!-- select-menu-labels: 🙋 See solution for previous step? -->
+#### --No--
+#### --Yes--
+
+```bash
+playground rbac role-binding create --principal User:appSA --role DeveloperRead --resource Subject:invoices-value
+🔐 Creating role binding DeveloperRead for User:appSA on Subject:invoices-value (schema-registry cluster)
+playground connector restart --connector invoices-sink
+invoices-sink                  ✅ RUNNING  0:🟢 RUNNING
+playground container exec -c connect --command "cat /tmp/output.json"
+Struct{id=1,amount=…}
+```
+
+A source connector that registers its schemas needs `DeveloperWrite` (or `ResourceOwner`) on its subject instead. A
+prefixed role binding (`--resource Subject:invoices --prefix`) covers the key and value subjects.
+
+<!-- select:end -->
+🥁 So...did you learn that Schema Registry has its own permissions?
+
+#### **🎓 Next Steps**
+
+* The topic and group part of the same story: [RBAC: the connector runs as its own service account, and is not authorized](/academy?id=rbac-the-connector-runs-as-its-own-service-account-and-is-not-authorized).
+* `playground rbac role-binding list --principal User:appSA`: the bindings of each cluster (kafka, schema-registry).
+
+<!-- tabs:end -->
+
 ## ⭐⭐⭐ Advanced
 
 ### JDBC sink RUNNING, but no data in the table
@@ -6650,6 +7185,7 @@ Kafka Streams with `exactly_once_v2` needs the same, on `<application.id>-…`.
 | ⭐ | 🛡️ Platform & security · 🔗 Connect | [SASL: the sink connector is refused after a password rotation](/academy?id=sasl-the-sink-connector-is-refused-after-a-password-rotation) | the credentials of a connector: the worker's or its own | `connector diagnose`, `connector show-config`, `analyze logs` |
 | ⭐ | 🌊 Streams, schemas & non-Java · 🛡️ Platform & security | [Python client: the producer cannot connect, and says almost nothing](/academy?id=python-client-the-producer-cannot-connect-and-says-almost-nothing) | librdkafka on a SASL listener, `security.protocol` | `container exec`, `analyze logs` |
 | ⭐ | 🌊 Streams, schemas & non-Java | [ksqlDB: the lookup of one customer is refused, the table isn't queryable](/academy?id=ksqldb-the-lookup-of-one-customer-is-refused-the-table-isnt-queryable) | pull and push queries, materialized tables, `CREATE SOURCE TABLE` | `ksqldb sql` |
+| ⭐ | 🖥️ Brokers & clients | [Producer: the orders with their attachment are refused, twice](/academy?id=producer-the-orders-with-their-attachment-are-refused-twice) | the size limits of the producer, the broker and the topic | `topic produce`, `topic alter` |
 | ⭐⭐ | 🔗 Connect | [StackOverflowError with S3 sink connector](/academy?id=stackoverflowerror-with-s3-sink-connector) | bootstrap a reproduction model from a customer config | `repro bootstrap`, `topic produce` |
 | ⭐⭐ | 🔗 Connect | [JDBC source: the updated rows never reach the topic](/academy?id=jdbc-source-the-updated-rows-never-reach-the-topic) | the modes of the JDBC source, source offsets | `connector offsets get`, `db sql`, `topic consume` |
 | ⭐⭐ | 🔗 Connect | [HTTP sink: tasks.max is 4, but only one task works](/academy?id=http-sink-tasksmax-is-4-but-only-one-task-works) | tasks and partitions, new partitions on a running connector, batching | `connector tasks`, `connector show-lag`, `topic add-partitions` |
@@ -6667,6 +7203,10 @@ Kafka Streams with `exactly_once_v2` needs the same, on `<application.id>-…`.
 | ⭐⭐ | 🛡️ Platform & security · 🔗 Connect | [Network: after a maintenance, the sink connector is stuck on some partitions](/academy?id=network-after-a-maintenance-the-sink-connector-is-stuck-on-some-partitions) | partition leaders and advertised addresses, DNS caching | `connector diagnose`, `topic describe`, `debug dns` |
 | ⭐⭐ | 🖥️ Brokers & clients | [Broker: the compacted topic keeps every old version](/academy?id=broker-the-compacted-topic-keeps-every-old-version) | segments, the active segment, the log cleaner | `topic dump-log`, `topic describe`, `topic alter` |
 | ⭐⭐ | 🌊 Streams, schemas & non-Java · 🔗 Connect | [Schema Registry: the sink fails with Schema not found, but the schema exists](/academy?id=schema-registry-the-sink-fails-with-schema-not-found-but-the-schema-exists) | subject naming strategies, on the producer and on the consumer | `connector diagnose`, `schema list`, `schema describe --id` |
+| ⭐⭐ | 🛡️ Platform & security · 🔗 Connect | [SCRAM: the new user of the connector is refused, with the right password](/academy?id=scram-the-new-user-of-the-connector-is-refused-with-the-right-password) | SCRAM credentials per user and mechanism, the mechanism of a connector | `connector diagnose`, `broker scram list\|set` |
+| ⭐⭐ | 🌊 Streams, schemas & non-Java | [Kafka Streams: the minute counts of one sensor miss the readings of a network outage](/academy?id=kafka-streams-the-minute-counts-of-one-sensor-miss-the-readings-of-a-network-outage) | event time, stream time per partition, grace period | `streams status` |
+| ⭐⭐ | 🖥️ Brokers & clients · 🔗 Connect | [Topic: the deleted topic comes back, with one partition](/academy?id=topic-the-deleted-topic-comes-back-with-one-partition) | automatic topic creation by clients, deleting a topic in use | `topic delete`, `connector stop`, `topic create` |
+| ⭐⭐ | 🛡️ Platform & security · 🌊 Streams, schemas & non-Java | [RBAC: the Avro sink connector is denied, on this server](/academy?id=rbac-the-avro-sink-connector-is-denied-on-this-server) | Schema Registry permissions, the subject a converter reads | `connector diagnose`, `rbac role-binding create --resource Subject:…` |
 | ⭐⭐⭐ | 🔗 Connect | [JDBC sink RUNNING, but no data in the table](/academy?id=jdbc-sink-running-but-no-data-in-the-table) | a connector stuck without error: lag, thread dumps, database locks | `connector show-lag`, `analyze thread-dump`, `db sql` |
 | ⭐⭐⭐ | 🔗 Connect | [JDBC sink: duplicates in the table after a worker crash](/academy?id=jdbc-sink-duplicates-in-the-table-after-a-worker-crash) | at-least-once delivery, idempotent sinks | `connector reconcile`, `container kill` |
 | ⭐⭐⭐ | 🔗 Connect | [HTTP sink timeouts: is it the server or the network?](/academy?id=http-sink-timeouts-is-it-the-server-or-the-network) | a slow server or a slow network, timeouts and retries | `tools http-server requests`, `debug tcp-dump`, `debug degrade-traffic` |

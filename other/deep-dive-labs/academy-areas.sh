@@ -4,7 +4,7 @@ DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" >/dev/null && pwd )"
 source ${DIR}/../../scripts/utils.sh
 source ${DIR}/lab-utils.bash
 
-# lab of the Schema Registry, ksqlDB, SASL, TLS, Python client, RBAC, OAuth, Kerberos, Kafka Streams, subject naming strategy, transactional id ACL and pull query exercises of https://kafka-docker-playground.io/#/academy (the
+# lab of the Schema Registry, ksqlDB, SASL, TLS, Python client, RBAC, OAuth, Kerberos, Kafka Streams, subject naming strategy, transactional id ACL, pull query, SCRAM mechanism, late records and Schema Registry role binding exercises of https://kafka-docker-playground.io/#/academy (the
 # 🌊 Streams, SR & Non-Java and 🔐 Platform, Security & Cloud Infra support areas): runs their reproduction models and
 # asserts the symptom each exercise is about, then the fix the page gives. The SASL, TLS, Python, RBAC, OAuth and
 # Kerberos models start their own environment (sasl-plain, 2way-ssl, rbac-sasl-plain, sasl-oauthbearer, kerberos)
@@ -332,5 +332,66 @@ lab_run playground topic consume --topic events --min-expected-messages 5 --time
 lab_expect_contains "event 5"
 lab_run playground broker transactions list
 lab_expect_contains "connect-cluster-events-source-0"
+
+log "Exercise: SCRAM, the new user of the connector is refused (a credential of another mechanism)"
+run_model environment-sasl-scram sasl-scram-repro-000044-sink-refused-scram-credential-of-another-mechanism.sh
+lab_expect_contains "invalid credentials with SASL mechanism SCRAM-SHA-256"
+lab_run playground connector diagnose --connector filestream-sink
+lab_expect_contains "🧂 SCRAM: the brokers keep one credential per user and mechanism, and the client logged in with SCRAM-SHA-256"
+lab_run playground broker scram list --user payments-app
+lab_expect_contains "payments-app  SCRAM-SHA-512 (iterations 8192)"
+lab_run playground broker scram set --user payments-app --mechanism SCRAM-SHA-256 --password payments-app-secret
+lab_expect_contains "SCRAM-SHA-256 (iterations 8192), SCRAM-SHA-512 (iterations 8192)"
+lab_run playground connector restart --connector filestream-sink
+sleep 15
+lab_run playground container exec -c connect --command "cat /tmp/output.json"
+lab_expect_contains '{"payment": 3}'
+
+log "Exercise: Kafka Streams, the minute counts of one sensor miss the readings of a network outage (late records)"
+run_model other-kafka-streams streams-repro-000045-windowed-counts-miss-late-readings.sh
+lab_expect_contains '{"key":"sensor-b@2026-01-01T00:00:00Z","value":2}'
+lab_expect_contains '{"key":"sensor-c@2026-01-01T00:00:00Z","value":3}'
+lab_run playground streams status
+lab_expect_contains "⏰ Late record dropped (its window is closed) x3"
+# the fix of the page: a grace period of 3 minutes (the config of the application, put back at the end)
+windowed_conf="$academy/../other/kafka-streams/config/windowed.properties"
+cp "$windowed_conf" "$windowed_conf.lab"
+trap 'mv -f "$windowed_conf.lab" "$windowed_conf" 2>/dev/null || true' EXIT
+sed -i.bak 's/^app.window.grace.ms=30000/app.window.grace.ms=180000/' "$windowed_conf" && rm -f "$windowed_conf.bak"
+lab_run playground container restart -c streams -c streams2 -c streams3
+for container in streams streams2 streams3
+do
+    playground container logs --container $container --wait-for-log "Application state transition from REBALANCING to RUNNING" --max-wait 120 > /dev/null
+done
+T0=1767225600000
+for reading in sensor-a:600 sensor-b:605 sensor-a:610 sensor-b:615 sensor-a:620 sensor-a:670 sensor-a:700 sensor-a:730 sensor-b:625 sensor-b:635 sensor-b:645 sensor-a:900
+do
+    playground topic produce --topic windowed-input --nb-messages 1 --key "${reading%%:*}" --value "{\"ts\":$(( T0 + ${reading##*:} * 1000 )),\"value\":1}" --value-format raw > /dev/null
+done
+sleep 15
+lab_run playground topic consume --topic windowed-output
+lab_expect_contains "Key:sensor-b@2026-01-01T00:10:00Z|Value:5"
+mv -f "$windowed_conf.lab" "$windowed_conf"
+
+log "Exercise: RBAC, the Avro sink connector is denied, on this server (no role binding on the subject)"
+run_model environment-rbac-sasl-plain rbac-repro-000048-sink-denied-on-subject-schema-registry.sh
+lab_expect_contains "User is denied operation on this server.; error code: 40301"
+lab_run playground connector diagnose --connector invoices-sink
+lab_expect_contains "needs DeveloperRead on the subject of the records, invoices-value with TopicNameStrategy"
+lab_run playground rbac role-binding create --principal User:appSA --role DeveloperRead --resource Subject:invoices-value
+lab_run playground connector restart --connector invoices-sink
+MAX_WAIT=120
+CUR_WAIT=0
+until playground --output-level ERROR container exec -c connect --command "cat /tmp/output.json" 2>/dev/null | grep -q "Struct{id=5"
+do
+    sleep 5
+    CUR_WAIT=$(( CUR_WAIT+5 ))
+    if [[ "$CUR_WAIT" -gt "$MAX_WAIT" ]]
+    then
+        logerror "❌ the invoices are not written $MAX_WAIT seconds after the role binding on the subject"
+        exit 1
+    fi
+done
+log "✅ the 5 invoices are written"
 
 log "✅ academy areas lab: the exercises behave as the page says"

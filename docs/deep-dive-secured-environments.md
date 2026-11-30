@@ -170,7 +170,7 @@ EOF
 | Environment | Keys added or replaced |
 | --- | --- |
 | `sasl-plain`, `ldap-sasl-plain`, `ldap-authorizer-sasl-plain` | `<prefix>.sasl.jaas.config` (`client` / `client-secret`), `<prefix>.security.protocol=SASL_PLAINTEXT`, `<prefix>.sasl.mechanism=PLAIN` |
-| `sasl-scram` | the same with `ScramLoginModule`, `SCRAM-SHA-256` |
+| `sasl-scram` | the same with `ScramLoginModule`, `SCRAM-SHA-256` (the users and their mechanisms: `playground broker scram list`, a new one: `playground broker scram set --user <u> --password <p>`) |
 | `sasl-oauthbearer` | `<prefix>.sasl.mechanism=OAUTHBEARER`, `<prefix>.sasl.login.callback.handler.class=…OAuthBearerLoginCallbackHandler`, `<prefix>.sasl.oauthbearer.token.endpoint.url` (Keycloak), `OAuthBearerLoginModule` JAAS with `clientId="client"` / `clientSecret="client-secret"` |
 | `sasl-ssl` | `<prefix>.bootstrap.servers=broker:9092`, JAAS, `SASL_SSL`, truststore / keystore; `*.converter.schema.registry.url=https://schema-registry:8081` + its keystore / truststore |
 | `2way-ssl` | `SSL`, keystore / truststore; the same for the Schema Registry url |

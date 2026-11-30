@@ -162,6 +162,23 @@ do
             else
                 next_steps+=("🔑 SASL authentication refused with the credentials of the worker (CONNECT_CONSUMER_SASL_JAAS_CONFIG / CONNECT_PRODUCER_SASL_JAAS_CONFIG): playground container get-properties -c $diagnose_connect_container")
             fi
+            # SCRAM: the brokers keep one credential per user and mechanism, the client logs in with ITS mechanism
+            scram_mechanism=$(grep -o -E "invalid credentials with SASL mechanism SCRAM-SHA-(256|512)" "$cdir/status.json" 2>/dev/null | head -1 | awk '{print $NF}')
+            if [[ -n "$scram_mechanism" ]]
+            then
+                scram_user=""
+                if [[ -n "$override_key" ]]
+                then
+                    scram_user=$(jq -r --arg k "$override_key" '.[$k] // empty' "$cdir/config.json" 2>/dev/null | grep -o -E 'username="[^"]+"' | head -1 | cut -d'"' -f2)
+                    # the rest api masks sasl.jaas.config: the username of the example that was run, when it is a literal there
+                    if [[ -z "$scram_user" ]]
+                    then
+                        scram_test_file=$(playground state get run.test_file 2>/dev/null)
+                        scram_user=$([ -f "$scram_test_file" ] && grep -E "\"$override_key\"" "$scram_test_file" | grep -o -E 'username=\\?"[^"\\$]+' | head -1 | sed -E 's/^username=\\?"//')
+                    fi
+                fi
+                next_steps+=("🧂 SCRAM: the brokers keep one credential per user and mechanism, and the client logged in with $scram_mechanism (its sasl.mechanism: the worker's, unless ${override_key%%.*}.override.sasl.mechanism is set): playground broker scram list --user ${scram_user:-<user>} shows the mechanisms ${scram_user:-the user} has a credential for. A missing one or a wrong password: playground broker scram set --user ${scram_user:-<user>} --mechanism $scram_mechanism --password <password>")
+            fi
         fi
         # Kerberos: the login of a client (keytab or ticket cache) refused by the KDC, the most common messages explained
         if [ $is_cloud -eq 0 ] && grep -q -E "LoginException: (Checksum failed|Pre-authentication information was invalid|Message stream modified|Clock skew too great|Client not found in Kerberos database|Unable to obtain password)" "$cdir/status.json" 2>/dev/null
@@ -203,6 +220,28 @@ do
             sv_side=$(grep -o -E "Error retrieving (Avro|JSON|Protobuf) (value|key)" "$cdir/status.json" 2>/dev/null | head -1 | awk '{print $NF}')
             sv_side="${sv_side:-value}"
             next_steps+=("🔎 the converter looks the version of schema id ${sv_id:-<id>} up in the subject of its own naming strategy (TopicNameStrategy by default: <topic>-$sv_side), and it is not there: playground schema describe --id ${sv_id:-<id>} shows the subject(s) it is in. A producer with RecordNameStrategy or TopicRecordNameStrategy: set \"$sv_side.converter.$sv_side.subject.name.strategy\" on the connector to the same one (io.confluent.kafka.serializers.subject.RecordNameStrategy)")
+        fi
+        # Schema Registry refusing the converter of the connector (40301): its user, and the subject of its topic
+        if [ $is_cloud -eq 0 ] && grep -q -E "error code: ?40301|User is denied operation" "$cdir/status.json" 2>/dev/null
+        then
+            sr_side="value"
+            grep -q -i "converting message key" "$cdir/status.json" 2>/dev/null && sr_side="key"
+            sr_user=$(jq -r --arg k "$sr_side.converter.basic.auth.user.info" '.[$k] // empty' "$cdir/config.json" 2>/dev/null | cut -d: -f1)
+            if [[ -z "$sr_user" || "$sr_user" == *"•"* || "$sr_user" == "[hidden]" ]]
+            then
+                sr_test_file=$(playground state get run.test_file 2>/dev/null)
+                sr_user=$([ -f "$sr_test_file" ] && grep -o -E "\"$sr_side\.converter\.basic\.auth\.user\.info\"[[:space:]]*:[[:space:]]*\"[^\":\$]+" "$sr_test_file" | head -1 | sed -E 's/.*"([^"]+)$/\1/')
+            fi
+            sr_topic=$(jq -r '.topics // empty' "$cdir/config.json" 2>/dev/null | cut -d, -f1 | tr -d ' ')
+            sr_role="DeveloperRead"
+            [[ "$type" == "source" ]] && sr_role="DeveloperWrite"
+            if [[ "$playground_environment" == rbac* || "$playground_environment" == cfk-rbac ]]
+            then
+                sr_fix="playground rbac role-binding create --principal User:${sr_user:-<user>} --role $sr_role --resource Subject:${sr_topic:-<topic>}-$sr_side"
+            else
+                sr_fix="the ACLs of Schema Registry on Subject:${sr_topic:-<topic>}-$sr_side"
+            fi
+            next_steps+=("🔰 Schema Registry refused the converter (40301, 'denied operation on this server' does not name the subject): its user ${sr_user:+($sr_user, $sr_side.converter.basic.auth.user.info) }needs $sr_role on the subject of the records, ${sr_topic:-<topic>}-$sr_side with TopicNameStrategy: $sr_fix")
         fi
         # not authorized: the principal and the resource, and on RBAC the role bindings to look at and to create
         if [ $is_cloud -eq 0 ] && grep -q -E "(Topic|Group|TransactionalId|Cluster)AuthorizationException" "$cdir/status.json" 2>/dev/null

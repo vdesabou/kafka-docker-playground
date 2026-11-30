@@ -15,6 +15,7 @@ key_subject_name_strategy="${args[--key-subject-name-strategy]}"
 value_subject_name_strategy="${args[--value-subject-name-strategy]}"
 validate="${args[--validate]}"
 record_size="${args[--record-size]}"
+keep_size_limits="${args[--keep-size-limits]}"
 max_nb_messages_per_batch="${args[--max-nb-messages-per-batch]}"
 max_nb_messages_to_generate="${args[--max-nb-messages-to-generate]}"
 sleep_time_between_batch="${args[--sleep-time-between-batch]}"
@@ -1496,7 +1497,11 @@ then
     producer_args+=("$producer_property_name" linger.ms=1000 "$producer_property_name" batch.size=500000)
 fi
 
-if [ $record_size -ge 1048576 ]
+if [ $record_size -ge 1048576 ] && [[ -n "$keep_size_limits" ]]
+then
+    log "🧱 --keep-size-limits: max.request.size of the producer and max.message.bytes of topic $topic are kept as they are"
+    producer_args+=("$producer_property_name" request.timeout.ms=60000)
+elif [ $record_size -ge 1048576 ]
 then
     # the console producer defaults to request.timeout.ms=1500 (--request-timeout-ms): too short to upload a record of several Mb
     # to a remote cluster (Confluent Cloud), the request times out with 'Disconnected from node N due to timeout'
@@ -1905,6 +1910,15 @@ else
         first_send_error=$(awk '/Error when sending message/ { f = 1; next } f && /^[a-z][a-zA-Z0-9_.]*(Exception|Error):/ { print; exit }' "$tmp_dir/producer_stderr" || true)
         [[ -z "$first_send_error" ]] && first_send_error=$(grep -m1 -E "^[a-z][a-zA-Z0-9_.]*(Exception|Error):" "$tmp_dir/producer_stderr" || true)
         logerror "❌ $nb_send_errors record(s) could not be sent to topic $topic${first_send_error:+: $first_send_error}"
+        # a record too large: the producer refuses it (max.request.size), or the broker (max.message.bytes of the topic)
+        if [[ "$first_send_error" == *"which is the value of the max.request.size configuration"* ]]
+        then
+            logerror "   🎓 the producer refused it before sending: raise its max.request.size (--producer-property max.request.size=<bytes>, and buffer.memory if the record is larger than it). The broker checks the record next, against max.message.bytes of the topic"
+        elif [[ "$first_send_error" == *"larger than the max message size the server will accept"* ]]
+        then
+            topic_max=$(playground topic describe --topic "$topic" 2>/dev/null | grep -o -E "max\.message\.bytes=[0-9]+" | head -1 | cut -d= -f2)
+            logerror "   🎓 the broker refused it: larger than max.message.bytes of topic $topic (${topic_max:-not set on the topic: message.max.bytes of the brokers, 1048588 by default}). playground topic alter --topic $topic --add-config max.message.bytes=<bytes>; the consumers and the followers fetch it anyway (max.partition.fetch.bytes and replica.fetch.max.bytes are not hard limits)"
+        fi
         exit 1
     fi
     log "📤 produced $nb_messages_sent records to topic $topic$end_reason, $ELAPSED"
