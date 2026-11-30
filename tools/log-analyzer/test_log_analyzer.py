@@ -1211,6 +1211,44 @@ def test_broker_signals():
     check("broker table in the ticket", "### Broker signals" in md and "orders-0 ×6" in md, md[-800:])
 
 
+def test_tier_upload_retries():
+    """☁️ Tiered Storage uploads retried by a broker (INFO lines only, the cause added by the digest from the exception
+    lines): a broker signal row with the partition and the cause, the precise known cause (S3 server-side encryption
+    refused by a store without KMS) over the generic one, and the generic one for any other cause"""
+    kms = "AmazonS3Exception: Server side encryption specified but KMS is not configured (KMS not configured for a server side encrypted objects)"
+    evs = "".join(f"@@PGEVT@@|tier_upload_retry|{10 + i}|2026-11-30T12:{i:02d}:00||broker · tiered-0 ({kms})\n" for i in range(12))
+    text = ("@@PGFILE@@|broker/server.log|1000|1|1|2026-11-30T12:00:00|2026-11-30T13:00:00\n"
+            "@@PGREC@@|ERROR|1|1|1|2026-11-30T12:40:00|2026-11-30T12:40:00\n"
+            "[2026-11-30 12:40:00,000] ERROR boom (x)\n"
+            "@@PGTS@@|2026-11-30T12:40:00\n" + evs +
+            "@@PGEVTN@@|tier_upload_retry|broker|240\n")
+    with tempfile.TemporaryDirectory() as tmp:
+        res = log_report.analyze(log_report.parse_records(records_file(tmp, text)))
+    rows = [r for r in res["lifecycle"]["rows"] if r["kind"] == "tier_upload_retry"]
+    check("one Tiered Storage row", len(rows) == 1 and rows[0]["count"] == 240, rows)
+    r = rows[0] if rows else {}
+    check("its partition and cause as reason", r.get("reason") == "tiered-0 ×12 · " + kms, r.get("reason"))
+    check("the precise known cause", r.get("known_cause") == "☁️ Tiered Storage: server-side encryption refused by the object store",
+          r.get("known_cause"))
+    check("a storm (240 in an hour)", r.get("storm"), r)
+    bt = log_report.broker_signals_text(res["lifecycle"])
+    check("broker text block, first, with the advice", len(bt) > 2 and "Tiered Storage uploads retried" in bt[1]
+          and "confluent.tier.s3.sse.algorithm=none" in bt[2], bt)
+    check("not in the restarts block", not any("Tiered" in x for x in log_report.lifecycle_text(res["lifecycle"])),
+          log_report.lifecycle_text(res["lifecycle"]))
+    # another cause: the generic known cause
+    check("generic known cause", log_report.signal_known_cause("TierObjectStoreRetriableException: Failed to upload segment · "
+                                                               "AmazonS3Exception: The specified bucket does not exist")
+          == "☁️ Tiered Storage uploads failing")
+    # the healthy lines of the archiver are not INFO anomalies covered by the signal, the retries are
+    covered = [k for rx, k in log_report.INFO_COVERED if rx.search(
+        "retrying ArchiveTask(UDs00NkfRJWUEjVpIwJlTw:tiered-0, state=kafka.tier.tasks.archive.Upload, epoch=0, cancelled=false) after 3000ms")]
+    check("INFO template covered", covered == ["tier_upload_retry"], covered)
+    check("healthy archiver lines not covered", not any(rx.search("Sum of TierArchiver lag of all partitions: 0") or
+                                                       rx.search("established leadership for x:_confluent-telemetry-metrics-10")
+                                                       for rx, _ in log_report.INFO_COVERED))
+
+
 def test_cluster_layout():
     """🗺️ kafka-topics --describe and 💽 kafka-log-dirs outputs (the broker_pressure sample): found by the triage, leaders
     and disk per broker, the findings (offline log dir, under-replicated, non-preferred leaders, disk skew)"""
@@ -3233,11 +3271,11 @@ def test_wrong_security_protocol_non_java_and_broker():
     got = causes_of("%6|1795770308.990|FAIL|rdkafka#producer-1| [thrd:broker:9092/bootstrap]: broker:9092/bootstrap: Disconnected: connection closed by peer: receive 0 after POLLIN (after 600012ms in state UP)")
     check("librdkafka idle disconnect: not 🛂", "🛂 Wrong security.protocol or SASL mechanism" not in got, got)
     reason = "/192.168.112.4 failed authentication: Unexpected Kafka request of type METADATA during SASL handshake. ×61"
-    check("broker storm: 🛂", log_report.auth_failure_known_cause(reason) == "🛂 Wrong security.protocol or SASL mechanism",
-          log_report.auth_failure_known_cause(reason))
+    check("broker storm: 🛂", log_report.signal_known_cause(reason) == "🛂 Wrong security.protocol or SASL mechanism",
+          log_report.signal_known_cause(reason))
     reason = "/10.0.0.5 failed authentication: Authentication failed: Invalid username or password ×12"
-    check("broker storm, wrong password: 🔑", log_report.auth_failure_known_cause(reason) == "🔑 Authentication failure",
-          log_report.auth_failure_known_cause(reason))
+    check("broker storm, wrong password: 🔑", log_report.signal_known_cause(reason) == "🔑 Authentication failure",
+          log_report.signal_known_cause(reason))
 
 
 def test_oauth_token_endpoint_refused_and_license_detector_harmless():

@@ -224,7 +224,12 @@ from), `request_timeout` (`Disconnecting from node 2 due to request timeout`: th
 `ThrottlingQuotaExceeded`), `response_dropped` (`no open connection, connection id`), `auth_failure` (`[SocketServer
 listenerType=BROKER, nodeId=1] Failed authentication with /10.0.0.1 (channelId=…) (errorMessage=…)`, `Failed
 re-authentication with`, INFO: handled before the other matches of a line, a storm is millions of lines; the exact count
-per broker, client IP and error message in `@@PGEVTN@@ auth_failure_by` lines, 500 per file, the reasons of its rows).
+per broker, client IP and error message in `@@PGEVTN@@ auth_failure_by` lines, 500 per file, the reasons of its rows),
+`tier_upload_retry` (`retrying ArchiveTask(<topic id>:tiered-0, state=kafka.tier.tasks.archive.Upload, …) after 3000ms`, INFO
+only: Tiered Storage uploads failing; the cause read from the exception lines that follow, the first `Caused by:` over the
+`TierObjectStoreRetriableException` message, added to the event noted as `broker · tiered-0 (AmazonS3Exception: …)`, and
+the known cause it explains, `signal_known_cause`; the digest prints a `☁️ N Tiered Storage upload(s) retried` line in
+every mode, and the 🔭 overview of logs without any record prints the 🐢 block).
 `log_report.py` counts them in
 `.lifecycle` (`BROKER_KINDS`, a line without broker id: `broker (<file>)`), with the partitions or peers they happen to
 most as reason and a 🌀 storm as the rebalances, prints them in their own 🐢 block, groups them in bursts on the
