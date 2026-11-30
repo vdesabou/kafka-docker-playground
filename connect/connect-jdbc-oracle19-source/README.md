@@ -25,7 +25,7 @@ playground run -f oracle19.sh
 | `oracle19-ssl.sh` | SSL encryption (TCPS on port 1532), server DN verified |
 | `oracle19-mtls.sh` | SSL encryption + mutual TLS (case #3 in this [document](https://www.oracle.com/technetwork/topics/wp-oracle-jdbc-thin-ssl-130128.pdf)) |
 | `oracle19-mtls-db-auth.sh` | SSL encryption + mutual TLS + DB authentication with the client certificate (case #4 in the same document) |
-| `oracle19-kerberos.sh` | Kerberos authentication against an MIT KDC, no database password ([details](#kerberos-setup-details)). Needs a Connect worker on JDK 23 or earlier: `--tag 7.7.1` |
+| `oracle19-kerberos.sh` | Kerberos authentication against an MIT KDC, no database password ([details](#kerberos-setup-details)). Needs a Connect worker on Java 21 or 17: `--tag 7.7.1` |
 
 The [Oracle JDBC thin driver SSL white paper](https://www.oracle.com/technetwork/topics/wp-oracle-jdbc-thin-ssl-130128.pdf) is the best resource for Oracle DB and SSL.
 
@@ -254,11 +254,11 @@ The connector reads a ticket cache rather than a keytab, so the example creates 
 `connection.oracle.net.kerberos5_cc_name` points at.
 
 > [!IMPORTANT]
-> The example **exits with code 111 (skipped) on a Connect worker running JDK 24 or later**, which is the
-> case from Confluent Platform 8.4. The Oracle thin driver authenticates through `Subject.getSubject()`,
-> which [JEP 486](https://openjdk.org/jeps/486) made permanently unsupported, and the connector fails with
+> The example **exits with code 111 (skipped) on a Connect worker running Java 23 or later**, which is the
+> case from Confluent Platform 8.3 (its images ship Java 25). The Oracle thin driver authenticates through `Subject.getSubject()`,
+> which throws `UnsupportedOperationException` from Java 23 on ([JEP 486](https://openjdk.org/jeps/486) then removed the security manager entirely in Java 24), and the connector fails with
 > `Could not connect to database. getSubject is not supported` whatever the Kerberos configuration.
-> `-Djava.security.manager=allow` does not help on JDK 24+. Run it with an earlier Confluent Platform:
+> `-Djava.security.manager=allow` works around it on Java 23 only, not from Java 24. Run it on Java 21 or 17:
 >
 > ```bash
 > playground run -f oracle19-kerberos.sh --tag 7.7.1

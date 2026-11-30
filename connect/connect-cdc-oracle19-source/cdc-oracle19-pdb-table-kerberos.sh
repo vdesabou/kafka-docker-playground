@@ -29,14 +29,15 @@ create_or_get_oracle_image "LINUX.X64_193000_db_home.zip" "../../connect/connect
 PLAYGROUND_ENVIRONMENT=${PLAYGROUND_ENVIRONMENT:-"plaintext"}
 playground start-environment --environment "${PLAYGROUND_ENVIRONMENT}" --docker-compose-override-file "${PWD}/docker-compose.plaintext.pdb-table-kerberos.yml"
 
-# The Oracle thin driver authenticates with Kerberos through Subject.getSubject(), which JDK 24 made
-# permanently unsupported (JEP 486). The connector then fails with "getSubject is not supported"
-# whatever the Kerberos setup, and -Djava.security.manager=allow no longer helps.
+# The Oracle thin driver authenticates with Kerberos through Subject.getSubject(), which throws
+# UnsupportedOperationException from Java 23 on. Java 24 then removed the ability to enable the security
+# manager (JEP 486), so even -Djava.security.manager=allow stops helping. The connector fails with
+# "getSubject is not supported" whatever the Kerberos setup.
 JAVA_MAJOR=$(playground container exec --container connect --command "java -version" 2>&1 | grep -oE 'version "[0-9]+' | grep -oE '[0-9]+' | head -1)
-if [ -n "$JAVA_MAJOR" ] && [ "$JAVA_MAJOR" -ge 24 ]
+if [ -n "$JAVA_MAJOR" ] && [ "$JAVA_MAJOR" -ge 23 ]
 then
-     logwarn "the Connect worker runs JDK $JAVA_MAJOR: the Oracle thin driver cannot do Kerberos on JDK 24 or later (Subject.getSubject was removed by JEP 486)"
-     logwarn "run this example with an earlier CP, for example: playground run -f $0 --tag 7.7.1"
+     logwarn "the Connect worker runs Java $JAVA_MAJOR: the Oracle thin driver cannot do Kerberos from Java 23 on (Subject.getSubject throws UnsupportedOperationException)"
+     logwarn "run it on a worker with Java 21 or 17, for example: playground run -f $0 --tag 7.7.1"
      exit 111
 fi
 
