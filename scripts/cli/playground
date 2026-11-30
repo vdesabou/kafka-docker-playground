@@ -54733,6 +54733,32 @@ function connect_cp_version_greater_than_8 () {
     return 1
   fi
 }
+
+# Write the latest version of every Confluent Hub plugin to <file>, one markdown table line per plugin:
+# | <owner>-<name> | <version> | <license> | <owner name> | <release date> | [documentation](<url>) |
+# (the format of the README of vdesabou/kafka-docker-playground-connect, which it replaces: callers look a plugin up
+# with grep "<owner>-<name> " and cut -d "|" -f 3 (version), 5 (owner), 6 (release date), 7 (documentation)).
+# A plugin removed from the Hub gets no line. Falls back to that README if the Hub API does not answer.
+function get_connector_versions_from_hub () {
+  local file="$1"
+  local json_file="${file}.json"
+  local i
+  for i in 1 2 3
+  do
+    if curl -s --max-time 60 -o "$json_file" 'https://api.hub.confluent.io/api/plugins?per_page=100000' \
+      && jq -e 'type == "array" and length > 0' "$json_file" > /dev/null 2>&1
+    then
+      jq -r '.[] | "| \(.owner.username)-\(.name) | \(.version) | \(.license[0].name) | \(.owner.name) | \(.release_date) | [documentation](\(.documentation_url)) |"' "$json_file" > "$file"
+      rm -f "$json_file"
+      return 0
+    fi
+    sleep 5
+  done
+  rm -f "$json_file"
+  logwarn "Confluent Hub API did not answer, using the README of vdesabou/kafka-docker-playground-connect for connector versions" >&2
+  curl -s https://raw.githubusercontent.com/vdesabou/kafka-docker-playground-connect/master/README.md -o "$file"
+}
+
 # The JWT keystore of the Salesforce examples generated or imported by 'playground account salesforce setup':
 # one per user, outside the repository (git clean can't remove it), next to the secrets store.
 function salesforce_user_keystore_path () {
@@ -56837,7 +56863,7 @@ playground_update_readme_command() {
 
   cp $content_template_file $content_file
 
-  curl -s https://raw.githubusercontent.com/vdesabou/kafka-docker-playground-connect/master/README.md -o $tmp_dir/README.txt
+  get_connector_versions_from_hub $tmp_dir/README.txt
 
   ci_folder="$tmp_dir/ci"
   log "Getting ci result files (${tags})"
