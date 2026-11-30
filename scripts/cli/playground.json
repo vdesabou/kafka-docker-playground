@@ -10645,6 +10645,375 @@
       ]
     },
     {
+      "name": "share-group",
+      "description": "📬 Share group commands (Queues for Kafka, KIP-932)\n\nThe consumers of a share group read the same partitions together: each\nrecord is acquired by one consumer at a time and acknowledged one by one\n(accept, release or reject), so the number of consumers is not limited by\nthe number of partitions. Share groups need CP 8.2 or later (enabled by\ndefault from CP 8.4) or Confluent Cloud. Works on plaintext, secured\nenvironments, cfk and Confluent Cloud.\n\n  enable          finalize share.version (--dlq: level 2)\n  list            share groups\n  describe        start offset and lag, --members, --state\n  consume         a share consumer: accept, --release, --reject\n  config          get or set the configs of a group\n  reset-offsets   move the start offset of a group\n  delete          delete a group, or its offsets for one topic\n\n🎓 Tip: a share group starts at the latest offset by default, set\nshare.auto.offset.reset=earliest with 'playground share-group config set'\nto read the records already in the topic.\n\n🧪 Example: https://github.com/vdesabou/kafka-docker-playground/tree/master/other/queues-for-kafka",
+      "usage": "playground share-group COMMAND",
+      "options": [],
+      "subcommands": [
+        {
+          "name": "enable",
+          "description": "🔓 Enable share groups on the cluster\n\nFinalizes the share.version feature with kafka-features upgrade.\nShare groups are enabled by default from CP 8.4, CP 8.2 and 8.3\nneed share.version=1. Dead-letter queues for share groups (KIP-1191,\nCP 8.4) need share.version=2: use --dlq.",
+          "usage": "playground share-group enable [OPTIONS]",
+          "options": [
+            {
+              "names": [
+                "--dlq"
+              ],
+              "argument": "",
+              "description": "☠️ Finalize share.version=2, needed for the dead-letter queues of share groups (CP 8.4 or later)"
+            },
+            {
+              "names": [
+                "--verbose",
+                "-v"
+              ],
+              "argument": "",
+              "description": "🐞 Show command being ran."
+            },
+            {
+              "names": [
+                "--cluster"
+              ],
+              "argument": "CLUSTER",
+              "description": "🌍 Cluster to use in an mdc-* environment (us or europe)\n\nDefault: the PLAYGROUND_CLUSTER environment variable, else the value set with 'playground state set run.cluster <cluster>'. Ignored in the other environments.\n\nAllowed values: us, europe"
+            }
+          ]
+        },
+        {
+          "name": "list",
+          "description": "📬 List share groups",
+          "usage": "playground share-group list [OPTIONS]",
+          "options": [
+            {
+              "names": [
+                "--verbose",
+                "-v"
+              ],
+              "argument": "",
+              "description": "🐞 Show command being ran."
+            },
+            {
+              "names": [
+                "--cluster"
+              ],
+              "argument": "CLUSTER",
+              "description": "🌍 Cluster to use in an mdc-* environment (us or europe)\n\nDefault: the PLAYGROUND_CLUSTER environment variable, else the value set with 'playground state set run.cluster <cluster>'. Ignored in the other environments.\n\nAllowed values: us, europe"
+            }
+          ]
+        },
+        {
+          "name": "describe",
+          "description": "🔬 Describe share group\n\nBy default, shows the start offset and lag of every partition read by\nthe group, followed by the total lag. The start offset is the\nearliest offset of the records still in flight: records after it may\nalready be acknowledged. Use --members for the members and their\nassigned partitions, --state for the coordinator and the state.\n\n--wait-for-members waits until the group has at least that many\nmembers, then shows them: start the consumers in the background,\nwait for them, then produce.\n\n⚠️ The assignor of a share group can leave a member without any\npartition (#PARTITIONS 0), even when the topic has only one.",
+          "usage": "playground share-group describe [OPTIONS]",
+          "options": [
+            {
+              "names": [
+                "--group",
+                "-g"
+              ],
+              "argument": "GROUP",
+              "description": "📬 Share group name\n\nℹ️ If not set, all share groups are described"
+            },
+            {
+              "names": [
+                "--members"
+              ],
+              "argument": "",
+              "description": "🧑‍🤝‍🧑 Display members of the group and their assigned partitions"
+            },
+            {
+              "names": [
+                "--state"
+              ],
+              "argument": "",
+              "description": "🚦 Display state of the group (coordinator, state, number of members)"
+            },
+            {
+              "names": [
+                "--wait-for-members"
+              ],
+              "argument": "NB",
+              "description": "⏳ Wait until the group has at least this number of members (requires --group)"
+            },
+            {
+              "names": [
+                "--max-wait"
+              ],
+              "argument": "SECONDS",
+              "description": "⏱️ Max time in seconds to wait with --wait-for-members (default is 60)\n\nDefault value: 60"
+            },
+            {
+              "names": [
+                "--verbose",
+                "-v"
+              ],
+              "argument": "",
+              "description": "🐞 Show command being ran."
+            },
+            {
+              "names": [
+                "--cluster"
+              ],
+              "argument": "CLUSTER",
+              "description": "🌍 Cluster to use in an mdc-* environment (us or europe)\n\nDefault: the PLAYGROUND_CLUSTER environment variable, else the value set with 'playground state set run.cluster <cluster>'. Ignored in the other environments.\n\nAllowed values: us, europe"
+            }
+          ]
+        },
+        {
+          "name": "consume",
+          "description": "📥 Consume a topic with a share consumer\n\nWraps kafka-console-share-consumer and prints the offset, the\ndelivery count and the value of each record. By default every record\nis accepted (acknowledged). --release gives it back, so it is\ndelivered again (to this consumer or another one) until\nshare.delivery.count.limit, like an application that fails to process\nit. --reject never delivers it again, and sends it to the dead-letter\nqueue of the group if one is set.\n\nThe consumer stops after --max-messages records, or after --timeout\nseconds without a record. It prints a summary line: 'Processed a total\nof N messages'.\n\n🎓 Tip: run several of them in the background (&) to see the records\nof a single partition shared between consumers.",
+          "usage": "playground share-group consume [OPTIONS]",
+          "options": [
+            {
+              "names": [
+                "--topic",
+                "-t"
+              ],
+              "argument": "TOPIC",
+              "description": "🗳 Topic name\n\nRequired: ✓ Yes"
+            },
+            {
+              "names": [
+                "--group",
+                "-g"
+              ],
+              "argument": "GROUP",
+              "description": "📬 Share group name\n\nRequired: ✓ Yes"
+            },
+            {
+              "names": [
+                "--release"
+              ],
+              "argument": "",
+              "description": "🔁 Release every record: it is delivered again, up to share.delivery.count.limit\n\nConflicts with: --reject"
+            },
+            {
+              "names": [
+                "--reject"
+              ],
+              "argument": "",
+              "description": "🚫 Reject every record: it is never delivered again (dead-letter queue of the group, if set)\n\nConflicts with: --release"
+            },
+            {
+              "names": [
+                "--max-messages"
+              ],
+              "argument": "NB",
+              "description": "🔢 Stop after this number of records"
+            },
+            {
+              "names": [
+                "--timeout"
+              ],
+              "argument": "SECONDS",
+              "description": "⏱️ Stop after this number of seconds without a record (default is 30)\n\nDefault value: 30"
+            },
+            {
+              "names": [
+                "--consumer-property"
+              ],
+              "argument": "PROPERTY",
+              "description": "🔩 Share consumer property (key=value), e.g. share.acquire.mode=record_limit or max.poll.records=1\n\n🎓 Tip: you can pass multiple properties by specifying --consumer-property multiple times\n\nRepeatable: ✓ Yes"
+            },
+            {
+              "names": [
+                "--verbose",
+                "-v"
+              ],
+              "argument": "",
+              "description": "🐞 Show command being ran."
+            },
+            {
+              "names": [
+                "--cluster"
+              ],
+              "argument": "CLUSTER",
+              "description": "🌍 Cluster to use in an mdc-* environment (us or europe)\n\nDefault: the PLAYGROUND_CLUSTER environment variable, else the value set with 'playground state set run.cluster <cluster>'. Ignored in the other environments.\n\nAllowed values: us, europe"
+            }
+          ]
+        },
+        {
+          "name": "config",
+          "description": "⚙️ Configs of a share group\n\nWraps kafka-configs --entity-type groups. A group config can be set\nbefore the group exists. The most useful ones:\nshare.auto.offset.reset (latest by default, earliest, by_duration:<duration>),\nshare.record.lock.duration.ms, share.delivery.count.limit (5 by default),\nerrors.deadletterqueue.topic.name and errors.deadletterqueue.copy.record.enable (CP 8.4).",
+          "usage": "playground share-group config COMMAND",
+          "options": [],
+          "subcommands": [
+            {
+              "name": "get",
+              "description": "🔎 Get the configs set on a share group",
+              "usage": "playground share-group config get [OPTIONS]",
+              "options": [
+                {
+                  "names": [
+                    "--group",
+                    "-g"
+                  ],
+                  "argument": "GROUP",
+                  "description": "📬 Share group name\n\nRequired: ✓ Yes"
+                },
+                {
+                  "names": [
+                    "--verbose",
+                    "-v"
+                  ],
+                  "argument": "",
+                  "description": "🐞 Show command being ran."
+                },
+                {
+                  "names": [
+                    "--cluster"
+                  ],
+                  "argument": "CLUSTER",
+                  "description": "🌍 Cluster to use in an mdc-* environment (us or europe)\n\nDefault: the PLAYGROUND_CLUSTER environment variable, else the value set with 'playground state set run.cluster <cluster>'. Ignored in the other environments.\n\nAllowed values: us, europe"
+                }
+              ]
+            },
+            {
+              "name": "set",
+              "description": "✏️ Set a config on a share group",
+              "usage": "playground share-group config set [OPTIONS]",
+              "options": [
+                {
+                  "names": [
+                    "--group",
+                    "-g"
+                  ],
+                  "argument": "GROUP",
+                  "description": "📬 Share group name\n\nRequired: ✓ Yes"
+                },
+                {
+                  "names": [
+                    "--config"
+                  ],
+                  "argument": "CONFIG",
+                  "description": "🔩 Config to set (key=value)\n\n🎓 Tip: you can set multiple configs by specifying --config multiple times\n\nRequired: ✓ Yes\nRepeatable: ✓ Yes"
+                },
+                {
+                  "names": [
+                    "--verbose",
+                    "-v"
+                  ],
+                  "argument": "",
+                  "description": "🐞 Show command being ran."
+                },
+                {
+                  "names": [
+                    "--cluster"
+                  ],
+                  "argument": "CLUSTER",
+                  "description": "🌍 Cluster to use in an mdc-* environment (us or europe)\n\nDefault: the PLAYGROUND_CLUSTER environment variable, else the value set with 'playground state set run.cluster <cluster>'. Ignored in the other environments.\n\nAllowed values: us, europe"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "reset-offsets",
+          "description": "⏪ Reset the start offset of a share group\n\nWraps kafka-share-groups --reset-offsets: set exactly one of\n--to-earliest, --to-latest or --to-datetime. All the topics of the\ngroup are reset, unless --topic is set. The group must have no active\nmember. Use --dry-run to only see the new offsets.",
+          "usage": "playground share-group reset-offsets [OPTIONS]",
+          "options": [
+            {
+              "names": [
+                "--group",
+                "-g"
+              ],
+              "argument": "GROUP",
+              "description": "📬 Share group name\n\nRequired: ✓ Yes"
+            },
+            {
+              "names": [
+                "--topic",
+                "-t"
+              ],
+              "argument": "TOPIC",
+              "description": "🗳 Topic to reset\n\nℹ️ If not set, all the topics of the group are reset"
+            },
+            {
+              "names": [
+                "--to-earliest"
+              ],
+              "argument": "",
+              "description": "⏮️ Reset to the earliest offset"
+            },
+            {
+              "names": [
+                "--to-latest"
+              ],
+              "argument": "",
+              "description": "⏭️ Reset to the latest offset (skip everything that is in the topic)"
+            },
+            {
+              "names": [
+                "--to-datetime"
+              ],
+              "argument": "DATETIME",
+              "description": "📅 Reset to the first offset at or after this date (YYYY-MM-DDTHH:mm:SS.sss, e.g. 2026-10-20T08:00:00.000)"
+            },
+            {
+              "names": [
+                "--dry-run"
+              ],
+              "argument": "",
+              "description": "🧪 Only display the new offsets, do not change them"
+            },
+            {
+              "names": [
+                "--verbose",
+                "-v"
+              ],
+              "argument": "",
+              "description": "🐞 Show command being ran."
+            },
+            {
+              "names": [
+                "--cluster"
+              ],
+              "argument": "CLUSTER",
+              "description": "🌍 Cluster to use in an mdc-* environment (us or europe)\n\nDefault: the PLAYGROUND_CLUSTER environment variable, else the value set with 'playground state set run.cluster <cluster>'. Ignored in the other environments.\n\nAllowed values: us, europe"
+            }
+          ]
+        },
+        {
+          "name": "delete",
+          "description": "🗑️ Delete a share group, or its offsets for one topic\n\nWraps kafka-share-groups --delete. With --topic, only the offsets of\nthat topic are deleted (--delete-offsets). The group must have no\nactive member.",
+          "usage": "playground share-group delete [OPTIONS]",
+          "options": [
+            {
+              "names": [
+                "--group",
+                "-g"
+              ],
+              "argument": "GROUP",
+              "description": "📬 Share group name\n\nRequired: ✓ Yes"
+            },
+            {
+              "names": [
+                "--topic",
+                "-t"
+              ],
+              "argument": "TOPIC",
+              "description": "🗳 Only delete the offsets of this topic"
+            },
+            {
+              "names": [
+                "--verbose",
+                "-v"
+              ],
+              "argument": "",
+              "description": "🐞 Show command being ran."
+            },
+            {
+              "names": [
+                "--cluster"
+              ],
+              "argument": "CLUSTER",
+              "description": "🌍 Cluster to use in an mdc-* environment (us or europe)\n\nDefault: the PLAYGROUND_CLUSTER environment variable, else the value set with 'playground state set run.cluster <cluster>'. Ignored in the other environments.\n\nAllowed values: us, europe"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "flink",
       "description": "🐿️ Flink commands\n\nRun Flink SQL and manage the jobs of the Flink cluster started with\n'playground run --enable-flink' (jobmanager REST API on port 18081), or\nthe statements of a Confluent Cloud Flink compute pool (--environment ccloud,\nthe default after a ccloud example).\n\n  sql         run Flink SQL statements (stdin or --file) with the SQL client\n  table-ddl   CREATE TABLE of a topic, columns from its Avro schema in Schema Registry\n  ui          open the Flink UI (jobs, operators, checkpoints) in the browser\n  list-jobs   jobs of the cluster with their state, start time and duration\n  cancel      cancel a job, or all running jobs\n\n🎓 Tip: the Flink UI is served on the same port as the REST API:\nhttp://localhost:18081 ('playground flink ui' opens it). See the flink/flink-sql-kafka example, and\nccloud/flink-sql-kafka for Confluent Cloud.\n\n🍪 Deep dive: https://kafka-docker-playground.io/#/deep-dive-flink",
       "usage": "playground flink COMMAND",

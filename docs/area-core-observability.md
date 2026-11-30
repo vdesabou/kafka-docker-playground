@@ -43,6 +43,7 @@ Every broker and replication example: `playground find-example --category broker
 | Reassignment, preferred leader election | `playground topic reassign`, `topic elect-leader`, example [other/topic-reassign-and-leader-election](https://github.com/vdesabou/kafka-docker-playground/tree/master/other/topic-reassign-and-leader-election) |
 | A producer gets `RecordTooLargeException`, a consumer skips records | `playground topic create\|alter\|describe` with the customer's configs, `topic produce` / `topic consume` with their client properties |
 | Consumer groups: lag, members, offsets | `playground consumer-group describe\|reset-offsets` |
+| Share groups (Queues for Kafka): lag, members, redelivery, dead-letter queue | `playground share-group describe\|consume\|config set` |
 | Java producer / consumer with the customer's configs | [other/basic-producer-consumer](https://github.com/vdesabou/kafka-docker-playground/tree/master/other/basic-producer-consumer), `topic produce --producer-property …`, `topic consume --isolation-level\|--partition\|--offset\|--from-timestamp` |
 | Latency, packet loss, a broker unreachable | `playground debug degrade-traffic\|block-traffic`, `debug tcp-dump` + `analyze tcp-dump`, `tcp-proxy` |
 | Clock skew, a token / ticket / certificate expiry, time based partitioning | `playground debug clock -c <container> --offset +2h` (`--at`, `--reset`) |

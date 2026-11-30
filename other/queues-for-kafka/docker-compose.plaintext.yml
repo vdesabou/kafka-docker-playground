@@ -1,0 +1,7 @@
+---
+services:
+  broker:
+    environment:
+      # the share coordinator state topic (__share_group_state) defaults to a replication factor of 3: a single broker needs 1
+      KAFKA_SHARE_COORDINATOR_STATE_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_SHARE_COORDINATOR_STATE_TOPIC_MIN_ISR: 1
