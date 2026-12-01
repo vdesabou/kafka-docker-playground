@@ -1,0 +1,38 @@
+---
+# Self-Balancing Clusters: confluent.balancer.enable=true on the brokers and on the controller (KRaft), trigger
+# EMPTY_BROKER (the default: Self-Balancing moves replicas only when a broker is added or removed).
+# The telemetry reporter that Self-Balancing reads its metrics from is added by confluent.reporters.telemetry.auto.enable
+# (true by default)
+x-balancer: &balancer
+  KAFKA_CONFLUENT_BALANCER_ENABLE: "true"
+  KAFKA_CONFLUENT_BALANCER_HEAL_UNEVEN_LOAD_TRIGGER: "EMPTY_BROKER"
+  # a replication throttle of 100 MB/s for the moves of Self-Balancing (a few MB move here)
+  KAFKA_CONFLUENT_BALANCER_THROTTLE_BYTES_PER_SECOND: "104857600"
+
+services:
+  controller:
+    environment:
+      <<: *balancer
+      # the balancer runs on the controller and connects to the brokers through the listener named by
+      # inter.broker.listener.name: PLAINTEXT does not exist on the brokers of the playground (BROKER, HOST). Without it,
+      # the balancer stays STARTING: "Bootstrap server endpoint was not provided in engine initialization context and
+      # could not be found with a listener name ListenerName(PLAINTEXT) from the broker metadata"
+      KAFKA_INTER_BROKER_LISTENER_NAME: "BROKER"
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: "CONTROLLER:PLAINTEXT,BROKER:PLAINTEXT"
+
+  broker:
+    environment:
+      <<: *balancer
+
+  broker2:
+    environment:
+      <<: *balancer
+
+  broker3:
+    environment:
+      <<: *balancer
+
+  # the internal topic of Schema Registry has 3 replicas by default: it could not fit on 2 brokers once broker 3 is removed
+  schema-registry:
+    environment:
+      SCHEMA_REGISTRY_KAFKASTORE_TOPIC_REPLICATION_FACTOR: 2

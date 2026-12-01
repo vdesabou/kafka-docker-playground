@@ -1462,7 +1462,16 @@ retrycmd() {
 # replication factor and min ISR of the internal topics (offsets, transactions, connect, license, cluster link metadata...),
 # used by the docker compose files of the environments: 3 and 2 with the 3 brokers of --enable-multiple-brokers
 # (ENABLE_KAFKA_NODES, or $1 set), so that a broker can stop without making them unavailable, 1 and 1 otherwise
+# An example that needs other values exports PLAYGROUND_INTERNAL_TOPICS_REPLICATION_FACTOR_OVERRIDE and
+# PLAYGROUND_INTERNAL_TOPICS_MIN_ISR_OVERRIDE before start-environment (other/self-balancing-clusters: 2 and 1, so that
+# a broker of 3 can be removed: a topic with 3 replicas can't fit on 2 brokers)
 function set_internal_topics_replication() {
+  if [ -n "$PLAYGROUND_INTERNAL_TOPICS_REPLICATION_FACTOR_OVERRIDE" ]
+  then
+    export PLAYGROUND_INTERNAL_TOPICS_REPLICATION_FACTOR=$PLAYGROUND_INTERNAL_TOPICS_REPLICATION_FACTOR_OVERRIDE
+    export PLAYGROUND_INTERNAL_TOPICS_MIN_ISR=${PLAYGROUND_INTERNAL_TOPICS_MIN_ISR_OVERRIDE:-1}
+    return
+  fi
   if [ -n "$ENABLE_KAFKA_NODES" ] || [ -n "$1" ]
   then
     export PLAYGROUND_INTERNAL_TOPICS_REPLICATION_FACTOR=3

@@ -9991,10 +9991,12 @@ subcommands:
     \ create, describe, renew and expire delegation tokens\n  health            brokers
     down, partition problems, KRaft quorum\n  stop / start      stop (or kill) a broker,
     start it again\n  rolling-restart   restart the brokers one by one, safely\n  transactions
-    \     list transactions, find and abort hanging ones\n  describe          brokers,
-    KRaft quorum, feature levels, API versions\n  metrics           key JMX metrics
-    of each broker\n\nNot available on Confluent Cloud. In mdc-* environments, pick
-    the cluster\nwith --cluster us|europe.\n\n\U0001F36A Deep dive: https://kafka-docker-playground.io/#/deep-dive-broker"
+    \     list transactions, find and abort hanging ones\n  balancer          status
+    of Self-Balancing\n  remove            remove a broker: Self-Balancing drains
+    it\n  describe          brokers, KRaft quorum, feature levels, API versions\n
+    \ metrics           key JMX metrics of each broker\n\nNot available on Confluent
+    Cloud. In mdc-* environments, pick the cluster\nwith --cluster us|europe.\n\n\U0001F36A
+    Deep dive: https://kafka-docker-playground.io/#/deep-dive-broker"
   usage: playground broker COMMAND
   options: []
   subcommands:
@@ -10695,6 +10697,97 @@ subcommands:
           the PLAYGROUND_CLUSTER environment variable, else the value set with 'playground
           state set run.cluster <cluster>'. Ignored in the other environments.\n\nAllowed
           values: us, europe"
+  - name: balancer
+    description: "⚖️ Self-Balancing Clusters commands\n\nSelf-Balancing (confluent.balancer.enable=true
+      on the brokers and the\ncontrollers) moves replicas when a broker is added (trigger
+      EMPTY_BROKER,\nthe default) or whenever the load is uneven (ANY_UNEVEN_LOAD),
+      and drains a\nbroker that 'playground broker remove' removes.\n\n  status   the
+      status of the balancer, and of the uneven load balancing\n\n\U0001F9EA Example:
+      https://github.com/vdesabou/kafka-docker-playground/tree/master/other/self-balancing-clusters"
+    usage: playground broker balancer COMMAND
+    options: []
+    subcommands:
+    - name: status
+      description: |-
+        ⚖️ Status of the balancer
+
+        Wraps kafka-rebalance-cluster --status (Balancer status: ENABLED,
+        DISABLED, STARTING, ERROR...) and --describe (the uneven load balance
+        status: DISABLED with the trigger EMPTY_BROKER, STARTING, BALANCED,
+        BALANCING). --wait-for-status waits until the balancer has that
+        status: right after the start of the brokers it is STARTING.
+      usage: playground broker balancer status [OPTIONS]
+      options:
+      - names:
+        - "--wait-for-status"
+        argument: STATUS
+        description: "⏳ Wait until the balancer status is this one (e.g. ENABLED)"
+      - names:
+        - "--max-wait"
+        argument: SECONDS
+        description: |-
+          ⏱️ Max time in seconds to wait with --wait-for-status (default is 600)
+
+          Default value: 600
+      - names:
+        - "--verbose"
+        - "-v"
+        argument: ''
+        description: "\U0001F41E Show command being ran."
+      - names:
+        - "--cluster"
+        argument: CLUSTER
+        description: "\U0001F30D Cluster to use in an mdc-* environment (us or europe)\n\nDefault:
+          the PLAYGROUND_CLUSTER environment variable, else the value set with 'playground
+          state set run.cluster <cluster>'. Ignored in the other environments.\n\nAllowed
+          values: us, europe"
+  - name: remove
+    description: "\U0001F9F9 Remove a broker with Self-Balancing\n\nWraps kafka-remove-brokers
+      --delete: Self-Balancing moves the replicas of\nthe broker to the other brokers,
+      then shuts it down (and unregisters it,\nwith KRaft). Then waits for the removal
+      to end (kafka-remove-brokers\n--describe: Partition Reassignment and Broker
+      Shutdown COMPLETED, status\nSUCCESS), up to --max-wait seconds.\n\nRight after
+      the start of the cluster, Self-Balancing has not collected\nenough metrics yet
+      and refuses the removal (insufficient metrics: up to\n30 minutes according to
+      the docs): the request is retried until --max-wait.\nThe removal is refused
+      when the broker has the only replica of a partition.\n\nWith --status, only
+      displays the status of a removal.\n\n\U0001F393 Tip: the container of a removed
+      broker restarts on its own (restart:\nalways): it comes back empty, and Self-Balancing
+      fills it (trigger\nEMPTY_BROKER), like a broker added to the cluster."
+    usage: playground broker remove [OPTIONS]
+    options:
+    - names:
+      - "--broker"
+      - "-b"
+      argument: BROKER
+      description: "\U0001F5A5️ Broker id\n\nRequired: ✓ Yes"
+    - names:
+      - "--status"
+      argument: ''
+      description: "\U0001F50E Only display the status of the removal of the broker"
+    - names:
+      - "--no-wait"
+      argument: ''
+      description: "⏩ Do not wait for the removal to end"
+    - names:
+      - "--max-wait"
+      argument: SECONDS
+      description: |-
+        ⏱️ Max time in seconds for the request to be accepted, then for the removal to end (default is 1800)
+
+        Default value: 1800
+    - names:
+      - "--verbose"
+      - "-v"
+      argument: ''
+      description: "\U0001F41E Show command being ran."
+    - names:
+      - "--cluster"
+      argument: CLUSTER
+      description: "\U0001F30D Cluster to use in an mdc-* environment (us or europe)\n\nDefault:
+        the PLAYGROUND_CLUSTER environment variable, else the value set with 'playground
+        state set run.cluster <cluster>'. Ignored in the other environments.\n\nAllowed
+        values: us, europe"
   - name: describe
     description: "\U0001F5FA️ Describe the cluster\n\nThe brokers (id, endpoint, rack,
       fenced, container, and the broker\ncontainers that are not registered), the

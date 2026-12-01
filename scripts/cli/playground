@@ -312,6 +312,8 @@ playground_usage() {
   printf "  %s   ▶️ Start a broker stopped with 'playground broker stop'\n" "$(green "broker start")                              "
   printf "  %s   🔄 Restart the brokers one by one, like a rolling upgrade\n" "$(green "broker rolling-restart")                    "
   printf "  %s   💱 Transaction commands\n" "$(green "broker transactions")                       "
+  printf "  %s   ⚖️ Self-Balancing Clusters commands\n" "$(green "broker balancer")                           "
+  printf "  %s   🧹 Remove a broker with Self-Balancing\n" "$(green "broker remove")                             "
   printf "  %s   🗺️ Describe the cluster\n" "$(green "broker describe")                           "
   printf "  %s   📈 Display the key JMX metrics of the brokers\n" "$(green "broker metrics")                            "
   echo
@@ -19057,7 +19059,7 @@ playground_quota_delete_usage() {
 playground_broker_usage() {
   if [[ -n $long_usage ]]; then
     printf "playground broker\n\n"
-    printf "  🖥️ Broker commands\n  \n    config            read and change dynamic broker configs\n    scram             SCRAM credentials of the users\n    delegation-token  create, describe, renew and expire delegation tokens\n    health            brokers down, partition problems, KRaft quorum\n    stop / start      stop (or kill) a broker, start it again\n    rolling-restart   restart the brokers one by one, safely\n    transactions      list transactions, find and abort hanging ones\n    describe          brokers, KRaft quorum, feature levels, API versions\n    metrics           key JMX metrics of each broker\n  \n  Not available on Confluent Cloud. In mdc-* environments, pick the cluster\n  with --cluster us|europe.\n  \n  🍪 Deep dive: https://kafka-docker-playground.io/#/deep-dive-broker\n\n"
+    printf "  🖥️ Broker commands\n  \n    config            read and change dynamic broker configs\n    scram             SCRAM credentials of the users\n    delegation-token  create, describe, renew and expire delegation tokens\n    health            brokers down, partition problems, KRaft quorum\n    stop / start      stop (or kill) a broker, start it again\n    rolling-restart   restart the brokers one by one, safely\n    transactions      list transactions, find and abort hanging ones\n    balancer          status of Self-Balancing\n    remove            remove a broker: Self-Balancing drains it\n    describe          brokers, KRaft quorum, feature levels, API versions\n    metrics           key JMX metrics of each broker\n  \n  Not available on Confluent Cloud. In mdc-* environments, pick the cluster\n  with --cluster us|europe.\n  \n  🍪 Deep dive: https://kafka-docker-playground.io/#/deep-dive-broker\n\n"
   else
     printf "playground broker - 🖥️ Broker commands\n\n"
   fi
@@ -19091,6 +19093,9 @@ playground_broker_usage() {
   printf "  %s   🏭 Describe the active producers of a topic\n" "$(green "transactions describe-producers")"
   printf "  %s   🧟 Find hanging transactions\n" "$(green "transactions find-hanging")      "
   printf "  %s   🧹 Abort a hanging transaction\n" "$(green "transactions abort")             "
+  printf "  %s   ⚖️ Self-Balancing Clusters commands\n" "$(green "balancer")                       "
+  printf "  %s   ⚖️ Status of the balancer\n" "$(green "balancer status")                "
+  printf "  %s   🧹 Remove a broker with Self-Balancing\n" "$(green "remove")                         "
   printf "  %s   🗺️ Describe the cluster\n" "$(green "describe")                       "
   printf "  %s   📈 Display the key JMX metrics of the brokers\n" "$(green "metrics")                        "
   echo
@@ -20329,6 +20334,159 @@ playground_broker_transactions_abort_usage() {
     # :command.usage_examples
     printf "%s\n" "$(bold "Examples")"
     printf "  playground broker transactions abort --topic orders --partition 0\n  --start-offset 1234\n"
+    echo
+
+  fi
+}
+
+# :command.usage
+playground_broker_balancer_usage() {
+  if [[ -n $long_usage ]]; then
+    printf "playground broker balancer\n\n"
+    printf "  ⚖️ Self-Balancing Clusters commands\n  \n  Self-Balancing (confluent.balancer.enable=true on the brokers and the\n  controllers) moves replicas when a broker is added (trigger EMPTY_BROKER,\n  the default) or whenever the load is uneven (ANY_UNEVEN_LOAD), and drains a\n  broker that 'playground broker remove' removes.\n  \n    status   the status of the balancer, and of the uneven load balancing\n  \n  🧪 Example:\n  https://github.com/vdesabou/kafka-docker-playground/tree/master/other/self-balancing-clusters\n\n"
+  else
+    printf "playground broker balancer - ⚖️ Self-Balancing Clusters commands\n\n"
+  fi
+
+  printf "%s\n" "$(bold "== Usage ==")"
+  printf "  playground broker balancer COMMAND\n"
+  printf "  playground broker balancer [COMMAND] --help | -h\n"
+  echo
+  # :command.usage_commands
+  printf "%s\n" "$(bold "Kafka commands:")"
+  printf "  %s   ⚖️ Status of the balancer\n" "$(green "status")"
+  echo
+
+  # :command.long_usage
+  if [[ -n "$long_usage" ]]; then
+    # :command.usage_options
+    printf "%s\n" "$(bold "== Options ==")"
+
+    # :command.usage_fixed_flags
+    printf "  %s\n" "$(magenta "--help, -h")"
+    printf "    Show this help\n"
+    echo
+
+  fi
+}
+
+# :command.usage
+playground_broker_balancer_status_usage() {
+  if [[ -n $long_usage ]]; then
+    printf "playground broker balancer status\n\n"
+    printf "  ⚖️ Status of the balancer\n  \n  Wraps kafka-rebalance-cluster --status (Balancer status: ENABLED,\n  DISABLED, STARTING, ERROR...) and --describe (the uneven load balance\n  status: DISABLED with the trigger EMPTY_BROKER, STARTING, BALANCED,\n  BALANCING). --wait-for-status waits until the balancer has that\n  status: right after the start of the brokers it is STARTING.\n\n"
+  else
+    printf "playground broker balancer status - ⚖️ Status of the balancer\n\n"
+  fi
+
+  printf "%s\n" "$(bold "== Usage ==")"
+  printf "  playground broker balancer status [OPTIONS]\n"
+  printf "  playground broker balancer status --help | -h\n"
+  echo
+
+  # :command.long_usage
+  if [[ -n "$long_usage" ]]; then
+    # :command.usage_options
+    printf "%s\n" "$(bold "== Options ==")"
+
+    # :command.usage_flags
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--wait-for-status STATUS")"
+    printf "    ⏳ Wait until the balancer status is this one (e.g. ENABLED)\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--max-wait SECONDS")"
+    printf "    ⏱️ Max time in seconds to wait with --wait-for-status (default is 600)\n"
+    printf "    %s\n" "Default: 600"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--verbose, -v")"
+    printf "    🐞 Show command being ran.\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--cluster CLUSTER")"
+    printf "    🌍 Cluster to use in an mdc-* environment (us or europe)\n    \n    Default: the PLAYGROUND_CLUSTER environment variable, else the value set\n    with 'playground state set run.cluster <cluster>'. Ignored in the other\n    environments.\n"
+    printf "    %s\n" "Allowed: us, europe"
+    echo
+
+    # :command.usage_fixed_flags
+    printf "  %s\n" "$(magenta "--help, -h")"
+    printf "    Show this help\n"
+    echo
+
+    # :command.usage_examples
+    printf "%s\n" "$(bold "Examples")"
+    printf "  playground broker balancer status\n"
+    printf "  playground broker balancer status --wait-for-status ENABLED --max-wait 900\n"
+    echo
+
+  fi
+}
+
+# :command.usage
+playground_broker_remove_usage() {
+  if [[ -n $long_usage ]]; then
+    printf "playground broker remove\n\n"
+    printf "  🧹 Remove a broker with Self-Balancing\n  \n  Wraps kafka-remove-brokers --delete: Self-Balancing moves the replicas of\n  the broker to the other brokers, then shuts it down (and unregisters it,\n  with KRaft). Then waits for the removal to end (kafka-remove-brokers\n  --describe: Partition Reassignment and Broker Shutdown COMPLETED, status\n  SUCCESS), up to --max-wait seconds.\n  \n  Right after the start of the cluster, Self-Balancing has not collected\n  enough metrics yet and refuses the removal (insufficient metrics: up to\n  30 minutes according to the docs): the request is retried until --max-wait.\n  The removal is refused when the broker has the only replica of a partition.\n  \n  With --status, only displays the status of a removal.\n  \n  🎓 Tip: the container of a removed broker restarts on its own (restart:\n  always): it comes back empty, and Self-Balancing fills it (trigger\n  EMPTY_BROKER), like a broker added to the cluster.\n\n"
+  else
+    printf "playground broker remove - 🧹 Remove a broker with Self-Balancing\n\n"
+  fi
+
+  printf "%s\n" "$(bold "== Usage ==")"
+  printf "  playground broker remove [OPTIONS]\n"
+  printf "  playground broker remove --help | -h\n"
+  echo
+
+  # :command.long_usage
+  if [[ -n "$long_usage" ]]; then
+    # :command.usage_options
+    printf "%s\n" "$(bold "== Options ==")"
+
+    # :command.usage_flags
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--broker, -b BROKER (required)")"
+    printf "    🖥️ Broker id\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--status")"
+    printf "    🔎 Only display the status of the removal of the broker\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--no-wait")"
+    printf "    ⏩ Do not wait for the removal to end\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--max-wait SECONDS")"
+    printf "    ⏱️ Max time in seconds for the request to be accepted, then for the removal\n    to end (default is 1800)\n"
+    printf "    %s\n" "Default: 1800"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--verbose, -v")"
+    printf "    🐞 Show command being ran.\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--cluster CLUSTER")"
+    printf "    🌍 Cluster to use in an mdc-* environment (us or europe)\n    \n    Default: the PLAYGROUND_CLUSTER environment variable, else the value set\n    with 'playground state set run.cluster <cluster>'. Ignored in the other\n    environments.\n"
+    printf "    %s\n" "Allowed: us, europe"
+    echo
+
+    # :command.usage_fixed_flags
+    printf "  %s\n" "$(magenta "--help, -h")"
+    printf "    Show this help\n"
+    echo
+
+    # :command.usage_examples
+    printf "%s\n" "$(bold "Examples")"
+    printf "  playground broker remove --broker 3\n"
+    printf "  playground broker remove --broker 3 --status\n"
     echo
 
   fi
@@ -50683,7 +50841,16 @@ retrycmd() {
 # replication factor and min ISR of the internal topics (offsets, transactions, connect, license, cluster link metadata...),
 # used by the docker compose files of the environments: 3 and 2 with the 3 brokers of --enable-multiple-brokers
 # (ENABLE_KAFKA_NODES, or $1 set), so that a broker can stop without making them unavailable, 1 and 1 otherwise
+# An example that needs other values exports PLAYGROUND_INTERNAL_TOPICS_REPLICATION_FACTOR_OVERRIDE and
+# PLAYGROUND_INTERNAL_TOPICS_MIN_ISR_OVERRIDE before start-environment (other/self-balancing-clusters: 2 and 1, so that
+# a broker of 3 can be removed: a topic with 3 replicas can't fit on 2 brokers)
 function set_internal_topics_replication() {
+  if [ -n "$PLAYGROUND_INTERNAL_TOPICS_REPLICATION_FACTOR_OVERRIDE" ]
+  then
+    export PLAYGROUND_INTERNAL_TOPICS_REPLICATION_FACTOR=$PLAYGROUND_INTERNAL_TOPICS_REPLICATION_FACTOR_OVERRIDE
+    export PLAYGROUND_INTERNAL_TOPICS_MIN_ISR=${PLAYGROUND_INTERNAL_TOPICS_MIN_ISR_OVERRIDE:-1}
+    return
+  fi
   if [ -n "$ENABLE_KAFKA_NODES" ] || [ -n "$1" ]
   then
     export PLAYGROUND_INTERNAL_TOPICS_REPLICATION_FACTOR=3
@@ -99897,6 +100064,154 @@ playground_broker_transactions_abort_command() {
   [[ -n "$output" ]] && echo "$output"
   log "✅ transaction aborted"
   playground broker transactions describe-producers --topic "$topic" --partition "$partition"
+
+}
+
+# :command.function
+playground_broker_balancer_status_command() {
+
+  # src/commands/broker/balancer/status.sh
+  wait_for_status="${args[--wait-for-status]}"
+  max_wait="${args[--max-wait]}"
+  verbose="${args[--verbose]}"
+
+  # "Balancer status: ENABLED" and the lines after it, without the log4j / SLF4J noise
+  function balancer_output () {
+      run_kafka_admin_tool kafka-rebalance-cluster "$@" 2>&1 | grep -v -E "^$|SLF4J|log4j|^\[[0-9-]+ [0-9:,]+\] (WARN|INFO)"
+  }
+
+  function balancer_status () {
+      echo "$1" | grep -m1 -o -E "Balancer status: [A-Z_]+" | awk '{print $3}'
+  }
+
+  if [[ -n "$wait_for_status" ]]
+  then
+      wait_for_status=$(echo "$wait_for_status" | tr '[:lower:]' '[:upper:]')
+      log "⏳ Waiting up to $max_wait seconds for the balancer status $wait_for_status"
+      cur_wait=0
+      while true
+      do
+          output=$(balancer_output --status)
+          current=$(balancer_status "$output")
+          if [ "$current" == "$wait_for_status" ]
+          then
+              break
+          fi
+          if [ $cur_wait -ge $max_wait ]
+          then
+              echo "$output"
+              logerror "❌ the balancer status is still ${current:-unknown} after $max_wait seconds, expected $wait_for_status"
+              if [ "$current" == "" ] || [ "$current" == "DISABLED" ]
+              then
+                  logerror "   Self-Balancing needs confluent.balancer.enable=true on the brokers and the controllers"
+              fi
+              exit 1
+          fi
+          sleep 10
+          cur_wait=$((cur_wait+10))
+      done
+  fi
+
+  log "⚖️ Status of the balancer"
+  output=$(balancer_output --status)
+  echo "$output"
+  if [ -z "$(balancer_status "$output")" ]
+  then
+      logerror "❌ could not get the status of the balancer"
+      exit 1
+  fi
+  log "⚖️ Uneven load balance status (kafka-rebalance-cluster --describe)"
+  balancer_output --describe || true
+
+}
+
+# :command.function
+playground_broker_remove_command() {
+
+  # src/commands/broker/remove.sh
+  broker="${args[--broker]}"
+  status_only="${args[--status]}"
+  no_wait="${args[--no-wait]}"
+  max_wait="${args[--max-wait]}"
+  verbose="${args[--verbose]}"
+
+  # kafka-remove-brokers output without the log4j / SLF4J noise
+  function remove_brokers () {
+      run_kafka_admin_tool kafka-remove-brokers --broker-id "$broker" "$@" 2>&1 | grep -v -E "^$|SLF4J|log4j|^\[[0-9-]+ [0-9:,]+\] (WARN|INFO)"
+  }
+
+  if [[ -n "$status_only" ]]
+  then
+      log "🔎 Status of the removal of broker $broker"
+      remove_brokers --describe
+      exit 0
+  fi
+
+  log "🧹 Removing broker $broker: Self-Balancing moves its replicas to the other brokers, then shuts it down"
+  cur_wait=0
+  while true
+  do
+      output=$(remove_brokers --delete)
+      if echo "$output" | grep -q -E "Started remove broker task|remove broker task.{0,40}(already|in progress)"
+      then
+          echo "$output"
+          break
+      fi
+      # right after the start, Self-Balancing has not collected enough metrics (up to 30 minutes according to the docs)
+      if echo "$output" | grep -q -i -E "insufficient|not enough|metrics|not yet|initializ|starting|BalancerOfflineException|retriable"
+      then
+          if [ $cur_wait -ge $max_wait ]
+          then
+              echo "$output"
+              logerror "❌ Self-Balancing still refuses the removal of broker $broker after $max_wait seconds"
+              exit 1
+          fi
+          log "⏳ Self-Balancing is not ready yet ($(echo "$output" | grep -i -m1 -E "error|exception|insufficient|not enough" | cut -c 1-200)), retrying in 30 seconds"
+          sleep 30
+          cur_wait=$((cur_wait+30))
+          continue
+      fi
+      echo "$output"
+      logerror "❌ the removal of broker $broker was refused"
+      if echo "$output" | grep -q -i "only replica\|replication factor"
+      then
+          logerror "   a partition has its only replica on broker $broker: Self-Balancing can't move it (raise the replication factor first)"
+      fi
+      exit 1
+  done
+
+  if [[ -n "$no_wait" ]]
+  then
+      log "🎓 follow it with: playground broker remove --broker $broker --status"
+      exit 0
+  fi
+
+  log "⏳ Waiting up to $max_wait seconds for the removal of broker $broker to end"
+  cur_wait=0
+  while true
+  do
+      output=$(remove_brokers --describe)
+      if echo "$output" | grep -q -E "removal status - SUCCESS|removal status: SUCCESS"
+      then
+          echo "$output"
+          log "✅ broker $broker removed"
+          exit 0
+      fi
+      if echo "$output" | grep -q -E "removal status - (FAILED|ERROR|CANCELED)|removal status: (FAILED|ERROR|CANCELED)"
+      then
+          echo "$output"
+          logerror "❌ the removal of broker $broker failed"
+          exit 1
+      fi
+      if [ $cur_wait -ge $max_wait ]
+      then
+          echo "$output"
+          logerror "❌ the removal of broker $broker did not end after $max_wait seconds"
+          exit 1
+      fi
+      sleep 15
+      cur_wait=$((cur_wait+15))
+  done
 
 }
 
@@ -165772,6 +166087,20 @@ playground_broker_parse_requirements() {
       shift $#
       ;;
 
+    balancer)
+      action="balancer"
+      shift
+      playground_broker_balancer_parse_requirements "$@"
+      shift $#
+      ;;
+
+    remove)
+      action="remove"
+      shift
+      playground_broker_remove_parse_requirements "$@"
+      shift $#
+      ;;
+
     describe)
       action="describe"
       shift
@@ -168854,6 +169183,396 @@ playground_broker_transactions_abort_parse_requirements() {
   # :command.whitelist_filter
   if [[ ${args['--cluster']:-} ]] && [[ ! ${args['--cluster']:-} =~ ^(us|europe)$ ]]; then
     printf "%s\n" "--cluster must be one of: us, europe" >&2
+    exit 1
+  fi
+
+}
+
+# :command.parse_requirements
+playground_broker_balancer_parse_requirements() {
+  local key
+
+  # :command.fixed_flags_filter
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      --help | -h)
+        long_usage=yes
+        playground_broker_balancer_usage
+        exit
+        ;;
+
+      *)
+        break
+        ;;
+
+    esac
+  done
+
+  # :command.command_filter
+  action=${1:-}
+
+  case $action in
+    -*) ;;
+
+    status)
+      action="status"
+      shift
+      playground_broker_balancer_status_parse_requirements "$@"
+      shift $#
+      ;;
+
+    # :command.command_fallback
+    "")
+      playground_broker_balancer_usage >&2
+      exit 1
+      ;;
+
+    *)
+      printf "invalid command: %s\n" "$action" >&2
+      exit 1
+      ;;
+
+  esac
+
+  # :command.parse_requirements_while
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+
+      --)
+        shift
+        while [[ $# -gt 0 ]]; do
+          key="$1"
+          # :command.parse_requirements_case
+          # :command.parse_requirements_case_simple
+          printf "invalid argument: %s\n" "$key" >&2
+          exit 1
+
+        done
+        break
+        ;;
+
+      -?*)
+        printf "invalid option: %s\n" "$key" >&2
+        exit 1
+        ;;
+
+      *)
+        # :command.parse_requirements_case
+        # :command.parse_requirements_case_simple
+        printf "invalid argument: %s\n" "$key" >&2
+        exit 1
+
+        ;;
+
+    esac
+  done
+
+  # :command.user_filter
+  filter_error=$(filter_not_ccloud_environment)
+  if [[ -n $filter_error ]]; then
+    echo "$filter_error" >&2
+    exit 1
+  fi
+
+}
+
+# :command.parse_requirements
+playground_broker_balancer_status_parse_requirements() {
+  local key
+
+  # :command.fixed_flags_filter
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      --help | -h)
+        long_usage=yes
+        playground_broker_balancer_status_usage
+        exit
+        ;;
+
+      *)
+        break
+        ;;
+
+    esac
+  done
+
+  # :command.command_filter
+  action="broker balancer status"
+
+  # :command.parse_requirements_while
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      # :flag.case
+      --wait-for-status)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--wait-for-status']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--wait-for-status requires an argument: --wait-for-status STATUS" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --max-wait)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--max-wait']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--max-wait requires an argument: --max-wait SECONDS" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --verbose | -v)
+
+        # :flag.case_no_arg
+        args['--verbose']=1
+        shift
+        ;;
+
+      # :flag.case
+      --cluster)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--cluster']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--cluster requires an argument: --cluster CLUSTER" >&2
+          exit 1
+        fi
+        ;;
+
+      --)
+        shift
+        while [[ $# -gt 0 ]]; do
+          key="$1"
+          # :command.parse_requirements_case
+          # :command.parse_requirements_case_simple
+          printf "invalid argument: %s\n" "$key" >&2
+          exit 1
+
+        done
+        break
+        ;;
+
+      -?*)
+        printf "invalid option: %s\n" "$key" >&2
+        exit 1
+        ;;
+
+      *)
+        # :command.parse_requirements_case
+        # :command.parse_requirements_case_simple
+        printf "invalid argument: %s\n" "$key" >&2
+        exit 1
+
+        ;;
+
+    esac
+  done
+
+  # :command.default_assignments
+  [[ -n ${args['--max-wait']:-} ]] || args['--max-wait']="600"
+
+  # :command.validations
+  # :flag.validations
+  if [[ -v args['--max-wait'] ]]; then
+    validation_output="$(validate_integer "${args['--max-wait']:-}")"
+    if [[ -n "${validation_output}" ]]; then
+      printf "validation error in %s:\n%s\n" "--max-wait SECONDS" "$validation_output" >&2
+      exit 1
+    fi
+  fi
+
+  # :command.whitelist_filter
+  if [[ ${args['--cluster']:-} ]] && [[ ! ${args['--cluster']:-} =~ ^(us|europe)$ ]]; then
+    printf "%s\n" "--cluster must be one of: us, europe" >&2
+    exit 1
+  fi
+
+}
+
+# :command.parse_requirements
+playground_broker_remove_parse_requirements() {
+  local key
+
+  # :command.fixed_flags_filter
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      --help | -h)
+        long_usage=yes
+        playground_broker_remove_usage
+        exit
+        ;;
+
+      *)
+        break
+        ;;
+
+    esac
+  done
+
+  # :command.command_filter
+  action="broker remove"
+
+  # :command.parse_requirements_while
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      # :flag.case
+      --broker | -b)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--broker']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--broker requires an argument: --broker, -b BROKER" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --status)
+
+        # :flag.case_no_arg
+        args['--status']=1
+        shift
+        ;;
+
+      # :flag.case
+      --no-wait)
+
+        # :flag.case_no_arg
+        args['--no-wait']=1
+        shift
+        ;;
+
+      # :flag.case
+      --max-wait)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--max-wait']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--max-wait requires an argument: --max-wait SECONDS" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --verbose | -v)
+
+        # :flag.case_no_arg
+        args['--verbose']=1
+        shift
+        ;;
+
+      # :flag.case
+      --cluster)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--cluster']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--cluster requires an argument: --cluster CLUSTER" >&2
+          exit 1
+        fi
+        ;;
+
+      --)
+        shift
+        while [[ $# -gt 0 ]]; do
+          key="$1"
+          # :command.parse_requirements_case
+          # :command.parse_requirements_case_simple
+          printf "invalid argument: %s\n" "$key" >&2
+          exit 1
+
+        done
+        break
+        ;;
+
+      -?*)
+        printf "invalid option: %s\n" "$key" >&2
+        exit 1
+        ;;
+
+      *)
+        # :command.parse_requirements_case
+        # :command.parse_requirements_case_simple
+        printf "invalid argument: %s\n" "$key" >&2
+        exit 1
+
+        ;;
+
+    esac
+  done
+
+  # :command.required_flags_filter
+  if [[ -z ${args['--broker']+x} ]]; then
+    printf "missing required flag: --broker, -b BROKER\n" >&2
+    exit 1
+  fi
+
+  # :command.default_assignments
+  [[ -n ${args['--max-wait']:-} ]] || args['--max-wait']="1800"
+
+  # :command.validations
+  # :flag.validations
+  if [[ -v args['--broker'] ]]; then
+    validation_output="$(validate_integer "${args['--broker']:-}")"
+    if [[ -n "${validation_output}" ]]; then
+      printf "validation error in %s:\n%s\n" "--broker, -b BROKER" "$validation_output" >&2
+      exit 1
+    fi
+  fi
+
+  # :flag.validations
+  if [[ -v args['--max-wait'] ]]; then
+    validation_output="$(validate_integer "${args['--max-wait']:-}")"
+    if [[ -n "${validation_output}" ]]; then
+      printf "validation error in %s:\n%s\n" "--max-wait SECONDS" "$validation_output" >&2
+      exit 1
+    fi
+  fi
+
+  # :command.whitelist_filter
+  if [[ ${args['--cluster']:-} ]] && [[ ! ${args['--cluster']:-} =~ ^(us|europe)$ ]]; then
+    printf "%s\n" "--cluster must be one of: us, europe" >&2
+    exit 1
+  fi
+
+  # :command.user_filter
+  filter_error=$(filter_not_ccloud_environment)
+  if [[ -n $filter_error ]]; then
+    echo "$filter_error" >&2
+    exit 1
+  fi
+
+  filter_error=$(filter_not_cfk_environment)
+  if [[ -n $filter_error ]]; then
+    echo "$filter_error" >&2
     exit 1
   fi
 
@@ -217504,6 +218223,16 @@ playground_broker_completion() {
         playground_broker_transactions_completion "$completion_current" "$@"
         return
         ;;
+      balancer)
+        shift
+        playground_broker_balancer_completion "$completion_current" "$@"
+        return
+        ;;
+      remove)
+        shift
+        playground_broker_remove_completion "$completion_current" "$@"
+        return
+        ;;
       describe)
         shift
         playground_broker_describe_completion "$completion_current" "$@"
@@ -217523,7 +218252,7 @@ playground_broker_completion() {
         ;;
     esac
   done
-  completion_candidates "$completion_current" config scram delegation-token health stop start rolling-restart transactions describe metrics
+  completion_candidates "$completion_current" config scram delegation-token health stop start rolling-restart transactions balancer remove describe metrics
 
   if [[ $completion_current == -* ]]; then
     completion_flag_candidates --help "$completion_current" --help -h
@@ -219070,6 +219799,182 @@ playground_broker_transactions_abort_completion() {
     completion_flag_candidates --topic "$completion_current" --topic -t
     completion_flag_candidates --partition "$completion_current" --partition -p
     completion_flag_candidates --start-offset "$completion_current" --start-offset
+    completion_flag_candidates --verbose "$completion_current" --verbose -v
+    completion_flag_candidates --cluster "$completion_current" --cluster
+  fi
+
+}
+
+# :command.completion_function
+playground_broker_balancer_completion() {
+  local completion_current="$1"
+  shift
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      status)
+        shift
+        playground_broker_balancer_status_completion "$completion_current" "$@"
+        return
+        ;;
+      --help | -h)
+        completion_blocked_flags["--help"]=1
+        shift
+        ;;
+      *)
+        return
+        ;;
+    esac
+  done
+  completion_candidates "$completion_current" status
+
+  if [[ $completion_current == -* ]]; then
+    completion_flag_candidates --help "$completion_current" --help -h
+  fi
+
+}
+
+# :command.completion_function
+playground_broker_balancer_status_completion() {
+  local completion_current="$1"
+  shift
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --help | -h)
+        completion_blocked_flags["--help"]=1
+        shift
+        ;;
+      --wait-for-status)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--wait-for-status"]=1
+
+        ;;
+      --max-wait)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--max-wait"]=1
+
+        ;;
+      --verbose | -v)
+        completion_blocked_flags["--verbose"]=1
+
+        shift
+        ;;
+      --cluster)
+        shift
+        if [[ $# -eq 0 ]]; then
+          local -a completion_values=(
+            "us"
+            "europe"
+          )
+          completion_candidates "$completion_current" "${completion_values[@]}"
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--cluster"]=1
+
+        ;;
+      *)
+        return
+        ;;
+    esac
+  done
+
+  if [[ $completion_current == -* ]]; then
+    completion_flag_candidates --help "$completion_current" --help -h
+    completion_flag_candidates --wait-for-status "$completion_current" --wait-for-status
+    completion_flag_candidates --max-wait "$completion_current" --max-wait
+    completion_flag_candidates --verbose "$completion_current" --verbose -v
+    completion_flag_candidates --cluster "$completion_current" --cluster
+  fi
+
+}
+
+# :command.completion_function
+playground_broker_remove_completion() {
+  local completion_current="$1"
+  shift
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --help | -h)
+        completion_blocked_flags["--help"]=1
+        shift
+        ;;
+      --broker | -b)
+        shift
+        if [[ $# -eq 0 ]]; then
+          completion_candidates "$completion_current" 1 2 3
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--broker"]=1
+
+        ;;
+      --status)
+        completion_blocked_flags["--status"]=1
+
+        shift
+        ;;
+      --no-wait)
+        completion_blocked_flags["--no-wait"]=1
+
+        shift
+        ;;
+      --max-wait)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--max-wait"]=1
+
+        ;;
+      --verbose | -v)
+        completion_blocked_flags["--verbose"]=1
+
+        shift
+        ;;
+      --cluster)
+        shift
+        if [[ $# -eq 0 ]]; then
+          local -a completion_values=(
+            "us"
+            "europe"
+          )
+          completion_candidates "$completion_current" "${completion_values[@]}"
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--cluster"]=1
+
+        ;;
+      *)
+        return
+        ;;
+    esac
+  done
+
+  if [[ $completion_current == -* ]]; then
+    completion_flag_candidates --help "$completion_current" --help -h
+    completion_flag_candidates --broker "$completion_current" --broker -b
+    completion_flag_candidates --status "$completion_current" --status
+    completion_flag_candidates --no-wait "$completion_current" --no-wait
+    completion_flag_candidates --max-wait "$completion_current" --max-wait
     completion_flag_candidates --verbose "$completion_current" --verbose -v
     completion_flag_candidates --cluster "$completion_current" --cluster
   fi
@@ -233033,6 +233938,9 @@ run() {
     "broker transactions describe-producers") playground_broker_transactions_describe_producers_command ;;
     "broker transactions find-hanging") playground_broker_transactions_find_hanging_command ;;
     "broker transactions abort") playground_broker_transactions_abort_command ;;
+    "broker balancer") playground_broker_balancer_command ;;
+    "broker balancer status") playground_broker_balancer_status_command ;;
+    "broker remove") playground_broker_remove_command ;;
     "broker describe") playground_broker_describe_command ;;
     "broker metrics") playground_broker_metrics_command ;;
     "ansible") playground_ansible_command ;;
