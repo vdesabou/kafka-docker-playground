@@ -21,6 +21,7 @@ playground run -f sqlserver-microsoft.sh
 | `sqlserver-jtds-ssl.sh` | jTDS driver, SSL encryption (`ssl=require`) |
 | `sqlserver-microsoft.sh` | Microsoft driver, no SSL (`encrypt=false`) |
 | `sqlserver-microsoft-ssl.sh` | Microsoft driver, SSL encryption with server certificate validation against a truststore |
+| `sqlserver-microsoft-kerberos.sh` | Microsoft driver, Windows integrated authentication with Kerberos (`authenticationScheme=JavaKerberos`), against a Samba Active Directory domain |
 
 With `--enable-sql-datagen`, `playground run` injects rows in the `dbo.customers` table for 10 minutes once the example succeeded (see [Benchmark](#benchmark)):
 
@@ -54,6 +55,81 @@ playground connector benchmark --nb-records 100000 --shape small-txn
 The connector is paused while the rows are loaded, then resumed, and the benchmark measures the time it takes to produce the records. The connector uses `"mode": "incrementing"`, which only captures new rows, so `--shape update` is refused.
 
 `playground run -f sqlserver-microsoft.sh --enable-sql-datagen` uses the same load once the example succeeded: one row per transaction (`--shape small-txn`) from 5 parallel sessions for 10 minutes (`SQL_DATAGEN_SESSIONS`, `SQL_DATAGEN_DURATION` in minutes), logging the rows inserted every 30 seconds.
+
+## Kerberos setup details
+
+`sqlserver-microsoft-kerberos.sh` connects with Windows integrated authentication instead of a SQL login:
+
+```json
+"connection.url": "jdbc:sqlserver://sqlserver.kdemo.local:1433;databaseName=testDB;encrypt=false;authenticationScheme=JavaKerberos;integratedSecurity=true;"
+```
+
+There is no `connection.user` and no `connection.password`: the connector authenticates as the Active
+Directory account `connectuser`.
+
+A plain MIT KDC is not enough here. SQL Server on Linux resolves the Kerberos principal of a login through
+Active Directory, with the account given by `privilegedadaccount`, so the example runs a **Samba Active
+Directory domain controller** (`kerberos/samba-ad-dc/`), which provides the KDC, the LDAP directory and the
+DNS zone of the `KDEMO.LOCAL` realm. On first start it provisions the domain, creates the `sqluser`
+service account with the `MSSQLSvc/sqlserver.kdemo.local:1433` SPNs and the `connectuser` client
+account, and exports both keytabs to a volume shared with the other containers.
+
+The three pieces that make it work, each in `kerberos/`:
+
+| File | Mounted in | Why |
+| --- | --- | --- |
+| `mssql.conf` | `sqlserver:/var/opt/mssql/mssql.conf` | `privilegedadaccount = sqluser` and `kerberoskeytabfile`, which is how SQL Server reads the keytab and queries Active Directory |
+| `mssql-krb5.conf` | `sqlserver:/etc/krb5.conf` | the realm and its KDC, plus `default_keytab_name` |
+| `connect-jaas.conf` | `connect:/etc/kafka/sqljdbc-jaas.conf` | the `SQLJDBCDriver` JAAS entry the Microsoft JDBC driver looks up, pointed at `connectuser.keytab` |
+
+The worker JVM is told where that JAAS file is with `-Djava.security.auth.login.config`, **appended** to the
+existing `KAFKA_OPTS` of the `connect` container. Overwriting `KAFKA_OPTS` instead of appending to it is the
+usual way this breaks.
+
+The script asserts the authentication really was Kerberos, not NTLM, with:
+
+```sql
+SELECT c.auth_scheme, s.login_name
+FROM sys.dm_exec_connections c
+JOIN sys.dm_exec_sessions s ON s.session_id = c.session_id
+WHERE s.login_name = 'KDEMO\connectuser';
+```
+
+```text
+auth_scheme   login_name
+KERBEROS      KDEMO\connectuser
+```
+
+> [!IMPORTANT]
+> **The first label of the realm must be the NetBIOS domain name.** The realm here is `KDEMO.LOCAL` and the
+> NetBIOS name is `KDEMO`. A longer name with a hyphen, such as the realm `KERBEROS-DEMO.LOCAL` with the
+> NetBIOS name `KERBEROSDEMO` (a NetBIOS name cannot contain a hyphen), makes SQL Server consider the
+> account to be in a domain it does not belong to, and `CREATE LOGIN [DOMAIN\user] FROM WINDOWS` fails with:
+>
+> ```text
+> Msg 15401, Level 16, State 1
+> Windows NT user or group 'KERBEROSDEMO\connectuser' not found. Check the name again.
+> ```
+>
+> while a Kerberos connection fails with *"The login is from an untrusted domain and cannot be used with
+> Integrated authentication"*. SQL Server rejects the name without querying SSSD, LDAP or DNS, and logs
+> nothing, so neither a packet capture nor `sssd` debug logs show anything: `getent passwd 'DOMAIN\user'`
+> answers correctly all along. Everything else can look right and the login still cannot be created.
+
+> [!NOTE]
+> The Microsoft JDBC driver authenticates with Kerberos through `Subject.getSubject()`, which throws
+> `UnsupportedOperationException` from Java 23 on ([JEP 486](https://openjdk.org/jeps/486)), and the
+> Connect image of CP 8.3 and later ships Java 25. The connector then fails validation with
+> `Could not connect to database. getSubject is not supported`, whatever the Kerberos setup. The example
+> therefore switches the worker to an Azul JDK 21 when it detects Java 23 or later:
+>
+> ```bash
+> playground container change-jdk --container connect --version 21
+> ```
+
+The containers use the fixed subnet `10.177.0.0/24` (the domain controller needs a known IP, as it is the
+DNS server of the SQL Server container). Change it in
+`docker-compose.plaintext.microsoft-kerberos.yml` if it collides with another network on your machine.
 
 ## SSL setup details
 
