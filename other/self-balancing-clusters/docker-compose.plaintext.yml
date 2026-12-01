@@ -12,13 +12,9 @@ x-balancer: &balancer
 services:
   controller:
     environment:
+      # the balancer runs on the controller: it reaches the brokers through inter.broker.listener.name=BROKER, set on the
+      # controllers by environment/plaintext/docker-compose-kraft.yml
       <<: *balancer
-      # the balancer runs on the controller and connects to the brokers through the listener named by
-      # inter.broker.listener.name: PLAINTEXT does not exist on the brokers of the playground (BROKER, HOST). Without it,
-      # the balancer stays STARTING: "Bootstrap server endpoint was not provided in engine initialization context and
-      # could not be found with a listener name ListenerName(PLAINTEXT) from the broker metadata"
-      KAFKA_INTER_BROKER_LISTENER_NAME: "BROKER"
-      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: "CONTROLLER:PLAINTEXT,BROKER:PLAINTEXT"
 
   broker:
     environment:
