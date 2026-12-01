@@ -11303,11 +11303,12 @@ subcommands:
     only the ones of sink connectors): which\ngroups exist, their state and members,
     and the committed offsets and lag\nper partition. Works on plaintext, secured
     environments, cfk and\nConfluent Cloud.\n\n  list            consumer groups,
-    optionally with their state\n  describe        committed offsets and lag, or --state,
-    or --members\n  reset-offsets   rewind or fast-forward a group (earliest, latest,
-    datetime...)\n  delete          delete a group, or its offsets for one topic\n\n\U0001F393
-    Tip: for a sink connector, 'playground connector show-lag' follows the\nlag until
-    it reaches 0.\n\n\U0001F36A Deep dive: https://kafka-docker-playground.io/#/deep-dive-offsets-and-lag\n\U0001F3AC
+    optionally with their state and type\n  describe        committed offsets and
+    lag, or --state, or --members\n  consume         a member of a group (classic
+    or consumer protocol)\n  reset-offsets   rewind or fast-forward a group (earliest,
+    latest, datetime...)\n  delete          delete a group, or its offsets for one
+    topic\n\n\U0001F393 Tip: for a sink connector, 'playground connector show-lag'
+    follows the\nlag until it reaches 0.\n\n\U0001F36A Deep dive: https://kafka-docker-playground.io/#/deep-dive-offsets-and-lag\n\U0001F3AC
     Bite size session: https://kafka-docker-playground.io/#/sessions?id=%E2%8F%AA-the-lag-of-a-sink-is-stuck"
   usage: playground consumer-group COMMAND
   options: []
@@ -11321,6 +11322,11 @@ subcommands:
       argument: ''
       description: "\U0001F6A6 Also display the state of each group (Stable, Empty,
         PreparingRebalance...)"
+    - names:
+      - "--type"
+      argument: ''
+      description: "\U0001F9EC Also display the type of each group: classic (classic
+        rebalance protocol) or consumer (KIP-848 consumer rebalance protocol)"
     - names:
       - "--verbose"
       - "-v"
@@ -11356,6 +11362,82 @@ subcommands:
       argument: ''
       description: "\U0001F9D1‍\U0001F91D‍\U0001F9D1 Display members of the group
         and their assigned partitions"
+    - names:
+      - "--wait-for-members"
+      argument: NB
+      description: "⏳ Wait until the group has at least this number of members, then
+        show them (requires --group)"
+    - names:
+      - "--max-wait"
+      argument: SECONDS
+      description: |-
+        ⏱️ Max time in seconds to wait with --wait-for-members (default is 60)
+
+        Default value: 60
+    - names:
+      - "--verbose"
+      - "-v"
+      argument: ''
+      description: "\U0001F41E Show command being ran."
+    - names:
+      - "--cluster"
+      argument: CLUSTER
+      description: "\U0001F30D Cluster to use in an mdc-* environment (us or europe)\n\nDefault:
+        the PLAYGROUND_CLUSTER environment variable, else the value set with 'playground
+        state set run.cluster <cluster>'. Ignored in the other environments.\n\nAllowed
+        values: us, europe"
+  - name: consume
+    description: "\U0001F4E5 Run a member of a consumer group\n\nWraps kafka-console-consumer
+      --group and prints the partition and the\noffset of each record. --group-protocol
+      picks the rebalance protocol of\nthe member: classic (the default of the Java
+      client in CP 8.x) or\nconsumer (KIP-848: the broker computes the assignment,
+      incremental,\nno stop-the-world rebalance). A group has one type: a classic
+      member\ncannot join a consumer group and the other way round, unless the\ngroup
+      is empty.\n\nThe member stops after --max-messages records, or after --timeout\nseconds
+      without a record. Its offsets are committed (auto commit).\n\n\U0001F393 Tip:
+      run several of them in the background (&) and add or stop one\nto see a rebalance:
+      'playground consumer-group describe --group <g>\n--members --verbose' shows
+      the member epochs of a consumer group."
+    usage: playground consumer-group consume [OPTIONS]
+    options:
+    - names:
+      - "--topic"
+      - "-t"
+      argument: TOPIC
+      description: "\U0001F5F3 Topic name\n\nRequired: ✓ Yes"
+    - names:
+      - "--group"
+      - "-g"
+      argument: GROUP
+      description: "\U0001F465 Consumer group name\n\nRequired: ✓ Yes"
+    - names:
+      - "--group-protocol"
+      argument: PROTOCOL
+      description: "\U0001F9EC Rebalance protocol of the member (group.protocol):
+        classic or consumer (KIP-848). Default: the default of the client (classic
+        in CP 8.x)\n\nAllowed values: classic, consumer"
+    - names:
+      - "--from-beginning"
+      argument: ''
+      description: "⏮️ Start from the earliest offset when the group has no committed
+        offset"
+    - names:
+      - "--max-messages"
+      argument: NB
+      description: "\U0001F522 Stop after this number of records"
+    - names:
+      - "--timeout"
+      argument: SECONDS
+      description: |-
+        ⏱️ Stop after this number of seconds without a record (default is 30)
+
+        Default value: 30
+    - names:
+      - "--consumer-property"
+      argument: PROPERTY
+      description: "\U0001F529 Consumer property (key=value), e.g. client.id=member-1
+        or group.remote.assignor=range\n\n\U0001F393 Tip: you can pass multiple properties
+        by specifying --consumer-property multiple times\n\nRepeatable: ✓ Yes"
     - names:
       - "--verbose"
       - "-v"
