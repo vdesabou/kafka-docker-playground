@@ -25,7 +25,11 @@ services:
       KAFKA_PROCESS_ROLES: 'controller'
       KAFKA_CONTROLLER_QUORUM_VOTERS: ${PLAYGROUND_CONTROLLER_QUORUM_VOTERS:-4@controller:9093}
       KAFKA_LISTENERS: 'CONTROLLER://controller:9093'
-      KAFKA_INTER_BROKER_LISTENER_NAME: 'PLAINTEXT'
+      # the listener of the brokers that the Confluent features running on the controller use to reach them (the balancer
+      # of Self-Balancing Clusters): PLAINTEXT does not exist on the brokers of the playground (BROKER, HOST), the balancer
+      # stayed STARTING with "Bootstrap server endpoint was not provided … ListenerName(PLAINTEXT)"
+      KAFKA_INTER_BROKER_LISTENER_NAME: 'BROKER'
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,BROKER:PLAINTEXT
       KAFKA_CONTROLLER_LISTENER_NAMES: 'CONTROLLER'
       #KAFKA_LOG_DIRS: '/tmp/kraft-controller-logs'
       #KAFKA_METRIC_REPORTERS: $KAFKA_METRIC_REPORTERS
@@ -67,7 +71,11 @@ services:
       KAFKA_PROCESS_ROLES: 'controller'
       KAFKA_CONTROLLER_QUORUM_VOTERS: ${PLAYGROUND_CONTROLLER_QUORUM_VOTERS:-4@controller:9093}
       KAFKA_LISTENERS: 'CONTROLLER://controller2:9093'
-      KAFKA_INTER_BROKER_LISTENER_NAME: 'PLAINTEXT'
+      # the listener of the brokers that the Confluent features running on the controller use to reach them (the balancer
+      # of Self-Balancing Clusters): PLAINTEXT does not exist on the brokers of the playground (BROKER, HOST), the balancer
+      # stayed STARTING with "Bootstrap server endpoint was not provided … ListenerName(PLAINTEXT)"
+      KAFKA_INTER_BROKER_LISTENER_NAME: 'BROKER'
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,BROKER:PLAINTEXT
       KAFKA_CONTROLLER_LISTENER_NAMES: 'CONTROLLER'
       #KAFKA_LOG_DIRS: '/tmp/kraft-controller-logs'
       #KAFKA_METRIC_REPORTERS: $KAFKA_METRIC_REPORTERS
@@ -109,7 +117,11 @@ services:
       KAFKA_PROCESS_ROLES: 'controller'
       KAFKA_CONTROLLER_QUORUM_VOTERS: ${PLAYGROUND_CONTROLLER_QUORUM_VOTERS:-4@controller:9093}
       KAFKA_LISTENERS: 'CONTROLLER://controller3:9093'
-      KAFKA_INTER_BROKER_LISTENER_NAME: 'PLAINTEXT'
+      # the listener of the brokers that the Confluent features running on the controller use to reach them (the balancer
+      # of Self-Balancing Clusters): PLAINTEXT does not exist on the brokers of the playground (BROKER, HOST), the balancer
+      # stayed STARTING with "Bootstrap server endpoint was not provided … ListenerName(PLAINTEXT)"
+      KAFKA_INTER_BROKER_LISTENER_NAME: 'BROKER'
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,BROKER:PLAINTEXT
       KAFKA_CONTROLLER_LISTENER_NAMES: 'CONTROLLER'
       #KAFKA_LOG_DIRS: '/tmp/kraft-controller-logs'
       #KAFKA_METRIC_REPORTERS: $KAFKA_METRIC_REPORTERS

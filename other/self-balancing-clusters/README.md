@@ -21,7 +21,7 @@ CP 8.0 or later (the script exits with code 111, skipped, before), and the plain
 The plaintext environment with 3 brokers (`ENABLE_KAFKA_NODES`, like `playground run --enable-multiple-brokers`), and `docker-compose.plaintext.yml`:
 
 * on the 3 brokers **and on the controller** (KRaft): `confluent.balancer.enable=true`, `confluent.balancer.heal.uneven.load.trigger=EMPTY_BROKER`, `confluent.balancer.throttle.bytes.per.second=104857600`. Self-Balancing reads its metrics from the telemetry reporter, added by `confluent.reporters.telemetry.auto.enable` (true by default)
-* on the controller, `inter.broker.listener.name=BROKER` (and `BROKER` in its `listener.security.protocol.map`): the balancer runs on the controller and connects to the brokers through the listener of that name. The controller of the playground has `PLAINTEXT`, a listener the brokers don't have (`BROKER`, `HOST`): the balancer then stays `STARTING`, and the controller logs
+* nothing about the listener of the controller: the balancer runs on the controller and connects to the brokers through `inter.broker.listener.name`, which the KRaft controllers of the playground set to `BROKER` (`environment/plaintext/docker-compose-kraft.yml`). With a listener the brokers don't have (`PLAINTEXT`, before), the balancer stays `STARTING`, and the controller logs
 
   ```text
   ERROR Uncaught exception in SBK_DataBalanceEngine-0:  (io.confluent.databalancer.ConfluentDataBalanceEngine)
