@@ -250,6 +250,7 @@ commands:
 
 - import: src/commands/consumer-group.yml
 - import: src/commands/share-group.yml
+- import: src/commands/control-center.yml
 - import: src/commands/client-metrics.yml
 - import: src/commands/cluster-link.yml
 

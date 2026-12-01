@@ -1,0 +1,11 @@
+# a Prometheus alerting rule of the example: the same metric as the "Under replicated topic partitions" cluster trigger
+# of Control Center (io.confluent.kafka.server.partition.under.replicated, pushed by the telemetry reporter of the brokers)
+groups:
+  - name: playground
+    rules:
+      - alert: PlaygroundUnderReplicatedPartitions
+        expr: sum by (kafka_cluster_id) (io_confluent_kafka_server_partition_under_replicated) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "under replicated partitions in cluster {{ $labels.kafka_cluster_id }}: {{ $value }}"

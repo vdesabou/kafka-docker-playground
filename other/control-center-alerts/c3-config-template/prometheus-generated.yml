@@ -1,0 +1,30 @@
+# the prometheus-generated.yml of cp-enterprise-prometheus, with:
+# - the alerts sent to the alertmanager-c3-v2 container (the image sends them to localhost:9093, where nothing listens in
+#   the playground: Prometheus and Alertmanager are 2 containers)
+# - rules evaluated every 15 seconds (60 in the image), and the alerting rule of the example
+global:
+  scrape_interval: 60s
+  evaluation_interval: 15s
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets:
+          - alertmanager-c3-v2:9093
+
+rule_files:
+  # recording rules file has rules for aggregating partition level metrics in advance so that queries at runtime are faster
+  - 'recording_rules-generated.yml'
+  # trigger rules file is used for defining triggers which are configured by the user using C3 UI
+  - 'trigger_rules-generated.yml'
+  # the alerting rule of the example
+  - 'playground-alert-rules.yml'
+
+scrape_configs:
+
+otlp:
+    promote_resource_attributes: ["host.hostname", "java.version", "kafka.broker.id", "kafka.cluster.id", "kafka.version", "type"]
+
+storage:
+  tsdb:
+    out_of_order_time_window: 10m

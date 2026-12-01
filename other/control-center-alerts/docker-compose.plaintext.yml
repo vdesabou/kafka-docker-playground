@@ -1,0 +1,40 @@
+---
+# Control Center next-gen, Prometheus and Alertmanager wired like the cp-all-in-one of Confluent: one config folder shared
+# by the 3 containers, CONFIG_PATH=/mnt/config on Prometheus and Alertmanager. Without CONFIG_PATH, their start scripts
+# use the config files of the image (/etc/confluent-control-center): Prometheus sends the alerts to localhost:9093 (nothing
+# listens there in the playground) and never reads the triggers that Control Center writes in /mnt/config.
+# c3-config/ is copied from c3-config-template/ by the script at each run (Control Center writes in it)
+services:
+  prometheus-c3-v2:
+    environment:
+      CONFIG_PATH: /mnt/config
+      SHOULD_LOG_TO_FILE: "false"
+    volumes:
+      - ../../other/control-center-alerts/c3-config:/mnt/config
+
+  alertmanager-c3-v2:
+    environment:
+      CONFIG_PATH: /mnt/config
+      SHOULD_LOG_TO_FILE: "false"
+    volumes:
+      - ../../other/control-center-alerts/c3-config:/mnt/config
+
+  control-center:
+    environment:
+      CONTROL_CENTER_PROMETHEUS_RULES_FILE: /mnt/config/trigger_rules-generated.yml
+      CONTROL_CENTER_ALERTMANAGER_CONFIG_FILE: /mnt/config/alertmanager-generated.yml
+    volumes:
+      - ../../other/control-center-alerts/c3-config:/mnt/config
+
+  # the telemetry reporter pushes the metrics every 10 seconds (60 in the environment): the alert fires sooner
+  broker:
+    environment:
+      KAFKA_CONFLUENT_TELEMETRY_METRICS_COLLECTOR_INTERVAL_MS: "10000"
+
+  broker2:
+    environment:
+      KAFKA_CONFLUENT_TELEMETRY_METRICS_COLLECTOR_INTERVAL_MS: "10000"
+
+  broker3:
+    environment:
+      KAFKA_CONFLUENT_TELEMETRY_METRICS_COLLECTOR_INTERVAL_MS: "10000"
