@@ -10,11 +10,15 @@ then
     exit 111
 fi
 
+# a Confluent Enterprise license with the CSFLE Add-On (playground secrets set CSFLE_LICENSE): playground run loads it
+# from the secrets because of the "Export it as environment variable" message below. Skipped without it
+CSFLE_LICENSE=${CSFLE_LICENSE:-$1}
 if [ -z "$CSFLE_LICENSE" ]
 then
-    logwarn "client-side field level encryption needs a valid Confluent Enterprise license with the CSFLE Add-On: set CSFLE_LICENSE (used for confluent.license and confluent.license.addon.csfle)"
+    logwarn "CSFLE_LICENSE is not set. Export it as environment variable or pass it as argument (a Confluent Enterprise license with the CSFLE Add-On, used for confluent.license and confluent.license.addon.csfle)"
     exit 111
 fi
+export CSFLE_LICENSE
 
 PLAYGROUND_ENVIRONMENT=${PLAYGROUND_ENVIRONMENT:-"plaintext"}
 playground start-environment --environment "${PLAYGROUND_ENVIRONMENT}" --docker-compose-override-file "${PWD}/docker-compose.plaintext.csfle.yml"
