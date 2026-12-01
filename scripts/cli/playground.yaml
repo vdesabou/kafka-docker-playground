@@ -13184,11 +13184,14 @@ subcommands:
     the\n~/.aws/credentials file, the GCS key file of gcs.credentials.path), then\nfrom
     the example script, then from the playground secrets\n(AWS_ACCESS_KEY_ID, GCP_KEYFILE_CONTENT,
     AZURE_ACCOUNT_KEY).\n\n\U0001F310 With --url, any location: s3://bucket/prefix
-    (with --endpoint for\nMinIO), gs://bucket/prefix, az://account/container/prefix,\nhdfs://[user@]namenode:9000/path,
-    sftp://user:password@host:22/path.\n\n\U0001F393 Tip: in an example script, use
-    'storage wait-for-objects' instead of a\nfixed sleep, then 'storage cat' instead
-    of a download + 'tools\nread-avro-file'. 'connector reconcile' compares the records
-    of the\nobjects with the topic (lost, duplicated records)."
+    (with --endpoint for\nMinIO), gs://bucket/prefix, az://account/container/prefix
+    (with\n--endpoint for Azurite), hdfs://[user@]namenode:9000/path,\nsftp://user:password@host:22/path.\n\n\U0001F9EA
+    Azurite (the Azure Storage emulator): an Azure Blob sink with store.url\nis read
+    at that endpoint, and the development account devstoreaccount1\nneeds no key (its
+    key is public).\n\n\U0001F393 Tip: in an example script, use 'storage wait-for-objects'
+    instead of a\nfixed sleep, then 'storage cat' instead of a download + 'tools\nread-avro-file'.
+    'connector reconcile' compares the records of the\nobjects with the topic (lost,
+    duplicated records)."
   usage: playground storage COMMAND
   options: []
   subcommands:
@@ -13217,7 +13220,7 @@ subcommands:
       - "--endpoint"
       argument: ENDPOINT
       description: "\U0001F50C Endpoint of an S3 compatible store, with an s3:// --url
-        (http://minio:9000)"
+        (http://minio:9000), or of Azurite, with an az:// --url (http://azurite:10000/devstoreaccount1)"
     - names:
       - "--prefix"
       argument: PREFIX
@@ -13278,7 +13281,7 @@ subcommands:
       - "--endpoint"
       argument: ENDPOINT
       description: "\U0001F50C Endpoint of an S3 compatible store, with an s3:// --url
-        (http://minio:9000)"
+        (http://minio:9000), or of Azurite, with an az:// --url (http://azurite:10000/devstoreaccount1)"
     - names:
       - "--prefix"
       argument: PREFIX
@@ -13349,7 +13352,7 @@ subcommands:
       - "--endpoint"
       argument: ENDPOINT
       description: "\U0001F50C Endpoint of an S3 compatible store, with an s3:// --url
-        (http://minio:9000)"
+        (http://minio:9000), or of Azurite, with an az:// --url (http://azurite:10000/devstoreaccount1)"
     - names:
       - "--prefix"
       argument: PREFIX

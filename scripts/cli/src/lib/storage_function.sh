@@ -87,6 +87,20 @@ function storage_env () {
     storage_docker_args+=(-e "RCLONE_CONFIG_SRC_$1=$2")
 }
 
+# the public key of the Azurite development account devstoreaccount1 (documented by Microsoft, not a secret)
+STORAGE_AZURITE_ACCOUNT="devstoreaccount1"
+STORAGE_AZURITE_KEY="Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw=="
+
+# an Azure Blob endpoint other than <account>.blob.core.windows.net (Azurite: http://azurite:10000/devstoreaccount1,
+# the store.url of the sink): rclone reaches it on the docker network of its host
+function storage_azure_endpoint () {
+    local endpoint="$1" hostport
+    [[ -n "$endpoint" ]] || return 0
+    storage_env ENDPOINT "$endpoint"
+    hostport="${endpoint#*://}"
+    storage_network_for_host "${hostport%%[:/]*}"
+}
+
 function storage_aws_credentials () {
     local access secret token="" creds
     access=$(storage_secret aws.access.key.id)
@@ -213,19 +227,28 @@ function storage_resolve_url () {
             rest="${rest#*/}"
             storage_bucket="${rest%%/*}"
             [[ "$rest" == */* ]] && storage_prefix="${rest#*/}"
-            if [[ -z "$AZURE_ACCOUNT_KEY" ]] && type load_secrets_env_vars > /dev/null 2>&1
+            local azure_key="$AZURE_ACCOUNT_KEY"
+            storage_credentials_origin="AZURE_ACCOUNT_KEY"
+            if [[ -z "$azure_key" && "$account" == "$STORAGE_AZURITE_ACCOUNT" ]]
+            then
+                # Azurite (--endpoint http://azurite:10000/devstoreaccount1): its well-known development key
+                azure_key="$STORAGE_AZURITE_KEY"
+                storage_credentials_origin="the Azurite development account"
+            fi
+            if [[ -z "$azure_key" ]] && type load_secrets_env_vars > /dev/null 2>&1
             then
                 load_secrets_env_vars AZURE_ACCOUNT_KEY > /dev/null 2>&1
+                azure_key="$AZURE_ACCOUNT_KEY"
             fi
-            if [[ -z "$AZURE_ACCOUNT_KEY" ]]
+            if [[ -z "$azure_key" ]]
             then
                 logerror "❌ set AZURE_ACCOUNT_KEY to the key of storage account $account (az storage account keys list)"
                 return 1
             fi
-            storage_credentials_origin="AZURE_ACCOUNT_KEY"
             storage_env TYPE azureblob
             storage_env ACCOUNT "$account"
-            storage_env KEY "$AZURE_ACCOUNT_KEY"
+            storage_env KEY "$azure_key"
+            storage_azure_endpoint "$endpoint"
         ;;
         hdfs|webhdfs)
             storage_provider="hdfs"
@@ -353,6 +376,14 @@ function storage_resolve_connector () {
                 key=$(storage_secret azblob.account.key)
                 storage_bucket=$(storage_secret azblob.container.name)
                 storage_bucket="${storage_bucket:-default}"
+                # store.url: Azurite or another endpoint than <account>.blob.core.windows.net
+                endpoint=$(storage_cfg store.url)
+                # the key masked by the REST API and not in the example script: the Azurite development account has
+                # a well-known key
+                if [[ -z "$key" && "$account" == "$STORAGE_AZURITE_ACCOUNT" ]]
+                then
+                    key="$STORAGE_AZURITE_KEY"
+                fi
             fi
             storage_prefix="${topics_dir:-topics}"
             if [[ "$class_lc" == *datalake* || "$class_lc" == *adls* ]]
@@ -378,6 +409,7 @@ function storage_resolve_connector () {
             storage_azure_account="$account"
             storage_env TYPE azureblob
             storage_env ACCOUNT "$account"
+            [[ "$class_lc" == *datalake* || "$class_lc" == *adls* ]] || storage_azure_endpoint "$endpoint"
             if [[ -n "$key" ]]
             then
                 storage_env KEY "$key"

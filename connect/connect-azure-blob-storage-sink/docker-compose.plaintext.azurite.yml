@@ -1,0 +1,16 @@
+---
+services:
+  azurite:
+    image: mcr.microsoft.com/azure-storage/azurite
+    hostname: azurite
+    container_name: azurite
+    # no published port: the broker already publishes 10000, and connect reaches azurite:10000 on the network
+    command: "azurite-blob --blobHost 0.0.0.0 --blobPort 10000 --skipApiVersionCheck --loose"
+
+  connect:
+    depends_on:
+      - azurite
+    environment:
+      CONNECT_PLUGIN_PATH: /usr/share/confluent-hub-components/confluentinc-kafka-connect-azure-blob-storage
+      # how to bypass the Azure Blob Storage sink connector failing with InaccessibleObjectException (Confluent support knowledge base, for signed-in customers)
+      KAFKA_OPTS: "--add-opens=java.base/java.util=ALL-UNNAMED --add-opens=java.base/java.lang=ALL-UNNAMED"

@@ -24722,7 +24722,7 @@ playground_db_cdc_check_usage() {
 playground_storage_usage() {
   if [[ -n $long_usage ]]; then
     printf "playground storage\n\n"
-    printf "  🪣 Object store commands\n  \n  List, read and wait for the objects that a sink connector writes to an\n  object store, without the command line of each provider (aws s3, gcloud\n  storage, az storage, hdfs dfs, sftp) and without downloading files by\n  hand.\n  \n    ls                 objects of the bucket, and a summary per topic-partition\n    cat                records of the objects (Avro, Parquet, JSON, CSV, text\n  decoded)\n    wait-for-objects   wait until N objects are written\n  \n  Supported: Amazon S3, MinIO and other S3 compatible stores (store.url),\n  Google Cloud Storage, Azure Blob Storage, ADLS Gen2, HDFS (no Kerberos) and\n  SFTP, through one rclone container (rclone/rclone).\n  \n  🔗 With --connector (or the only running connector), the bucket, the\n  folder (topics.dir) and the credentials come from the config of the\n  connector, self-managed or fully managed. A secret masked by the REST API\n  is read from the connect container (a ${file:...} config provider, the\n  ~/.aws/credentials file, the GCS key file of gcs.credentials.path), then\n  from the example script, then from the playground secrets\n  (AWS_ACCESS_KEY_ID, GCP_KEYFILE_CONTENT, AZURE_ACCOUNT_KEY).\n  \n  🌐 With --url, any location: s3://bucket/prefix (with --endpoint for\n  MinIO), gs://bucket/prefix, az://account/container/prefix,\n  hdfs://[user@]namenode:9000/path, sftp://user:password@host:22/path.\n  \n  🎓 Tip: in an example script, use 'storage wait-for-objects' instead of a\n  fixed sleep, then 'storage cat' instead of a download + 'tools\n  read-avro-file'. 'connector reconcile' compares the records of the\n  objects with the topic (lost, duplicated records).\n\n"
+    printf "  🪣 Object store commands\n  \n  List, read and wait for the objects that a sink connector writes to an\n  object store, without the command line of each provider (aws s3, gcloud\n  storage, az storage, hdfs dfs, sftp) and without downloading files by\n  hand.\n  \n    ls                 objects of the bucket, and a summary per topic-partition\n    cat                records of the objects (Avro, Parquet, JSON, CSV, text\n  decoded)\n    wait-for-objects   wait until N objects are written\n  \n  Supported: Amazon S3, MinIO and other S3 compatible stores (store.url),\n  Google Cloud Storage, Azure Blob Storage, ADLS Gen2, HDFS (no Kerberos) and\n  SFTP, through one rclone container (rclone/rclone).\n  \n  🔗 With --connector (or the only running connector), the bucket, the\n  folder (topics.dir) and the credentials come from the config of the\n  connector, self-managed or fully managed. A secret masked by the REST API\n  is read from the connect container (a ${file:...} config provider, the\n  ~/.aws/credentials file, the GCS key file of gcs.credentials.path), then\n  from the example script, then from the playground secrets\n  (AWS_ACCESS_KEY_ID, GCP_KEYFILE_CONTENT, AZURE_ACCOUNT_KEY).\n  \n  🌐 With --url, any location: s3://bucket/prefix (with --endpoint for\n  MinIO), gs://bucket/prefix, az://account/container/prefix (with\n  --endpoint for Azurite), hdfs://[user@]namenode:9000/path,\n  sftp://user:password@host:22/path.\n  \n  🧪 Azurite (the Azure Storage emulator): an Azure Blob sink with store.url\n  is read at that endpoint, and the development account devstoreaccount1\n  needs no key (its key is public).\n  \n  🎓 Tip: in an example script, use 'storage wait-for-objects' instead of a\n  fixed sleep, then 'storage cat' instead of a download + 'tools\n  read-avro-file'. 'connector reconcile' compares the records of the\n  objects with the topic (lost, duplicated records).\n\n"
   else
     printf "playground storage - 🪣 Object store commands\n\n"
   fi
@@ -24785,7 +24785,7 @@ playground_storage_ls_usage() {
 
     # :flag.usage
     printf "  %s\n" "$(magenta "--endpoint ENDPOINT")"
-    printf "    🔌 Endpoint of an S3 compatible store, with an s3:// --url\n    (http://minio:9000)\n"
+    printf "    🔌 Endpoint of an S3 compatible store, with an s3:// --url\n    (http://minio:9000), or of Azurite, with an az:// --url\n    (http://azurite:10000/devstoreaccount1)\n"
     echo
 
     # :flag.usage
@@ -24831,6 +24831,7 @@ playground_storage_ls_usage() {
     printf "  playground storage ls --url s3://mybucket/topics --endpoint http://minio:9000\n"
     printf "  playground storage ls --url gs://my-bucket/topics --include \"partition=0/\"\n"
     printf "  playground storage ls --url hdfs://namenode:9000/topics\n"
+    printf "  playground storage ls --url az://devstoreaccount1/mycontainer/topics\n  --endpoint http://azurite:10000/devstoreaccount1\n"
     echo
 
   fi
@@ -24870,7 +24871,7 @@ playground_storage_cat_usage() {
 
     # :flag.usage
     printf "  %s\n" "$(magenta "--endpoint ENDPOINT")"
-    printf "    🔌 Endpoint of an S3 compatible store, with an s3:// --url\n    (http://minio:9000)\n"
+    printf "    🔌 Endpoint of an S3 compatible store, with an s3:// --url\n    (http://minio:9000), or of Azurite, with an az:// --url\n    (http://azurite:10000/devstoreaccount1)\n"
     echo
 
     # :flag.usage
@@ -24973,7 +24974,7 @@ playground_storage_wait_for_objects_usage() {
 
     # :flag.usage
     printf "  %s\n" "$(magenta "--endpoint ENDPOINT")"
-    printf "    🔌 Endpoint of an S3 compatible store, with an s3:// --url\n    (http://minio:9000)\n"
+    printf "    🔌 Endpoint of an S3 compatible store, with an s3:// --url\n    (http://minio:9000), or of Azurite, with an az:// --url\n    (http://azurite:10000/devstoreaccount1)\n"
     echo
 
     # :flag.usage
@@ -49258,6 +49259,20 @@ function storage_env () {
     storage_docker_args+=(-e "RCLONE_CONFIG_SRC_$1=$2")
 }
 
+# the public key of the Azurite development account devstoreaccount1 (documented by Microsoft, not a secret)
+STORAGE_AZURITE_ACCOUNT="devstoreaccount1"
+STORAGE_AZURITE_KEY="Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw=="
+
+# an Azure Blob endpoint other than <account>.blob.core.windows.net (Azurite: http://azurite:10000/devstoreaccount1,
+# the store.url of the sink): rclone reaches it on the docker network of its host
+function storage_azure_endpoint () {
+    local endpoint="$1" hostport
+    [[ -n "$endpoint" ]] || return 0
+    storage_env ENDPOINT "$endpoint"
+    hostport="${endpoint#*://}"
+    storage_network_for_host "${hostport%%[:/]*}"
+}
+
 function storage_aws_credentials () {
     local access secret token="" creds
     access=$(storage_secret aws.access.key.id)
@@ -49384,19 +49399,28 @@ function storage_resolve_url () {
             rest="${rest#*/}"
             storage_bucket="${rest%%/*}"
             [[ "$rest" == */* ]] && storage_prefix="${rest#*/}"
-            if [[ -z "$AZURE_ACCOUNT_KEY" ]] && type load_secrets_env_vars > /dev/null 2>&1
+            local azure_key="$AZURE_ACCOUNT_KEY"
+            storage_credentials_origin="AZURE_ACCOUNT_KEY"
+            if [[ -z "$azure_key" && "$account" == "$STORAGE_AZURITE_ACCOUNT" ]]
+            then
+                # Azurite (--endpoint http://azurite:10000/devstoreaccount1): its well-known development key
+                azure_key="$STORAGE_AZURITE_KEY"
+                storage_credentials_origin="the Azurite development account"
+            fi
+            if [[ -z "$azure_key" ]] && type load_secrets_env_vars > /dev/null 2>&1
             then
                 load_secrets_env_vars AZURE_ACCOUNT_KEY > /dev/null 2>&1
+                azure_key="$AZURE_ACCOUNT_KEY"
             fi
-            if [[ -z "$AZURE_ACCOUNT_KEY" ]]
+            if [[ -z "$azure_key" ]]
             then
                 logerror "❌ set AZURE_ACCOUNT_KEY to the key of storage account $account (az storage account keys list)"
                 return 1
             fi
-            storage_credentials_origin="AZURE_ACCOUNT_KEY"
             storage_env TYPE azureblob
             storage_env ACCOUNT "$account"
-            storage_env KEY "$AZURE_ACCOUNT_KEY"
+            storage_env KEY "$azure_key"
+            storage_azure_endpoint "$endpoint"
         ;;
         hdfs|webhdfs)
             storage_provider="hdfs"
@@ -49524,6 +49548,14 @@ function storage_resolve_connector () {
                 key=$(storage_secret azblob.account.key)
                 storage_bucket=$(storage_secret azblob.container.name)
                 storage_bucket="${storage_bucket:-default}"
+                # store.url: Azurite or another endpoint than <account>.blob.core.windows.net
+                endpoint=$(storage_cfg store.url)
+                # the key masked by the REST API and not in the example script: the Azurite development account has
+                # a well-known key
+                if [[ -z "$key" && "$account" == "$STORAGE_AZURITE_ACCOUNT" ]]
+                then
+                    key="$STORAGE_AZURITE_KEY"
+                fi
             fi
             storage_prefix="${topics_dir:-topics}"
             if [[ "$class_lc" == *datalake* || "$class_lc" == *adls* ]]
@@ -49549,6 +49581,7 @@ function storage_resolve_connector () {
             storage_azure_account="$account"
             storage_env TYPE azureblob
             storage_env ACCOUNT "$account"
+            [[ "$class_lc" == *datalake* || "$class_lc" == *adls* ]] || storage_azure_endpoint "$endpoint"
             if [[ -n "$key" ]]
             then
                 storage_env KEY "$key"

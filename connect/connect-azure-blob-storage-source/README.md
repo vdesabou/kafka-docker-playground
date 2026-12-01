@@ -7,6 +7,8 @@ Quickly test the [Azure Blob Storage Source](https://docs.confluent.io/kafka-con
 - [Backup and Restore Azure Blob Storage Source](https://docs.confluent.io/kafka-connectors/azure-blob-storage-source/current/backup-and-restore/overview.html): reads data written by the Azure Blob Storage sink connector.
 - [Generalized Azure Blob Storage Source](https://docs.confluent.io/kafka-connectors/azure-blob-storage-source/current/generalized/overview.html) (`mode=GENERIC`, connector 2.2.0+): reads arbitrary files.
 
+> 🧪 No Azure account? `azure-blob-storage-source-azurite-backup-and-restore.sh` runs the Backup and Restore flow against [Azurite](https://learn.microsoft.com/en-us/azure/storage/common/storage-use-azurite), the Azure Storage emulator, in a container: no `az` CLI, no subscription, nothing to clean up. It does not cover what only real Azure has: service principal / Entra ID / managed identity authentication, proxies and private endpoints, TLS to `*.blob.core.windows.net`, throttling.
+
 ## Prerequisites
 
 > `playground account azure setup` creates a service principal for the Azure examples (no browser login on every run) and registers the resource providers, see [Azure examples: set up a subscription](https://kafka-docker-playground.io/#/azure). `playground account azure check` verifies it.
@@ -30,6 +32,7 @@ playground run -f azure-blob-storage-source-backup-and-restore.sh
 | `azure-blob-storage-source-backup-and-restore.sh` | Backup and Restore mode |
 | `azure-blob-storage-source-proxy-backup-and-restore.sh` | Same, with the sink and source connectors going through an nginx forward proxy (`azblob.proxy.url=https://nginx-proxy:8888`); direct traffic to the storage account is blocked with `playground debug block-traffic` to make sure the proxy is used |
 | `azure-blob-storage-source-generalized.sh` | Generalized mode reading `generalized.quickstart.json` |
+| `azure-blob-storage-source-azurite-backup-and-restore.sh` | Backup and Restore mode on Azurite (`store.url=http://azurite:10000/devstoreaccount1` on both connectors, the public development account `devstoreaccount1`): no Azure account, no prerequisite |
 
 ## What the script does
 
@@ -38,6 +41,8 @@ playground run -f azure-blob-storage-source-backup-and-restore.sh
 3. Backup and Restore: creates the source connector (`io.confluent.connect.azure.blob.storage.AzureBlobStorageSourceConnector`) with `CloudStorageAvroFormat` and a `RegexRouter` transform adding the `copy_of_` prefix, then verifies records are received in `copy_of_blob-topic`.
 4. Generalized: uploads `generalized.quickstart.json` to `quickstart/`, creates the source connector with `mode=GENERIC`, `CloudStorageJsonFormat` and `topic.regex.list=quick-start-topic:.*`, then verifies 9 records are received in `quick-start-topic`.
 5. On exit, asks for confirmation and then deletes the resource group.
+
+With `azure-blob-storage-source-azurite-backup-and-restore.sh`: an `azurite` container (`docker-compose.plaintext.azurite.backup-and-restore.yml`, no published port) replaces steps 1 and 5. The sink creates the container `playground` itself, `playground storage wait-for-objects` and `storage ls` check its 3 files at the `store.url` of the sink, and the source reads them back into `copy_of_blob-topic` (9 records).
 
 ## Benchmark
 

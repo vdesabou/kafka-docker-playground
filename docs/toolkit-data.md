@@ -322,7 +322,7 @@ playground mq put --topic my-mqtt-topic --message sample-msg-1
 
 ## 🪣 Object stores
 
-[playground storage](/playground%20storage) lists, reads and waits for the objects that a sink connector writes to an object store: Amazon S3, MinIO and other S3 compatible stores, Google Cloud Storage, Azure Blob Storage, ADLS Gen2, HDFS and SFTP, through one rclone container, so no `aws s3`, `gcloud storage`, `az storage` or helper container. The bucket, the folder (`topics.dir`) and the credentials come from the config of the connector (the only running one by default), self-managed or fully managed; `--url` reads any other location.
+[playground storage](/playground%20storage) lists, reads and waits for the objects that a sink connector writes to an object store: Amazon S3, MinIO and other S3 compatible stores, Google Cloud Storage, Azure Blob Storage (Azurite included: the `store.url` of the sink, no key needed for its development account), ADLS Gen2, HDFS and SFTP, through one rclone container, so no `aws s3`, `gcloud storage`, `az storage` or helper container. The bucket, the folder (`topics.dir`) and the credentials come from the config of the connector (the only running one by default), self-managed or fully managed; `--url` reads any other location.
 
 ```bash
 # instead of a sleep: wait until the sink has written 3 objects (a folder that does not exist yet counts as empty)
@@ -336,8 +336,9 @@ playground storage cat --max-objects 5
 playground storage cat --records | jq -r .f1          # only the records, one json per line
 playground storage cat --summary --max-objects 0      # only the continuity check, every object
 
-# any location: s3:// (--endpoint for MinIO), gs://, az://<account>/<container>, hdfs://, sftp://user:password@host
+# any location: s3:// (--endpoint for MinIO), gs://, az://<account>/<container> (--endpoint for Azurite), hdfs://, sftp://user:password@host
 playground storage ls --url s3://mybucket/topics --endpoint http://minio:9000
+playground storage ls --url az://devstoreaccount1/playground/topics --endpoint http://azurite:10000/devstoreaccount1
 ```
 
 The summary of `storage cat` gives the offsets of each topic-partition covered by the objects (the start offset of the object name plus its number of records), and flags what a customer asks about:
