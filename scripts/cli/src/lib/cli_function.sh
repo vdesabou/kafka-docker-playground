@@ -12702,6 +12702,34 @@ function delegation_token_failed () {
   exit 1
 }
 
+# kafka-features upgrade|downgrade ($1) of feature=level ($2), then the new level (playground broker feature get)
+function change_feature_level () {
+  local action="$1" spec="$2" name level output
+  if [[ ! "$spec" =~ ^[a-z0-9._-]+=[0-9]+$ ]]
+  then
+    logerror "❌ --feature $spec: expected name=level (e.g. eligible.leader.replicas.version=1)"
+    exit 1
+  fi
+  name="${spec%%=*}"
+  level="${spec#*=}"
+  get_environment_used
+  if [ "$action" == "upgrade" ]
+  then
+    log "⬆️ Finalizing feature $name at level $level"
+  else
+    log "⬇️ Finalizing feature $name at level $level (downgrade)"
+  fi
+  output=$(run_kafka_admin_subcommand_tool kafka-features "$action" --feature "$spec" 2>&1) || true
+  if echo "$output" | grep -v -E "^[[:space:]]+at " | grep -q -E "Error|Exception|failed|Invalid|Unknown"
+  then
+    logerror "❌ could not $action $name to level $level:"
+    echo "$output" | grep -v -E "^[[:space:]]+at |^$" | grep -E "Error|Exception|failed|Invalid|Unknown" | head -3
+    exit 1
+  fi
+  echo "$output" | grep -v -E "^$|SLF4J|log4j"
+  playground broker feature get --feature "$name"
+}
+
 function run_kafka_admin_subcommand_tool () {
   local tool="$1" subcommand="$2"
   shift 2

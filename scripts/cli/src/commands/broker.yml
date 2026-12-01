@@ -7,6 +7,7 @@ help: |-
     config            read and change dynamic broker configs
     scram             SCRAM credentials of the users
     delegation-token  create, describe, renew and expire delegation tokens
+    feature           feature levels: get, upgrade, downgrade (kafka-features)
     health            brokers down, partition problems, KRaft quorum
     stop / start      stop (or kill) a broker, start it again
     rolling-restart   restart the brokers one by one, safely
@@ -377,6 +378,73 @@ commands:
       examples:
       - playground broker delegation-token expire --hmac <hmac>
       - playground broker delegation-token expire --hmac <hmac> --expiry-time-period 60000
+
+- name: feature
+  expose: always
+  group: Kafka
+  filters:
+  - not_ccloud_environment
+  help: |-
+    🏷️ Feature levels of the cluster
+
+    Read and change the finalized level of a feature (wraps kafka-features):
+    metadata.version, eligible.leader.replicas.version (KIP-966),
+    share.version (Queues for Kafka), transaction.version, group.version…
+
+      get        finalized and supported levels (all features, or --feature)
+      upgrade    finalize a higher level
+      downgrade  finalize a lower level (0 disables a feature that allows it)
+
+    🎓 Tip: 'playground broker describe' also prints the feature levels.
+  commands:
+
+    - name: get
+      group: Kafka
+      help: |-
+        🔎 Finalized and supported levels of the features
+      flags:
+      - long: --feature
+        short: -f
+        required: false
+        arg: feature
+        help: |-
+          🏷️ Feature name (e.g. eligible.leader.replicas.version), default: all the features
+      - import: src/flags/verbose.yml
+      - import: src/flags/cluster.yml
+      examples:
+      - playground broker feature get
+      - playground broker feature get --feature eligible.leader.replicas.version
+
+    - name: upgrade
+      group: Kafka
+      help: |-
+        ⬆️ Finalize a higher level of a feature (kafka-features upgrade)
+      flags:
+      - &feature-level
+        long: --feature
+        short: -f
+        required: true
+        arg: feature
+        help: |-
+          🏷️ Feature and level, name=level (e.g. eligible.leader.replicas.version=1)
+      - import: src/flags/verbose.yml
+      - import: src/flags/cluster.yml
+      examples:
+      - playground broker feature upgrade --feature eligible.leader.replicas.version=1
+
+    - name: downgrade
+      group: Kafka
+      help: |-
+        ⬇️ Finalize a lower level of a feature (kafka-features downgrade)
+
+        Level 0 disables a feature that allows it (eligible.leader.replicas.version:
+        "Downgrades are safe to perform by setting eligible.leader.replicas.version=0").
+      flags:
+      - *feature-level
+      - import: src/flags/verbose.yml
+      - import: src/flags/cluster.yml
+      examples:
+      - playground broker feature downgrade --feature eligible.leader.replicas.version=0
 
 - name: health
   group: Kafka
