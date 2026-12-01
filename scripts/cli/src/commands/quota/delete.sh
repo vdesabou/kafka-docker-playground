@@ -3,6 +3,8 @@ client_id="${args[--client-id]}"
 connector="${args[--connector]}"
 all_users="${args[--all-users]}"
 all_client_ids="${args[--all-client-ids]}"
+ip="${args[--ip]}"
+all_ips="${args[--all-ips]}"
 verbose="${args[--verbose]}"
 
 keys=()
@@ -10,12 +12,13 @@ keys=()
 [[ -n "${args[--consumer-byte-rate]}" ]] && keys+=("consumer_byte_rate")
 [[ -n "${args[--request-percentage]}" ]] && keys+=("request_percentage")
 [[ -n "${args[--controller-mutation-rate]}" ]] && keys+=("controller_mutation_rate")
+[[ -n "${args[--connection-creation-rate]}" ]] && keys+=("connection_creation_rate")
 
 rc=0
-get_quota_entities "$user" "$client_id" "$connector" "$all_users" "$all_client_ids" || rc=$?
+get_quota_entities "$user" "$client_id" "$connector" "$all_users" "$all_client_ids" "$ip" "$all_ips" || rc=$?
 if [ $rc -eq 2 ]
 then
-    logerror "❌ set the entity of the quota: --user, --client-id, --connector, --all-users or --all-client-ids"
+    logerror "❌ set the entity of the quota: --user, --client-id, --connector, --all-users, --all-client-ids, --ip or --all-ips"
     exit 1
 elif [ $rc -ne 0 ]
 then

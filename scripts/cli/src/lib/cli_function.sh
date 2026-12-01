@@ -12453,10 +12453,24 @@ function get_connector_client_ids () {
 # --all-client-ids flags: fills quota_entities (one element per entity, its kafka-configs arguments separated by tabs)
 # and quota_entity_labels. returns 2 when no entity is set.
 function get_quota_entities () {
-  local user="$1" client_id="$2" connector="$3" all_users="$4" all_client_ids="$5"
+  local user="$1" client_id="$2" connector="$3" all_users="$4" all_client_ids="$5" ip="${6:-}" all_ips="${7:-}"
   local user_args="" user_label="" client_ids="" c
   quota_entities=()
   quota_entity_labels=()
+
+  # the connection creation rate quota of a client IP (KIP-612): an entity of its own, never combined with users or
+  # client ids
+  if [[ -n "$ip" ]]
+  then
+    quota_entities+=($'--entity-type\tips\t--entity-name\t'"$ip")
+    quota_entity_labels+=("ip $ip")
+    return 0
+  elif [[ -n "$all_ips" ]]
+  then
+    quota_entities+=($'--entity-type\tips\t--entity-default')
+    quota_entity_labels+=("all ips")
+    return 0
+  fi
 
   if [[ -n "$user" ]]
   then

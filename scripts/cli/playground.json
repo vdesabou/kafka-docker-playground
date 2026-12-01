@@ -9151,7 +9151,7 @@
     },
     {
       "name": "quota",
-      "description": "🚦 Client quota commands\n\nRead, set and remove the client quotas of the brokers (wraps kafka-configs\n--entity-type users|clients): produce and fetch bandwidth, request time\nand partition mutation rate. Works on plaintext, secured environments and\ncfk (not on Confluent Cloud, where quotas are managed with the client\nquotas API).\n\n  get      quotas of a user, client id or connector, or all of them\n  set      set one or more quotas\n  delete   remove quotas\n\nA quota applies to --user, --client-id, or both (the quota of that client\nid for that user only). --all-users / --all-client-ids set the default\nquota, used by every user / client id without a more specific one.\n--connector targets the client ids of the tasks of a self-managed\nconnector: connector-consumer-<connector>-<task> for a sink,\nconnector-producer-<connector>-<task> for a source.\n\n🎓 Tip: to reproduce a throttled sink connector (lag growing,\nfetch-throttle-time-avg above 0), set a small --consumer-byte-rate on it,\nthen follow the lag with 'playground connector show-lag'.",
+      "description": "🚦 Client quota commands\n\nRead, set and remove the client quotas of the brokers (wraps kafka-configs\n--entity-type users|clients|ips): produce and fetch bandwidth, request time,\npartition mutation rate, and the connection creation rate of a client IP. Works on plaintext, secured environments and\ncfk (not on Confluent Cloud, where quotas are managed with the client\nquotas API).\n\n  get      quotas of a user, client id or connector, or all of them\n  set      set one or more quotas\n  delete   remove quotas\n\nA quota applies to --user, --client-id, or both (the quota of that client\nid for that user only). --all-users / --all-client-ids set the default\nquota, used by every user / client id without a more specific one.\n--connector targets the client ids of the tasks of a self-managed\nconnector: connector-consumer-<connector>-<task> for a sink,\nconnector-producer-<connector>-<task> for a source.\n--ip / --all-ips take the connection creation rate quota of a client IP\n(KIP-612, --connection-creation-rate): the broker delays then closes the\nnew connections of that IP above the rate.\n\n🎓 Tip: to reproduce a throttled sink connector (lag growing,\nfetch-throttle-time-avg above 0), set a small --consumer-byte-rate on it,\nthen follow the lag with 'playground connector show-lag'.",
       "usage": "playground quota COMMAND",
       "options": [],
       "subcommands": [
@@ -9199,10 +9199,24 @@
             },
             {
               "names": [
+                "--ip"
+              ],
+              "argument": "IP",
+              "description": "🌐 Client IP address (connection_creation_rate quota of the connections from that IP)\n\nConflicts with: --user, --client-id, --connector, --all-users, --all-client-ids, --all-ips"
+            },
+            {
+              "names": [
+                "--all-ips"
+              ],
+              "argument": "",
+              "description": "🌐 Default connection_creation_rate quota of all client IPs (used by the IPs without their own quota)\n\nConflicts with: --user, --client-id, --connector, --all-users, --all-client-ids, --ip"
+            },
+            {
+              "names": [
                 "--json"
               ],
               "argument": "",
-              "description": "📗 Print the quotas as JSON (one object per entity: user, client_id, quotas), and nothing else"
+              "description": "📗 Print the quotas as JSON (one object per entity: user, client_id, ip, quotas), and nothing else"
             },
             {
               "names": [
@@ -9265,6 +9279,20 @@
             },
             {
               "names": [
+                "--ip"
+              ],
+              "argument": "IP",
+              "description": "🌐 Client IP address (connection_creation_rate quota of the connections from that IP)\n\nConflicts with: --user, --client-id, --connector, --all-users, --all-client-ids, --all-ips"
+            },
+            {
+              "names": [
+                "--all-ips"
+              ],
+              "argument": "",
+              "description": "🌐 Default connection_creation_rate quota of all client IPs (used by the IPs without their own quota)\n\nConflicts with: --user, --client-id, --connector, --all-users, --all-client-ids, --ip"
+            },
+            {
+              "names": [
                 "--producer-byte-rate"
               ],
               "argument": "BYTES",
@@ -9290,6 +9318,13 @@
               ],
               "argument": "RATE",
               "description": "🧬 Partitions created or deleted per second (controller_mutation_rate)"
+            },
+            {
+              "names": [
+                "--connection-creation-rate"
+              ],
+              "argument": "RATE",
+              "description": "🔌 New connections per second from a client IP, per broker (connection_creation_rate, with --ip or --all-ips only)"
             },
             {
               "names": [
@@ -9352,6 +9387,20 @@
             },
             {
               "names": [
+                "--ip"
+              ],
+              "argument": "IP",
+              "description": "🌐 Client IP address (connection_creation_rate quota of the connections from that IP)\n\nConflicts with: --user, --client-id, --connector, --all-users, --all-client-ids, --all-ips"
+            },
+            {
+              "names": [
+                "--all-ips"
+              ],
+              "argument": "",
+              "description": "🌐 Default connection_creation_rate quota of all client IPs (used by the IPs without their own quota)\n\nConflicts with: --user, --client-id, --connector, --all-users, --all-client-ids, --ip"
+            },
+            {
+              "names": [
                 "--producer-byte-rate"
               ],
               "argument": "",
@@ -9377,6 +9426,13 @@
               ],
               "argument": "",
               "description": "🧬 Only remove controller_mutation_rate"
+            },
+            {
+              "names": [
+                "--connection-creation-rate"
+              ],
+              "argument": "",
+              "description": "🔌 Only remove connection_creation_rate"
             },
             {
               "names": [
