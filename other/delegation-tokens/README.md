@@ -17,7 +17,7 @@ The example uses the [`playground broker delegation-token`](https://kafka-docker
 
 ## Requirements
 
-* it always starts the `sasl-scram` environment (the script exits with code 111, skipped, on cfk and ccloud), CP 7.6 or later
+* it always starts the `sasl-scram` environment (the script exits with code 111, skipped, on cfk and ccloud), CP 8.0 or later: the override sets the secret on the KRaft `controller`, and before CP 8.0 the playground starts ZooKeeper (unless `ENABLE_KRAFT` is set)
 * `delegation.token.secret.key` (the current name of the deprecated `delegation.token.master.key`), the same secret on the controller and on every broker: `docker-compose.sasl-scram.yml` sets `KAFKA_DELEGATION_TOKEN_SECRET_KEY`. With KRaft the tokens are stored in the metadata log, so the controller needs it too. Without it, creating a token fails with `DelegationTokenDisabledException: Delegation Token feature is not enabled.`
 
 ## How to run

@@ -3,9 +3,11 @@ set -e
 DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" >/dev/null && pwd )"
 source ${DIR}/../../scripts/utils.sh
 
-if ! version_gt $TAG_BASE "7.5.99"
+# KRaft: the override sets delegation.token.secret.key on the controller, a service of the KRaft environments only
+# (before CP 8.0, the playground starts ZooKeeper unless ENABLE_KRAFT is set)
+if ! version_gt $TAG_BASE "7.99.99"
 then
-    logwarn "delegation tokens with KRaft need CP 7.6 or later"
+    logwarn "this example uses the KRaft controller of the playground: CP 8.0 or later"
     exit 111
 fi
 

@@ -3,6 +3,13 @@ set -e
 DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" >/dev/null && pwd )"
 source ${DIR}/../../scripts/utils.sh
 
+# automatic observer promotion (observerPromotionPolicy) and the replica placement version 2: CP 6.1
+if ! version_gt $TAG_BASE "6.0.99"
+then
+    logwarn "automatic observer promotion (replica placement version 2) needs CP 6.1 or later"
+    exit 111
+fi
+
 PLAYGROUND_ENVIRONMENT=${PLAYGROUND_ENVIRONMENT:-"plaintext"}
 if [ "$PLAYGROUND_ENVIRONMENT" != "plaintext" ]
 then

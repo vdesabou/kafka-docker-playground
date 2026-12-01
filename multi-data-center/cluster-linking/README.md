@@ -10,7 +10,7 @@ Quickly test [Cluster Linking](https://docs.confluent.io/platform/current/multi-
 | `start-plaintext-automatic-topic-creation.sh` | auto-create mirror topics with topic filters |
 | `start-plaintext-migrate-sink-connector.sh` | migrate a sink connector from us to europe with consumer offset sync |
 | `start-plaintext-bidirectional.sh` | a [bidirectional cluster link](https://docs.confluent.io/platform/current/multi-dc-deployments/cluster-linking/configs.html#bidirectional-cluster-linking), active-active (CP 7.5 or later) |
-| `start-plaintext-source-initiated.sh` | a [source-initiated cluster link](https://docs.confluent.io/platform/current/multi-dc-deployments/cluster-linking/hybrid-cp.html), the source cluster behind a firewall |
+| `start-plaintext-source-initiated.sh` | a [source-initiated cluster link](https://docs.confluent.io/platform/current/multi-dc-deployments/cluster-linking/hybrid-cp.html), the source cluster behind a firewall (CP 7.8.0 or later on both sides) |
 
 ## How to run
 

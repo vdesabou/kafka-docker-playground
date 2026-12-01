@@ -6,6 +6,10 @@ Quickly test [Multi-Region Clusters](https://docs.confluent.io/platform/current/
 
 A base for support repros about MRC: a partition below `min.insync.replicas`, an observer that does (or does not) join the ISR, `NOT_ENOUGH_REPLICAS`, an unclean leader election to fail over to the other region.
 
+## Requirements
+
+CP 6.1 or later: automatic observer promotion (`observerPromotionPolicy`) needs the replica placement version 2 (the script exits with code 111, skipped, before).
+
 ## Topology
 
 The plaintext environment with 3 brokers (`ENABLE_KAFKA_NODES`, like `playground run --enable-multiple-brokers`), with a `broker.rack` each (`docker-compose.plaintext.yml`):

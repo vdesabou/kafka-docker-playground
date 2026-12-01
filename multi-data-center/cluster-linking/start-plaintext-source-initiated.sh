@@ -4,8 +4,10 @@ set -e
 DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" >/dev/null && pwd )"
 source ${DIR}/../../scripts/utils.sh
 
-if ! version_gt $TAG_BASE "6.9.9"; then
-    logwarn "Cluster Linking is GA since CP 7.0 only"
+# source-initiated links between two Confluent Platform clusters: CP 7.8.0 or later on both sides (Cluster Linking docs,
+# "Confluent Platform 7.8.0 or later (source-initiated link)"; to Confluent Cloud: CP 7.1.0)
+if ! version_gt $TAG_BASE "7.7.99"; then
+    logwarn "a source-initiated cluster link between two Confluent Platform clusters needs CP 7.8.0 or later"
     exit 111
 fi
 
