@@ -19,6 +19,7 @@ playground run -f postgres-sink.sh
 | `postgres-sink.sh` | No SSL, PostgreSQL 15 |
 | `postgres-sink-ssl.sh` | SSL encryption with server certificate verification (`sslmode=verify-full`), custom PostgreSQL 10 image |
 | `postgres-sink-mtls.sh` | SSL encryption + mutual TLS: the client authenticates with a certificate instead of a password |
+| `postgres-sink-kerberos.sh` | Kerberos (GSSAPI) authentication against an MIT KDC, no database password ([details](#kerberos-setup-details)) |
 
 ## What the script does
 
@@ -28,6 +29,19 @@ playground run -f postgres-sink.sh
 4. Produces 2 Avro records (`id`, `product`, `quantity`, `price`) to topic `orders` with `playground topic produce`.
 5. Runs `SELECT * FROM ORDERS` and checks that the `foo` row is present: `postgres-sink.sh` waits for the 2 rows with `playground db wait-for-rows` and queries with `playground db sql`, the SSL / mTLS variants call `psql`.
 6. `postgres-sink.sh` only: compares the records of topic `orders` with the rows of table `orders` with `playground connector reconcile --connector postgres-sink`, which fails the example when a record is lost, duplicated or different.
+
+`postgres-sink-kerberos.sh` also starts a `kdc-server` container (MIT KDC), creates the passwordless `connectuser` role (allowed to create tables in schema `public`), creates `postgres-sink-kerberos` on topic `orders`, produces 3 records, waits for the 3 rows with `playground db wait-for-rows`, checks in `pg_stat_gssapi` that the connector logged in with Kerberos, and shows that table `orders` belongs to `connectuser`.
+
+## Kerberos setup details
+
+`postgres-sink-kerberos.sh` uses the same setup as `postgres-kerberos.sh` of the source example: an MIT KDC, a `gss` line in `pg_hba.conf`, `krb_server_keyfile`, and a JAAS entry `pgjdbc` with the keytab of `connectuser` on the Connect worker. See [Kerberos setup details](../connect-jdbc-postgresql-source/README.md#kerberos-setup-details) of the source example. The connector configuration:
+
+```json
+"connection.url": "jdbc:postgresql://postgres.kerberos-demo.local:5432/postgres?gsslib=gssapi&jaasApplicationName=pgjdbc&kerberosServerName=postgres",
+"connection.user": "connectuser"
+```
+
+With PostgreSQL 15 and later, the role also needs `GRANT CREATE ON SCHEMA public TO connectuser` for `auto.create=true`.
 
 ## SSL setup details
 

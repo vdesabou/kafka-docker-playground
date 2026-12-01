@@ -3,13 +3,18 @@
 # by Simão Martins and David Duarte, as used by connect/connect-sftp-source.
 #
 # On top of the realm, this one creates the two principals the example needs and exports their keytabs
-# to a volume shared with the Oracle and Connect containers:
-#   oracle/<oracle host>@REALM  the database service principal, read by SQLNET.KERBEROS5_KEYTAB
-#   connectuser@REALM           the client the JDBC connector authenticates as
+# to a volume shared with the database and Connect containers:
+#   <SERVICE_NAME>/<SERVICE_HOSTNAME>@REALM  the database service principal, in <SERVICE_NAME>.keytab
+#                                            (oracle: read by SQLNET.KERBEROS5_KEYTAB,
+#                                             postgres: read by krb_server_keyfile)
+#   connectuser@REALM                        the client the JDBC connector authenticates as
+# Also used by connect/connect-jdbc-postgresql-source and connect/connect-jdbc-postgresql-sink.
 set -e
 
 REALM="${REALM:-EXAMPLE.COM}"
 ORACLE_HOSTNAME="${ORACLE_HOSTNAME:-oracle.kerberos-demo.local}"
+SERVICE_NAME="${SERVICE_NAME:-oracle}"
+SERVICE_HOSTNAME="${SERVICE_HOSTNAME:-$ORACLE_HOSTNAME}"
 CLIENT_PRINCIPAL="${CLIENT_PRINCIPAL:-connectuser}"
 SHARED="${SHARED:-/shared}"
 KADMIN_PRINCIPAL_FULL=$KADMIN_PRINCIPAL@$REALM
@@ -62,22 +67,22 @@ EOF
 kadmin.local -q "delete_principal -force $KADMIN_PRINCIPAL_FULL"
 kadmin.local -q "addprinc -pw $KADMIN_PASSWORD $KADMIN_PRINCIPAL_FULL"
 
-echo "=== creating the Oracle service principal and the client principal ==="
+echo "=== creating the ${SERVICE_NAME} service principal and the client principal ==="
 # -randkey: the keytab is the only credential, nobody types a password
-kadmin.local -q "addprinc -randkey oracle/${ORACLE_HOSTNAME}@${REALM}"
+kadmin.local -q "addprinc -randkey ${SERVICE_NAME}/${SERVICE_HOSTNAME}@${REALM}"
 kadmin.local -q "addprinc -randkey ${CLIENT_PRINCIPAL}@${REALM}"
 
-rm -f "${SHARED}/oracle.keytab" "${SHARED}/${CLIENT_PRINCIPAL}.keytab"
-kadmin.local -q "ktadd -k ${SHARED}/oracle.keytab oracle/${ORACLE_HOSTNAME}@${REALM}"
+rm -f "${SHARED}/${SERVICE_NAME}.keytab" "${SHARED}/${CLIENT_PRINCIPAL}.keytab"
+kadmin.local -q "ktadd -k ${SHARED}/${SERVICE_NAME}.keytab ${SERVICE_NAME}/${SERVICE_HOSTNAME}@${REALM}"
 kadmin.local -q "ktadd -k ${SHARED}/${CLIENT_PRINCIPAL}.keytab ${CLIENT_PRINCIPAL}@${REALM}"
 
-# the Oracle and Connect containers do not run as root
-chmod 644 "${SHARED}/oracle.keytab" "${SHARED}/${CLIENT_PRINCIPAL}.keytab"
+# the database and Connect containers do not run as root
+chmod 644 "${SHARED}/${SERVICE_NAME}.keytab" "${SHARED}/${CLIENT_PRINCIPAL}.keytab"
 cp /etc/krb5.conf "${SHARED}/krb5.conf"
 chmod 644 "${SHARED}/krb5.conf"
 
 echo "=== keytabs ==="
-klist -ke "${SHARED}/oracle.keytab"
+klist -ke "${SHARED}/${SERVICE_NAME}.keytab"
 klist -ke "${SHARED}/${CLIENT_PRINCIPAL}.keytab"
 
 touch "${SHARED}/.ready"

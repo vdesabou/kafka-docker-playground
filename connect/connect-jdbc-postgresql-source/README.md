@@ -19,6 +19,7 @@ playground run -f postgres.sh
 | `postgres.sh` | No SSL, PostgreSQL 15 |
 | `postgres-ssl.sh` | SSL encryption with server certificate verification (`sslmode=verify-full`), custom PostgreSQL 10 image |
 | `postgres-mtls.sh` | SSL encryption + mutual TLS: the client authenticates with a certificate instead of a password |
+| `postgres-kerberos.sh` | Kerberos (GSSAPI) authentication against an MIT KDC, no database password ([details](#kerberos-setup-details)) |
 | `postgres-orders.sh` | No SSL, a table of your own: an `orders` table with its own benchmark load, [`benchmark-load-orders.bash`](benchmark-load-orders.bash) (see below) |
 
 With `--enable-sql-datagen`, `playground run` injects rows in the `CUSTOMERS` table for 10 minutes once the example succeeded (see [Benchmark](#benchmark)):
@@ -38,6 +39,8 @@ SQL_DATAGEN_DURATION=2 playground run -f postgres.sh --enable-sql-datagen
 4. Creates the source connector (`postgres-source`, `postgres-source-ssl` or `postgres-source-mtls`) in `timestamp+incrementing` mode on `update_ts` / `id`, with `topic.prefix=postgres-`.
 5. Verifies that records land in topic `postgres-customers` with `playground topic consume`.
 6. `postgres.sh` only: waits for the 21 records with `playground topic wait-for-records`, then compares each row of table `customers` with its record in topic `postgres-customers` with `playground connector reconcile --connector postgres-source`, which fails the example when a row is missing, duplicated or different.
+
+`postgres-kerberos.sh` also starts a `kdc-server` container (MIT KDC), creates the passwordless `connectuser` role and a 3-row `CUSTOMERS` table, creates `postgres-source-kerberos` in `incrementing` mode, verifies the 3 records in topic `postgres-customers` and checks in `pg_stat_gssapi` that the connector logged in with Kerberos (see [Kerberos setup details](#kerberos-setup-details)).
 
 `postgres-orders.sh` creates an `orders` table instead (3 rows), with the connector `postgres-orders-source` in `incrementing` mode on `id`, and verifies topic `postgres-orders`.
 
@@ -141,3 +144,61 @@ Connection URL:
 ```json
 "connection.url": "jdbc:postgresql://postgres/postgres?user=myuser&sslmode=verify-full&sslrootcert=/tmp/ca.crt&sslcert=/tmp/client.crt&sslkey=/tmp/client.key.pk8"
 ```
+
+## Kerberos setup details
+
+`postgres-kerberos.sh` (and `postgres-sink-kerberos.sh` in `connect/connect-jdbc-postgresql-sink`) authenticates the connector with Kerberos (GSSAPI) instead of a database password:
+
+```json
+"connection.url": "jdbc:postgresql://postgres.kerberos-demo.local:5432/postgres?gsslib=gssapi&jaasApplicationName=pgjdbc&kerberosServerName=postgres",
+"connection.user": "connectuser"
+```
+
+There is no `connection.password`. `gsslib`, `jaasApplicationName` and `kerberosServerName` are [PostgreSQL JDBC driver properties](https://jdbc.postgresql.org/documentation/use/#connection-parameters) (the last two are the defaults, they are set for clarity). The driver asks for a ticket for `<kerberosServerName>/<host of the URL>`, so the URL must use the host name of the service principal, not an alias or an IP address.
+
+A plain MIT KDC is enough, the same image as `connect/connect-jdbc-oracle19-source` (`kerberos/kdc-server/` of that folder). It creates two principals and exports their keytabs and `krb5.conf` to a volume shared with the other containers:
+
+| Principal | Used by |
+| --- | --- |
+| `postgres/postgres.kerberos-demo.local@EXAMPLE.COM` | the database, through `krb_server_keyfile` |
+| `connectuser@EXAMPLE.COM` | the connector, through the JAAS entry `pgjdbc` |
+
+The database side ([`kerberos/init-kerberos.sh`](kerberos/init-kerberos.sh), run once by the image entrypoint) adds one line at the top of `pg_hba.conf`, where the first matching line wins:
+
+```text
+host all connectuser all gss include_realm=0 krb_realm=EXAMPLE.COM
+```
+
+and points `postgresql.conf` at the service keytab:
+
+```text
+krb_server_keyfile = '/shared/postgres.keytab'
+```
+
+`include_realm=0` maps the principal `connectuser@EXAMPLE.COM` to the role `connectuser`, created with no password at all:
+
+```sql
+CREATE ROLE connectuser LOGIN;
+```
+
+On the Connect worker, the driver logs in with JAAS ([`kerberos/connect-jaas.conf`](kerberos/connect-jaas.conf)) and the keytab, so a new TGT is obtained when needed and there is no ticket cache to renew (unlike the Oracle example):
+
+```text
+pgjdbc {
+  com.sun.security.auth.module.Krb5LoginModule required
+  useKeyTab=true
+  keyTab="/shared/connectuser.keytab"
+  principal="connectuser@EXAMPLE.COM"
+  storeKey=true
+  doNotPrompt=true;
+};
+```
+
+```yaml
+KAFKA_OPTS: -Djava.security.krb5.conf=/shared/krb5.conf -Djava.security.auth.login.config=/etc/kafka/pgjdbc-jaas.conf
+```
+
+The example then checks in `pg_stat_gssapi` that the connection of the connector is authenticated by Kerberos (`gss_authenticated = t`, `principal = connectuser@EXAMPLE.COM`).
+
+> [!NOTE]
+> Unlike the Oracle thin driver, pgjdbc works on the Java 25 of CP 8.3 and later: from Java 18 it uses `Subject.current()` / `Subject.callAs()` (checked in pgjdbc 42.7.12, the version bundled with the JDBC connector), not `Subject.getSubject()`.
