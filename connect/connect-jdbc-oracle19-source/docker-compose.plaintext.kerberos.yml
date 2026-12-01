@@ -41,7 +41,7 @@ services:
     environment:
       CONNECT_PLUGIN_PATH: /usr/share/confluent-hub-components/confluentinc-kafka-connect-jdbc
       # the Oracle thin driver reads the MIT ticket cache directly: no JAAS entry, unlike SQL Server
-      KAFKA_OPTS: -Ddynamic.worker.config.file=/dev/null -Djava.security.krb5.conf=/shared/krb5.conf
+      KAFKA_OPTS: -Djava.security.krb5.conf=/shared/krb5.conf
 
 volumes:
   kerberos-shared:

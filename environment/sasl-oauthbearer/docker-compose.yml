@@ -79,7 +79,7 @@ x-connect-environment: &connect-environment
     CONNECT_CONFLUENT_TOPIC_SASL_OAUTHBEARER_TOKEN_ENDPOINT_URL: http://keycloak:8080/realms/kafka/protocol/openid-connect/token
     CONNECT_CONFLUENT_TOPIC_SASL_JAAS_CONFIG: org.apache.kafka.common.security.oauthbearer.OAuthBearerLoginModule required clientId="connect" clientSecret="connect-secret";
     # ⚠️ an example override that sets KAFKA_OPTS on connect must keep this system property (CP 8.x)
-    KAFKA_OPTS: "-Ddynamic.worker.config.file=/dev/null -Dorg.apache.kafka.sasl.oauthbearer.allowed.urls=http://keycloak:8080/realms/kafka/protocol/openid-connect/token,http://keycloak:8080/realms/kafka/protocol/openid-connect/certs"
+    KAFKA_OPTS: "-Dorg.apache.kafka.sasl.oauthbearer.allowed.urls=http://keycloak:8080/realms/kafka/protocol/openid-connect/token,http://keycloak:8080/realms/kafka/protocol/openid-connect/certs"
     # kafka-avro-console-producer / consumer (playground topic produce|consume run them in connect)
     SCHEMA_REGISTRY_OPTS: *oauth-allowed-urls
 

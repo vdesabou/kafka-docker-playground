@@ -171,7 +171,7 @@ services:
         environment:
             CUB_CLASSPATH: '/usr/share/java/confluent-security/connect/*:/usr/share/java/kafka/*:/usr/share/java/cp-base-new/*'
             # ⚠️ an example override that sets KAFKA_OPTS on connect must keep this system property (CP 8.x)
-            KAFKA_OPTS: "-Ddynamic.worker.config.file=/dev/null -Dorg.apache.kafka.sasl.oauthbearer.allowed.urls=http://keycloak:8080/realms/kafka/protocol/openid-connect/token,http://keycloak:8080/realms/kafka/protocol/openid-connect/certs"
+            KAFKA_OPTS: "-Dorg.apache.kafka.sasl.oauthbearer.allowed.urls=http://keycloak:8080/realms/kafka/protocol/openid-connect/token,http://keycloak:8080/realms/kafka/protocol/openid-connect/certs"
             # kafka-avro-console-producer / consumer (playground topic produce|consume run them in connect)
             SCHEMA_REGISTRY_OPTS: *oauth-allowed-urls
             # the worker logs in as the Keycloak client connect

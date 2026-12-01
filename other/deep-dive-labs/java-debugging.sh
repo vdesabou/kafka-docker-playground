@@ -38,7 +38,7 @@ lab_expect_not_contains "Listening for transport dt_socket" "a new broker contai
 log "Step 4: which jar a class comes from"
 lab_run playground debug java-debug -c connect --type class_loading
 lab_expect_exit 0
-lab_expect_contains "☕ KAFKA_OPTS of connect: -Ddynamic.worker.config.file=/dev/null -verbose:class" "java-debug keeps the KAFKA_OPTS of the environment"
+lab_expect_contains "☕ KAFKA_OPTS of connect: -verbose:class" "java-debug appends its option to the KAFKA_OPTS of the environment"
 lab_create_filestream_sink
 MAX_WAIT=60
 CUR_WAIT=0
