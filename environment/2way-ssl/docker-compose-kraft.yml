@@ -1,0 +1,32 @@
+---
+# KRaft only (start.sh adds this file when KRAFT_DOCKER_COMPOSE_FILE_OVERRIDE is set): the controllers do not listen on the
+# inter-broker listener of the brokers (SSL, ssl.client.auth=required), but the Confluent features that run on them (the
+# balancer of Self-Balancing Clusters) connect to the brokers through it: they need its protocol and a keystore /
+# truststore (the client ones of the environment, like the metrics reporter of the brokers).
+x-controller-to-brokers: &controller-to-brokers
+  KAFKA_INTER_BROKER_LISTENER_NAME: 'SSL'
+  KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,SSL:SSL
+  KAFKA_LISTENER_NAME_SSL_SSL_TRUSTSTORE_LOCATION: /etc/kafka/secrets/kafka.client.truststore.jks
+  KAFKA_LISTENER_NAME_SSL_SSL_TRUSTSTORE_PASSWORD: confluent
+  KAFKA_LISTENER_NAME_SSL_SSL_KEYSTORE_LOCATION: /etc/kafka/secrets/kafka.client.keystore.jks
+  KAFKA_LISTENER_NAME_SSL_SSL_KEYSTORE_PASSWORD: confluent
+  KAFKA_LISTENER_NAME_SSL_SSL_KEY_PASSWORD: confluent
+
+services:
+  controller:
+    volumes:
+      - ../../environment/2way-ssl/security:/etc/kafka/secrets
+    environment:
+      <<: *controller-to-brokers
+
+  controller2:
+    volumes:
+      - ../../environment/2way-ssl/security:/etc/kafka/secrets
+    environment:
+      <<: *controller-to-brokers
+
+  controller3:
+    volumes:
+      - ../../environment/2way-ssl/security:/etc/kafka/secrets
+    environment:
+      <<: *controller-to-brokers
