@@ -405,6 +405,7 @@ Monitoring: 📊 `--enable-jmx-grafana` works with the `mdc-plaintext` examples 
 ### 💻 Control Center
 
 - [Control Center in "Read-Only" mode](https://github.com/vdesabou/kafka-docker-playground/tree/master/other/control-center-readonly-mode/) ![not tested](https://img.shields.io/badge/CI-not%20tested!-violet)
+- 🔐 [Control Center SSO with OIDC (Keycloak)](https://github.com/vdesabou/kafka-docker-playground/tree/master/other/control-center-sso): the authorization code flow of a Control Center login through Keycloak, scripted with curl, and the session token of MDS for the SSO user, on rbac-sasl-plain :other/control-center-sso:
 - [Configuring Control Center with LDAP authentication](https://github.com/vdesabou/kafka-docker-playground/tree/master/other/control-center-ldap-auth) ![not tested](https://img.shields.io/badge/CI-not%20tested!-violet)
 
 ### 📉 Logs and monitoring
