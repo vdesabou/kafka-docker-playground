@@ -9399,7 +9399,7 @@
     },
     {
       "name": "broker",
-      "description": "🖥️ Broker commands\n\n  config            read and change dynamic broker configs\n  scram             SCRAM credentials of the users\n  delegation-token  create, describe, renew and expire delegation tokens\n  health            brokers down, partition problems, KRaft quorum\n  stop / start      stop (or kill) a broker, start it again\n  rolling-restart   restart the brokers one by one, safely\n  transactions      list transactions, find and abort hanging ones\n  balancer          status of Self-Balancing\n  remove            remove a broker: Self-Balancing drains it\n  describe          brokers, KRaft quorum, feature levels, API versions\n  metrics           key JMX metrics of each broker\n\nNot available on Confluent Cloud. In mdc-* environments, pick the cluster\nwith --cluster us|europe.\n\n🍪 Deep dive: https://kafka-docker-playground.io/#/deep-dive-broker",
+      "description": "🖥️ Broker commands\n\n  config            read and change dynamic broker configs\n  scram             SCRAM credentials of the users\n  delegation-token  create, describe, renew and expire delegation tokens\n  feature           feature levels: get, upgrade, downgrade (kafka-features)\n  health            brokers down, partition problems, KRaft quorum\n  stop / start      stop (or kill) a broker, start it again\n  rolling-restart   restart the brokers one by one, safely\n  transactions      list transactions, find and abort hanging ones\n  balancer          status of Self-Balancing\n  remove            remove a broker: Self-Balancing drains it\n  describe          brokers, KRaft quorum, feature levels, API versions\n  metrics           key JMX metrics of each broker\n\nNot available on Confluent Cloud. In mdc-* environments, pick the cluster\nwith --cluster us|europe.\n\n🍪 Deep dive: https://kafka-docker-playground.io/#/deep-dive-broker",
       "usage": "playground broker COMMAND",
       "options": [],
       "subcommands": [
@@ -9813,6 +9813,104 @@
                   ],
                   "argument": "MS",
                   "description": "⏳ Expiry time period in milliseconds (-1: invalidated right away)\n\nDefault value: -1"
+                },
+                {
+                  "names": [
+                    "--verbose",
+                    "-v"
+                  ],
+                  "argument": "",
+                  "description": "🐞 Show command being ran."
+                },
+                {
+                  "names": [
+                    "--cluster"
+                  ],
+                  "argument": "CLUSTER",
+                  "description": "🌍 Cluster to use in an mdc-* environment (us or europe)\n\nDefault: the PLAYGROUND_CLUSTER environment variable, else the value set with 'playground state set run.cluster <cluster>'. Ignored in the other environments.\n\nAllowed values: us, europe"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "feature",
+          "description": "🏷️ Feature levels of the cluster\n\nRead and change the finalized level of a feature (wraps kafka-features):\nmetadata.version, eligible.leader.replicas.version (KIP-966),\nshare.version (Queues for Kafka), transaction.version, group.version…\n\n  get        finalized and supported levels (all features, or --feature)\n  upgrade    finalize a higher level\n  downgrade  finalize a lower level (0 disables a feature that allows it)\n\n🎓 Tip: 'playground broker describe' also prints the feature levels.",
+          "usage": "playground broker feature COMMAND",
+          "options": [],
+          "subcommands": [
+            {
+              "name": "get",
+              "description": "🔎 Finalized and supported levels of the features",
+              "usage": "playground broker feature get [OPTIONS]",
+              "options": [
+                {
+                  "names": [
+                    "--feature",
+                    "-f"
+                  ],
+                  "argument": "FEATURE",
+                  "description": "🏷️ Feature name (e.g. eligible.leader.replicas.version), default: all the features"
+                },
+                {
+                  "names": [
+                    "--verbose",
+                    "-v"
+                  ],
+                  "argument": "",
+                  "description": "🐞 Show command being ran."
+                },
+                {
+                  "names": [
+                    "--cluster"
+                  ],
+                  "argument": "CLUSTER",
+                  "description": "🌍 Cluster to use in an mdc-* environment (us or europe)\n\nDefault: the PLAYGROUND_CLUSTER environment variable, else the value set with 'playground state set run.cluster <cluster>'. Ignored in the other environments.\n\nAllowed values: us, europe"
+                }
+              ]
+            },
+            {
+              "name": "upgrade",
+              "description": "⬆️ Finalize a higher level of a feature (kafka-features upgrade)",
+              "usage": "playground broker feature upgrade [OPTIONS]",
+              "options": [
+                {
+                  "names": [
+                    "--feature",
+                    "-f"
+                  ],
+                  "argument": "FEATURE",
+                  "description": "🏷️ Feature and level, name=level (e.g. eligible.leader.replicas.version=1)\n\nRequired: ✓ Yes"
+                },
+                {
+                  "names": [
+                    "--verbose",
+                    "-v"
+                  ],
+                  "argument": "",
+                  "description": "🐞 Show command being ran."
+                },
+                {
+                  "names": [
+                    "--cluster"
+                  ],
+                  "argument": "CLUSTER",
+                  "description": "🌍 Cluster to use in an mdc-* environment (us or europe)\n\nDefault: the PLAYGROUND_CLUSTER environment variable, else the value set with 'playground state set run.cluster <cluster>'. Ignored in the other environments.\n\nAllowed values: us, europe"
+                }
+              ]
+            },
+            {
+              "name": "downgrade",
+              "description": "⬇️ Finalize a lower level of a feature (kafka-features downgrade)\n\nLevel 0 disables a feature that allows it (eligible.leader.replicas.version:\n\"Downgrades are safe to perform by setting eligible.leader.replicas.version=0\").",
+              "usage": "playground broker feature downgrade [OPTIONS]",
+              "options": [
+                {
+                  "names": [
+                    "--feature",
+                    "-f"
+                  ],
+                  "argument": "FEATURE",
+                  "description": "🏷️ Feature and level, name=level (e.g. eligible.leader.replicas.version=1)\n\nRequired: ✓ Yes"
                 },
                 {
                   "names": [
