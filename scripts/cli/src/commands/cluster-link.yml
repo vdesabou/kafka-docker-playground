@@ -1,0 +1,369 @@
+name: cluster-link
+expose: always
+group: Topic
+help: |-
+  🔗 Cluster Linking commands (Confluent Platform)
+
+  Cluster links and mirror topics, with kafka-cluster-links, kafka-mirrors
+  and kafka-configs --cluster-link. A link and its mirror topics are
+  created on the destination cluster, except for the second halves of
+  bidirectional and source-initiated links. In an mdc-* environment, pick
+  the cluster with --cluster us|europe. Works on plaintext, secured
+  environments and cfk (Confluent Cloud: use the confluent CLI).
+
+    create          create a cluster link (--source-cluster finds its id)
+    list            cluster links, their state (--wait-for-state)
+    describe        configs and state of a link
+    delete          delete a cluster link
+    config          get or set the configs of a link
+    mirror          create, list, describe, promote, fail over mirror topics
+
+  🧪 Example: https://github.com/vdesabou/kafka-docker-playground/tree/master/multi-data-center/cluster-linking
+commands:
+
+  - name: create
+    group: Topic
+    help: |-
+      🆕 Create a cluster link
+
+      Wraps kafka-cluster-links --create. Pass the link configs with
+      --config key=value (repeatable) or --config-file (a local properties
+      file, needed for a value with a comma). The JSON filters are local
+      files too.
+
+      Destination-initiated link (the default): on the destination, with
+      bootstrap.servers of the source. Bidirectional link: the same name and
+      link.mode=BIDIRECTIONAL on both clusters. Source-initiated link: first
+      link.mode=DESTINATION,connection.mode=INBOUND on the destination with
+      the id of the source (--source-cluster or --cluster-id), then
+      link.mode=SOURCE,connection.mode=OUTBOUND,bootstrap.servers=<destination>
+      on the source with the id of the destination.
+    filters:
+    - not_ccloud_environment
+    flags:
+    - &link
+      long: --link
+      short: -l
+      required: true
+      arg: link
+      completions:
+        dynamic:
+        - playground get-cluster-link-list
+      help: |-
+        🔗 Cluster link name
+    - &config
+      long: --config
+      required: false
+      arg: config
+      repeatable: true
+      help: |-
+        🔩 Link config (key=value), e.g. bootstrap.servers=broker-us:9092 or link.mode=BIDIRECTIONAL
+
+        🎓 Tip: you can pass multiple configs by specifying --config multiple times
+    - &config_file
+      long: --config-file
+      required: false
+      arg: file
+      validate: file_exists
+      help: |-
+        📄 Local properties file with link configs (one key=value per line)
+    - long: --cluster-id
+      required: false
+      arg: id
+      conflicts: [--source-cluster]
+      help: |-
+        🆔 Cluster id of the linked cluster (source-initiated links)
+    - long: --source-cluster
+      required: false
+      arg: cluster
+      allowed: [us, europe]
+      conflicts: [--cluster-id]
+      help: |-
+        🌍 Linked cluster of an mdc-* environment (us or europe): its cluster id is found for you and passed as --cluster-id
+    - long: --consumer-group-filters-json-file
+      required: false
+      arg: file
+      validate: file_exists
+      help: |-
+        👥 Local JSON file with the consumer groups whose offsets are synced (consumer.offset.sync.enable=true)
+    - long: --topic-filters-json-file
+      required: false
+      arg: file
+      validate: file_exists
+      help: |-
+        🗳 Local JSON file with the topics to mirror automatically (auto.create.mirror.topics.enable=true)
+    - long: --acl-filters-json-file
+      required: false
+      arg: file
+      validate: file_exists
+      help: |-
+        🔐 Local JSON file with the ACLs to sync (acl.sync.enable=true)
+    - import: src/flags/verbose.yml
+    - import: src/flags/cluster.yml
+    examples:
+    - playground cluster-link create --cluster europe --link demo-link --config bootstrap.servers=broker-us:9092
+    - playground cluster-link create --cluster europe --link demo-link --config bootstrap.servers=broker-us:9092 --config consumer.offset.sync.enable=true --consumer-group-filters-json-file consumer.offset.sync.json
+    - playground cluster-link create --cluster us --link bidirectional-link --config link.mode=BIDIRECTIONAL --config bootstrap.servers=broker-europe:9092 --config cluster.link.prefix=europe.
+    - playground cluster-link create --cluster europe --link si-link --config link.mode=DESTINATION --config connection.mode=INBOUND --source-cluster us
+    - playground cluster-link create --cluster us --link si-link --config link.mode=SOURCE --config connection.mode=OUTBOUND --config bootstrap.servers=broker-europe:9092 --source-cluster europe
+
+  - name: list
+    group: Topic
+    help: |-
+      📋 List cluster links
+
+      Wraps kafka-cluster-links --list: name, link id, remote and local
+      cluster ids and state of each link. --wait-for-state waits until the
+      link (--link required) is in that state, e.g. ACTIVE.
+    filters:
+    - not_ccloud_environment
+    flags:
+    - long: --link
+      short: -l
+      required: false
+      arg: link
+      completions:
+        dynamic:
+        - playground get-cluster-link-list
+      help: |-
+        🔗 Only this cluster link
+    - long: --include-topics
+      required: false
+      help: |-
+        🗳 Also list the mirror topics of each link
+    - long: --wait-for-state
+      required: false
+      arg: state
+      help: |-
+        ⏳ Wait until the link is in this state, e.g. ACTIVE (requires --link)
+    - &max_wait
+      long: --max-wait
+      required: false
+      arg: seconds
+      validate: integer
+      default: "120"
+      help: |-
+        ⏱️ Max time in seconds to wait (default is 120)
+    - import: src/flags/verbose.yml
+    - import: src/flags/cluster.yml
+    examples:
+    - playground cluster-link list --cluster europe
+    - playground cluster-link list --cluster europe --link demo-link --include-topics
+    - playground cluster-link list --cluster europe --link demo-link --wait-for-state ACTIVE
+
+  - name: describe
+    group: Topic
+    help: |-
+      🔬 Describe a cluster link (configs and state)
+    filters:
+    - not_ccloud_environment
+    flags:
+    - *link
+    - import: src/flags/verbose.yml
+    - import: src/flags/cluster.yml
+    examples:
+    - playground cluster-link describe --cluster europe --link demo-link
+
+  - name: delete
+    group: Topic
+    help: |-
+      🗑️ Delete a cluster link
+
+      Wraps kafka-cluster-links --delete. A link with mirror topics is
+      refused: promote, fail over or delete them first, or use --force.
+    filters:
+    - not_ccloud_environment
+    flags:
+    - *link
+    - long: --force
+      required: false
+      help: |-
+        ☢️ Delete the link even if it still has mirror topics
+    - import: src/flags/verbose.yml
+    - import: src/flags/cluster.yml
+    examples:
+    - playground cluster-link delete --cluster europe --link demo-link
+
+  - name: config
+    group: Topic
+    help: |-
+      ⚙️ Configs of a cluster link
+
+      Wraps kafka-configs --cluster-link. Most configs can be changed on a
+      running link (consumer.offset.group.filters, metadata.max.age.ms,
+      consumer.offset.sync.ms...), the prefix and the link mode cannot.
+    commands:
+    - name: get
+      help: |-
+        🔎 Get the configs of a cluster link
+      filters:
+      - not_ccloud_environment
+      flags:
+      - *link
+      - import: src/flags/verbose.yml
+      - import: src/flags/cluster.yml
+      examples:
+      - playground cluster-link config get --cluster europe --link demo-link
+    - name: set
+      help: |-
+        ✏️ Set configs on a cluster link
+
+        --config for simple values, --config-file (a local properties file)
+        for a value with a comma, such as consumer.offset.group.filters.
+      filters:
+      - not_ccloud_environment
+      flags:
+      - *link
+      - *config
+      - *config_file
+      - import: src/flags/verbose.yml
+      - import: src/flags/cluster.yml
+      examples:
+      - playground cluster-link config set --cluster europe --link demo-link --config consumer.offset.sync.ms=3000
+      - playground cluster-link config set --cluster europe --link demo-link --config-file new-filters.properties
+
+  - name: mirror
+    group: Topic
+    help: |-
+      🪞 Mirror topics of cluster links
+
+      Wraps kafka-mirrors, on the cluster of the mirror topics (the
+      destination).
+    commands:
+    - name: create
+      help: |-
+        🆕 Create a mirror topic
+
+        With a link that has a cluster.link.prefix, the mirror topic name
+        starts with the prefix and --source-topic is required.
+      filters:
+      - not_ccloud_environment
+      flags:
+      - *link
+      - long: --mirror-topic
+        short: -t
+        required: true
+        arg: topic
+        help: |-
+          🪞 Mirror topic name (the name of the source topic, or prefix + source topic)
+      - long: --source-topic
+        required: false
+        arg: topic
+        help: |-
+          🗳 Source topic name (required with a cluster.link.prefix)
+      - long: --replication-factor
+        required: false
+        arg: nb
+        validate: integer
+        help: |-
+          🔢 Replication factor of the mirror topic
+      - import: src/flags/verbose.yml
+      - import: src/flags/cluster.yml
+      examples:
+      - playground cluster-link mirror create --cluster europe --link demo-link --mirror-topic demo
+      - playground cluster-link mirror create --cluster europe --link bidirectional-link --mirror-topic us.orders --source-topic orders
+
+    - name: list
+      help: |-
+        📋 List mirror topics
+      filters:
+      - not_ccloud_environment
+      flags:
+      - &mirror_link
+        long: --link
+        short: -l
+        required: false
+        arg: link
+        completions:
+          dynamic:
+          - playground get-cluster-link-list
+        help: |-
+          🔗 Only the mirror topics of this cluster link
+      - import: src/flags/verbose.yml
+      - import: src/flags/cluster.yml
+      examples:
+      - playground cluster-link mirror list --cluster europe
+      - playground cluster-link mirror list --cluster europe --link demo-link
+
+    - name: describe
+      help: |-
+        🔬 Describe mirror topics: state and lag of each partition
+
+        --wait-for-state waits until every partition of the mirror topic
+        (--topic required) is in that state, e.g. ACTIVE.
+      filters:
+      - not_ccloud_environment
+      flags:
+      - &mirror_topic_optional
+        long: --topic
+        short: -t
+        required: false
+        arg: topic
+        help: |-
+          🪞 Mirror topic(s), comma separated (default: all)
+      - *mirror_link
+      - long: --wait-for-state
+        required: false
+        arg: state
+        help: |-
+          ⏳ Wait until the mirror topic is in this state, e.g. ACTIVE (requires --topic)
+      - *max_wait
+      - import: src/flags/verbose.yml
+      - import: src/flags/cluster.yml
+      examples:
+      - playground cluster-link mirror describe --cluster europe --topic demo
+      - playground cluster-link mirror describe --cluster europe --topic demo --wait-for-state ACTIVE
+
+    - name: promote
+      help: |-
+        ⬆️ Promote mirror topics: wait until they caught up with the source, then make them writable (planned migration)
+      filters:
+      - not_ccloud_environment
+      flags:
+      - &mirror_topic_required
+        long: --topic
+        short: -t
+        required: true
+        arg: topic
+        help: |-
+          🪞 Mirror topic(s), comma separated
+      - import: src/flags/verbose.yml
+      - import: src/flags/cluster.yml
+      examples:
+      - playground cluster-link mirror promote --cluster europe --topic demo
+
+    - name: failover
+      help: |-
+        🚨 Fail over mirror topics: make them writable right away, without waiting for the source (disaster recovery)
+      filters:
+      - not_ccloud_environment
+      flags:
+      - *mirror_topic_required
+      - import: src/flags/verbose.yml
+      - import: src/flags/cluster.yml
+      examples:
+      - playground cluster-link mirror failover --cluster europe --topic demo
+
+    - name: pause
+      help: |-
+        ⏸️ Pause the replication of mirror topics
+      filters:
+      - not_ccloud_environment
+      flags:
+      - *mirror_topic_required
+      - import: src/flags/verbose.yml
+      - import: src/flags/cluster.yml
+      examples:
+      - playground cluster-link mirror pause --cluster europe --topic demo
+
+    - name: resume
+      help: |-
+        ▶️ Resume the replication of paused mirror topics
+      filters:
+      - not_ccloud_environment
+      flags:
+      - *mirror_topic_required
+      - import: src/flags/verbose.yml
+      - import: src/flags/cluster.yml
+      examples:
+      - playground cluster-link mirror resume --cluster europe --topic demo

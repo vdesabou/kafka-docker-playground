@@ -57,42 +57,8 @@ do
 	resolved_container_array+=("$(resolve_container_name_for_environment "$container")")
 done
 
-install_iptables_if_needed() {
-	local container=$1
 
-	if [[ "$environment" == cfk* ]]
-	then
-		return
-	fi
-
-	set +e
-	playground --output-level ERROR container exec --container "$container" --command "type iptables" > /dev/null 2>&1
-	if [ $? != 0 ]
-	then
-		tag=$(get_running_cp_tag)
-		if [ $? != 0 ] || [ "$tag" == "" ]
-		then
-			logerror "Could not find current CP version from docker ps"
-			exit 1
-		fi
-		logwarn "iptables is not installed on container $container, attempting to install it"
-		if [[ "$tag" == *ubi8 ]] || version_gt $tag "5.9.0"
-		then
-		  docker exec --privileged --user root $container bash -c "yum -y install --disablerepo='Confluent*' iptables"
-		else
-		  docker exec --privileged --user root $container bash -c "apt-get update && echo iptables | xargs -n 1 apt-get install --force-yes -y && rm -rf /var/lib/apt/lists/*"
-		fi
-	fi
-	playground --output-level ERROR container exec --container "$container" --command "type iptables" > /dev/null 2>&1
-	if [ $? != 0 ]
-	then
-		logerror "❌ iptables could not be installed on container $container"
-		exit 1
-	fi
-	set -e
-}
-
-# run one iptables command in the network namespace of a container (pod with cfk)
+# run one iptables command in the network namespace of a container (netshoot helper container) or pod (cfk)
 run_iptables() {
 	local container=$1
 	local cmd=$2
@@ -100,7 +66,9 @@ run_iptables() {
 	then
 		run_cfk_netshoot_command "$container" "$cmd"
 	else
-		docker exec --privileged --user root ${container} bash -c "$cmd"
+		# from the netshoot image, in the network namespace of the container: the CP 8 images have no iptables and no
+		# package manager to install it (no yum, no microdnf), and the rules stay after the helper container exits
+		run_in_network_namespace "$container" "$cmd"
 	fi
 }
 
@@ -147,11 +115,6 @@ cancel_timer() {
 	fi
 	rm -f "$timer_info"
 }
-
-for container in "${resolved_container_array[@]}"
-do
-	install_iptables_if_needed "$container"
-done
 
 destination_ips=()
 ip_display=""
@@ -285,7 +248,7 @@ do
 							run_cfk_netshoot_command "$container" "$check_cmd"
 						fi
 				else
-					docker exec --privileged --user root ${container} bash -c "iptables -${action} OUTPUT -p tcp -d ${ip} --dport ${port} -j DROP"
+					run_iptables "$container" "iptables -${action} OUTPUT -p tcp -d ${ip} --dport ${port} -j DROP"
 				fi
 				# --both-ways: the packets from the destination on that port (the replies of the connections to it),
 				# and the connections of the destination to the same port of the container
@@ -307,7 +270,7 @@ do
 							run_cfk_netshoot_command "$container" "$check_cmd"
 						fi
 				else
-					docker exec --privileged --user root ${container} bash -c "iptables -${action} OUTPUT -d ${ip} -j DROP"
+					run_iptables "$container" "iptables -${action} OUTPUT -d ${ip} -j DROP"
 				fi
 				# --both-ways: nothing from the destination reaches the container either
 				if [[ -n "$with_both_ways_rules" ]]
@@ -323,7 +286,7 @@ do
 	then
 		run_cfk_netshoot_command "$container" "iptables-save" "true"
 	else
-		docker exec --privileged --user root ${container} bash -c "iptables-save"
+		run_iptables "$container" "iptables-save"
 	fi
 done
 

@@ -11715,6 +11715,429 @@ subcommands:
         the PLAYGROUND_CLUSTER environment variable, else the value set with 'playground
         state set run.cluster <cluster>'. Ignored in the other environments.\n\nAllowed
         values: us, europe"
+- name: cluster-link
+  description: "\U0001F517 Cluster Linking commands (Confluent Platform)\n\nCluster
+    links and mirror topics, with kafka-cluster-links, kafka-mirrors\nand kafka-configs
+    --cluster-link. A link and its mirror topics are\ncreated on the destination cluster,
+    except for the second halves of\nbidirectional and source-initiated links. In
+    an mdc-* environment, pick\nthe cluster with --cluster us|europe. Works on plaintext,
+    secured\nenvironments and cfk (Confluent Cloud: use the confluent CLI).\n\n  create
+    \         create a cluster link (--source-cluster finds its id)\n  list            cluster
+    links, their state (--wait-for-state)\n  describe        configs and state of
+    a link\n  delete          delete a cluster link\n  config          get or set
+    the configs of a link\n  mirror          create, list, describe, promote, fail
+    over mirror topics\n\n\U0001F9EA Example: https://github.com/vdesabou/kafka-docker-playground/tree/master/multi-data-center/cluster-linking"
+  usage: playground cluster-link COMMAND
+  options: []
+  subcommands:
+  - name: create
+    description: "\U0001F195 Create a cluster link\n\nWraps kafka-cluster-links --create.
+      Pass the link configs with\n--config key=value (repeatable) or --config-file
+      (a local properties\nfile, needed for a value with a comma). The JSON filters
+      are local\nfiles too.\n\nDestination-initiated link (the default): on the destination,
+      with\nbootstrap.servers of the source. Bidirectional link: the same name and\nlink.mode=BIDIRECTIONAL
+      on both clusters. Source-initiated link: first\nlink.mode=DESTINATION,connection.mode=INBOUND
+      on the destination with\nthe id of the source (--source-cluster or --cluster-id),
+      then\nlink.mode=SOURCE,connection.mode=OUTBOUND,bootstrap.servers=<destination>\non
+      the source with the id of the destination."
+    usage: playground cluster-link create [OPTIONS]
+    options:
+    - names:
+      - "--link"
+      - "-l"
+      argument: LINK
+      description: "\U0001F517 Cluster link name\n\nRequired: ✓ Yes"
+    - names:
+      - "--config"
+      argument: CONFIG
+      description: "\U0001F529 Link config (key=value), e.g. bootstrap.servers=broker-us:9092
+        or link.mode=BIDIRECTIONAL\n\n\U0001F393 Tip: you can pass multiple configs
+        by specifying --config multiple times\n\nRepeatable: ✓ Yes"
+    - names:
+      - "--config-file"
+      argument: FILE
+      description: "\U0001F4C4 Local properties file with link configs (one key=value
+        per line)"
+    - names:
+      - "--cluster-id"
+      argument: ID
+      description: "\U0001F194 Cluster id of the linked cluster (source-initiated
+        links)\n\nConflicts with: --source-cluster"
+    - names:
+      - "--source-cluster"
+      argument: CLUSTER
+      description: "\U0001F30D Linked cluster of an mdc-* environment (us or europe):
+        its cluster id is found for you and passed as --cluster-id\n\nAllowed values:
+        us, europe\nConflicts with: --cluster-id"
+    - names:
+      - "--consumer-group-filters-json-file"
+      argument: FILE
+      description: "\U0001F465 Local JSON file with the consumer groups whose offsets
+        are synced (consumer.offset.sync.enable=true)"
+    - names:
+      - "--topic-filters-json-file"
+      argument: FILE
+      description: "\U0001F5F3 Local JSON file with the topics to mirror automatically
+        (auto.create.mirror.topics.enable=true)"
+    - names:
+      - "--acl-filters-json-file"
+      argument: FILE
+      description: "\U0001F510 Local JSON file with the ACLs to sync (acl.sync.enable=true)"
+    - names:
+      - "--verbose"
+      - "-v"
+      argument: ''
+      description: "\U0001F41E Show command being ran."
+    - names:
+      - "--cluster"
+      argument: CLUSTER
+      description: "\U0001F30D Cluster to use in an mdc-* environment (us or europe)\n\nDefault:
+        the PLAYGROUND_CLUSTER environment variable, else the value set with 'playground
+        state set run.cluster <cluster>'. Ignored in the other environments.\n\nAllowed
+        values: us, europe"
+  - name: list
+    description: "\U0001F4CB List cluster links\n\nWraps kafka-cluster-links --list:
+      name, link id, remote and local\ncluster ids and state of each link. --wait-for-state
+      waits until the\nlink (--link required) is in that state, e.g. ACTIVE."
+    usage: playground cluster-link list [OPTIONS]
+    options:
+    - names:
+      - "--link"
+      - "-l"
+      argument: LINK
+      description: "\U0001F517 Only this cluster link"
+    - names:
+      - "--include-topics"
+      argument: ''
+      description: "\U0001F5F3 Also list the mirror topics of each link"
+    - names:
+      - "--wait-for-state"
+      argument: STATE
+      description: "⏳ Wait until the link is in this state, e.g. ACTIVE (requires
+        --link)"
+    - names:
+      - "--max-wait"
+      argument: SECONDS
+      description: |-
+        ⏱️ Max time in seconds to wait (default is 120)
+
+        Default value: 120
+    - names:
+      - "--verbose"
+      - "-v"
+      argument: ''
+      description: "\U0001F41E Show command being ran."
+    - names:
+      - "--cluster"
+      argument: CLUSTER
+      description: "\U0001F30D Cluster to use in an mdc-* environment (us or europe)\n\nDefault:
+        the PLAYGROUND_CLUSTER environment variable, else the value set with 'playground
+        state set run.cluster <cluster>'. Ignored in the other environments.\n\nAllowed
+        values: us, europe"
+  - name: describe
+    description: "\U0001F52C Describe a cluster link (configs and state)"
+    usage: playground cluster-link describe [OPTIONS]
+    options:
+    - names:
+      - "--link"
+      - "-l"
+      argument: LINK
+      description: "\U0001F517 Cluster link name\n\nRequired: ✓ Yes"
+    - names:
+      - "--verbose"
+      - "-v"
+      argument: ''
+      description: "\U0001F41E Show command being ran."
+    - names:
+      - "--cluster"
+      argument: CLUSTER
+      description: "\U0001F30D Cluster to use in an mdc-* environment (us or europe)\n\nDefault:
+        the PLAYGROUND_CLUSTER environment variable, else the value set with 'playground
+        state set run.cluster <cluster>'. Ignored in the other environments.\n\nAllowed
+        values: us, europe"
+  - name: delete
+    description: "\U0001F5D1️ Delete a cluster link\n\nWraps kafka-cluster-links --delete.
+      A link with mirror topics is\nrefused: promote, fail over or delete them first,
+      or use --force."
+    usage: playground cluster-link delete [OPTIONS]
+    options:
+    - names:
+      - "--link"
+      - "-l"
+      argument: LINK
+      description: "\U0001F517 Cluster link name\n\nRequired: ✓ Yes"
+    - names:
+      - "--force"
+      argument: ''
+      description: "☢️ Delete the link even if it still has mirror topics"
+    - names:
+      - "--verbose"
+      - "-v"
+      argument: ''
+      description: "\U0001F41E Show command being ran."
+    - names:
+      - "--cluster"
+      argument: CLUSTER
+      description: "\U0001F30D Cluster to use in an mdc-* environment (us or europe)\n\nDefault:
+        the PLAYGROUND_CLUSTER environment variable, else the value set with 'playground
+        state set run.cluster <cluster>'. Ignored in the other environments.\n\nAllowed
+        values: us, europe"
+  - name: config
+    description: |-
+      ⚙️ Configs of a cluster link
+
+      Wraps kafka-configs --cluster-link. Most configs can be changed on a
+      running link (consumer.offset.group.filters, metadata.max.age.ms,
+      consumer.offset.sync.ms...), the prefix and the link mode cannot.
+    usage: playground cluster-link config COMMAND
+    options: []
+    subcommands:
+    - name: get
+      description: "\U0001F50E Get the configs of a cluster link"
+      usage: playground cluster-link config get [OPTIONS]
+      options:
+      - names:
+        - "--link"
+        - "-l"
+        argument: LINK
+        description: "\U0001F517 Cluster link name\n\nRequired: ✓ Yes"
+      - names:
+        - "--verbose"
+        - "-v"
+        argument: ''
+        description: "\U0001F41E Show command being ran."
+      - names:
+        - "--cluster"
+        argument: CLUSTER
+        description: "\U0001F30D Cluster to use in an mdc-* environment (us or europe)\n\nDefault:
+          the PLAYGROUND_CLUSTER environment variable, else the value set with 'playground
+          state set run.cluster <cluster>'. Ignored in the other environments.\n\nAllowed
+          values: us, europe"
+    - name: set
+      description: |-
+        ✏️ Set configs on a cluster link
+
+        --config for simple values, --config-file (a local properties file)
+        for a value with a comma, such as consumer.offset.group.filters.
+      usage: playground cluster-link config set [OPTIONS]
+      options:
+      - names:
+        - "--link"
+        - "-l"
+        argument: LINK
+        description: "\U0001F517 Cluster link name\n\nRequired: ✓ Yes"
+      - names:
+        - "--config"
+        argument: CONFIG
+        description: "\U0001F529 Link config (key=value), e.g. bootstrap.servers=broker-us:9092
+          or link.mode=BIDIRECTIONAL\n\n\U0001F393 Tip: you can pass multiple configs
+          by specifying --config multiple times\n\nRepeatable: ✓ Yes"
+      - names:
+        - "--config-file"
+        argument: FILE
+        description: "\U0001F4C4 Local properties file with link configs (one key=value
+          per line)"
+      - names:
+        - "--verbose"
+        - "-v"
+        argument: ''
+        description: "\U0001F41E Show command being ran."
+      - names:
+        - "--cluster"
+        argument: CLUSTER
+        description: "\U0001F30D Cluster to use in an mdc-* environment (us or europe)\n\nDefault:
+          the PLAYGROUND_CLUSTER environment variable, else the value set with 'playground
+          state set run.cluster <cluster>'. Ignored in the other environments.\n\nAllowed
+          values: us, europe"
+  - name: mirror
+    description: "\U0001FA9E Mirror topics of cluster links\n\nWraps kafka-mirrors,
+      on the cluster of the mirror topics (the\ndestination)."
+    usage: playground cluster-link mirror COMMAND
+    options: []
+    subcommands:
+    - name: create
+      description: "\U0001F195 Create a mirror topic\n\nWith a link that has a cluster.link.prefix,
+        the mirror topic name\nstarts with the prefix and --source-topic is required."
+      usage: playground cluster-link mirror create [OPTIONS]
+      options:
+      - names:
+        - "--link"
+        - "-l"
+        argument: LINK
+        description: "\U0001F517 Cluster link name\n\nRequired: ✓ Yes"
+      - names:
+        - "--mirror-topic"
+        - "-t"
+        argument: TOPIC
+        description: "\U0001FA9E Mirror topic name (the name of the source topic,
+          or prefix + source topic)\n\nRequired: ✓ Yes"
+      - names:
+        - "--source-topic"
+        argument: TOPIC
+        description: "\U0001F5F3 Source topic name (required with a cluster.link.prefix)"
+      - names:
+        - "--replication-factor"
+        argument: NB
+        description: "\U0001F522 Replication factor of the mirror topic"
+      - names:
+        - "--verbose"
+        - "-v"
+        argument: ''
+        description: "\U0001F41E Show command being ran."
+      - names:
+        - "--cluster"
+        argument: CLUSTER
+        description: "\U0001F30D Cluster to use in an mdc-* environment (us or europe)\n\nDefault:
+          the PLAYGROUND_CLUSTER environment variable, else the value set with 'playground
+          state set run.cluster <cluster>'. Ignored in the other environments.\n\nAllowed
+          values: us, europe"
+    - name: list
+      description: "\U0001F4CB List mirror topics"
+      usage: playground cluster-link mirror list [OPTIONS]
+      options:
+      - names:
+        - "--link"
+        - "-l"
+        argument: LINK
+        description: "\U0001F517 Only the mirror topics of this cluster link"
+      - names:
+        - "--verbose"
+        - "-v"
+        argument: ''
+        description: "\U0001F41E Show command being ran."
+      - names:
+        - "--cluster"
+        argument: CLUSTER
+        description: "\U0001F30D Cluster to use in an mdc-* environment (us or europe)\n\nDefault:
+          the PLAYGROUND_CLUSTER environment variable, else the value set with 'playground
+          state set run.cluster <cluster>'. Ignored in the other environments.\n\nAllowed
+          values: us, europe"
+    - name: describe
+      description: "\U0001F52C Describe mirror topics: state and lag of each partition\n\n--wait-for-state
+        waits until every partition of the mirror topic\n(--topic required) is in
+        that state, e.g. ACTIVE."
+      usage: playground cluster-link mirror describe [OPTIONS]
+      options:
+      - names:
+        - "--topic"
+        - "-t"
+        argument: TOPIC
+        description: "\U0001FA9E Mirror topic(s), comma separated (default: all)"
+      - names:
+        - "--link"
+        - "-l"
+        argument: LINK
+        description: "\U0001F517 Only the mirror topics of this cluster link"
+      - names:
+        - "--wait-for-state"
+        argument: STATE
+        description: "⏳ Wait until the mirror topic is in this state, e.g. ACTIVE
+          (requires --topic)"
+      - names:
+        - "--max-wait"
+        argument: SECONDS
+        description: |-
+          ⏱️ Max time in seconds to wait (default is 120)
+
+          Default value: 120
+      - names:
+        - "--verbose"
+        - "-v"
+        argument: ''
+        description: "\U0001F41E Show command being ran."
+      - names:
+        - "--cluster"
+        argument: CLUSTER
+        description: "\U0001F30D Cluster to use in an mdc-* environment (us or europe)\n\nDefault:
+          the PLAYGROUND_CLUSTER environment variable, else the value set with 'playground
+          state set run.cluster <cluster>'. Ignored in the other environments.\n\nAllowed
+          values: us, europe"
+    - name: promote
+      description: "⬆️ Promote mirror topics: wait until they caught up with the source,
+        then make them writable (planned migration)"
+      usage: playground cluster-link mirror promote [OPTIONS]
+      options:
+      - names:
+        - "--topic"
+        - "-t"
+        argument: TOPIC
+        description: "\U0001FA9E Mirror topic(s), comma separated\n\nRequired: ✓ Yes"
+      - names:
+        - "--verbose"
+        - "-v"
+        argument: ''
+        description: "\U0001F41E Show command being ran."
+      - names:
+        - "--cluster"
+        argument: CLUSTER
+        description: "\U0001F30D Cluster to use in an mdc-* environment (us or europe)\n\nDefault:
+          the PLAYGROUND_CLUSTER environment variable, else the value set with 'playground
+          state set run.cluster <cluster>'. Ignored in the other environments.\n\nAllowed
+          values: us, europe"
+    - name: failover
+      description: "\U0001F6A8 Fail over mirror topics: make them writable right away,
+        without waiting for the source (disaster recovery)"
+      usage: playground cluster-link mirror failover [OPTIONS]
+      options:
+      - names:
+        - "--topic"
+        - "-t"
+        argument: TOPIC
+        description: "\U0001FA9E Mirror topic(s), comma separated\n\nRequired: ✓ Yes"
+      - names:
+        - "--verbose"
+        - "-v"
+        argument: ''
+        description: "\U0001F41E Show command being ran."
+      - names:
+        - "--cluster"
+        argument: CLUSTER
+        description: "\U0001F30D Cluster to use in an mdc-* environment (us or europe)\n\nDefault:
+          the PLAYGROUND_CLUSTER environment variable, else the value set with 'playground
+          state set run.cluster <cluster>'. Ignored in the other environments.\n\nAllowed
+          values: us, europe"
+    - name: pause
+      description: "⏸️ Pause the replication of mirror topics"
+      usage: playground cluster-link mirror pause [OPTIONS]
+      options:
+      - names:
+        - "--topic"
+        - "-t"
+        argument: TOPIC
+        description: "\U0001FA9E Mirror topic(s), comma separated\n\nRequired: ✓ Yes"
+      - names:
+        - "--verbose"
+        - "-v"
+        argument: ''
+        description: "\U0001F41E Show command being ran."
+      - names:
+        - "--cluster"
+        argument: CLUSTER
+        description: "\U0001F30D Cluster to use in an mdc-* environment (us or europe)\n\nDefault:
+          the PLAYGROUND_CLUSTER environment variable, else the value set with 'playground
+          state set run.cluster <cluster>'. Ignored in the other environments.\n\nAllowed
+          values: us, europe"
+    - name: resume
+      description: "▶️ Resume the replication of paused mirror topics"
+      usage: playground cluster-link mirror resume [OPTIONS]
+      options:
+      - names:
+        - "--topic"
+        - "-t"
+        argument: TOPIC
+        description: "\U0001FA9E Mirror topic(s), comma separated\n\nRequired: ✓ Yes"
+      - names:
+        - "--verbose"
+        - "-v"
+        argument: ''
+        description: "\U0001F41E Show command being ran."
+      - names:
+        - "--cluster"
+        argument: CLUSTER
+        description: "\U0001F30D Cluster to use in an mdc-* environment (us or europe)\n\nDefault:
+          the PLAYGROUND_CLUSTER environment variable, else the value set with 'playground
+          state set run.cluster <cluster>'. Ignored in the other environments.\n\nAllowed
+          values: us, europe"
 - name: flink
   description: "\U0001F43F️ Flink commands\n\nRun Flink SQL and manage the jobs of
     the Flink cluster started with\n'playground run --enable-flink' (jobmanager REST

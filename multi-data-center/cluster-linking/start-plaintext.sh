@@ -21,14 +21,19 @@ log "Verify we have received the data in source cluster using consumer group id 
 docker container exec -i connect-us bash -c "kafka-console-consumer --bootstrap-server broker-us:9092 --topic demo --from-beginning --max-messages 5 --consumer-property group.id=my-consumer-group"
 
 log "Create the cluster link on the destination cluster (with metadata.max.age.ms=5 seconds + consumer.offset.sync.enable=true + consumer.offset.sync.ms=3000 + consumer.offset.sync.json set to all consumer groups)"
-playground container cp --source consumer.offset.sync.json --destination broker-europe:/tmp/consumer.offset.sync.json
-docker exec broker-europe kafka-cluster-links --bootstrap-server broker-europe:9092 --create --link demo-link --config bootstrap.servers=broker-us:9092,metadata.max.age.ms=5000,consumer.offset.sync.enable=true,consumer.offset.sync.ms=3000 --consumer-group-filters-json-file /tmp/consumer.offset.sync.json
+playground cluster-link create --cluster europe --link demo-link \
+    --config bootstrap.servers=broker-us:9092 \
+    --config metadata.max.age.ms=5000 \
+    --config consumer.offset.sync.enable=true \
+    --config consumer.offset.sync.ms=3000 \
+    --consumer-group-filters-json-file "${DIR}/consumer.offset.sync.json"
+playground cluster-link list --cluster europe --link demo-link --wait-for-state ACTIVE
 
 log "Initialize the topic mirror for topic demo"
-docker exec broker-europe kafka-mirrors --create --mirror-topic demo --link demo-link --bootstrap-server broker-europe:9092
+playground cluster-link mirror create --cluster europe --link demo-link --mirror-topic demo
 
-log "Check the replica status on the destination"
-docker exec broker-europe kafka-replica-status --topics demo --include-linked --bootstrap-server broker-europe:9092
+log "Check the mirror topic on the destination: state and lag of each partition"
+playground cluster-link mirror describe --cluster europe --topic demo --wait-for-state ACTIVE
 
 log "Wait 6 seconds for consumer.offset sync to happen (2 times consumer.offset.sync.ms=3000)"
 sleep 6
@@ -51,20 +56,7 @@ log "Describe consumer group my-consumer-group at Destination cluster. Note: the
 playground consumer-group describe --cluster europe --group my-consumer-group
 
 log "Stop consumer offset sync for consumer group my-consumer-group"
-echo "consumer.offset.group.filters={\"groupFilters\": [ \
-  { \
-    \"name\": \"*\", \
-    \"patternType\": \"LITERAL\", \
-    \"filterType\": \"INCLUDE\" \
-  }, \
-  { \
-    \"name\": \"my-consumer-group\", \
-    \"patternType\": \"LITERAL\", \
-    \"filterType\": \"EXCLUDE\" \
-  } \
-]}" > newFilters.properties
-playground container cp --source newFilters.properties --destination broker-europe:/tmp/newFilters.properties
-docker exec broker-europe kafka-configs --bootstrap-server broker-europe:9092 --alter --cluster-link demo-link --add-config-file /tmp/newFilters.properties
+playground cluster-link config set --cluster europe --link demo-link --config-file "${DIR}/new-consumer-offset-group-filters.properties"
 
 sleep 6
 
@@ -74,23 +66,33 @@ docker container exec -i connect-us bash -c "kafka-console-consumer --bootstrap-
 log "Consume from the destination cluster, it will continue from it's last offset 10"
 docker container exec -i connect-us bash -c "kafka-console-consumer --bootstrap-server broker-europe:9092 --topic demo --max-messages 5 --consumer-property group.id=my-consumer-group"
 
-log "Verify that the topic mirror is read-only"
-seq -f "europe_sale_%g ${RANDOM}" 10 | docker container exec -i connect-us bash -c "kafka-console-producer --bootstrap-server broker-europe:9092 --topic demo"
+log "Verify that the topic mirror is read-only: producing to it fails"
+set +e
+playground topic produce --cluster europe --topic demo --nb-messages 1 --value "europe_sale_%g ${RANDOM}" \
+    --producer-property delivery.timeout.ms=15000 --producer-property request.timeout.ms=10000
+rc=$?
+set -e
+if [ $rc -eq 0 ]
+then
+    logerror "❌ producing to mirror topic demo on europe should fail"
+    exit 1
+fi
+log "✅ producing to mirror topic demo on europe failed, as expected"
 
 log "Modify the source topic config, set retention.ms"
 playground topic alter --cluster us --topic demo --add-config retention.ms=123456890
 
 log "Check the Source Topic Configuration"
-docker container exec -i connect-us kafka-configs --describe --topic demo --bootstrap-server broker-us:9092
+playground topic describe --cluster us --topic demo
 
 log "Wait 6 seconds (default is 5 minutes metadata.max.age.ms, but we modified it to 5 seconds)"
 sleep 6
 
 log "Check the Destination Topic Configuration"
-docker container exec -i connect-us kafka-configs --describe --topic demo --bootstrap-server broker-europe:9092
+playground topic describe --cluster europe --topic demo
 
 log "Alter the number of partitions on the source topic"
-docker container exec -i connect-us kafka-topics --alter --topic demo --partitions 8 --bootstrap-server broker-us:9092
+playground topic add-partitions --cluster us --topic demo --nb-partitions 8
 
 log "Verify the change on the source topic"
 playground topic describe --cluster us --topic demo
@@ -102,10 +104,10 @@ log "Verify the change on the destination topic"
 playground topic describe --cluster europe --topic demo
 
 log "List mirror topics"
-docker container exec -i connect-us kafka-cluster-links --list --link demo-link --include-topics --bootstrap-server broker-europe:9092
+playground cluster-link list --cluster europe --link demo-link --include-topics
 
 log "Cut over the mirror topic to make it writable"
-docker container exec -i connect-us kafka-mirrors --promote --topics demo --bootstrap-server broker-europe:9092
+playground cluster-link mirror promote --cluster europe --topic demo
 
 log "Produce to both topics to verify divergence"
 
@@ -117,6 +119,6 @@ playground topic produce --cluster europe --topic demo --nb-messages 10 --value 
 
 set +e
 log "Delete the cluster link"
-docker container exec -i connect-us kafka-cluster-links --bootstrap-server broker-europe:9092 --delete --link demo-link
+playground cluster-link delete --cluster europe --link demo-link
 
 exit 0

@@ -16,14 +16,19 @@ log "Create topic demo"
 playground topic create --cluster us --topic demo --nb-partitions 1
 
 log "Create the cluster link on the destination cluster (with metadata.max.age.ms=5 seconds + consumer.offset.sync.enable=true + consumer.offset.sync.ms=3000 + consumer.offset.sync.json set to all consumer groups)"
-playground container cp --source consumer.offset.sync.json --destination broker-europe:/tmp/consumer.offset.sync.json
-docker exec broker-europe kafka-cluster-links --bootstrap-server broker-europe:9092 --create --link demo-link --config bootstrap.servers=broker-us:9092,metadata.max.age.ms=5000,consumer.offset.sync.enable=true,consumer.offset.sync.ms=3000 --consumer-group-filters-json-file /tmp/consumer.offset.sync.json
+playground cluster-link create --cluster europe --link demo-link \
+    --config bootstrap.servers=broker-us:9092 \
+    --config metadata.max.age.ms=5000 \
+    --config consumer.offset.sync.enable=true \
+    --config consumer.offset.sync.ms=3000 \
+    --consumer-group-filters-json-file "${DIR}/consumer.offset.sync.json"
+playground cluster-link list --cluster europe --link demo-link --wait-for-state ACTIVE
 
 log "Initialize the topic mirror for topic demo"
-docker exec broker-europe kafka-mirrors --create --mirror-topic demo --link demo-link --bootstrap-server broker-europe:9092
+playground cluster-link mirror create --cluster europe --link demo-link --mirror-topic demo
 
 log "Check the replica status on the destination"
-docker exec broker-europe kafka-replica-status --topics demo --include-linked --bootstrap-server broker-europe:9092
+playground cluster-link mirror describe --cluster europe --topic demo --wait-for-state ACTIVE
 
 log "Sending messages to topic demo"
 playground topic produce --cluster us --topic demo --nb-messages 1 --value '{"customer_name":"Ed", "complaint_type":"Dirty car", "trip_cost": 29.10, "new_customer": false, "number_of_rides": 22}'

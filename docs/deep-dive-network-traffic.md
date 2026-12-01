@@ -12,7 +12,7 @@ no longer resolve, without changing the example or restarting anything. Takes ab
 | --- | --- | --- |
 | Simulates | an outage: a firewall dropping packets, a host you can't reach | a bad network: slow, lossy, corrupted or narrow link |
 | Linux tool | `iptables -A OUTPUT … -j DROP` | `tc` + `netem` (+ `prio`/`sfq` when a destination is given) |
-| Runs where | `docker exec --privileged --user root` **inside** the container (installs `iptables` with `yum`/`apt` if it's missing) | a throw-away `nicolaka/netshoot` container joined to the container's network namespace (`--network container:<c>`): nothing gets installed |
+| Runs where | a throw-away `nicolaka/netshoot` container joined to the container's network namespace (`--network container:<c>`): nothing gets installed, so it works on the CP 8 images (no `iptables`, no package manager) | the same |
 | `--destination` | **required**, unless `--isolate <c>` | optional (default: all the container's traffic) |
 | `--port` | optional, TCP only | optional, TCP only, needs `--destination` |
 | `--action` | `start` / `stop` | `start` / `stop` / `status` |
@@ -77,8 +77,8 @@ Gotchas:
 - There is no `status` action. Rerun a `stop`, or look at the `iptables-save` output.
 - Existing connections are hit too: `DROP` on `OUTPUT` has no exception for established connections, so a
   long-lived Kafka connection stalls right away. It doesn't wait for a reconnect.
-- Installing `iptables` in a container that lacks it needs package repositories reachable from that
-  container.
+- The rules live in the network namespace of the container: they stay after the netshoot helper exits, until
+  `--action stop` or until the container is recreated.
 
 Real-world use in the repo: the `*-proxy.sh` examples (`connect/connect-gcp-bigtable-sink/gcp-bigtable-sink-proxy.sh`,
 Salesforce `*-proxy*.sh`…) **block the direct route to the SaaS endpoint, to prove the connector really goes
