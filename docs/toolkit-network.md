@@ -9,7 +9,7 @@ Break the network on purpose: block traffic, add latency or packet loss, break t
 
 To reproduce what happens when a component cannot reach another one (a broker, Schema Registry, a database or an external API going down, a firewall dropping packets), a reproduction model can block the traffic between containers or to an external host, then unblock it to check how the connector or client recovers.
 
-Just use [CLI](/playground%20debug%20block-traffic) `playground debug block-traffic`. It uses `iptables` (installed in the container if needed) to drop the traffic from one or more containers to a destination (container name, host name or IP address), optionally on a single `--port`. Run it again with `--action stop` to restore the traffic.
+Just use [CLI](/playground%20debug%20block-traffic) `playground debug block-traffic`. It runs `iptables` from a `nicolaka/netshoot` helper container in the network namespace of the container (nothing is installed in it) to drop the traffic from one or more containers to a destination (container name, host name or IP address), optionally on a single `--port`. Run it again with `--action stop` to restore the traffic.
 
 ```bash
 playground debug block-traffic --destination google.com --action start

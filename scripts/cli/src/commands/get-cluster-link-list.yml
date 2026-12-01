@@ -1,0 +1,3 @@
+name: get-cluster-link-list
+help: Return some completion for cluster link list
+private: true

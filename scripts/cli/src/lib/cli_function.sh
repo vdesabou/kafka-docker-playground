@@ -1485,6 +1485,78 @@ function run_kafka_admin_tool() {
   fi
 }
 
+# run a cluster linking tool (kafka-cluster-links, kafka-mirrors, kafka-configs --cluster-link) through
+# run_kafka_admin_tool and fail with a clear message on errors: these tools can print an error and still exit 0
+function run_cluster_link_tool() {
+  local tool="$1" output rc=0
+  shift
+  output=$(run_kafka_admin_tool "$tool" "$@" 2>&1) || rc=$?
+  output=$(echo "$output" | grep -v -E "^$|SLF4J|log4j|^WARNING: ")
+  if [ $rc -ne 0 ] || echo "$output" | grep -q -E "^Error|Exception|^ERROR "
+  then
+    logerror "❌ $tool failed:"
+    echo "$output" | grep -v -E "^[[:space:]]+at " | head -10
+    return 1
+  fi
+  [[ -n "$output" ]] && echo "$output"
+  return 0
+}
+
+# join key=value configs with commas for kafka-cluster-links --config / kafka-configs --add-config, which split on
+# commas: a value with a comma must go in a --config-file. Errors on stderr: the function runs in $(...)
+function join_cluster_link_configs() {
+  local config joined=""
+  for config in "$@"
+  do
+    if [[ "$config" != *=* ]]
+    then
+      logerror "❌ --config $config: expected key=value" >&2
+      return 1
+    fi
+    if [[ "$config" == *,* ]]
+    then
+      logerror "❌ --config ${config%%=*}: the value has a comma, put it in a --config-file instead" >&2
+      return 1
+    fi
+    joined="${joined:+$joined,}$config"
+  done
+  echo "$joined"
+}
+
+# copy local file $1 to $2 in the container where run_kafka_admin_tool runs the tools (docker or cfk)
+function copy_file_to_admin_tool_container() {
+  local src="$1" dst="$2"
+  get_environment_used
+  get_security_broker "--command-config"
+  if [[ "$environment" == "ccloud" ]]
+  then
+    logerror "❌ not available with Confluent Cloud"
+    return 1
+  elif [[ "$environment" == cfk* ]]
+  then
+    kubectl -n confluent cp "$src" "$container:$dst" > /dev/null
+  else
+    docker cp "$src" "$container:$dst" > /dev/null
+  fi
+}
+
+# cluster id of the cluster $1 (us or europe in an mdc-* environment, empty for the current cluster)
+function get_cluster_id_of() {
+  local cluster_args=() id
+  [[ -n "$1" ]] && cluster_args=(--cluster "$1")
+  id=$(playground broker describe "${cluster_args[@]}" 2>/dev/null | grep "^Cluster id:" | awk '{print $3}')
+  if [[ -z "$id" ]]
+  then
+    # get_mdc_cluster reads --cluster first: point it at cluster $1 for this call only
+    local saved_cluster="${args[--cluster]}" saved_env_cluster="$PLAYGROUND_CLUSTER"
+    [[ -n "$1" ]] && args[--cluster]="$1"
+    id=$(run_kafka_admin_tool kafka-cluster cluster-id 2>/dev/null | grep -o -E "[A-Za-z0-9_-]{22}" | head -1)
+    args[--cluster]="$saved_cluster"
+    PLAYGROUND_CLUSTER="$saved_env_cluster"
+  fi
+  echo "$id"
+}
+
 function get_fzf_version() {
     version=$(fzf --version | grep -oE "[0-9]+\.[0-9]+\.[0-9]+" | cut -d " " -f 1)
     echo "$version"

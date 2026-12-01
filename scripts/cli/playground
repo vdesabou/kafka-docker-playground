@@ -67,6 +67,7 @@ playground_usage() {
   [[ -n "${PLAYGROUND_SHOW_PRIVATE:-}" ]] && printf "  %s   Return some completion for confluent cloud kafka cluster region list\n" "$(green "get-kafka-region-list")                     "
   [[ -n "${PLAYGROUND_SHOW_PRIVATE:-}" ]] && printf "  %s   Return some completion for topic list\n" "$(green "get-topic-list")                            "
   [[ -n "${PLAYGROUND_SHOW_PRIVATE:-}" ]] && printf "  %s   Return some completion for consumer group list\n" "$(green "get-consumer-group-list")                   "
+  [[ -n "${PLAYGROUND_SHOW_PRIVATE:-}" ]] && printf "  %s   Return some completion for cluster link list\n" "$(green "get-cluster-link-list")                     "
   [[ -n "${PLAYGROUND_SHOW_PRIVATE:-}" ]] && printf "  %s   Return some completion for share group list\n" "$(green "get-share-group-list")                      "
   [[ -n "${PLAYGROUND_SHOW_PRIVATE:-}" ]] && printf "  %s   Return some completion for the clusters of the cluster registry\n" "$(green "get-registered-cluster-list")               "
   [[ -n "${PLAYGROUND_SHOW_PRIVATE:-}" ]] && printf "  %s   Return some completion for client metrics subscription list\n" "$(green "get-client-metrics-list")                   "
@@ -355,6 +356,13 @@ playground_usage() {
   printf "  %s   📡 List client metrics subscriptions\n" "$(green "client-metrics list")                       "
   printf "  %s   🔬 Describe client metrics subscriptions: metrics, interval and match\n" "$(green "client-metrics describe")                   "
   printf "  %s   🗑️ Delete a client metrics subscription\n" "$(green "client-metrics delete")                     "
+  printf "  %s   🔗 Cluster Linking commands (Confluent Platform)\n" "$(green "cluster-link")                              "
+  printf "  %s   🆕 Create a cluster link\n" "$(green "cluster-link create")                       "
+  printf "  %s   📋 List cluster links\n" "$(green "cluster-link list")                         "
+  printf "  %s   🔬 Describe a cluster link (configs and state)\n" "$(green "cluster-link describe")                     "
+  printf "  %s   🗑️ Delete a cluster link\n" "$(green "cluster-link delete")                       "
+  printf "  %s   ⚙️ Configs of a cluster link\n" "$(green "cluster-link config")                       "
+  printf "  %s   🪞 Mirror topics of cluster links\n" "$(green "cluster-link mirror")                       "
   echo
   printf "%s\n" "$(bold "Ansible commands:")"
   printf "  %s   🅰️ cp-ansible commands (ansible and ansible-sasl-ssl environments)\n" "$(green "ansible")                                   "
@@ -1210,6 +1218,28 @@ playground_get_consumer_group_list_usage() {
   printf "%s\n" "$(bold "== Usage ==")"
   printf "  playground get-consumer-group-list\n"
   printf "  playground get-consumer-group-list --help | -h\n"
+  echo
+
+  # :command.long_usage
+  if [[ -n "$long_usage" ]]; then
+    # :command.usage_options
+    printf "%s\n" "$(bold "== Options ==")"
+
+    # :command.usage_fixed_flags
+    printf "  %s\n" "$(magenta "--help, -h")"
+    printf "    Show this help\n"
+    echo
+
+  fi
+}
+
+# :command.usage
+playground_get_cluster_link_list_usage() {
+  printf "playground get-cluster-link-list - Return some completion for cluster link list\n\n"
+
+  printf "%s\n" "$(bold "== Usage ==")"
+  printf "  playground get-cluster-link-list\n"
+  printf "  playground get-cluster-link-list --help | -h\n"
   echo
 
   # :command.long_usage
@@ -22330,6 +22360,823 @@ playground_client_metrics_delete_usage() {
 }
 
 # :command.usage
+playground_cluster_link_usage() {
+  if [[ -n $long_usage ]]; then
+    printf "playground cluster-link\n\n"
+    printf "  🔗 Cluster Linking commands (Confluent Platform)\n  \n  Cluster links and mirror topics, with kafka-cluster-links, kafka-mirrors\n  and kafka-configs --cluster-link. A link and its mirror topics are\n  created on the destination cluster, except for the second halves of\n  bidirectional and source-initiated links. In an mdc-* environment, pick\n  the cluster with --cluster us|europe. Works on plaintext, secured\n  environments and cfk (Confluent Cloud: use the confluent CLI).\n  \n    create          create a cluster link (--source-cluster finds its id)\n    list            cluster links, their state (--wait-for-state)\n    describe        configs and state of a link\n    delete          delete a cluster link\n    config          get or set the configs of a link\n    mirror          create, list, describe, promote, fail over mirror topics\n  \n  🧪 Example:\n  https://github.com/vdesabou/kafka-docker-playground/tree/master/multi-data-center/cluster-linking\n\n"
+  else
+    printf "playground cluster-link - 🔗 Cluster Linking commands (Confluent Platform)\n\n"
+  fi
+
+  printf "%s\n" "$(bold "== Usage ==")"
+  printf "  playground cluster-link COMMAND\n"
+  printf "  playground cluster-link [COMMAND] --help | -h\n"
+  echo
+  # :command.usage_commands
+  printf "%s\n" "$(bold "Topic commands:")"
+  printf "  %s   🆕 Create a cluster link\n" "$(green "create")  "
+  printf "  %s   📋 List cluster links\n" "$(green "list")    "
+  printf "  %s   🔬 Describe a cluster link (configs and state)\n" "$(green "describe")"
+  printf "  %s   🗑️ Delete a cluster link\n" "$(green "delete")  "
+  printf "  %s   ⚙️ Configs of a cluster link\n" "$(green "config")  "
+  printf "  %s   🪞 Mirror topics of cluster links\n" "$(green "mirror")  "
+  echo
+
+  # :command.long_usage
+  if [[ -n "$long_usage" ]]; then
+    # :command.usage_options
+    printf "%s\n" "$(bold "== Options ==")"
+
+    # :command.usage_fixed_flags
+    printf "  %s\n" "$(magenta "--help, -h")"
+    printf "    Show this help\n"
+    echo
+
+  fi
+}
+
+# :command.usage
+playground_cluster_link_create_usage() {
+  if [[ -n $long_usage ]]; then
+    printf "playground cluster-link create\n\n"
+    printf "  🆕 Create a cluster link\n  \n  Wraps kafka-cluster-links --create. Pass the link configs with\n  --config key=value (repeatable) or --config-file (a local properties\n  file, needed for a value with a comma). The JSON filters are local\n  files too.\n  \n  Destination-initiated link (the default): on the destination, with\n  bootstrap.servers of the source. Bidirectional link: the same name and\n  link.mode=BIDIRECTIONAL on both clusters. Source-initiated link: first\n  link.mode=DESTINATION,connection.mode=INBOUND on the destination with\n  the id of the source (--source-cluster or --cluster-id), then\n  link.mode=SOURCE,connection.mode=OUTBOUND,bootstrap.servers=<destination>\n  on the source with the id of the destination.\n\n"
+  else
+    printf "playground cluster-link create - 🆕 Create a cluster link\n\n"
+  fi
+
+  printf "%s\n" "$(bold "== Usage ==")"
+  printf "  playground cluster-link create [OPTIONS]\n"
+  printf "  playground cluster-link create --help | -h\n"
+  echo
+
+  # :command.long_usage
+  if [[ -n "$long_usage" ]]; then
+    # :command.usage_options
+    printf "%s\n" "$(bold "== Options ==")"
+
+    # :command.usage_flags
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--link, -l LINK (required)")"
+    printf "    🔗 Cluster link name\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--config CONFIG (repeatable)")"
+    printf "    🔩 Link config (key=value), e.g. bootstrap.servers=broker-us:9092 or\n    link.mode=BIDIRECTIONAL\n    \n    🎓 Tip: you can pass multiple configs by specifying --config multiple times\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--config-file FILE")"
+    printf "    📄 Local properties file with link configs (one key=value per line)\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--cluster-id ID")"
+    printf "    🆔 Cluster id of the linked cluster (source-initiated links)\n"
+    printf "    %s\n" "Conflicts: --source-cluster"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--source-cluster CLUSTER")"
+    printf "    🌍 Linked cluster of an mdc-* environment (us or europe): its cluster id is\n    found for you and passed as --cluster-id\n"
+    printf "    %s\n" "Allowed: us, europe"
+    printf "    %s\n" "Conflicts: --cluster-id"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--consumer-group-filters-json-file FILE")"
+    printf "    👥 Local JSON file with the consumer groups whose offsets are synced\n    (consumer.offset.sync.enable=true)\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--topic-filters-json-file FILE")"
+    printf "    🗳 Local JSON file with the topics to mirror automatically\n    (auto.create.mirror.topics.enable=true)\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--acl-filters-json-file FILE")"
+    printf "    🔐 Local JSON file with the ACLs to sync (acl.sync.enable=true)\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--verbose, -v")"
+    printf "    🐞 Show command being ran.\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--cluster CLUSTER")"
+    printf "    🌍 Cluster to use in an mdc-* environment (us or europe)\n    \n    Default: the PLAYGROUND_CLUSTER environment variable, else the value set\n    with 'playground state set run.cluster <cluster>'. Ignored in the other\n    environments.\n"
+    printf "    %s\n" "Allowed: us, europe"
+    echo
+
+    # :command.usage_fixed_flags
+    printf "  %s\n" "$(magenta "--help, -h")"
+    printf "    Show this help\n"
+    echo
+
+    # :command.usage_examples
+    printf "%s\n" "$(bold "Examples")"
+    printf "  playground cluster-link create --cluster europe --link demo-link --config\n  bootstrap.servers=broker-us:9092\n"
+    printf "  playground cluster-link create --cluster europe --link demo-link --config\n  bootstrap.servers=broker-us:9092 --config consumer.offset.sync.enable=true\n  --consumer-group-filters-json-file consumer.offset.sync.json\n"
+    printf "  playground cluster-link create --cluster us --link bidirectional-link --config\n  link.mode=BIDIRECTIONAL --config bootstrap.servers=broker-europe:9092 --config\n  cluster.link.prefix=europe.\n"
+    printf "  playground cluster-link create --cluster europe --link si-link --config\n  link.mode=DESTINATION --config connection.mode=INBOUND --source-cluster us\n"
+    printf "  playground cluster-link create --cluster us --link si-link --config\n  link.mode=SOURCE --config connection.mode=OUTBOUND --config\n  bootstrap.servers=broker-europe:9092 --source-cluster europe\n"
+    echo
+
+  fi
+}
+
+# :command.usage
+playground_cluster_link_list_usage() {
+  if [[ -n $long_usage ]]; then
+    printf "playground cluster-link list\n\n"
+    printf "  📋 List cluster links\n  \n  Wraps kafka-cluster-links --list: name, link id, remote and local\n  cluster ids and state of each link. --wait-for-state waits until the\n  link (--link required) is in that state, e.g. ACTIVE.\n\n"
+  else
+    printf "playground cluster-link list - 📋 List cluster links\n\n"
+  fi
+
+  printf "%s\n" "$(bold "== Usage ==")"
+  printf "  playground cluster-link list [OPTIONS]\n"
+  printf "  playground cluster-link list --help | -h\n"
+  echo
+
+  # :command.long_usage
+  if [[ -n "$long_usage" ]]; then
+    # :command.usage_options
+    printf "%s\n" "$(bold "== Options ==")"
+
+    # :command.usage_flags
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--link, -l LINK")"
+    printf "    🔗 Only this cluster link\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--include-topics")"
+    printf "    🗳 Also list the mirror topics of each link\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--wait-for-state STATE")"
+    printf "    ⏳ Wait until the link is in this state, e.g. ACTIVE (requires --link)\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--max-wait SECONDS")"
+    printf "    ⏱️ Max time in seconds to wait (default is 120)\n"
+    printf "    %s\n" "Default: 120"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--verbose, -v")"
+    printf "    🐞 Show command being ran.\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--cluster CLUSTER")"
+    printf "    🌍 Cluster to use in an mdc-* environment (us or europe)\n    \n    Default: the PLAYGROUND_CLUSTER environment variable, else the value set\n    with 'playground state set run.cluster <cluster>'. Ignored in the other\n    environments.\n"
+    printf "    %s\n" "Allowed: us, europe"
+    echo
+
+    # :command.usage_fixed_flags
+    printf "  %s\n" "$(magenta "--help, -h")"
+    printf "    Show this help\n"
+    echo
+
+    # :command.usage_examples
+    printf "%s\n" "$(bold "Examples")"
+    printf "  playground cluster-link list --cluster europe\n"
+    printf "  playground cluster-link list --cluster europe --link demo-link\n  --include-topics\n"
+    printf "  playground cluster-link list --cluster europe --link demo-link\n  --wait-for-state ACTIVE\n"
+    echo
+
+  fi
+}
+
+# :command.usage
+playground_cluster_link_describe_usage() {
+  printf "playground cluster-link describe - 🔬 Describe a cluster link (configs and state)\n\n"
+
+  printf "%s\n" "$(bold "== Usage ==")"
+  printf "  playground cluster-link describe [OPTIONS]\n"
+  printf "  playground cluster-link describe --help | -h\n"
+  echo
+
+  # :command.long_usage
+  if [[ -n "$long_usage" ]]; then
+    # :command.usage_options
+    printf "%s\n" "$(bold "== Options ==")"
+
+    # :command.usage_flags
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--link, -l LINK (required)")"
+    printf "    🔗 Cluster link name\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--verbose, -v")"
+    printf "    🐞 Show command being ran.\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--cluster CLUSTER")"
+    printf "    🌍 Cluster to use in an mdc-* environment (us or europe)\n    \n    Default: the PLAYGROUND_CLUSTER environment variable, else the value set\n    with 'playground state set run.cluster <cluster>'. Ignored in the other\n    environments.\n"
+    printf "    %s\n" "Allowed: us, europe"
+    echo
+
+    # :command.usage_fixed_flags
+    printf "  %s\n" "$(magenta "--help, -h")"
+    printf "    Show this help\n"
+    echo
+
+    # :command.usage_examples
+    printf "%s\n" "$(bold "Examples")"
+    printf "  playground cluster-link describe --cluster europe --link demo-link\n"
+    echo
+
+  fi
+}
+
+# :command.usage
+playground_cluster_link_delete_usage() {
+  if [[ -n $long_usage ]]; then
+    printf "playground cluster-link delete\n\n"
+    printf "  🗑️ Delete a cluster link\n  \n  Wraps kafka-cluster-links --delete. A link with mirror topics is\n  refused: promote, fail over or delete them first, or use --force.\n\n"
+  else
+    printf "playground cluster-link delete - 🗑️ Delete a cluster link\n\n"
+  fi
+
+  printf "%s\n" "$(bold "== Usage ==")"
+  printf "  playground cluster-link delete [OPTIONS]\n"
+  printf "  playground cluster-link delete --help | -h\n"
+  echo
+
+  # :command.long_usage
+  if [[ -n "$long_usage" ]]; then
+    # :command.usage_options
+    printf "%s\n" "$(bold "== Options ==")"
+
+    # :command.usage_flags
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--link, -l LINK (required)")"
+    printf "    🔗 Cluster link name\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--force")"
+    printf "    ☢️ Delete the link even if it still has mirror topics\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--verbose, -v")"
+    printf "    🐞 Show command being ran.\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--cluster CLUSTER")"
+    printf "    🌍 Cluster to use in an mdc-* environment (us or europe)\n    \n    Default: the PLAYGROUND_CLUSTER environment variable, else the value set\n    with 'playground state set run.cluster <cluster>'. Ignored in the other\n    environments.\n"
+    printf "    %s\n" "Allowed: us, europe"
+    echo
+
+    # :command.usage_fixed_flags
+    printf "  %s\n" "$(magenta "--help, -h")"
+    printf "    Show this help\n"
+    echo
+
+    # :command.usage_examples
+    printf "%s\n" "$(bold "Examples")"
+    printf "  playground cluster-link delete --cluster europe --link demo-link\n"
+    echo
+
+  fi
+}
+
+# :command.usage
+playground_cluster_link_config_usage() {
+  if [[ -n $long_usage ]]; then
+    printf "playground cluster-link config\n\n"
+    printf "  ⚙️ Configs of a cluster link\n  \n  Wraps kafka-configs --cluster-link. Most configs can be changed on a\n  running link (consumer.offset.group.filters, metadata.max.age.ms,\n  consumer.offset.sync.ms...), the prefix and the link mode cannot.\n\n"
+  else
+    printf "playground cluster-link config - ⚙️ Configs of a cluster link\n\n"
+  fi
+
+  printf "%s\n" "$(bold "== Usage ==")"
+  printf "  playground cluster-link config COMMAND\n"
+  printf "  playground cluster-link config [COMMAND] --help | -h\n"
+  echo
+  # :command.usage_commands
+  printf "%s\n" "$(bold "== Commands ==")"
+  printf "  %s   🔎 Get the configs of a cluster link\n" "$(green "get")"
+  printf "  %s   ✏️ Set configs on a cluster link\n" "$(green "set")"
+  echo
+
+  # :command.long_usage
+  if [[ -n "$long_usage" ]]; then
+    # :command.usage_options
+    printf "%s\n" "$(bold "== Options ==")"
+
+    # :command.usage_fixed_flags
+    printf "  %s\n" "$(magenta "--help, -h")"
+    printf "    Show this help\n"
+    echo
+
+  fi
+}
+
+# :command.usage
+playground_cluster_link_config_get_usage() {
+  printf "playground cluster-link config get - 🔎 Get the configs of a cluster link\n\n"
+
+  printf "%s\n" "$(bold "== Usage ==")"
+  printf "  playground cluster-link config get [OPTIONS]\n"
+  printf "  playground cluster-link config get --help | -h\n"
+  echo
+
+  # :command.long_usage
+  if [[ -n "$long_usage" ]]; then
+    # :command.usage_options
+    printf "%s\n" "$(bold "== Options ==")"
+
+    # :command.usage_flags
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--link, -l LINK (required)")"
+    printf "    🔗 Cluster link name\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--verbose, -v")"
+    printf "    🐞 Show command being ran.\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--cluster CLUSTER")"
+    printf "    🌍 Cluster to use in an mdc-* environment (us or europe)\n    \n    Default: the PLAYGROUND_CLUSTER environment variable, else the value set\n    with 'playground state set run.cluster <cluster>'. Ignored in the other\n    environments.\n"
+    printf "    %s\n" "Allowed: us, europe"
+    echo
+
+    # :command.usage_fixed_flags
+    printf "  %s\n" "$(magenta "--help, -h")"
+    printf "    Show this help\n"
+    echo
+
+    # :command.usage_examples
+    printf "%s\n" "$(bold "Examples")"
+    printf "  playground cluster-link config get --cluster europe --link demo-link\n"
+    echo
+
+  fi
+}
+
+# :command.usage
+playground_cluster_link_config_set_usage() {
+  if [[ -n $long_usage ]]; then
+    printf "playground cluster-link config set\n\n"
+    printf "  ✏️ Set configs on a cluster link\n  \n  --config for simple values, --config-file (a local properties file)\n  for a value with a comma, such as consumer.offset.group.filters.\n\n"
+  else
+    printf "playground cluster-link config set - ✏️ Set configs on a cluster link\n\n"
+  fi
+
+  printf "%s\n" "$(bold "== Usage ==")"
+  printf "  playground cluster-link config set [OPTIONS]\n"
+  printf "  playground cluster-link config set --help | -h\n"
+  echo
+
+  # :command.long_usage
+  if [[ -n "$long_usage" ]]; then
+    # :command.usage_options
+    printf "%s\n" "$(bold "== Options ==")"
+
+    # :command.usage_flags
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--link, -l LINK (required)")"
+    printf "    🔗 Cluster link name\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--config CONFIG (repeatable)")"
+    printf "    🔩 Link config (key=value), e.g. bootstrap.servers=broker-us:9092 or\n    link.mode=BIDIRECTIONAL\n    \n    🎓 Tip: you can pass multiple configs by specifying --config multiple times\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--config-file FILE")"
+    printf "    📄 Local properties file with link configs (one key=value per line)\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--verbose, -v")"
+    printf "    🐞 Show command being ran.\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--cluster CLUSTER")"
+    printf "    🌍 Cluster to use in an mdc-* environment (us or europe)\n    \n    Default: the PLAYGROUND_CLUSTER environment variable, else the value set\n    with 'playground state set run.cluster <cluster>'. Ignored in the other\n    environments.\n"
+    printf "    %s\n" "Allowed: us, europe"
+    echo
+
+    # :command.usage_fixed_flags
+    printf "  %s\n" "$(magenta "--help, -h")"
+    printf "    Show this help\n"
+    echo
+
+    # :command.usage_examples
+    printf "%s\n" "$(bold "Examples")"
+    printf "  playground cluster-link config set --cluster europe --link demo-link --config\n  consumer.offset.sync.ms=3000\n"
+    printf "  playground cluster-link config set --cluster europe --link demo-link\n  --config-file new-filters.properties\n"
+    echo
+
+  fi
+}
+
+# :command.usage
+playground_cluster_link_mirror_usage() {
+  if [[ -n $long_usage ]]; then
+    printf "playground cluster-link mirror\n\n"
+    printf "  🪞 Mirror topics of cluster links\n  \n  Wraps kafka-mirrors, on the cluster of the mirror topics (the\n  destination).\n\n"
+  else
+    printf "playground cluster-link mirror - 🪞 Mirror topics of cluster links\n\n"
+  fi
+
+  printf "%s\n" "$(bold "== Usage ==")"
+  printf "  playground cluster-link mirror COMMAND\n"
+  printf "  playground cluster-link mirror [COMMAND] --help | -h\n"
+  echo
+  # :command.usage_commands
+  printf "%s\n" "$(bold "== Commands ==")"
+  printf "  %s   🆕 Create a mirror topic\n" "$(green "create")  "
+  printf "  %s   📋 List mirror topics\n" "$(green "list")    "
+  printf "  %s   🔬 Describe mirror topics: state and lag of each partition\n" "$(green "describe")"
+  printf "  %s   ⬆️ Promote mirror topics: wait until they caught up with the source, then make them writable (planned migration)\n" "$(green "promote") "
+  printf "  %s   🚨 Fail over mirror topics: make them writable right away, without waiting for the source (disaster recovery)\n" "$(green "failover")"
+  printf "  %s   ⏸️ Pause the replication of mirror topics\n" "$(green "pause")   "
+  printf "  %s   ▶️ Resume the replication of paused mirror topics\n" "$(green "resume")  "
+  echo
+
+  # :command.long_usage
+  if [[ -n "$long_usage" ]]; then
+    # :command.usage_options
+    printf "%s\n" "$(bold "== Options ==")"
+
+    # :command.usage_fixed_flags
+    printf "  %s\n" "$(magenta "--help, -h")"
+    printf "    Show this help\n"
+    echo
+
+  fi
+}
+
+# :command.usage
+playground_cluster_link_mirror_create_usage() {
+  if [[ -n $long_usage ]]; then
+    printf "playground cluster-link mirror create\n\n"
+    printf "  🆕 Create a mirror topic\n  \n  With a link that has a cluster.link.prefix, the mirror topic name\n  starts with the prefix and --source-topic is required.\n\n"
+  else
+    printf "playground cluster-link mirror create - 🆕 Create a mirror topic\n\n"
+  fi
+
+  printf "%s\n" "$(bold "== Usage ==")"
+  printf "  playground cluster-link mirror create [OPTIONS]\n"
+  printf "  playground cluster-link mirror create --help | -h\n"
+  echo
+
+  # :command.long_usage
+  if [[ -n "$long_usage" ]]; then
+    # :command.usage_options
+    printf "%s\n" "$(bold "== Options ==")"
+
+    # :command.usage_flags
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--link, -l LINK (required)")"
+    printf "    🔗 Cluster link name\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--mirror-topic, -t TOPIC (required)")"
+    printf "    🪞 Mirror topic name (the name of the source topic, or prefix + source topic)\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--source-topic TOPIC")"
+    printf "    🗳 Source topic name (required with a cluster.link.prefix)\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--replication-factor NB")"
+    printf "    🔢 Replication factor of the mirror topic\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--verbose, -v")"
+    printf "    🐞 Show command being ran.\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--cluster CLUSTER")"
+    printf "    🌍 Cluster to use in an mdc-* environment (us or europe)\n    \n    Default: the PLAYGROUND_CLUSTER environment variable, else the value set\n    with 'playground state set run.cluster <cluster>'. Ignored in the other\n    environments.\n"
+    printf "    %s\n" "Allowed: us, europe"
+    echo
+
+    # :command.usage_fixed_flags
+    printf "  %s\n" "$(magenta "--help, -h")"
+    printf "    Show this help\n"
+    echo
+
+    # :command.usage_examples
+    printf "%s\n" "$(bold "Examples")"
+    printf "  playground cluster-link mirror create --cluster europe --link demo-link\n  --mirror-topic demo\n"
+    printf "  playground cluster-link mirror create --cluster europe --link\n  bidirectional-link --mirror-topic us.orders --source-topic orders\n"
+    echo
+
+  fi
+}
+
+# :command.usage
+playground_cluster_link_mirror_list_usage() {
+  printf "playground cluster-link mirror list - 📋 List mirror topics\n\n"
+
+  printf "%s\n" "$(bold "== Usage ==")"
+  printf "  playground cluster-link mirror list [OPTIONS]\n"
+  printf "  playground cluster-link mirror list --help | -h\n"
+  echo
+
+  # :command.long_usage
+  if [[ -n "$long_usage" ]]; then
+    # :command.usage_options
+    printf "%s\n" "$(bold "== Options ==")"
+
+    # :command.usage_flags
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--link, -l LINK")"
+    printf "    🔗 Only the mirror topics of this cluster link\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--verbose, -v")"
+    printf "    🐞 Show command being ran.\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--cluster CLUSTER")"
+    printf "    🌍 Cluster to use in an mdc-* environment (us or europe)\n    \n    Default: the PLAYGROUND_CLUSTER environment variable, else the value set\n    with 'playground state set run.cluster <cluster>'. Ignored in the other\n    environments.\n"
+    printf "    %s\n" "Allowed: us, europe"
+    echo
+
+    # :command.usage_fixed_flags
+    printf "  %s\n" "$(magenta "--help, -h")"
+    printf "    Show this help\n"
+    echo
+
+    # :command.usage_examples
+    printf "%s\n" "$(bold "Examples")"
+    printf "  playground cluster-link mirror list --cluster europe\n"
+    printf "  playground cluster-link mirror list --cluster europe --link demo-link\n"
+    echo
+
+  fi
+}
+
+# :command.usage
+playground_cluster_link_mirror_describe_usage() {
+  if [[ -n $long_usage ]]; then
+    printf "playground cluster-link mirror describe\n\n"
+    printf "  🔬 Describe mirror topics: state and lag of each partition\n  \n  --wait-for-state waits until every partition of the mirror topic\n  (--topic required) is in that state, e.g. ACTIVE.\n\n"
+  else
+    printf "playground cluster-link mirror describe - 🔬 Describe mirror topics: state and lag of each partition\n\n"
+  fi
+
+  printf "%s\n" "$(bold "== Usage ==")"
+  printf "  playground cluster-link mirror describe [OPTIONS]\n"
+  printf "  playground cluster-link mirror describe --help | -h\n"
+  echo
+
+  # :command.long_usage
+  if [[ -n "$long_usage" ]]; then
+    # :command.usage_options
+    printf "%s\n" "$(bold "== Options ==")"
+
+    # :command.usage_flags
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--topic, -t TOPIC")"
+    printf "    🪞 Mirror topic(s), comma separated (default: all)\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--link, -l LINK")"
+    printf "    🔗 Only the mirror topics of this cluster link\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--wait-for-state STATE")"
+    printf "    ⏳ Wait until the mirror topic is in this state, e.g. ACTIVE (requires\n    --topic)\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--max-wait SECONDS")"
+    printf "    ⏱️ Max time in seconds to wait (default is 120)\n"
+    printf "    %s\n" "Default: 120"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--verbose, -v")"
+    printf "    🐞 Show command being ran.\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--cluster CLUSTER")"
+    printf "    🌍 Cluster to use in an mdc-* environment (us or europe)\n    \n    Default: the PLAYGROUND_CLUSTER environment variable, else the value set\n    with 'playground state set run.cluster <cluster>'. Ignored in the other\n    environments.\n"
+    printf "    %s\n" "Allowed: us, europe"
+    echo
+
+    # :command.usage_fixed_flags
+    printf "  %s\n" "$(magenta "--help, -h")"
+    printf "    Show this help\n"
+    echo
+
+    # :command.usage_examples
+    printf "%s\n" "$(bold "Examples")"
+    printf "  playground cluster-link mirror describe --cluster europe --topic demo\n"
+    printf "  playground cluster-link mirror describe --cluster europe --topic demo\n  --wait-for-state ACTIVE\n"
+    echo
+
+  fi
+}
+
+# :command.usage
+playground_cluster_link_mirror_promote_usage() {
+  printf "playground cluster-link mirror promote - ⬆️ Promote mirror topics: wait until they caught up with the source, then make them writable (planned migration)\n\n"
+
+  printf "%s\n" "$(bold "== Usage ==")"
+  printf "  playground cluster-link mirror promote [OPTIONS]\n"
+  printf "  playground cluster-link mirror promote --help | -h\n"
+  echo
+
+  # :command.long_usage
+  if [[ -n "$long_usage" ]]; then
+    # :command.usage_options
+    printf "%s\n" "$(bold "== Options ==")"
+
+    # :command.usage_flags
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--topic, -t TOPIC (required)")"
+    printf "    🪞 Mirror topic(s), comma separated\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--verbose, -v")"
+    printf "    🐞 Show command being ran.\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--cluster CLUSTER")"
+    printf "    🌍 Cluster to use in an mdc-* environment (us or europe)\n    \n    Default: the PLAYGROUND_CLUSTER environment variable, else the value set\n    with 'playground state set run.cluster <cluster>'. Ignored in the other\n    environments.\n"
+    printf "    %s\n" "Allowed: us, europe"
+    echo
+
+    # :command.usage_fixed_flags
+    printf "  %s\n" "$(magenta "--help, -h")"
+    printf "    Show this help\n"
+    echo
+
+    # :command.usage_examples
+    printf "%s\n" "$(bold "Examples")"
+    printf "  playground cluster-link mirror promote --cluster europe --topic demo\n"
+    echo
+
+  fi
+}
+
+# :command.usage
+playground_cluster_link_mirror_failover_usage() {
+  printf "playground cluster-link mirror failover - 🚨 Fail over mirror topics: make them writable right away, without waiting for the source (disaster recovery)\n\n"
+
+  printf "%s\n" "$(bold "== Usage ==")"
+  printf "  playground cluster-link mirror failover [OPTIONS]\n"
+  printf "  playground cluster-link mirror failover --help | -h\n"
+  echo
+
+  # :command.long_usage
+  if [[ -n "$long_usage" ]]; then
+    # :command.usage_options
+    printf "%s\n" "$(bold "== Options ==")"
+
+    # :command.usage_flags
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--topic, -t TOPIC (required)")"
+    printf "    🪞 Mirror topic(s), comma separated\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--verbose, -v")"
+    printf "    🐞 Show command being ran.\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--cluster CLUSTER")"
+    printf "    🌍 Cluster to use in an mdc-* environment (us or europe)\n    \n    Default: the PLAYGROUND_CLUSTER environment variable, else the value set\n    with 'playground state set run.cluster <cluster>'. Ignored in the other\n    environments.\n"
+    printf "    %s\n" "Allowed: us, europe"
+    echo
+
+    # :command.usage_fixed_flags
+    printf "  %s\n" "$(magenta "--help, -h")"
+    printf "    Show this help\n"
+    echo
+
+    # :command.usage_examples
+    printf "%s\n" "$(bold "Examples")"
+    printf "  playground cluster-link mirror failover --cluster europe --topic demo\n"
+    echo
+
+  fi
+}
+
+# :command.usage
+playground_cluster_link_mirror_pause_usage() {
+  printf "playground cluster-link mirror pause - ⏸️ Pause the replication of mirror topics\n\n"
+
+  printf "%s\n" "$(bold "== Usage ==")"
+  printf "  playground cluster-link mirror pause [OPTIONS]\n"
+  printf "  playground cluster-link mirror pause --help | -h\n"
+  echo
+
+  # :command.long_usage
+  if [[ -n "$long_usage" ]]; then
+    # :command.usage_options
+    printf "%s\n" "$(bold "== Options ==")"
+
+    # :command.usage_flags
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--topic, -t TOPIC (required)")"
+    printf "    🪞 Mirror topic(s), comma separated\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--verbose, -v")"
+    printf "    🐞 Show command being ran.\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--cluster CLUSTER")"
+    printf "    🌍 Cluster to use in an mdc-* environment (us or europe)\n    \n    Default: the PLAYGROUND_CLUSTER environment variable, else the value set\n    with 'playground state set run.cluster <cluster>'. Ignored in the other\n    environments.\n"
+    printf "    %s\n" "Allowed: us, europe"
+    echo
+
+    # :command.usage_fixed_flags
+    printf "  %s\n" "$(magenta "--help, -h")"
+    printf "    Show this help\n"
+    echo
+
+    # :command.usage_examples
+    printf "%s\n" "$(bold "Examples")"
+    printf "  playground cluster-link mirror pause --cluster europe --topic demo\n"
+    echo
+
+  fi
+}
+
+# :command.usage
+playground_cluster_link_mirror_resume_usage() {
+  printf "playground cluster-link mirror resume - ▶️ Resume the replication of paused mirror topics\n\n"
+
+  printf "%s\n" "$(bold "== Usage ==")"
+  printf "  playground cluster-link mirror resume [OPTIONS]\n"
+  printf "  playground cluster-link mirror resume --help | -h\n"
+  echo
+
+  # :command.long_usage
+  if [[ -n "$long_usage" ]]; then
+    # :command.usage_options
+    printf "%s\n" "$(bold "== Options ==")"
+
+    # :command.usage_flags
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--topic, -t TOPIC (required)")"
+    printf "    🪞 Mirror topic(s), comma separated\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--verbose, -v")"
+    printf "    🐞 Show command being ran.\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--cluster CLUSTER")"
+    printf "    🌍 Cluster to use in an mdc-* environment (us or europe)\n    \n    Default: the PLAYGROUND_CLUSTER environment variable, else the value set\n    with 'playground state set run.cluster <cluster>'. Ignored in the other\n    environments.\n"
+    printf "    %s\n" "Allowed: us, europe"
+    echo
+
+    # :command.usage_fixed_flags
+    printf "  %s\n" "$(magenta "--help, -h")"
+    printf "    Show this help\n"
+    echo
+
+    # :command.usage_examples
+    printf "%s\n" "$(bold "Examples")"
+    printf "  playground cluster-link mirror resume --cluster europe --topic demo\n"
+    echo
+
+  fi
+}
+
+# :command.usage
 playground_flink_usage() {
   if [[ -n $long_usage ]]; then
     printf "playground flink\n\n"
@@ -31936,6 +32783,78 @@ function run_kafka_admin_tool() {
       docker exec -i $container $tool "$@" --bootstrap-server $bootstrap_server $security
     fi
   fi
+}
+
+# run a cluster linking tool (kafka-cluster-links, kafka-mirrors, kafka-configs --cluster-link) through
+# run_kafka_admin_tool and fail with a clear message on errors: these tools can print an error and still exit 0
+function run_cluster_link_tool() {
+  local tool="$1" output rc=0
+  shift
+  output=$(run_kafka_admin_tool "$tool" "$@" 2>&1) || rc=$?
+  output=$(echo "$output" | grep -v -E "^$|SLF4J|log4j|^WARNING: ")
+  if [ $rc -ne 0 ] || echo "$output" | grep -q -E "^Error|Exception|^ERROR "
+  then
+    logerror "❌ $tool failed:"
+    echo "$output" | grep -v -E "^[[:space:]]+at " | head -10
+    return 1
+  fi
+  [[ -n "$output" ]] && echo "$output"
+  return 0
+}
+
+# join key=value configs with commas for kafka-cluster-links --config / kafka-configs --add-config, which split on
+# commas: a value with a comma must go in a --config-file. Errors on stderr: the function runs in $(...)
+function join_cluster_link_configs() {
+  local config joined=""
+  for config in "$@"
+  do
+    if [[ "$config" != *=* ]]
+    then
+      logerror "❌ --config $config: expected key=value" >&2
+      return 1
+    fi
+    if [[ "$config" == *,* ]]
+    then
+      logerror "❌ --config ${config%%=*}: the value has a comma, put it in a --config-file instead" >&2
+      return 1
+    fi
+    joined="${joined:+$joined,}$config"
+  done
+  echo "$joined"
+}
+
+# copy local file $1 to $2 in the container where run_kafka_admin_tool runs the tools (docker or cfk)
+function copy_file_to_admin_tool_container() {
+  local src="$1" dst="$2"
+  get_environment_used
+  get_security_broker "--command-config"
+  if [[ "$environment" == "ccloud" ]]
+  then
+    logerror "❌ not available with Confluent Cloud"
+    return 1
+  elif [[ "$environment" == cfk* ]]
+  then
+    kubectl -n confluent cp "$src" "$container:$dst" > /dev/null
+  else
+    docker cp "$src" "$container:$dst" > /dev/null
+  fi
+}
+
+# cluster id of the cluster $1 (us or europe in an mdc-* environment, empty for the current cluster)
+function get_cluster_id_of() {
+  local cluster_args=() id
+  [[ -n "$1" ]] && cluster_args=(--cluster "$1")
+  id=$(playground broker describe "${cluster_args[@]}" 2>/dev/null | grep "^Cluster id:" | awk '{print $3}')
+  if [[ -z "$id" ]]
+  then
+    # get_mdc_cluster reads --cluster first: point it at cluster $1 for this call only
+    local saved_cluster="${args[--cluster]}" saved_env_cluster="$PLAYGROUND_CLUSTER"
+    [[ -n "$1" ]] && args[--cluster]="$1"
+    id=$(run_kafka_admin_tool kafka-cluster cluster-id 2>/dev/null | grep -o -E "[A-Za-z0-9_-]{22}" | head -1)
+    args[--cluster]="$saved_cluster"
+    PLAYGROUND_CLUSTER="$saved_env_cluster"
+  fi
+  echo "$id"
 }
 
 function get_fzf_version() {
@@ -57398,6 +58317,16 @@ playground_get_consumer_group_list_command() {
   # src/commands/get-consumer-group-list.sh
   set +e
   run_kafka_admin_tool kafka-consumer-groups --list 2>/dev/null | grep -v "No configuration found" | sort
+  set -e
+
+}
+
+# :command.function
+playground_get_cluster_link_list_command() {
+
+  # src/commands/get-cluster-link-list.sh
+  set +e
+  run_kafka_admin_tool kafka-cluster-links --list 2>/dev/null | grep -o -E "Link name: '[^']+'" | sed -E "s/Link name: '([^']+)'/\1/" | sort
   set -e
 
 }
@@ -87382,42 +88311,7 @@ playground_debug_block_traffic_command() {
   	resolved_container_array+=("$(resolve_container_name_for_environment "$container")")
   done
 
-  install_iptables_if_needed() {
-  	local container=$1
-
-  	if [[ "$environment" == cfk* ]]
-  	then
-  		return
-  	fi
-
-  	set +e
-  	playground --output-level ERROR container exec --container "$container" --command "type iptables" > /dev/null 2>&1
-  	if [ $? != 0 ]
-  	then
-  		tag=$(get_running_cp_tag)
-  		if [ $? != 0 ] || [ "$tag" == "" ]
-  		then
-  			logerror "Could not find current CP version from docker ps"
-  			exit 1
-  		fi
-  		logwarn "iptables is not installed on container $container, attempting to install it"
-  		if [[ "$tag" == *ubi8 ]] || version_gt $tag "5.9.0"
-  		then
-  		  docker exec --privileged --user root $container bash -c "yum -y install --disablerepo='Confluent*' iptables"
-  		else
-  		  docker exec --privileged --user root $container bash -c "apt-get update && echo iptables | xargs -n 1 apt-get install --force-yes -y && rm -rf /var/lib/apt/lists/*"
-  		fi
-  	fi
-  	playground --output-level ERROR container exec --container "$container" --command "type iptables" > /dev/null 2>&1
-  	if [ $? != 0 ]
-  	then
-  		logerror "❌ iptables could not be installed on container $container"
-  		exit 1
-  	fi
-  	set -e
-  }
-
-  # run one iptables command in the network namespace of a container (pod with cfk)
+  # run one iptables command in the network namespace of a container (netshoot helper container) or pod (cfk)
   run_iptables() {
   	local container=$1
   	local cmd=$2
@@ -87425,7 +88319,9 @@ playground_debug_block_traffic_command() {
   	then
   		run_cfk_netshoot_command "$container" "$cmd"
   	else
-  		docker exec --privileged --user root ${container} bash -c "$cmd"
+  		# from the netshoot image, in the network namespace of the container: the CP 8 images have no iptables and no
+  		# package manager to install it (no yum, no microdnf), and the rules stay after the helper container exits
+  		run_in_network_namespace "$container" "$cmd"
   	fi
   }
 
@@ -87472,11 +88368,6 @@ playground_debug_block_traffic_command() {
   	fi
   	rm -f "$timer_info"
   }
-
-  for container in "${resolved_container_array[@]}"
-  do
-  	install_iptables_if_needed "$container"
-  done
 
   destination_ips=()
   ip_display=""
@@ -87610,7 +88501,7 @@ playground_debug_block_traffic_command() {
   							run_cfk_netshoot_command "$container" "$check_cmd"
   						fi
   				else
-  					docker exec --privileged --user root ${container} bash -c "iptables -${action} OUTPUT -p tcp -d ${ip} --dport ${port} -j DROP"
+  					run_iptables "$container" "iptables -${action} OUTPUT -p tcp -d ${ip} --dport ${port} -j DROP"
   				fi
   				# --both-ways: the packets from the destination on that port (the replies of the connections to it),
   				# and the connections of the destination to the same port of the container
@@ -87632,7 +88523,7 @@ playground_debug_block_traffic_command() {
   							run_cfk_netshoot_command "$container" "$check_cmd"
   						fi
   				else
-  					docker exec --privileged --user root ${container} bash -c "iptables -${action} OUTPUT -d ${ip} -j DROP"
+  					run_iptables "$container" "iptables -${action} OUTPUT -d ${ip} -j DROP"
   				fi
   				# --both-ways: nothing from the destination reaches the container either
   				if [[ -n "$with_both_ways_rules" ]]
@@ -87648,7 +88539,7 @@ playground_debug_block_traffic_command() {
   	then
   		run_cfk_netshoot_command "$container" "iptables-save" "true"
   	else
-  		docker exec --privileged --user root ${container} bash -c "iptables-save"
+  		run_iptables "$container" "iptables-save"
   	fi
   done
 
@@ -100587,6 +101478,350 @@ playground_client_metrics_delete_command() {
       exit 1
   fi
   echo "$output" | grep -v -E "^$|SLF4J|log4j"
+  log "✅ Done"
+
+}
+
+# :command.function
+playground_cluster_link_create_command() {
+
+  # src/commands/cluster-link/create.sh
+  link="${args[--link]}"
+  config_file="${args[--config-file]}"
+  cluster_id="${args[--cluster-id]}"
+  source_cluster="${args[--source-cluster]}"
+  consumer_group_filters="${args[--consumer-group-filters-json-file]}"
+  topic_filters="${args[--topic-filters-json-file]}"
+  acl_filters="${args[--acl-filters-json-file]}"
+  verbose="${args[--verbose]}"
+  eval "configs=(${args[--config]})"
+
+  create_args=(--create --link "$link")
+
+  if [ ${#configs[@]} -gt 0 ]
+  then
+      joined=$(join_cluster_link_configs "${configs[@]}") || exit 1
+      create_args+=(--config "$joined")
+  fi
+
+  if [[ -n "$config_file" ]]
+  then
+      remote="/tmp/playground-cluster-link-$link.properties"
+      copy_file_to_admin_tool_container "$config_file" "$remote" || exit 1
+      create_args+=(--config-file "$remote")
+  fi
+
+  if [[ -n "$source_cluster" ]]
+  then
+      cluster_id=$(get_cluster_id_of "$source_cluster")
+      if [[ -z "$cluster_id" ]]
+      then
+          logerror "❌ could not find the cluster id of cluster $source_cluster: is it running? (playground broker describe --cluster $source_cluster)"
+          exit 1
+      fi
+      log "🆔 cluster id of $source_cluster: $cluster_id"
+  fi
+  [[ -n "$cluster_id" ]] && create_args+=(--cluster-id "$cluster_id")
+
+  for pair in "consumer-group-filters-json:$consumer_group_filters" "topic-filters-json:$topic_filters" "acl-filters-json:$acl_filters"
+  do
+      option="${pair%%:*}"
+      file="${pair#*:}"
+      [[ -z "$file" ]] && continue
+      if ! json=$(jq -c . "$file" 2>/dev/null) || [[ -z "$json" ]]
+      then
+          logerror "❌ $file is not valid JSON"
+          exit 1
+      fi
+      create_args+=("--$option" "$json")
+  done
+
+  log "🔗 Creating cluster link $link"
+  run_cluster_link_tool kafka-cluster-links "${create_args[@]}" || exit 1
+  log "✅ Cluster link $link created"
+
+}
+
+# :command.function
+playground_cluster_link_list_command() {
+
+  # src/commands/cluster-link/list.sh
+  link="${args[--link]}"
+  include_topics="${args[--include-topics]}"
+  wait_for_state="${args[--wait-for-state]}"
+  max_wait="${args[--max-wait]}"
+  verbose="${args[--verbose]}"
+
+  list_args=(--list)
+  [[ -n "$link" ]] && list_args+=(--link "$link")
+  [[ -n "$include_topics" ]] && list_args+=(--include-topics)
+
+  if [[ -n "$wait_for_state" ]]
+  then
+      if [[ -z "$link" ]]
+      then
+          logerror "❌ --wait-for-state requires --link"
+          exit 1
+      fi
+      log "⏳ Waiting up to $max_wait seconds for cluster link $link to be $wait_for_state"
+      cur_wait=0
+      while true
+      do
+          line=$(run_kafka_admin_tool kafka-cluster-links --list --link "$link" 2>/dev/null | grep "Link name: '$link'" || true)
+          if echo "$line" | grep -q -i -E "(state|status)[^,]*'?$wait_for_state'?"
+          then
+              log "✅ cluster link $link is $wait_for_state"
+              echo "$line"
+              exit 0
+          fi
+          if [ $cur_wait -ge $max_wait ]
+          then
+              logerror "❌ cluster link $link is not $wait_for_state after $max_wait seconds"
+              if [[ -n "$line" ]]
+              then
+                  echo "$line"
+              else
+                  logerror "   no cluster link $link on this cluster (playground cluster-link list)"
+              fi
+              exit 1
+          fi
+          sleep 5
+          cur_wait=$((cur_wait+5))
+      done
+  fi
+
+  log "🔗 Listing cluster links"
+  run_cluster_link_tool kafka-cluster-links "${list_args[@]}" || exit 1
+
+}
+
+# :command.function
+playground_cluster_link_describe_command() {
+
+  # src/commands/cluster-link/describe.sh
+  link="${args[--link]}"
+  verbose="${args[--verbose]}"
+
+  log "🔬 Describing cluster link $link"
+  run_cluster_link_tool kafka-cluster-links --describe --link "$link" || exit 1
+
+}
+
+# :command.function
+playground_cluster_link_delete_command() {
+
+  # src/commands/cluster-link/delete.sh
+  link="${args[--link]}"
+  force="${args[--force]}"
+  verbose="${args[--verbose]}"
+
+  delete_args=(--delete --link "$link")
+  [[ -n "$force" ]] && delete_args+=(--force)
+
+  log "🗑️ Deleting cluster link $link"
+  if ! run_cluster_link_tool kafka-cluster-links "${delete_args[@]}"
+  then
+      if [[ -z "$force" ]]
+      then
+          logerror "   a link with mirror topics is refused: promote, fail over or delete them first (playground cluster-link mirror list --link $link), or use --force"
+      fi
+      exit 1
+  fi
+  log "✅ Cluster link $link deleted"
+
+}
+
+# :command.function
+playground_cluster_link_config_get_command() {
+
+  # src/commands/cluster-link/config/get.sh
+  link="${args[--link]}"
+  verbose="${args[--verbose]}"
+
+  log "⚙️ Configs of cluster link $link"
+  run_cluster_link_tool kafka-configs --describe --cluster-link "$link" || exit 1
+
+}
+
+# :command.function
+playground_cluster_link_config_set_command() {
+
+  # src/commands/cluster-link/config/set.sh
+  link="${args[--link]}"
+  config_file="${args[--config-file]}"
+  verbose="${args[--verbose]}"
+  eval "configs=(${args[--config]})"
+
+  if [ ${#configs[@]} -eq 0 ] && [[ -z "$config_file" ]]
+  then
+      logerror "❌ set --config key=value or --config-file"
+      exit 1
+  fi
+
+  alter_args=(--alter --cluster-link "$link")
+  if [ ${#configs[@]} -gt 0 ]
+  then
+      joined=$(join_cluster_link_configs "${configs[@]}") || exit 1
+      alter_args+=(--add-config "$joined")
+  fi
+  if [[ -n "$config_file" ]]
+  then
+      remote="/tmp/playground-cluster-link-$link-alter.properties"
+      copy_file_to_admin_tool_container "$config_file" "$remote" || exit 1
+      alter_args+=(--add-config-file "$remote")
+  fi
+
+  log "⚙️ Setting configs on cluster link $link"
+  run_cluster_link_tool kafka-configs "${alter_args[@]}" || exit 1
+  playground cluster-link config get --link "$link"
+
+}
+
+# :command.function
+playground_cluster_link_mirror_create_command() {
+
+  # src/commands/cluster-link/mirror/create.sh
+  link="${args[--link]}"
+  mirror_topic="${args[--mirror-topic]}"
+  source_topic="${args[--source-topic]}"
+  replication_factor="${args[--replication-factor]}"
+  verbose="${args[--verbose]}"
+
+  create_args=(--create --mirror-topic "$mirror_topic" --link "$link")
+  [[ -n "$source_topic" ]] && create_args+=(--source-topic "$source_topic")
+  [[ -n "$replication_factor" ]] && create_args+=(--replication-factor "$replication_factor")
+
+  if [[ -n "$source_topic" ]]
+  then
+      log "🪞 Creating mirror topic $mirror_topic of source topic $source_topic on cluster link $link"
+  else
+      log "🪞 Creating mirror topic $mirror_topic on cluster link $link"
+  fi
+  if ! run_cluster_link_tool kafka-mirrors "${create_args[@]}"
+  then
+      if [[ -z "$source_topic" ]]
+      then
+          logerror "   with a cluster.link.prefix, the mirror topic name starts with the prefix and --source-topic is required (playground cluster-link config get --link $link)"
+      fi
+      exit 1
+  fi
+  log "✅ Mirror topic $mirror_topic created"
+
+}
+
+# :command.function
+playground_cluster_link_mirror_list_command() {
+
+  # src/commands/cluster-link/mirror/list.sh
+  link="${args[--link]}"
+  verbose="${args[--verbose]}"
+
+  list_args=(--list)
+  [[ -n "$link" ]] && list_args+=(--links "$link")
+
+  log "🪞 Listing mirror topics"
+  run_cluster_link_tool kafka-mirrors "${list_args[@]}" || exit 1
+
+}
+
+# :command.function
+playground_cluster_link_mirror_describe_command() {
+
+  # src/commands/cluster-link/mirror/describe.sh
+  topic="${args[--topic]}"
+  link="${args[--link]}"
+  wait_for_state="${args[--wait-for-state]}"
+  max_wait="${args[--max-wait]}"
+  verbose="${args[--verbose]}"
+
+  describe_args=(--describe)
+  [[ -n "$topic" ]] && describe_args+=(--topics "$topic")
+  [[ -n "$link" ]] && describe_args+=(--links "$link")
+
+  if [[ -n "$wait_for_state" ]]
+  then
+      if [[ -z "$topic" ]]
+      then
+          logerror "❌ --wait-for-state requires --topic"
+          exit 1
+      fi
+      log "⏳ Waiting up to $max_wait seconds for mirror topic(s) $topic to be $wait_for_state"
+      cur_wait=0
+      while true
+      do
+          output=$(run_kafka_admin_tool kafka-mirrors "${describe_args[@]}" 2>/dev/null || true)
+          # one "State: <state>" per partition: all of them must be in the expected state
+          states=$(echo "$output" | grep -o -E "State: [A-Z_]+" | awk '{print $2}' | sort -u)
+          if [[ -n "$states" ]] && [[ "$states" == "$wait_for_state" ]]
+          then
+              log "✅ mirror topic(s) $topic: $wait_for_state"
+              echo "$output" | grep -v "^$"
+              exit 0
+          fi
+          if [ $cur_wait -ge $max_wait ]
+          then
+              logerror "❌ mirror topic(s) $topic not $wait_for_state after $max_wait seconds (states: $(echo $states))"
+              echo "$output" | grep -v "^$"
+              exit 1
+          fi
+          sleep 5
+          cur_wait=$((cur_wait+5))
+      done
+  fi
+
+  log "🔬 Describing mirror topics${topic:+ $topic}"
+  run_cluster_link_tool kafka-mirrors "${describe_args[@]}" || exit 1
+
+}
+
+# :command.function
+playground_cluster_link_mirror_promote_command() {
+
+  # src/commands/cluster-link/mirror/promote.sh
+  topic="${args[--topic]}"
+  verbose="${args[--verbose]}"
+
+  log "⬆️ Promoting mirror topic(s) $topic"
+  run_cluster_link_tool kafka-mirrors --promote --topics "$topic" || exit 1
+  log "✅ Done"
+
+}
+
+# :command.function
+playground_cluster_link_mirror_failover_command() {
+
+  # src/commands/cluster-link/mirror/failover.sh
+  topic="${args[--topic]}"
+  verbose="${args[--verbose]}"
+
+  log "🚨 Failing over mirror topic(s) $topic"
+  run_cluster_link_tool kafka-mirrors --failover --topics "$topic" || exit 1
+  log "✅ Done"
+
+}
+
+# :command.function
+playground_cluster_link_mirror_pause_command() {
+
+  # src/commands/cluster-link/mirror/pause.sh
+  topic="${args[--topic]}"
+  verbose="${args[--verbose]}"
+
+  log "⏸️ Pausing mirror topic(s) $topic"
+  run_cluster_link_tool kafka-mirrors --pause --topics "$topic" || exit 1
+  log "✅ Done"
+
+}
+
+# :command.function
+playground_cluster_link_mirror_resume_command() {
+
+  # src/commands/cluster-link/mirror/resume.sh
+  topic="${args[--topic]}"
+  verbose="${args[--verbose]}"
+
+  log "▶️ Resuming mirror topic(s) $topic"
+  run_cluster_link_tool kafka-mirrors --unpause --topics "$topic" || exit 1
   log "✅ Done"
 
 }
@@ -119160,6 +120395,13 @@ parse_requirements() {
       shift $#
       ;;
 
+    get-cluster-link-list)
+      action="get-cluster-link-list"
+      shift
+      playground_get_cluster_link_list_parse_requirements "$@"
+      shift $#
+      ;;
+
     get-share-group-list)
       action="get-share-group-list"
       shift
@@ -119661,6 +120903,13 @@ parse_requirements() {
       action="client-metrics"
       shift
       playground_client_metrics_parse_requirements "$@"
+      shift $#
+      ;;
+
+    cluster-link)
+      action="cluster-link"
+      shift
+      playground_cluster_link_parse_requirements "$@"
       shift $#
       ;;
 
@@ -121432,6 +122681,66 @@ playground_get_consumer_group_list_parse_requirements() {
 
   # :command.command_filter
   action="get-consumer-group-list"
+
+  # :command.parse_requirements_while
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+
+      --)
+        shift
+        while [[ $# -gt 0 ]]; do
+          key="$1"
+          # :command.parse_requirements_case
+          # :command.parse_requirements_case_simple
+          printf "invalid argument: %s\n" "$key" >&2
+          exit 1
+
+        done
+        break
+        ;;
+
+      -?*)
+        printf "invalid option: %s\n" "$key" >&2
+        exit 1
+        ;;
+
+      *)
+        # :command.parse_requirements_case
+        # :command.parse_requirements_case_simple
+        printf "invalid argument: %s\n" "$key" >&2
+        exit 1
+
+        ;;
+
+    esac
+  done
+
+}
+
+# :command.parse_requirements
+playground_get_cluster_link_list_parse_requirements() {
+  local key
+
+  # :command.fixed_flags_filter
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      --help | -h)
+        long_usage=yes
+        playground_get_cluster_link_list_usage
+        exit
+        ;;
+
+      *)
+        break
+        ;;
+
+    esac
+  done
+
+  # :command.command_filter
+  action="get-cluster-link-list"
 
   # :command.parse_requirements_while
   while [[ $# -gt 0 ]]; do
@@ -172479,6 +173788,2168 @@ playground_client_metrics_delete_parse_requirements() {
 }
 
 # :command.parse_requirements
+playground_cluster_link_parse_requirements() {
+  local key
+
+  # :command.fixed_flags_filter
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      --help | -h)
+        long_usage=yes
+        playground_cluster_link_usage
+        exit
+        ;;
+
+      *)
+        break
+        ;;
+
+    esac
+  done
+
+  # :command.command_filter
+  action=${1:-}
+
+  case $action in
+    -*) ;;
+
+    create)
+      action="create"
+      shift
+      playground_cluster_link_create_parse_requirements "$@"
+      shift $#
+      ;;
+
+    list)
+      action="list"
+      shift
+      playground_cluster_link_list_parse_requirements "$@"
+      shift $#
+      ;;
+
+    describe)
+      action="describe"
+      shift
+      playground_cluster_link_describe_parse_requirements "$@"
+      shift $#
+      ;;
+
+    delete)
+      action="delete"
+      shift
+      playground_cluster_link_delete_parse_requirements "$@"
+      shift $#
+      ;;
+
+    config)
+      action="config"
+      shift
+      playground_cluster_link_config_parse_requirements "$@"
+      shift $#
+      ;;
+
+    mirror)
+      action="mirror"
+      shift
+      playground_cluster_link_mirror_parse_requirements "$@"
+      shift $#
+      ;;
+
+    # :command.command_fallback
+    "")
+      playground_cluster_link_usage >&2
+      exit 1
+      ;;
+
+    *)
+      printf "invalid command: %s\n" "$action" >&2
+      exit 1
+      ;;
+
+  esac
+
+  # :command.parse_requirements_while
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+
+      --)
+        shift
+        while [[ $# -gt 0 ]]; do
+          key="$1"
+          # :command.parse_requirements_case
+          # :command.parse_requirements_case_simple
+          printf "invalid argument: %s\n" "$key" >&2
+          exit 1
+
+        done
+        break
+        ;;
+
+      -?*)
+        printf "invalid option: %s\n" "$key" >&2
+        exit 1
+        ;;
+
+      *)
+        # :command.parse_requirements_case
+        # :command.parse_requirements_case_simple
+        printf "invalid argument: %s\n" "$key" >&2
+        exit 1
+
+        ;;
+
+    esac
+  done
+
+}
+
+# :command.parse_requirements
+playground_cluster_link_create_parse_requirements() {
+  local key
+
+  # :command.fixed_flags_filter
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      --help | -h)
+        long_usage=yes
+        playground_cluster_link_create_usage
+        exit
+        ;;
+
+      *)
+        break
+        ;;
+
+    esac
+  done
+
+  # :command.command_filter
+  action="cluster-link create"
+
+  # :command.parse_requirements_while
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      # :flag.case
+      --link | -l)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--link']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--link requires an argument: --link, -l LINK" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --config)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          escaped="$(printf '%q' "$2")"
+          if [[ -z ${args['--config']+x} ]]; then
+            args['--config']="$escaped"
+          else
+            args['--config']="${args['--config']} $escaped"
+          fi
+          shift
+          shift
+        else
+          printf "%s\n" "--config requires an argument: --config CONFIG" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --config-file)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--config-file']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--config-file requires an argument: --config-file FILE" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --cluster-id)
+        # :flag.conflicts
+        if [[ -n "${args['--source-cluster']:-}" ]]; then
+          printf "conflicting options: %s cannot be used with %s\n" "$key" "--source-cluster" >&2
+          exit 1
+        fi
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--cluster-id']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--cluster-id requires an argument: --cluster-id ID" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --source-cluster)
+        # :flag.conflicts
+        if [[ -n "${args['--cluster-id']:-}" ]]; then
+          printf "conflicting options: %s cannot be used with %s\n" "$key" "--cluster-id" >&2
+          exit 1
+        fi
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--source-cluster']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--source-cluster requires an argument: --source-cluster CLUSTER" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --consumer-group-filters-json-file)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--consumer-group-filters-json-file']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--consumer-group-filters-json-file requires an argument: --consumer-group-filters-json-file FILE" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --topic-filters-json-file)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--topic-filters-json-file']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--topic-filters-json-file requires an argument: --topic-filters-json-file FILE" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --acl-filters-json-file)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--acl-filters-json-file']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--acl-filters-json-file requires an argument: --acl-filters-json-file FILE" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --verbose | -v)
+
+        # :flag.case_no_arg
+        args['--verbose']=1
+        shift
+        ;;
+
+      # :flag.case
+      --cluster)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--cluster']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--cluster requires an argument: --cluster CLUSTER" >&2
+          exit 1
+        fi
+        ;;
+
+      --)
+        shift
+        while [[ $# -gt 0 ]]; do
+          key="$1"
+          # :command.parse_requirements_case
+          # :command.parse_requirements_case_simple
+          printf "invalid argument: %s\n" "$key" >&2
+          exit 1
+
+        done
+        break
+        ;;
+
+      -?*)
+        printf "invalid option: %s\n" "$key" >&2
+        exit 1
+        ;;
+
+      *)
+        # :command.parse_requirements_case
+        # :command.parse_requirements_case_simple
+        printf "invalid argument: %s\n" "$key" >&2
+        exit 1
+
+        ;;
+
+    esac
+  done
+
+  # :command.required_flags_filter
+  if [[ -z ${args['--link']+x} ]]; then
+    printf "missing required flag: --link, -l LINK\n" >&2
+    exit 1
+  fi
+
+  # :command.validations
+  # :flag.validations
+  if [[ -v args['--config-file'] ]]; then
+    validation_output="$(validate_file_exists "${args['--config-file']:-}")"
+    if [[ -n "${validation_output}" ]]; then
+      printf "validation error in %s:\n%s\n" "--config-file FILE" "$validation_output" >&2
+      exit 1
+    fi
+  fi
+
+  # :flag.validations
+  if [[ -v args['--consumer-group-filters-json-file'] ]]; then
+    validation_output="$(validate_file_exists "${args['--consumer-group-filters-json-file']:-}")"
+    if [[ -n "${validation_output}" ]]; then
+      printf "validation error in %s:\n%s\n" "--consumer-group-filters-json-file FILE" "$validation_output" >&2
+      exit 1
+    fi
+  fi
+
+  # :flag.validations
+  if [[ -v args['--topic-filters-json-file'] ]]; then
+    validation_output="$(validate_file_exists "${args['--topic-filters-json-file']:-}")"
+    if [[ -n "${validation_output}" ]]; then
+      printf "validation error in %s:\n%s\n" "--topic-filters-json-file FILE" "$validation_output" >&2
+      exit 1
+    fi
+  fi
+
+  # :flag.validations
+  if [[ -v args['--acl-filters-json-file'] ]]; then
+    validation_output="$(validate_file_exists "${args['--acl-filters-json-file']:-}")"
+    if [[ -n "${validation_output}" ]]; then
+      printf "validation error in %s:\n%s\n" "--acl-filters-json-file FILE" "$validation_output" >&2
+      exit 1
+    fi
+  fi
+
+  # :command.whitelist_filter
+  if [[ ${args['--source-cluster']:-} ]] && [[ ! ${args['--source-cluster']:-} =~ ^(us|europe)$ ]]; then
+    printf "%s\n" "--source-cluster must be one of: us, europe" >&2
+    exit 1
+  fi
+  if [[ ${args['--cluster']:-} ]] && [[ ! ${args['--cluster']:-} =~ ^(us|europe)$ ]]; then
+    printf "%s\n" "--cluster must be one of: us, europe" >&2
+    exit 1
+  fi
+
+  # :command.user_filter
+  filter_error=$(filter_not_ccloud_environment)
+  if [[ -n $filter_error ]]; then
+    echo "$filter_error" >&2
+    exit 1
+  fi
+
+}
+
+# :command.parse_requirements
+playground_cluster_link_list_parse_requirements() {
+  local key
+
+  # :command.fixed_flags_filter
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      --help | -h)
+        long_usage=yes
+        playground_cluster_link_list_usage
+        exit
+        ;;
+
+      *)
+        break
+        ;;
+
+    esac
+  done
+
+  # :command.command_filter
+  action="cluster-link list"
+
+  # :command.parse_requirements_while
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      # :flag.case
+      --link | -l)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--link']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--link requires an argument: --link, -l LINK" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --include-topics)
+
+        # :flag.case_no_arg
+        args['--include-topics']=1
+        shift
+        ;;
+
+      # :flag.case
+      --wait-for-state)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--wait-for-state']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--wait-for-state requires an argument: --wait-for-state STATE" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --max-wait)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--max-wait']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--max-wait requires an argument: --max-wait SECONDS" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --verbose | -v)
+
+        # :flag.case_no_arg
+        args['--verbose']=1
+        shift
+        ;;
+
+      # :flag.case
+      --cluster)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--cluster']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--cluster requires an argument: --cluster CLUSTER" >&2
+          exit 1
+        fi
+        ;;
+
+      --)
+        shift
+        while [[ $# -gt 0 ]]; do
+          key="$1"
+          # :command.parse_requirements_case
+          # :command.parse_requirements_case_simple
+          printf "invalid argument: %s\n" "$key" >&2
+          exit 1
+
+        done
+        break
+        ;;
+
+      -?*)
+        printf "invalid option: %s\n" "$key" >&2
+        exit 1
+        ;;
+
+      *)
+        # :command.parse_requirements_case
+        # :command.parse_requirements_case_simple
+        printf "invalid argument: %s\n" "$key" >&2
+        exit 1
+
+        ;;
+
+    esac
+  done
+
+  # :command.default_assignments
+  [[ -n ${args['--max-wait']:-} ]] || args['--max-wait']="120"
+
+  # :command.validations
+  # :flag.validations
+  if [[ -v args['--max-wait'] ]]; then
+    validation_output="$(validate_integer "${args['--max-wait']:-}")"
+    if [[ -n "${validation_output}" ]]; then
+      printf "validation error in %s:\n%s\n" "--max-wait SECONDS" "$validation_output" >&2
+      exit 1
+    fi
+  fi
+
+  # :command.whitelist_filter
+  if [[ ${args['--cluster']:-} ]] && [[ ! ${args['--cluster']:-} =~ ^(us|europe)$ ]]; then
+    printf "%s\n" "--cluster must be one of: us, europe" >&2
+    exit 1
+  fi
+
+  # :command.user_filter
+  filter_error=$(filter_not_ccloud_environment)
+  if [[ -n $filter_error ]]; then
+    echo "$filter_error" >&2
+    exit 1
+  fi
+
+}
+
+# :command.parse_requirements
+playground_cluster_link_describe_parse_requirements() {
+  local key
+
+  # :command.fixed_flags_filter
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      --help | -h)
+        long_usage=yes
+        playground_cluster_link_describe_usage
+        exit
+        ;;
+
+      *)
+        break
+        ;;
+
+    esac
+  done
+
+  # :command.command_filter
+  action="cluster-link describe"
+
+  # :command.parse_requirements_while
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      # :flag.case
+      --link | -l)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--link']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--link requires an argument: --link, -l LINK" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --verbose | -v)
+
+        # :flag.case_no_arg
+        args['--verbose']=1
+        shift
+        ;;
+
+      # :flag.case
+      --cluster)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--cluster']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--cluster requires an argument: --cluster CLUSTER" >&2
+          exit 1
+        fi
+        ;;
+
+      --)
+        shift
+        while [[ $# -gt 0 ]]; do
+          key="$1"
+          # :command.parse_requirements_case
+          # :command.parse_requirements_case_simple
+          printf "invalid argument: %s\n" "$key" >&2
+          exit 1
+
+        done
+        break
+        ;;
+
+      -?*)
+        printf "invalid option: %s\n" "$key" >&2
+        exit 1
+        ;;
+
+      *)
+        # :command.parse_requirements_case
+        # :command.parse_requirements_case_simple
+        printf "invalid argument: %s\n" "$key" >&2
+        exit 1
+
+        ;;
+
+    esac
+  done
+
+  # :command.required_flags_filter
+  if [[ -z ${args['--link']+x} ]]; then
+    printf "missing required flag: --link, -l LINK\n" >&2
+    exit 1
+  fi
+
+  # :command.whitelist_filter
+  if [[ ${args['--cluster']:-} ]] && [[ ! ${args['--cluster']:-} =~ ^(us|europe)$ ]]; then
+    printf "%s\n" "--cluster must be one of: us, europe" >&2
+    exit 1
+  fi
+
+  # :command.user_filter
+  filter_error=$(filter_not_ccloud_environment)
+  if [[ -n $filter_error ]]; then
+    echo "$filter_error" >&2
+    exit 1
+  fi
+
+}
+
+# :command.parse_requirements
+playground_cluster_link_delete_parse_requirements() {
+  local key
+
+  # :command.fixed_flags_filter
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      --help | -h)
+        long_usage=yes
+        playground_cluster_link_delete_usage
+        exit
+        ;;
+
+      *)
+        break
+        ;;
+
+    esac
+  done
+
+  # :command.command_filter
+  action="cluster-link delete"
+
+  # :command.parse_requirements_while
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      # :flag.case
+      --link | -l)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--link']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--link requires an argument: --link, -l LINK" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --force)
+
+        # :flag.case_no_arg
+        args['--force']=1
+        shift
+        ;;
+
+      # :flag.case
+      --verbose | -v)
+
+        # :flag.case_no_arg
+        args['--verbose']=1
+        shift
+        ;;
+
+      # :flag.case
+      --cluster)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--cluster']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--cluster requires an argument: --cluster CLUSTER" >&2
+          exit 1
+        fi
+        ;;
+
+      --)
+        shift
+        while [[ $# -gt 0 ]]; do
+          key="$1"
+          # :command.parse_requirements_case
+          # :command.parse_requirements_case_simple
+          printf "invalid argument: %s\n" "$key" >&2
+          exit 1
+
+        done
+        break
+        ;;
+
+      -?*)
+        printf "invalid option: %s\n" "$key" >&2
+        exit 1
+        ;;
+
+      *)
+        # :command.parse_requirements_case
+        # :command.parse_requirements_case_simple
+        printf "invalid argument: %s\n" "$key" >&2
+        exit 1
+
+        ;;
+
+    esac
+  done
+
+  # :command.required_flags_filter
+  if [[ -z ${args['--link']+x} ]]; then
+    printf "missing required flag: --link, -l LINK\n" >&2
+    exit 1
+  fi
+
+  # :command.whitelist_filter
+  if [[ ${args['--cluster']:-} ]] && [[ ! ${args['--cluster']:-} =~ ^(us|europe)$ ]]; then
+    printf "%s\n" "--cluster must be one of: us, europe" >&2
+    exit 1
+  fi
+
+  # :command.user_filter
+  filter_error=$(filter_not_ccloud_environment)
+  if [[ -n $filter_error ]]; then
+    echo "$filter_error" >&2
+    exit 1
+  fi
+
+}
+
+# :command.parse_requirements
+playground_cluster_link_config_parse_requirements() {
+  local key
+
+  # :command.fixed_flags_filter
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      --help | -h)
+        long_usage=yes
+        playground_cluster_link_config_usage
+        exit
+        ;;
+
+      *)
+        break
+        ;;
+
+    esac
+  done
+
+  # :command.command_filter
+  action=${1:-}
+
+  case $action in
+    -*) ;;
+
+    get)
+      action="get"
+      shift
+      playground_cluster_link_config_get_parse_requirements "$@"
+      shift $#
+      ;;
+
+    set)
+      action="set"
+      shift
+      playground_cluster_link_config_set_parse_requirements "$@"
+      shift $#
+      ;;
+
+    # :command.command_fallback
+    "")
+      playground_cluster_link_config_usage >&2
+      exit 1
+      ;;
+
+    *)
+      printf "invalid command: %s\n" "$action" >&2
+      exit 1
+      ;;
+
+  esac
+
+  # :command.parse_requirements_while
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+
+      --)
+        shift
+        while [[ $# -gt 0 ]]; do
+          key="$1"
+          # :command.parse_requirements_case
+          # :command.parse_requirements_case_simple
+          printf "invalid argument: %s\n" "$key" >&2
+          exit 1
+
+        done
+        break
+        ;;
+
+      -?*)
+        printf "invalid option: %s\n" "$key" >&2
+        exit 1
+        ;;
+
+      *)
+        # :command.parse_requirements_case
+        # :command.parse_requirements_case_simple
+        printf "invalid argument: %s\n" "$key" >&2
+        exit 1
+
+        ;;
+
+    esac
+  done
+
+}
+
+# :command.parse_requirements
+playground_cluster_link_config_get_parse_requirements() {
+  local key
+
+  # :command.fixed_flags_filter
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      --help | -h)
+        long_usage=yes
+        playground_cluster_link_config_get_usage
+        exit
+        ;;
+
+      *)
+        break
+        ;;
+
+    esac
+  done
+
+  # :command.command_filter
+  action="cluster-link config get"
+
+  # :command.parse_requirements_while
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      # :flag.case
+      --link | -l)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--link']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--link requires an argument: --link, -l LINK" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --verbose | -v)
+
+        # :flag.case_no_arg
+        args['--verbose']=1
+        shift
+        ;;
+
+      # :flag.case
+      --cluster)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--cluster']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--cluster requires an argument: --cluster CLUSTER" >&2
+          exit 1
+        fi
+        ;;
+
+      --)
+        shift
+        while [[ $# -gt 0 ]]; do
+          key="$1"
+          # :command.parse_requirements_case
+          # :command.parse_requirements_case_simple
+          printf "invalid argument: %s\n" "$key" >&2
+          exit 1
+
+        done
+        break
+        ;;
+
+      -?*)
+        printf "invalid option: %s\n" "$key" >&2
+        exit 1
+        ;;
+
+      *)
+        # :command.parse_requirements_case
+        # :command.parse_requirements_case_simple
+        printf "invalid argument: %s\n" "$key" >&2
+        exit 1
+
+        ;;
+
+    esac
+  done
+
+  # :command.required_flags_filter
+  if [[ -z ${args['--link']+x} ]]; then
+    printf "missing required flag: --link, -l LINK\n" >&2
+    exit 1
+  fi
+
+  # :command.whitelist_filter
+  if [[ ${args['--cluster']:-} ]] && [[ ! ${args['--cluster']:-} =~ ^(us|europe)$ ]]; then
+    printf "%s\n" "--cluster must be one of: us, europe" >&2
+    exit 1
+  fi
+
+  # :command.user_filter
+  filter_error=$(filter_not_ccloud_environment)
+  if [[ -n $filter_error ]]; then
+    echo "$filter_error" >&2
+    exit 1
+  fi
+
+}
+
+# :command.parse_requirements
+playground_cluster_link_config_set_parse_requirements() {
+  local key
+
+  # :command.fixed_flags_filter
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      --help | -h)
+        long_usage=yes
+        playground_cluster_link_config_set_usage
+        exit
+        ;;
+
+      *)
+        break
+        ;;
+
+    esac
+  done
+
+  # :command.command_filter
+  action="cluster-link config set"
+
+  # :command.parse_requirements_while
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      # :flag.case
+      --link | -l)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--link']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--link requires an argument: --link, -l LINK" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --config)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          escaped="$(printf '%q' "$2")"
+          if [[ -z ${args['--config']+x} ]]; then
+            args['--config']="$escaped"
+          else
+            args['--config']="${args['--config']} $escaped"
+          fi
+          shift
+          shift
+        else
+          printf "%s\n" "--config requires an argument: --config CONFIG" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --config-file)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--config-file']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--config-file requires an argument: --config-file FILE" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --verbose | -v)
+
+        # :flag.case_no_arg
+        args['--verbose']=1
+        shift
+        ;;
+
+      # :flag.case
+      --cluster)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--cluster']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--cluster requires an argument: --cluster CLUSTER" >&2
+          exit 1
+        fi
+        ;;
+
+      --)
+        shift
+        while [[ $# -gt 0 ]]; do
+          key="$1"
+          # :command.parse_requirements_case
+          # :command.parse_requirements_case_simple
+          printf "invalid argument: %s\n" "$key" >&2
+          exit 1
+
+        done
+        break
+        ;;
+
+      -?*)
+        printf "invalid option: %s\n" "$key" >&2
+        exit 1
+        ;;
+
+      *)
+        # :command.parse_requirements_case
+        # :command.parse_requirements_case_simple
+        printf "invalid argument: %s\n" "$key" >&2
+        exit 1
+
+        ;;
+
+    esac
+  done
+
+  # :command.required_flags_filter
+  if [[ -z ${args['--link']+x} ]]; then
+    printf "missing required flag: --link, -l LINK\n" >&2
+    exit 1
+  fi
+
+  # :command.validations
+  # :flag.validations
+  if [[ -v args['--config-file'] ]]; then
+    validation_output="$(validate_file_exists "${args['--config-file']:-}")"
+    if [[ -n "${validation_output}" ]]; then
+      printf "validation error in %s:\n%s\n" "--config-file FILE" "$validation_output" >&2
+      exit 1
+    fi
+  fi
+
+  # :command.whitelist_filter
+  if [[ ${args['--cluster']:-} ]] && [[ ! ${args['--cluster']:-} =~ ^(us|europe)$ ]]; then
+    printf "%s\n" "--cluster must be one of: us, europe" >&2
+    exit 1
+  fi
+
+  # :command.user_filter
+  filter_error=$(filter_not_ccloud_environment)
+  if [[ -n $filter_error ]]; then
+    echo "$filter_error" >&2
+    exit 1
+  fi
+
+}
+
+# :command.parse_requirements
+playground_cluster_link_mirror_parse_requirements() {
+  local key
+
+  # :command.fixed_flags_filter
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      --help | -h)
+        long_usage=yes
+        playground_cluster_link_mirror_usage
+        exit
+        ;;
+
+      *)
+        break
+        ;;
+
+    esac
+  done
+
+  # :command.command_filter
+  action=${1:-}
+
+  case $action in
+    -*) ;;
+
+    create)
+      action="create"
+      shift
+      playground_cluster_link_mirror_create_parse_requirements "$@"
+      shift $#
+      ;;
+
+    list)
+      action="list"
+      shift
+      playground_cluster_link_mirror_list_parse_requirements "$@"
+      shift $#
+      ;;
+
+    describe)
+      action="describe"
+      shift
+      playground_cluster_link_mirror_describe_parse_requirements "$@"
+      shift $#
+      ;;
+
+    promote)
+      action="promote"
+      shift
+      playground_cluster_link_mirror_promote_parse_requirements "$@"
+      shift $#
+      ;;
+
+    failover)
+      action="failover"
+      shift
+      playground_cluster_link_mirror_failover_parse_requirements "$@"
+      shift $#
+      ;;
+
+    pause)
+      action="pause"
+      shift
+      playground_cluster_link_mirror_pause_parse_requirements "$@"
+      shift $#
+      ;;
+
+    resume)
+      action="resume"
+      shift
+      playground_cluster_link_mirror_resume_parse_requirements "$@"
+      shift $#
+      ;;
+
+    # :command.command_fallback
+    "")
+      playground_cluster_link_mirror_usage >&2
+      exit 1
+      ;;
+
+    *)
+      printf "invalid command: %s\n" "$action" >&2
+      exit 1
+      ;;
+
+  esac
+
+  # :command.parse_requirements_while
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+
+      --)
+        shift
+        while [[ $# -gt 0 ]]; do
+          key="$1"
+          # :command.parse_requirements_case
+          # :command.parse_requirements_case_simple
+          printf "invalid argument: %s\n" "$key" >&2
+          exit 1
+
+        done
+        break
+        ;;
+
+      -?*)
+        printf "invalid option: %s\n" "$key" >&2
+        exit 1
+        ;;
+
+      *)
+        # :command.parse_requirements_case
+        # :command.parse_requirements_case_simple
+        printf "invalid argument: %s\n" "$key" >&2
+        exit 1
+
+        ;;
+
+    esac
+  done
+
+}
+
+# :command.parse_requirements
+playground_cluster_link_mirror_create_parse_requirements() {
+  local key
+
+  # :command.fixed_flags_filter
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      --help | -h)
+        long_usage=yes
+        playground_cluster_link_mirror_create_usage
+        exit
+        ;;
+
+      *)
+        break
+        ;;
+
+    esac
+  done
+
+  # :command.command_filter
+  action="cluster-link mirror create"
+
+  # :command.parse_requirements_while
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      # :flag.case
+      --link | -l)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--link']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--link requires an argument: --link, -l LINK" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --mirror-topic | -t)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--mirror-topic']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--mirror-topic requires an argument: --mirror-topic, -t TOPIC" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --source-topic)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--source-topic']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--source-topic requires an argument: --source-topic TOPIC" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --replication-factor)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--replication-factor']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--replication-factor requires an argument: --replication-factor NB" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --verbose | -v)
+
+        # :flag.case_no_arg
+        args['--verbose']=1
+        shift
+        ;;
+
+      # :flag.case
+      --cluster)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--cluster']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--cluster requires an argument: --cluster CLUSTER" >&2
+          exit 1
+        fi
+        ;;
+
+      --)
+        shift
+        while [[ $# -gt 0 ]]; do
+          key="$1"
+          # :command.parse_requirements_case
+          # :command.parse_requirements_case_simple
+          printf "invalid argument: %s\n" "$key" >&2
+          exit 1
+
+        done
+        break
+        ;;
+
+      -?*)
+        printf "invalid option: %s\n" "$key" >&2
+        exit 1
+        ;;
+
+      *)
+        # :command.parse_requirements_case
+        # :command.parse_requirements_case_simple
+        printf "invalid argument: %s\n" "$key" >&2
+        exit 1
+
+        ;;
+
+    esac
+  done
+
+  # :command.required_flags_filter
+  if [[ -z ${args['--link']+x} ]]; then
+    printf "missing required flag: --link, -l LINK\n" >&2
+    exit 1
+  fi
+  if [[ -z ${args['--mirror-topic']+x} ]]; then
+    printf "missing required flag: --mirror-topic, -t TOPIC\n" >&2
+    exit 1
+  fi
+
+  # :command.validations
+  # :flag.validations
+  if [[ -v args['--replication-factor'] ]]; then
+    validation_output="$(validate_integer "${args['--replication-factor']:-}")"
+    if [[ -n "${validation_output}" ]]; then
+      printf "validation error in %s:\n%s\n" "--replication-factor NB" "$validation_output" >&2
+      exit 1
+    fi
+  fi
+
+  # :command.whitelist_filter
+  if [[ ${args['--cluster']:-} ]] && [[ ! ${args['--cluster']:-} =~ ^(us|europe)$ ]]; then
+    printf "%s\n" "--cluster must be one of: us, europe" >&2
+    exit 1
+  fi
+
+  # :command.user_filter
+  filter_error=$(filter_not_ccloud_environment)
+  if [[ -n $filter_error ]]; then
+    echo "$filter_error" >&2
+    exit 1
+  fi
+
+}
+
+# :command.parse_requirements
+playground_cluster_link_mirror_list_parse_requirements() {
+  local key
+
+  # :command.fixed_flags_filter
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      --help | -h)
+        long_usage=yes
+        playground_cluster_link_mirror_list_usage
+        exit
+        ;;
+
+      *)
+        break
+        ;;
+
+    esac
+  done
+
+  # :command.command_filter
+  action="cluster-link mirror list"
+
+  # :command.parse_requirements_while
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      # :flag.case
+      --link | -l)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--link']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--link requires an argument: --link, -l LINK" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --verbose | -v)
+
+        # :flag.case_no_arg
+        args['--verbose']=1
+        shift
+        ;;
+
+      # :flag.case
+      --cluster)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--cluster']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--cluster requires an argument: --cluster CLUSTER" >&2
+          exit 1
+        fi
+        ;;
+
+      --)
+        shift
+        while [[ $# -gt 0 ]]; do
+          key="$1"
+          # :command.parse_requirements_case
+          # :command.parse_requirements_case_simple
+          printf "invalid argument: %s\n" "$key" >&2
+          exit 1
+
+        done
+        break
+        ;;
+
+      -?*)
+        printf "invalid option: %s\n" "$key" >&2
+        exit 1
+        ;;
+
+      *)
+        # :command.parse_requirements_case
+        # :command.parse_requirements_case_simple
+        printf "invalid argument: %s\n" "$key" >&2
+        exit 1
+
+        ;;
+
+    esac
+  done
+
+  # :command.whitelist_filter
+  if [[ ${args['--cluster']:-} ]] && [[ ! ${args['--cluster']:-} =~ ^(us|europe)$ ]]; then
+    printf "%s\n" "--cluster must be one of: us, europe" >&2
+    exit 1
+  fi
+
+  # :command.user_filter
+  filter_error=$(filter_not_ccloud_environment)
+  if [[ -n $filter_error ]]; then
+    echo "$filter_error" >&2
+    exit 1
+  fi
+
+}
+
+# :command.parse_requirements
+playground_cluster_link_mirror_describe_parse_requirements() {
+  local key
+
+  # :command.fixed_flags_filter
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      --help | -h)
+        long_usage=yes
+        playground_cluster_link_mirror_describe_usage
+        exit
+        ;;
+
+      *)
+        break
+        ;;
+
+    esac
+  done
+
+  # :command.command_filter
+  action="cluster-link mirror describe"
+
+  # :command.parse_requirements_while
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      # :flag.case
+      --topic | -t)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--topic']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--topic requires an argument: --topic, -t TOPIC" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --link | -l)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--link']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--link requires an argument: --link, -l LINK" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --wait-for-state)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--wait-for-state']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--wait-for-state requires an argument: --wait-for-state STATE" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --max-wait)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--max-wait']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--max-wait requires an argument: --max-wait SECONDS" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --verbose | -v)
+
+        # :flag.case_no_arg
+        args['--verbose']=1
+        shift
+        ;;
+
+      # :flag.case
+      --cluster)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--cluster']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--cluster requires an argument: --cluster CLUSTER" >&2
+          exit 1
+        fi
+        ;;
+
+      --)
+        shift
+        while [[ $# -gt 0 ]]; do
+          key="$1"
+          # :command.parse_requirements_case
+          # :command.parse_requirements_case_simple
+          printf "invalid argument: %s\n" "$key" >&2
+          exit 1
+
+        done
+        break
+        ;;
+
+      -?*)
+        printf "invalid option: %s\n" "$key" >&2
+        exit 1
+        ;;
+
+      *)
+        # :command.parse_requirements_case
+        # :command.parse_requirements_case_simple
+        printf "invalid argument: %s\n" "$key" >&2
+        exit 1
+
+        ;;
+
+    esac
+  done
+
+  # :command.default_assignments
+  [[ -n ${args['--max-wait']:-} ]] || args['--max-wait']="120"
+
+  # :command.validations
+  # :flag.validations
+  if [[ -v args['--max-wait'] ]]; then
+    validation_output="$(validate_integer "${args['--max-wait']:-}")"
+    if [[ -n "${validation_output}" ]]; then
+      printf "validation error in %s:\n%s\n" "--max-wait SECONDS" "$validation_output" >&2
+      exit 1
+    fi
+  fi
+
+  # :command.whitelist_filter
+  if [[ ${args['--cluster']:-} ]] && [[ ! ${args['--cluster']:-} =~ ^(us|europe)$ ]]; then
+    printf "%s\n" "--cluster must be one of: us, europe" >&2
+    exit 1
+  fi
+
+  # :command.user_filter
+  filter_error=$(filter_not_ccloud_environment)
+  if [[ -n $filter_error ]]; then
+    echo "$filter_error" >&2
+    exit 1
+  fi
+
+}
+
+# :command.parse_requirements
+playground_cluster_link_mirror_promote_parse_requirements() {
+  local key
+
+  # :command.fixed_flags_filter
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      --help | -h)
+        long_usage=yes
+        playground_cluster_link_mirror_promote_usage
+        exit
+        ;;
+
+      *)
+        break
+        ;;
+
+    esac
+  done
+
+  # :command.command_filter
+  action="cluster-link mirror promote"
+
+  # :command.parse_requirements_while
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      # :flag.case
+      --topic | -t)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--topic']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--topic requires an argument: --topic, -t TOPIC" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --verbose | -v)
+
+        # :flag.case_no_arg
+        args['--verbose']=1
+        shift
+        ;;
+
+      # :flag.case
+      --cluster)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--cluster']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--cluster requires an argument: --cluster CLUSTER" >&2
+          exit 1
+        fi
+        ;;
+
+      --)
+        shift
+        while [[ $# -gt 0 ]]; do
+          key="$1"
+          # :command.parse_requirements_case
+          # :command.parse_requirements_case_simple
+          printf "invalid argument: %s\n" "$key" >&2
+          exit 1
+
+        done
+        break
+        ;;
+
+      -?*)
+        printf "invalid option: %s\n" "$key" >&2
+        exit 1
+        ;;
+
+      *)
+        # :command.parse_requirements_case
+        # :command.parse_requirements_case_simple
+        printf "invalid argument: %s\n" "$key" >&2
+        exit 1
+
+        ;;
+
+    esac
+  done
+
+  # :command.required_flags_filter
+  if [[ -z ${args['--topic']+x} ]]; then
+    printf "missing required flag: --topic, -t TOPIC\n" >&2
+    exit 1
+  fi
+
+  # :command.whitelist_filter
+  if [[ ${args['--cluster']:-} ]] && [[ ! ${args['--cluster']:-} =~ ^(us|europe)$ ]]; then
+    printf "%s\n" "--cluster must be one of: us, europe" >&2
+    exit 1
+  fi
+
+  # :command.user_filter
+  filter_error=$(filter_not_ccloud_environment)
+  if [[ -n $filter_error ]]; then
+    echo "$filter_error" >&2
+    exit 1
+  fi
+
+}
+
+# :command.parse_requirements
+playground_cluster_link_mirror_failover_parse_requirements() {
+  local key
+
+  # :command.fixed_flags_filter
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      --help | -h)
+        long_usage=yes
+        playground_cluster_link_mirror_failover_usage
+        exit
+        ;;
+
+      *)
+        break
+        ;;
+
+    esac
+  done
+
+  # :command.command_filter
+  action="cluster-link mirror failover"
+
+  # :command.parse_requirements_while
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      # :flag.case
+      --topic | -t)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--topic']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--topic requires an argument: --topic, -t TOPIC" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --verbose | -v)
+
+        # :flag.case_no_arg
+        args['--verbose']=1
+        shift
+        ;;
+
+      # :flag.case
+      --cluster)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--cluster']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--cluster requires an argument: --cluster CLUSTER" >&2
+          exit 1
+        fi
+        ;;
+
+      --)
+        shift
+        while [[ $# -gt 0 ]]; do
+          key="$1"
+          # :command.parse_requirements_case
+          # :command.parse_requirements_case_simple
+          printf "invalid argument: %s\n" "$key" >&2
+          exit 1
+
+        done
+        break
+        ;;
+
+      -?*)
+        printf "invalid option: %s\n" "$key" >&2
+        exit 1
+        ;;
+
+      *)
+        # :command.parse_requirements_case
+        # :command.parse_requirements_case_simple
+        printf "invalid argument: %s\n" "$key" >&2
+        exit 1
+
+        ;;
+
+    esac
+  done
+
+  # :command.required_flags_filter
+  if [[ -z ${args['--topic']+x} ]]; then
+    printf "missing required flag: --topic, -t TOPIC\n" >&2
+    exit 1
+  fi
+
+  # :command.whitelist_filter
+  if [[ ${args['--cluster']:-} ]] && [[ ! ${args['--cluster']:-} =~ ^(us|europe)$ ]]; then
+    printf "%s\n" "--cluster must be one of: us, europe" >&2
+    exit 1
+  fi
+
+  # :command.user_filter
+  filter_error=$(filter_not_ccloud_environment)
+  if [[ -n $filter_error ]]; then
+    echo "$filter_error" >&2
+    exit 1
+  fi
+
+}
+
+# :command.parse_requirements
+playground_cluster_link_mirror_pause_parse_requirements() {
+  local key
+
+  # :command.fixed_flags_filter
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      --help | -h)
+        long_usage=yes
+        playground_cluster_link_mirror_pause_usage
+        exit
+        ;;
+
+      *)
+        break
+        ;;
+
+    esac
+  done
+
+  # :command.command_filter
+  action="cluster-link mirror pause"
+
+  # :command.parse_requirements_while
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      # :flag.case
+      --topic | -t)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--topic']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--topic requires an argument: --topic, -t TOPIC" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --verbose | -v)
+
+        # :flag.case_no_arg
+        args['--verbose']=1
+        shift
+        ;;
+
+      # :flag.case
+      --cluster)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--cluster']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--cluster requires an argument: --cluster CLUSTER" >&2
+          exit 1
+        fi
+        ;;
+
+      --)
+        shift
+        while [[ $# -gt 0 ]]; do
+          key="$1"
+          # :command.parse_requirements_case
+          # :command.parse_requirements_case_simple
+          printf "invalid argument: %s\n" "$key" >&2
+          exit 1
+
+        done
+        break
+        ;;
+
+      -?*)
+        printf "invalid option: %s\n" "$key" >&2
+        exit 1
+        ;;
+
+      *)
+        # :command.parse_requirements_case
+        # :command.parse_requirements_case_simple
+        printf "invalid argument: %s\n" "$key" >&2
+        exit 1
+
+        ;;
+
+    esac
+  done
+
+  # :command.required_flags_filter
+  if [[ -z ${args['--topic']+x} ]]; then
+    printf "missing required flag: --topic, -t TOPIC\n" >&2
+    exit 1
+  fi
+
+  # :command.whitelist_filter
+  if [[ ${args['--cluster']:-} ]] && [[ ! ${args['--cluster']:-} =~ ^(us|europe)$ ]]; then
+    printf "%s\n" "--cluster must be one of: us, europe" >&2
+    exit 1
+  fi
+
+  # :command.user_filter
+  filter_error=$(filter_not_ccloud_environment)
+  if [[ -n $filter_error ]]; then
+    echo "$filter_error" >&2
+    exit 1
+  fi
+
+}
+
+# :command.parse_requirements
+playground_cluster_link_mirror_resume_parse_requirements() {
+  local key
+
+  # :command.fixed_flags_filter
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      --help | -h)
+        long_usage=yes
+        playground_cluster_link_mirror_resume_usage
+        exit
+        ;;
+
+      *)
+        break
+        ;;
+
+    esac
+  done
+
+  # :command.command_filter
+  action="cluster-link mirror resume"
+
+  # :command.parse_requirements_while
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      # :flag.case
+      --topic | -t)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--topic']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--topic requires an argument: --topic, -t TOPIC" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --verbose | -v)
+
+        # :flag.case_no_arg
+        args['--verbose']=1
+        shift
+        ;;
+
+      # :flag.case
+      --cluster)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--cluster']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--cluster requires an argument: --cluster CLUSTER" >&2
+          exit 1
+        fi
+        ;;
+
+      --)
+        shift
+        while [[ $# -gt 0 ]]; do
+          key="$1"
+          # :command.parse_requirements_case
+          # :command.parse_requirements_case_simple
+          printf "invalid argument: %s\n" "$key" >&2
+          exit 1
+
+        done
+        break
+        ;;
+
+      -?*)
+        printf "invalid option: %s\n" "$key" >&2
+        exit 1
+        ;;
+
+      *)
+        # :command.parse_requirements_case
+        # :command.parse_requirements_case_simple
+        printf "invalid argument: %s\n" "$key" >&2
+        exit 1
+
+        ;;
+
+    esac
+  done
+
+  # :command.required_flags_filter
+  if [[ -z ${args['--topic']+x} ]]; then
+    printf "missing required flag: --topic, -t TOPIC\n" >&2
+    exit 1
+  fi
+
+  # :command.whitelist_filter
+  if [[ ${args['--cluster']:-} ]] && [[ ! ${args['--cluster']:-} =~ ^(us|europe)$ ]]; then
+    printf "%s\n" "--cluster must be one of: us, europe" >&2
+    exit 1
+  fi
+
+  # :command.user_filter
+  filter_error=$(filter_not_ccloud_environment)
+  if [[ -n $filter_error ]]; then
+    echo "$filter_error" >&2
+    exit 1
+  fi
+
+}
+
+# :command.parse_requirements
 playground_flink_parse_requirements() {
   local key
 
@@ -191814,6 +195285,11 @@ playground_completion() {
         playground_client_metrics_completion "$completion_current" "$@"
         return
         ;;
+      cluster-link)
+        shift
+        playground_cluster_link_completion "$completion_current" "$@"
+        return
+        ;;
       flink)
         shift
         playground_flink_completion "$completion_current" "$@"
@@ -191903,7 +195379,7 @@ playground_completion() {
         ;;
     esac
   done
-  completion_candidates "$completion_current" help status doctor config secrets account cloud-resources run re-run get-ci-result history find-example find-command switch-ccloud switch-back switch-podman switch-docker update-version open stop remove-all-docker-images remove-cp-docker-images docker-cleanup forgotten-environment refresh-cp-docker-images cleanup-cloud-details open-docs open-changelog cp-changelog ccloud-changelog repro get-docker-compose schema tcp-proxy tools analyze debug get-jmx-metrics container pod topic quota broker ansible cfk consumer-group share-group client-metrics flink ksqldb streams db storage mq rbac connector-plugin connector ec2 codespace
+  completion_candidates "$completion_current" help status doctor config secrets account cloud-resources run re-run get-ci-result history find-example find-command switch-ccloud switch-back switch-podman switch-docker update-version open stop remove-all-docker-images remove-cp-docker-images docker-cleanup forgotten-environment refresh-cp-docker-images cleanup-cloud-details open-docs open-changelog cp-changelog ccloud-changelog repro get-docker-compose schema tcp-proxy tools analyze debug get-jmx-metrics container pod topic quota broker ansible cfk consumer-group share-group client-metrics cluster-link flink ksqldb streams db storage mq rbac connector-plugin connector ec2 codespace
 
   if [[ $completion_current == -* ]]; then
     completion_flag_candidates --help "$completion_current" --help -h
@@ -192546,6 +196022,29 @@ playground_get_topic_list_completion() {
 
 # :command.completion_function
 playground_get_consumer_group_list_completion() {
+  local completion_current="$1"
+  shift
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --help | -h)
+        completion_blocked_flags["--help"]=1
+        shift
+        ;;
+      *)
+        return
+        ;;
+    esac
+  done
+
+  if [[ $completion_current == -* ]]; then
+    completion_flag_candidates --help "$completion_current" --help -h
+  fi
+
+}
+
+# :command.completion_function
+playground_get_cluster_link_list_completion() {
   local completion_current="$1"
   shift
 
@@ -217960,6 +221459,1112 @@ playground_client_metrics_delete_completion() {
 }
 
 # :command.completion_function
+playground_cluster_link_completion() {
+  local completion_current="$1"
+  shift
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      create)
+        shift
+        playground_cluster_link_create_completion "$completion_current" "$@"
+        return
+        ;;
+      list)
+        shift
+        playground_cluster_link_list_completion "$completion_current" "$@"
+        return
+        ;;
+      describe)
+        shift
+        playground_cluster_link_describe_completion "$completion_current" "$@"
+        return
+        ;;
+      delete)
+        shift
+        playground_cluster_link_delete_completion "$completion_current" "$@"
+        return
+        ;;
+      config)
+        shift
+        playground_cluster_link_config_completion "$completion_current" "$@"
+        return
+        ;;
+      mirror)
+        shift
+        playground_cluster_link_mirror_completion "$completion_current" "$@"
+        return
+        ;;
+      --help | -h)
+        completion_blocked_flags["--help"]=1
+        shift
+        ;;
+      *)
+        return
+        ;;
+    esac
+  done
+  completion_candidates "$completion_current" create list describe delete config mirror
+
+  if [[ $completion_current == -* ]]; then
+    completion_flag_candidates --help "$completion_current" --help -h
+  fi
+
+}
+
+# :command.completion_function
+playground_cluster_link_create_completion() {
+  local completion_current="$1"
+  shift
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --help | -h)
+        completion_blocked_flags["--help"]=1
+        shift
+        ;;
+      --link | -l)
+        shift
+        if [[ $# -eq 0 ]]; then
+          if completion_output="$({ playground get-cluster-link-list; } 2>/dev/null)"; then
+            completion_dynamic_candidates "$completion_current" "$completion_output"
+          fi
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--link"]=1
+
+        ;;
+      --config)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+
+        ;;
+      --config-file)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--config-file"]=1
+
+        ;;
+      --cluster-id)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--cluster-id"]=1
+        completion_blocked_flags["--source-cluster"]=1
+
+        ;;
+      --source-cluster)
+        shift
+        if [[ $# -eq 0 ]]; then
+          local -a completion_values=(
+            "us"
+            "europe"
+          )
+          completion_candidates "$completion_current" "${completion_values[@]}"
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--source-cluster"]=1
+        completion_blocked_flags["--cluster-id"]=1
+
+        ;;
+      --consumer-group-filters-json-file)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--consumer-group-filters-json-file"]=1
+
+        ;;
+      --topic-filters-json-file)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--topic-filters-json-file"]=1
+
+        ;;
+      --acl-filters-json-file)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--acl-filters-json-file"]=1
+
+        ;;
+      --verbose | -v)
+        completion_blocked_flags["--verbose"]=1
+
+        shift
+        ;;
+      --cluster)
+        shift
+        if [[ $# -eq 0 ]]; then
+          local -a completion_values=(
+            "us"
+            "europe"
+          )
+          completion_candidates "$completion_current" "${completion_values[@]}"
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--cluster"]=1
+
+        ;;
+      *)
+        return
+        ;;
+    esac
+  done
+
+  if [[ $completion_current == -* ]]; then
+    completion_flag_candidates --help "$completion_current" --help -h
+    completion_flag_candidates --link "$completion_current" --link -l
+    completion_flag_candidates --config "$completion_current" --config
+    completion_flag_candidates --config-file "$completion_current" --config-file
+    completion_flag_candidates --cluster-id "$completion_current" --cluster-id
+    completion_flag_candidates --source-cluster "$completion_current" --source-cluster
+    completion_flag_candidates --consumer-group-filters-json-file "$completion_current" --consumer-group-filters-json-file
+    completion_flag_candidates --topic-filters-json-file "$completion_current" --topic-filters-json-file
+    completion_flag_candidates --acl-filters-json-file "$completion_current" --acl-filters-json-file
+    completion_flag_candidates --verbose "$completion_current" --verbose -v
+    completion_flag_candidates --cluster "$completion_current" --cluster
+  fi
+
+}
+
+# :command.completion_function
+playground_cluster_link_list_completion() {
+  local completion_current="$1"
+  shift
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --help | -h)
+        completion_blocked_flags["--help"]=1
+        shift
+        ;;
+      --link | -l)
+        shift
+        if [[ $# -eq 0 ]]; then
+          if completion_output="$({ playground get-cluster-link-list; } 2>/dev/null)"; then
+            completion_dynamic_candidates "$completion_current" "$completion_output"
+          fi
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--link"]=1
+
+        ;;
+      --include-topics)
+        completion_blocked_flags["--include-topics"]=1
+
+        shift
+        ;;
+      --wait-for-state)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--wait-for-state"]=1
+
+        ;;
+      --max-wait)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--max-wait"]=1
+
+        ;;
+      --verbose | -v)
+        completion_blocked_flags["--verbose"]=1
+
+        shift
+        ;;
+      --cluster)
+        shift
+        if [[ $# -eq 0 ]]; then
+          local -a completion_values=(
+            "us"
+            "europe"
+          )
+          completion_candidates "$completion_current" "${completion_values[@]}"
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--cluster"]=1
+
+        ;;
+      *)
+        return
+        ;;
+    esac
+  done
+
+  if [[ $completion_current == -* ]]; then
+    completion_flag_candidates --help "$completion_current" --help -h
+    completion_flag_candidates --link "$completion_current" --link -l
+    completion_flag_candidates --include-topics "$completion_current" --include-topics
+    completion_flag_candidates --wait-for-state "$completion_current" --wait-for-state
+    completion_flag_candidates --max-wait "$completion_current" --max-wait
+    completion_flag_candidates --verbose "$completion_current" --verbose -v
+    completion_flag_candidates --cluster "$completion_current" --cluster
+  fi
+
+}
+
+# :command.completion_function
+playground_cluster_link_describe_completion() {
+  local completion_current="$1"
+  shift
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --help | -h)
+        completion_blocked_flags["--help"]=1
+        shift
+        ;;
+      --link | -l)
+        shift
+        if [[ $# -eq 0 ]]; then
+          if completion_output="$({ playground get-cluster-link-list; } 2>/dev/null)"; then
+            completion_dynamic_candidates "$completion_current" "$completion_output"
+          fi
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--link"]=1
+
+        ;;
+      --verbose | -v)
+        completion_blocked_flags["--verbose"]=1
+
+        shift
+        ;;
+      --cluster)
+        shift
+        if [[ $# -eq 0 ]]; then
+          local -a completion_values=(
+            "us"
+            "europe"
+          )
+          completion_candidates "$completion_current" "${completion_values[@]}"
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--cluster"]=1
+
+        ;;
+      *)
+        return
+        ;;
+    esac
+  done
+
+  if [[ $completion_current == -* ]]; then
+    completion_flag_candidates --help "$completion_current" --help -h
+    completion_flag_candidates --link "$completion_current" --link -l
+    completion_flag_candidates --verbose "$completion_current" --verbose -v
+    completion_flag_candidates --cluster "$completion_current" --cluster
+  fi
+
+}
+
+# :command.completion_function
+playground_cluster_link_delete_completion() {
+  local completion_current="$1"
+  shift
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --help | -h)
+        completion_blocked_flags["--help"]=1
+        shift
+        ;;
+      --link | -l)
+        shift
+        if [[ $# -eq 0 ]]; then
+          if completion_output="$({ playground get-cluster-link-list; } 2>/dev/null)"; then
+            completion_dynamic_candidates "$completion_current" "$completion_output"
+          fi
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--link"]=1
+
+        ;;
+      --force)
+        completion_blocked_flags["--force"]=1
+
+        shift
+        ;;
+      --verbose | -v)
+        completion_blocked_flags["--verbose"]=1
+
+        shift
+        ;;
+      --cluster)
+        shift
+        if [[ $# -eq 0 ]]; then
+          local -a completion_values=(
+            "us"
+            "europe"
+          )
+          completion_candidates "$completion_current" "${completion_values[@]}"
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--cluster"]=1
+
+        ;;
+      *)
+        return
+        ;;
+    esac
+  done
+
+  if [[ $completion_current == -* ]]; then
+    completion_flag_candidates --help "$completion_current" --help -h
+    completion_flag_candidates --link "$completion_current" --link -l
+    completion_flag_candidates --force "$completion_current" --force
+    completion_flag_candidates --verbose "$completion_current" --verbose -v
+    completion_flag_candidates --cluster "$completion_current" --cluster
+  fi
+
+}
+
+# :command.completion_function
+playground_cluster_link_config_completion() {
+  local completion_current="$1"
+  shift
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      get)
+        shift
+        playground_cluster_link_config_get_completion "$completion_current" "$@"
+        return
+        ;;
+      set)
+        shift
+        playground_cluster_link_config_set_completion "$completion_current" "$@"
+        return
+        ;;
+      --help | -h)
+        completion_blocked_flags["--help"]=1
+        shift
+        ;;
+      *)
+        return
+        ;;
+    esac
+  done
+  completion_candidates "$completion_current" get set
+
+  if [[ $completion_current == -* ]]; then
+    completion_flag_candidates --help "$completion_current" --help -h
+  fi
+
+}
+
+# :command.completion_function
+playground_cluster_link_config_get_completion() {
+  local completion_current="$1"
+  shift
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --help | -h)
+        completion_blocked_flags["--help"]=1
+        shift
+        ;;
+      --link | -l)
+        shift
+        if [[ $# -eq 0 ]]; then
+          if completion_output="$({ playground get-cluster-link-list; } 2>/dev/null)"; then
+            completion_dynamic_candidates "$completion_current" "$completion_output"
+          fi
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--link"]=1
+
+        ;;
+      --verbose | -v)
+        completion_blocked_flags["--verbose"]=1
+
+        shift
+        ;;
+      --cluster)
+        shift
+        if [[ $# -eq 0 ]]; then
+          local -a completion_values=(
+            "us"
+            "europe"
+          )
+          completion_candidates "$completion_current" "${completion_values[@]}"
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--cluster"]=1
+
+        ;;
+      *)
+        return
+        ;;
+    esac
+  done
+
+  if [[ $completion_current == -* ]]; then
+    completion_flag_candidates --help "$completion_current" --help -h
+    completion_flag_candidates --link "$completion_current" --link -l
+    completion_flag_candidates --verbose "$completion_current" --verbose -v
+    completion_flag_candidates --cluster "$completion_current" --cluster
+  fi
+
+}
+
+# :command.completion_function
+playground_cluster_link_config_set_completion() {
+  local completion_current="$1"
+  shift
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --help | -h)
+        completion_blocked_flags["--help"]=1
+        shift
+        ;;
+      --link | -l)
+        shift
+        if [[ $# -eq 0 ]]; then
+          if completion_output="$({ playground get-cluster-link-list; } 2>/dev/null)"; then
+            completion_dynamic_candidates "$completion_current" "$completion_output"
+          fi
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--link"]=1
+
+        ;;
+      --config)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+
+        ;;
+      --config-file)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--config-file"]=1
+
+        ;;
+      --verbose | -v)
+        completion_blocked_flags["--verbose"]=1
+
+        shift
+        ;;
+      --cluster)
+        shift
+        if [[ $# -eq 0 ]]; then
+          local -a completion_values=(
+            "us"
+            "europe"
+          )
+          completion_candidates "$completion_current" "${completion_values[@]}"
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--cluster"]=1
+
+        ;;
+      *)
+        return
+        ;;
+    esac
+  done
+
+  if [[ $completion_current == -* ]]; then
+    completion_flag_candidates --help "$completion_current" --help -h
+    completion_flag_candidates --link "$completion_current" --link -l
+    completion_flag_candidates --config "$completion_current" --config
+    completion_flag_candidates --config-file "$completion_current" --config-file
+    completion_flag_candidates --verbose "$completion_current" --verbose -v
+    completion_flag_candidates --cluster "$completion_current" --cluster
+  fi
+
+}
+
+# :command.completion_function
+playground_cluster_link_mirror_completion() {
+  local completion_current="$1"
+  shift
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      create)
+        shift
+        playground_cluster_link_mirror_create_completion "$completion_current" "$@"
+        return
+        ;;
+      list)
+        shift
+        playground_cluster_link_mirror_list_completion "$completion_current" "$@"
+        return
+        ;;
+      describe)
+        shift
+        playground_cluster_link_mirror_describe_completion "$completion_current" "$@"
+        return
+        ;;
+      promote)
+        shift
+        playground_cluster_link_mirror_promote_completion "$completion_current" "$@"
+        return
+        ;;
+      failover)
+        shift
+        playground_cluster_link_mirror_failover_completion "$completion_current" "$@"
+        return
+        ;;
+      pause)
+        shift
+        playground_cluster_link_mirror_pause_completion "$completion_current" "$@"
+        return
+        ;;
+      resume)
+        shift
+        playground_cluster_link_mirror_resume_completion "$completion_current" "$@"
+        return
+        ;;
+      --help | -h)
+        completion_blocked_flags["--help"]=1
+        shift
+        ;;
+      *)
+        return
+        ;;
+    esac
+  done
+  completion_candidates "$completion_current" create list describe promote failover pause resume
+
+  if [[ $completion_current == -* ]]; then
+    completion_flag_candidates --help "$completion_current" --help -h
+  fi
+
+}
+
+# :command.completion_function
+playground_cluster_link_mirror_create_completion() {
+  local completion_current="$1"
+  shift
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --help | -h)
+        completion_blocked_flags["--help"]=1
+        shift
+        ;;
+      --link | -l)
+        shift
+        if [[ $# -eq 0 ]]; then
+          if completion_output="$({ playground get-cluster-link-list; } 2>/dev/null)"; then
+            completion_dynamic_candidates "$completion_current" "$completion_output"
+          fi
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--link"]=1
+
+        ;;
+      --mirror-topic | -t)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--mirror-topic"]=1
+
+        ;;
+      --source-topic)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--source-topic"]=1
+
+        ;;
+      --replication-factor)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--replication-factor"]=1
+
+        ;;
+      --verbose | -v)
+        completion_blocked_flags["--verbose"]=1
+
+        shift
+        ;;
+      --cluster)
+        shift
+        if [[ $# -eq 0 ]]; then
+          local -a completion_values=(
+            "us"
+            "europe"
+          )
+          completion_candidates "$completion_current" "${completion_values[@]}"
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--cluster"]=1
+
+        ;;
+      *)
+        return
+        ;;
+    esac
+  done
+
+  if [[ $completion_current == -* ]]; then
+    completion_flag_candidates --help "$completion_current" --help -h
+    completion_flag_candidates --link "$completion_current" --link -l
+    completion_flag_candidates --mirror-topic "$completion_current" --mirror-topic -t
+    completion_flag_candidates --source-topic "$completion_current" --source-topic
+    completion_flag_candidates --replication-factor "$completion_current" --replication-factor
+    completion_flag_candidates --verbose "$completion_current" --verbose -v
+    completion_flag_candidates --cluster "$completion_current" --cluster
+  fi
+
+}
+
+# :command.completion_function
+playground_cluster_link_mirror_list_completion() {
+  local completion_current="$1"
+  shift
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --help | -h)
+        completion_blocked_flags["--help"]=1
+        shift
+        ;;
+      --link | -l)
+        shift
+        if [[ $# -eq 0 ]]; then
+          if completion_output="$({ playground get-cluster-link-list; } 2>/dev/null)"; then
+            completion_dynamic_candidates "$completion_current" "$completion_output"
+          fi
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--link"]=1
+
+        ;;
+      --verbose | -v)
+        completion_blocked_flags["--verbose"]=1
+
+        shift
+        ;;
+      --cluster)
+        shift
+        if [[ $# -eq 0 ]]; then
+          local -a completion_values=(
+            "us"
+            "europe"
+          )
+          completion_candidates "$completion_current" "${completion_values[@]}"
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--cluster"]=1
+
+        ;;
+      *)
+        return
+        ;;
+    esac
+  done
+
+  if [[ $completion_current == -* ]]; then
+    completion_flag_candidates --help "$completion_current" --help -h
+    completion_flag_candidates --link "$completion_current" --link -l
+    completion_flag_candidates --verbose "$completion_current" --verbose -v
+    completion_flag_candidates --cluster "$completion_current" --cluster
+  fi
+
+}
+
+# :command.completion_function
+playground_cluster_link_mirror_describe_completion() {
+  local completion_current="$1"
+  shift
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --help | -h)
+        completion_blocked_flags["--help"]=1
+        shift
+        ;;
+      --topic | -t)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--topic"]=1
+
+        ;;
+      --link | -l)
+        shift
+        if [[ $# -eq 0 ]]; then
+          if completion_output="$({ playground get-cluster-link-list; } 2>/dev/null)"; then
+            completion_dynamic_candidates "$completion_current" "$completion_output"
+          fi
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--link"]=1
+
+        ;;
+      --wait-for-state)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--wait-for-state"]=1
+
+        ;;
+      --max-wait)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--max-wait"]=1
+
+        ;;
+      --verbose | -v)
+        completion_blocked_flags["--verbose"]=1
+
+        shift
+        ;;
+      --cluster)
+        shift
+        if [[ $# -eq 0 ]]; then
+          local -a completion_values=(
+            "us"
+            "europe"
+          )
+          completion_candidates "$completion_current" "${completion_values[@]}"
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--cluster"]=1
+
+        ;;
+      *)
+        return
+        ;;
+    esac
+  done
+
+  if [[ $completion_current == -* ]]; then
+    completion_flag_candidates --help "$completion_current" --help -h
+    completion_flag_candidates --topic "$completion_current" --topic -t
+    completion_flag_candidates --link "$completion_current" --link -l
+    completion_flag_candidates --wait-for-state "$completion_current" --wait-for-state
+    completion_flag_candidates --max-wait "$completion_current" --max-wait
+    completion_flag_candidates --verbose "$completion_current" --verbose -v
+    completion_flag_candidates --cluster "$completion_current" --cluster
+  fi
+
+}
+
+# :command.completion_function
+playground_cluster_link_mirror_promote_completion() {
+  local completion_current="$1"
+  shift
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --help | -h)
+        completion_blocked_flags["--help"]=1
+        shift
+        ;;
+      --topic | -t)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--topic"]=1
+
+        ;;
+      --verbose | -v)
+        completion_blocked_flags["--verbose"]=1
+
+        shift
+        ;;
+      --cluster)
+        shift
+        if [[ $# -eq 0 ]]; then
+          local -a completion_values=(
+            "us"
+            "europe"
+          )
+          completion_candidates "$completion_current" "${completion_values[@]}"
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--cluster"]=1
+
+        ;;
+      *)
+        return
+        ;;
+    esac
+  done
+
+  if [[ $completion_current == -* ]]; then
+    completion_flag_candidates --help "$completion_current" --help -h
+    completion_flag_candidates --topic "$completion_current" --topic -t
+    completion_flag_candidates --verbose "$completion_current" --verbose -v
+    completion_flag_candidates --cluster "$completion_current" --cluster
+  fi
+
+}
+
+# :command.completion_function
+playground_cluster_link_mirror_failover_completion() {
+  local completion_current="$1"
+  shift
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --help | -h)
+        completion_blocked_flags["--help"]=1
+        shift
+        ;;
+      --topic | -t)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--topic"]=1
+
+        ;;
+      --verbose | -v)
+        completion_blocked_flags["--verbose"]=1
+
+        shift
+        ;;
+      --cluster)
+        shift
+        if [[ $# -eq 0 ]]; then
+          local -a completion_values=(
+            "us"
+            "europe"
+          )
+          completion_candidates "$completion_current" "${completion_values[@]}"
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--cluster"]=1
+
+        ;;
+      *)
+        return
+        ;;
+    esac
+  done
+
+  if [[ $completion_current == -* ]]; then
+    completion_flag_candidates --help "$completion_current" --help -h
+    completion_flag_candidates --topic "$completion_current" --topic -t
+    completion_flag_candidates --verbose "$completion_current" --verbose -v
+    completion_flag_candidates --cluster "$completion_current" --cluster
+  fi
+
+}
+
+# :command.completion_function
+playground_cluster_link_mirror_pause_completion() {
+  local completion_current="$1"
+  shift
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --help | -h)
+        completion_blocked_flags["--help"]=1
+        shift
+        ;;
+      --topic | -t)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--topic"]=1
+
+        ;;
+      --verbose | -v)
+        completion_blocked_flags["--verbose"]=1
+
+        shift
+        ;;
+      --cluster)
+        shift
+        if [[ $# -eq 0 ]]; then
+          local -a completion_values=(
+            "us"
+            "europe"
+          )
+          completion_candidates "$completion_current" "${completion_values[@]}"
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--cluster"]=1
+
+        ;;
+      *)
+        return
+        ;;
+    esac
+  done
+
+  if [[ $completion_current == -* ]]; then
+    completion_flag_candidates --help "$completion_current" --help -h
+    completion_flag_candidates --topic "$completion_current" --topic -t
+    completion_flag_candidates --verbose "$completion_current" --verbose -v
+    completion_flag_candidates --cluster "$completion_current" --cluster
+  fi
+
+}
+
+# :command.completion_function
+playground_cluster_link_mirror_resume_completion() {
+  local completion_current="$1"
+  shift
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --help | -h)
+        completion_blocked_flags["--help"]=1
+        shift
+        ;;
+      --topic | -t)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--topic"]=1
+
+        ;;
+      --verbose | -v)
+        completion_blocked_flags["--verbose"]=1
+
+        shift
+        ;;
+      --cluster)
+        shift
+        if [[ $# -eq 0 ]]; then
+          local -a completion_values=(
+            "us"
+            "europe"
+          )
+          completion_candidates "$completion_current" "${completion_values[@]}"
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--cluster"]=1
+
+        ;;
+      *)
+        return
+        ;;
+    esac
+  done
+
+  if [[ $completion_current == -* ]]; then
+    completion_flag_candidates --help "$completion_current" --help -h
+    completion_flag_candidates --topic "$completion_current" --topic -t
+    completion_flag_candidates --verbose "$completion_current" --verbose -v
+    completion_flag_candidates --cluster "$completion_current" --cluster
+  fi
+
+}
+
+# :command.completion_function
 playground_flink_completion() {
   local completion_current="$1"
   shift
@@ -228067,6 +232672,7 @@ run() {
     "get-kafka-region-list") playground_get_kafka_region_list_command ;;
     "get-topic-list") playground_get_topic_list_command ;;
     "get-consumer-group-list") playground_get_consumer_group_list_command ;;
+    "get-cluster-link-list") playground_get_cluster_link_list_command ;;
     "get-share-group-list") playground_get_share_group_list_command ;;
     "get-registered-cluster-list") playground_get_registered_cluster_list_command ;;
     "get-client-metrics-list") playground_get_client_metrics_list_command ;;
@@ -228468,6 +233074,22 @@ run() {
     "client-metrics list") playground_client_metrics_list_command ;;
     "client-metrics describe") playground_client_metrics_describe_command ;;
     "client-metrics delete") playground_client_metrics_delete_command ;;
+    "cluster-link") playground_cluster_link_command ;;
+    "cluster-link create") playground_cluster_link_create_command ;;
+    "cluster-link list") playground_cluster_link_list_command ;;
+    "cluster-link describe") playground_cluster_link_describe_command ;;
+    "cluster-link delete") playground_cluster_link_delete_command ;;
+    "cluster-link config") playground_cluster_link_config_command ;;
+    "cluster-link config get") playground_cluster_link_config_get_command ;;
+    "cluster-link config set") playground_cluster_link_config_set_command ;;
+    "cluster-link mirror") playground_cluster_link_mirror_command ;;
+    "cluster-link mirror create") playground_cluster_link_mirror_create_command ;;
+    "cluster-link mirror list") playground_cluster_link_mirror_list_command ;;
+    "cluster-link mirror describe") playground_cluster_link_mirror_describe_command ;;
+    "cluster-link mirror promote") playground_cluster_link_mirror_promote_command ;;
+    "cluster-link mirror failover") playground_cluster_link_mirror_failover_command ;;
+    "cluster-link mirror pause") playground_cluster_link_mirror_pause_command ;;
+    "cluster-link mirror resume") playground_cluster_link_mirror_resume_command ;;
     "flink") playground_flink_command ;;
     "flink sql") playground_flink_sql_command ;;
     "flink ui") playground_flink_ui_command ;;

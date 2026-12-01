@@ -387,7 +387,7 @@ Using Multi-Data-Center setup with 🇺🇸 and 🇪🇺 clusters
   - With [Kerberos](https://github.com/vdesabou/kafka-docker-playground/tree/master/environment/mdc-kerberos)
 - 🌎️ [Apache Mirror Maker 2](https://github.com/vdesabou/kafka-docker-playground/tree/master/multi-data-center/mirrormaker2) :multi-data-center/mirrormaker2:
   - With [PLAINTEXT](https://github.com/vdesabou/kafka-docker-playground/tree/master/environment/mdc-plaintext)
-- ♻️ [Cluster Linking](https://github.com/vdesabou/kafka-docker-playground/tree/master/multi-data-center/cluster-linking) :multi-data-center/cluster-linking:
+- ♻️ [Cluster Linking](https://github.com/vdesabou/kafka-docker-playground/tree/master/multi-data-center/cluster-linking): destination-initiated link with consumer offset sync, auto-create mirror topics, sink connector migration, a bidirectional link (active-active, prefixes) and a source-initiated link (source behind a firewall) :multi-data-center/cluster-linking:
 - 🔗 [Schema Linking](https://github.com/vdesabou/kafka-docker-playground/tree/master/multi-data-center/schema-linking) :multi-data-center/schema-linking:
 
 With Confluent Cloud:
