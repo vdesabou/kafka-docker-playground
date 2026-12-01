@@ -9,8 +9,9 @@ help: |-
   per partition. Works on plaintext, secured environments, cfk and
   Confluent Cloud.
 
-    list            consumer groups, optionally with their state
+    list            consumer groups, optionally with their state and type
     describe        committed offsets and lag, or --state, or --members
+    consume         a member of a group (classic or consumer protocol)
     reset-offsets   rewind or fast-forward a group (earliest, latest, datetime...)
     delete          delete a group, or its offsets for one topic
 
@@ -30,11 +31,16 @@ commands:
       required: false
       help: |-
         🚦 Also display the state of each group (Stable, Empty, PreparingRebalance...)
+    - long: --type
+      required: false
+      help: |-
+        🧬 Also display the type of each group: classic (classic rebalance protocol) or consumer (KIP-848 consumer rebalance protocol)
     - import: src/flags/verbose.yml
     - import: src/flags/cluster.yml
     examples:
     - playground consumer-group list
     - playground consumer-group list --state
+    - playground consumer-group list --type
     x_example_outputs:
     - command: playground consumer-group list
       output: |-
@@ -70,10 +76,24 @@ commands:
       required: false
       help: |-
         🧑‍🤝‍🧑 Display members of the group and their assigned partitions
+    - long: --wait-for-members
+      required: false
+      arg: nb
+      validate: integer
+      help: |-
+        ⏳ Wait until the group has at least this number of members, then show them (requires --group)
+    - long: --max-wait
+      required: false
+      arg: seconds
+      validate: integer
+      default: "60"
+      help: |-
+        ⏱️ Max time in seconds to wait with --wait-for-members (default is 60)
     - import: src/flags/verbose.yml
     - import: src/flags/cluster.yml
     examples:
     - playground consumer-group describe --group connect-http-sink
+    - playground consumer-group describe --group my-app --wait-for-members 3
     - playground consumer-group describe --group my-app --members
     - playground consumer-group describe --group my-app --state
     x_example_outputs:
@@ -84,6 +104,82 @@ commands:
         GROUP                   TOPIC           PARTITION  CURRENT-OFFSET  LOG-END-OFFSET  LAG             CONSUMER-ID                                                               HOST            CLIENT-ID
         connect-filestream-sink filestream      0          5               5               0               connector-consumer-filestream-sink-0-01fb326c-c344-4c45-ba76-b8c048b539f4 /10.89.0.7      connector-consumer-filestream-sink-0
         17:23:04 ℹ️ 🏁 Total lag for consumer group connect-filestream-sink: 0
+
+  - name: consume
+    group: Topic
+    help: |-
+      📥 Run a member of a consumer group
+
+      Wraps kafka-console-consumer --group and prints the partition and the
+      offset of each record. --group-protocol picks the rebalance protocol of
+      the member: classic (the default of the Java client in CP 8.x) or
+      consumer (KIP-848: the broker computes the assignment, incremental,
+      no stop-the-world rebalance). A group has one type: a classic member
+      cannot join a consumer group and the other way round, unless the
+      group is empty.
+
+      The member stops after --max-messages records, or after --timeout
+      seconds without a record. Its offsets are committed (auto commit).
+
+      🎓 Tip: run several of them in the background (&) and add or stop one
+      to see a rebalance: 'playground consumer-group describe --group <g>
+      --members --verbose' shows the member epochs of a consumer group.
+    flags:
+    - long: --topic
+      short: -t
+      required: true
+      arg: topic
+      completions:
+        dynamic:
+        - playground get-topic-list
+      help: |-
+        🗳 Topic name
+    - long: --group
+      short: -g
+      required: true
+      arg: group
+      completions:
+        dynamic:
+        - playground get-consumer-group-list
+      help: |-
+        👥 Consumer group name
+    - long: --group-protocol
+      required: false
+      arg: protocol
+      allowed: [classic, consumer]
+      help: |-
+        🧬 Rebalance protocol of the member (group.protocol): classic or consumer (KIP-848). Default: the default of the client (classic in CP 8.x)
+    - long: --from-beginning
+      required: false
+      help: |-
+        ⏮️ Start from the earliest offset when the group has no committed offset
+    - long: --max-messages
+      required: false
+      arg: nb
+      validate: integer
+      help: |-
+        🔢 Stop after this number of records
+    - long: --timeout
+      required: false
+      arg: seconds
+      validate: integer
+      default: "30"
+      help: |-
+        ⏱️ Stop after this number of seconds without a record (default is 30)
+    - long: --consumer-property
+      required: false
+      arg: property
+      repeatable: true
+      help: |-
+        🔩 Consumer property (key=value), e.g. client.id=member-1 or group.remote.assignor=range
+
+        🎓 Tip: you can pass multiple properties by specifying --consumer-property multiple times
+    - import: src/flags/verbose.yml
+    - import: src/flags/cluster.yml
+    examples:
+    - playground consumer-group consume --topic orders --group orders-app --group-protocol consumer --from-beginning
+    - playground consumer-group consume --topic orders --group orders-app --group-protocol consumer --consumer-property client.id=member-1 --timeout 120 &
+    - playground consumer-group consume --topic orders --group legacy-app --group-protocol classic --timeout 60
 
   - name: reset-offsets
     group: Topic
