@@ -19,6 +19,7 @@ playground run -f debezium-postgres-source.sh
 | `debezium-postgres-source.sh` | Basic example, Avro converters and a `RegexRouter` SMT adding a `-raw` suffix to topic names |
 | `debezium-postgres-source-ssl.sh` | PostgreSQL with SSL encryption (`database.sslmode=verify-full`) |
 | `debezium-postgres-source-mtls.sh` | PostgreSQL with SSL encryption and mutual TLS authentication (no password) |
+| `debezium-postgres-source-kerberos.sh` | Kerberos (GSSAPI) authentication against an MIT KDC, no database password, for the snapshot and the replication connections ([details](#kerberos-setup-details)) |
 | `debezium-postgres-source-partitioned-tables.sh` | Partitioned `CUSTOMERS` table captured through a `pgoutput` publication created with `publish_via_partition_root = true` |
 | `debezium-postgres-source-incremental-snapshot.sh` | Ad hoc incremental snapshot of a newly added table, triggered through the signaling table `public.debezium_signal` |
 | `debezium-postgres-source-incremental-snapshot-kafka-signal.sh` | Same, triggered through the Kafka signal topic `dbz-signals` |
@@ -32,6 +33,14 @@ playground run -f debezium-postgres-source.sh
 3. Creates the `debezium-postgres-source` connector (`topic.prefix` `asgard`).
 4. Verifies that topic `asgard.public.customers-raw` contains the records with `playground topic consume`.
 5. Waits for the 21 records with `playground topic wait-for-records`, then compares each row of table `public.customers` with the `after` state of its last record in topic `asgard.public.customers-raw` with `playground connector reconcile --connector debezium-postgres-source --table public.customers`, which fails the example when a row is missing, duplicated or different.
+
+`debezium-postgres-source-kerberos.sh`:
+
+1. Starts the environment with a `kdc-server` container (MIT KDC) and the official `postgres:15` image (`wal_level=logical`).
+2. Creates the passwordless `connectuser` role (`REPLICATION`), a 3-row `CUSTOMERS` table and the publication `dbz_publication`.
+3. Creates the `debezium-postgres-source-kerberos` connector (`plugin.name=pgoutput`) and verifies the 3 snapshot records in topic `asgard.public.customers`.
+4. Inserts a row and verifies that it is streamed through the replication connection.
+5. Checks in `pg_stat_gssapi` that the `walsender` of the replication connection is authenticated as `connectuser@EXAMPLE.COM` (see [Kerberos setup details](#kerberos-setup-details)).
 
 The incremental snapshot variants:
 
@@ -133,4 +142,36 @@ Connector config (`database.password` is not set):
 "database.sslrootcert": "/tmp/ca.crt",
 "database.sslcert": "/tmp/client.crt",
 "database.sslkey": "/tmp/client.key.pk8"
+```
+
+## Kerberos setup details
+
+`debezium-postgres-source-kerberos.sh` authenticates the connector with Kerberos (GSSAPI) instead of a database password. That covers both connections: the regular one (snapshot, metadata) and the logical replication connection (streaming). The keys under `database.*` that are not Debezium options go to the PostgreSQL JDBC driver, and Debezium builds both connections from the same configuration:
+
+```json
+"database.hostname": "postgres.kerberos-demo.local",
+"database.user": "connectuser",
+"database.gsslib": "gssapi",
+"database.jaasApplicationName": "pgjdbc",
+"database.kerberosServerName": "postgres",
+"plugin.name": "pgoutput"
+```
+
+There is no `database.password`. `database.hostname` must be the host name of the service principal `postgres/postgres.kerberos-demo.local@EXAMPLE.COM`, not an alias or an IP address.
+
+The KDC, `pg_hba.conf`, `krb_server_keyfile` and JAAS setup are the ones of the JDBC example, see [Kerberos setup details](../connect-jdbc-postgresql-source/README.md#kerberos-setup-details) of `connect/connect-jdbc-postgresql-source`. On top of that, Debezium needs the following:
+
+- the official `postgres:15` image with `wal_level=logical`, because `pgoutput` is built in and the image supports GSSAPI (unlike `debezium/postgres:15-alpine` of the other scripts)
+- a role with `REPLICATION` and no password: `CREATE ROLE connectuser LOGIN REPLICATION`, plus `GRANT SELECT` on the captured table
+- a publication created beforehand by the table owner (`CREATE PUBLICATION dbz_publication FOR TABLE CUSTOMERS`, `publication.autocreate.mode=disabled`), because `connectuser` does not own the table
+
+No separate `pg_hba.conf` line is needed for replication. The `replication` keyword in the database column only matches *physical* replication. A logical replication connection names its database, so `host all connectuser all gss include_realm=0 krb_realm=EXAMPLE.COM` already matches it.
+
+The example inserts a row after the snapshot, checks that it is streamed, then checks in `pg_stat_gssapi` that the `walsender` backend of the replication connection is authenticated by Kerberos:
+
+```text
+  backend_type  |   usename   | gss_authenticated |        principal        | encrypted
+----------------+-------------+-------------------+-------------------------+-----------
+ walsender      | connectuser | t                 | connectuser@EXAMPLE.COM | f
+ client backend | connectuser | t                 | connectuser@EXAMPLE.COM | f
 ```

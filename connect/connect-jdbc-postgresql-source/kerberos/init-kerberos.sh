@@ -1,6 +1,7 @@
 #!/bin/bash
 # Run once by the postgres image entrypoint (/docker-entrypoint-initdb.d), after initdb and before the
-# server starts for good, so no restart is needed.
+# server starts for good, so no restart is needed. Also mounted by connect/connect-jdbc-postgresql-sink and
+# connect/connect-debezium-postgresql-source (Kerberos variants).
 set -e
 
 # the first matching line of pg_hba.conf wins: Kerberos (gss) for connectuser, before the
