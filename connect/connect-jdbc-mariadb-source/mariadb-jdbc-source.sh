@@ -24,6 +24,8 @@ cd ../../connect/connect-jdbc-mariadb-source
 
 # Copy JAR files to confluent-hub
 mkdir -p ../../confluent-hub/confluentinc-kafka-connect-jdbc/lib/
+# the Kerberos variant uses another driver version: two versions on the classpath would make the connector pick one at random
+rm -f ../../confluent-hub/confluentinc-kafka-connect-jdbc/lib/mariadb-java-client-*.jar
 cp ../../connect/connect-jdbc-mariadb-source/mariadb-java-client-3.2.0.jar ../../confluent-hub/confluentinc-kafka-connect-jdbc/lib/mariadb-java-client-3.2.0.jar
 cd -
 PLAYGROUND_ENVIRONMENT=${PLAYGROUND_ENVIRONMENT:-"plaintext"}
