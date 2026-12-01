@@ -11,6 +11,8 @@ help: |-
     stop / start      stop (or kill) a broker, start it again
     rolling-restart   restart the brokers one by one, safely
     transactions      list transactions, find and abort hanging ones
+    balancer          status of Self-Balancing
+    remove            remove a broker: Self-Balancing drains it
     describe          brokers, KRaft quorum, feature levels, API versions
     metrics           key JMX metrics of each broker
 
@@ -773,6 +775,100 @@ commands:
       - import: src/flags/cluster.yml
       examples:
       - playground broker transactions abort --topic orders --partition 0 --start-offset 1234
+
+- name: balancer
+  expose: always
+  group: Kafka
+  filters:
+  - not_ccloud_environment
+  help: |-
+    ⚖️ Self-Balancing Clusters commands
+
+    Self-Balancing (confluent.balancer.enable=true on the brokers and the
+    controllers) moves replicas when a broker is added (trigger EMPTY_BROKER,
+    the default) or whenever the load is uneven (ANY_UNEVEN_LOAD), and drains a
+    broker that 'playground broker remove' removes.
+
+      status   the status of the balancer, and of the uneven load balancing
+
+    🧪 Example: https://github.com/vdesabou/kafka-docker-playground/tree/master/other/self-balancing-clusters
+  commands:
+
+    - name: status
+      group: Kafka
+      help: |-
+        ⚖️ Status of the balancer
+
+        Wraps kafka-rebalance-cluster --status (Balancer status: ENABLED,
+        DISABLED, STARTING, ERROR...) and --describe (the uneven load balance
+        status: DISABLED with the trigger EMPTY_BROKER, STARTING, BALANCED,
+        BALANCING). --wait-for-status waits until the balancer has that
+        status: right after the start of the brokers it is STARTING.
+      flags:
+      - long: --wait-for-status
+        required: false
+        arg: status
+        help: |-
+          ⏳ Wait until the balancer status is this one (e.g. ENABLED)
+      - long: --max-wait
+        required: false
+        arg: seconds
+        validate: integer
+        default: "600"
+        help: |-
+          ⏱️ Max time in seconds to wait with --wait-for-status (default is 600)
+      - import: src/flags/verbose.yml
+      - import: src/flags/cluster.yml
+      examples:
+      - playground broker balancer status
+      - playground broker balancer status --wait-for-status ENABLED --max-wait 900
+
+- name: remove
+  group: Kafka
+  filters:
+  - not_ccloud_environment
+  - not_cfk_environment
+  help: |-
+    🧹 Remove a broker with Self-Balancing
+
+    Wraps kafka-remove-brokers --delete: Self-Balancing moves the replicas of
+    the broker to the other brokers, then shuts it down (and unregisters it,
+    with KRaft). Then waits for the removal to end (kafka-remove-brokers
+    --describe: Partition Reassignment and Broker Shutdown COMPLETED, status
+    SUCCESS), up to --max-wait seconds.
+
+    Right after the start of the cluster, Self-Balancing has not collected
+    enough metrics yet and refuses the removal (insufficient metrics: up to
+    30 minutes according to the docs): the request is retried until --max-wait.
+    The removal is refused when the broker has the only replica of a partition.
+
+    With --status, only displays the status of a removal.
+
+    🎓 Tip: the container of a removed broker restarts on its own (restart:
+    always): it comes back empty, and Self-Balancing fills it (trigger
+    EMPTY_BROKER), like a broker added to the cluster.
+  flags:
+  - *broker-id-required
+  - long: --status
+    required: false
+    help: |-
+      🔎 Only display the status of the removal of the broker
+  - long: --no-wait
+    required: false
+    help: |-
+      ⏩ Do not wait for the removal to end
+  - long: --max-wait
+    required: false
+    arg: seconds
+    validate: integer
+    default: "1800"
+    help: |-
+      ⏱️ Max time in seconds for the request to be accepted, then for the removal to end (default is 1800)
+  - import: src/flags/verbose.yml
+  - import: src/flags/cluster.yml
+  examples:
+  - playground broker remove --broker 3
+  - playground broker remove --broker 3 --status
 
 - name: describe
   group: Kafka
