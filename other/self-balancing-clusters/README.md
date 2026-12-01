@@ -8,7 +8,31 @@ The CFK version, where Self-Balancing is enabled by CFK, is in [`other/cfk-day2`
 
 ## Requirements
 
-CP 8.0 or later (the script exits with code 111, skipped, before), and the plaintext environment:
+CP 8.0 or later (the script exits with code 111, skipped, before), and one of the environments `plaintext` (default),
+`sasl-plain`, `sasl-scram`, `sasl-ssl` or `2way-ssl` (`self-balancing-clusters-<environment>.sh`, or `PLAYGROUND_ENVIRONMENT=<environment>` with `self-balancing-clusters.sh`).
+The balancer runs on the KRaft controller and connects to the brokers through their inter-broker listener: in the
+secured environments, `environment/<env>/docker-compose-kraft.yml` gives the controllers its protocol and credentials
+(SASL user `broker`, the client keystore and truststore). The docs (KRaft Configuration for Confluent Platform):
+"controllers do not listen at the inter.broker.listener.name value, but this property defines a listener that the
+brokers create, and controllers must specify in their security protocol and configuration so it can communicate with
+the brokers". The other environments (kerberos, ldap, rbac, ssl_kerberos, sasl-oauthbearer…) are not covered: the
+script exits with code 111 there.
+
+⚠️ A race on `sasl-scram`: `start.sh` creates the SCRAM user `broker` (the inter-broker credential) after the startup,
+so the balancer of the controller can initialize before any broker is in the metadata. It then fails once, never
+retries, and stays `STARTING`:
+
+```text
+ERROR Uncaught exception in SBK_DataBalanceEngine-0:  (io.confluent.databalancer.ConfluentDataBalanceEngine)
+java.lang.IllegalArgumentException: Bootstrap server endpoint was not provided in engine initialization context and could not be found with a listener name ListenerName(SASL_PLAINTEXT) from the broker metadata
+```
+
+On `sasl-scram`, when the balancer is not `ENABLED` 60 seconds after the brokers are healthy, the script restarts the
+controller (`playground container restart -c controller`) and waits again. A real fix would create the SCRAM
+credentials when the storage is formatted, before the brokers start (out of scope here).
+
+Note: `connect/connect-datagen-source` also fails on `2way-ssl` on master (pre-existing, unrelated to the controller
+settings of this environment).
 
 | What | Documented minimum | Source |
 | --- | --- | --- |
@@ -32,8 +56,15 @@ The plaintext environment with 3 brokers (`ENABLE_KAFKA_NODES`, like `playground
 ## How to run
 
 ```bash
-playground run -f self-balancing-clusters<tab>
+playground run -f self-balancing-clusters<tab>              # plaintext (or the environment in PLAYGROUND_ENVIRONMENT)
+playground run -f self-balancing-clusters-sasl-plain<tab>   # the same scenario on sasl-plain
+playground run -f self-balancing-clusters-sasl-scram<tab>   # sasl-scram
+playground run -f self-balancing-clusters-sasl-ssl<tab>     # sasl-ssl
+playground run -f self-balancing-clusters-2way-ssl<tab>     # 2way-ssl
 ```
+
+The scenario is in `self-balancing-clusters.bash`, sourced by each script: CI only passes `--environment` to the
+`connect/` examples, so each secured environment has its own script, run by the plaintext job of CI.
 
 ## What the script does
 

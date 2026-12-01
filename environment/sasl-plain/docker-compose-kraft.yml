@@ -1,0 +1,29 @@
+---
+# KRaft only (start.sh adds this file when KRAFT_DOCKER_COMPOSE_FILE_OVERRIDE is set): the controllers do not listen on the
+# inter-broker listener of the brokers (BROKER, SASL_PLAINTEXT with PLAIN), but the Confluent features that run on them
+# (the balancer of Self-Balancing Clusters) connect to the brokers through it: they need its protocol and credentials.
+# Docs (KRaft Configuration for Confluent Platform): "controllers do not listen at the inter.broker.listener.name value,
+# but this property defines a listener that the brokers create, and controllers must specify in their security protocol
+# and configuration so it can communicate with the brokers"
+x-controller-to-brokers: &controller-to-brokers
+  KAFKA_INTER_BROKER_LISTENER_NAME: 'BROKER'
+  KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,BROKER:SASL_PLAINTEXT
+  KAFKA_SASL_MECHANISM_INTER_BROKER_PROTOCOL: PLAIN
+  # required with a SASL inter-broker listener ("sasl.mechanism.inter.broker.protocol must be included in
+  # sasl.enabled.mechanisms when SASL is used for inter-broker communication", the controller does not start otherwise);
+  # the CONTROLLER listener of the controllers stays PLAINTEXT
+  KAFKA_SASL_ENABLED_MECHANISMS: PLAIN
+  KAFKA_LISTENER_NAME_BROKER_PLAIN_SASL_JAAS_CONFIG: org.apache.kafka.common.security.plain.PlainLoginModule required username="broker" password="broker";
+
+services:
+  controller:
+    environment:
+      <<: *controller-to-brokers
+
+  controller2:
+    environment:
+      <<: *controller-to-brokers
+
+  controller3:
+    environment:
+      <<: *controller-to-brokers

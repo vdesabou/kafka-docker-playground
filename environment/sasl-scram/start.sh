@@ -23,6 +23,12 @@ then
   check_arm64_support "${DIR}" "${DOCKER_COMPOSE_FILE_OVERRIDE}"
 fi
 set_profiles
+# KRaft: the controllers reach the brokers through their inter-broker listener (balancer of Self-Balancing Clusters), so they
+# need its protocol and credentials: environment/sasl-scram/docker-compose-kraft.yml (not in ZooKeeper mode, it has no controller)
+if [ -n "$KRAFT_DOCKER_COMPOSE_FILE_OVERRIDE" ]
+then
+  KRAFT_DOCKER_COMPOSE_FILE_OVERRIDE="${KRAFT_DOCKER_COMPOSE_FILE_OVERRIDE} -f ${DIR}/../../environment/sasl-scram/docker-compose-kraft.yml"
+fi
 
 if [ ! -z $ENABLE_KRAFT ]
 then

@@ -1,0 +1,40 @@
+---
+# KRaft only (start.sh adds this file when KRAFT_DOCKER_COMPOSE_FILE_OVERRIDE is set): the controllers do not listen on the
+# inter-broker listener of the brokers (SASL_SSL with PLAIN, ssl.client.auth=required), but the Confluent features that run
+# on them (the balancer of Self-Balancing Clusters) connect to the brokers through it: they need its protocol, the SASL
+# credentials and a keystore / truststore (the client ones of the environment, like the metrics reporter of the brokers).
+# In the variable names, SASL_SSL is written SASL__SSL (Docker Image Configuration Reference: "Replace an underscore (_)
+# with double underscores (__)")
+x-controller-to-brokers: &controller-to-brokers
+  KAFKA_INTER_BROKER_LISTENER_NAME: 'SASL_SSL'
+  KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,SASL_SSL:SASL_SSL
+  KAFKA_SASL_MECHANISM_INTER_BROKER_PROTOCOL: PLAIN
+  # required with a SASL inter-broker listener ("sasl.mechanism.inter.broker.protocol must be included in
+  # sasl.enabled.mechanisms when SASL is used for inter-broker communication", the controller does not start otherwise);
+  # the CONTROLLER listener of the controllers stays PLAINTEXT
+  KAFKA_SASL_ENABLED_MECHANISMS: PLAIN
+  KAFKA_LISTENER_NAME_SASL__SSL_PLAIN_SASL_JAAS_CONFIG: org.apache.kafka.common.security.plain.PlainLoginModule required username="broker" password="broker-secret";
+  KAFKA_LISTENER_NAME_SASL__SSL_SSL_TRUSTSTORE_LOCATION: /etc/kafka/secrets/kafka.client.truststore.jks
+  KAFKA_LISTENER_NAME_SASL__SSL_SSL_TRUSTSTORE_PASSWORD: confluent
+  KAFKA_LISTENER_NAME_SASL__SSL_SSL_KEYSTORE_LOCATION: /etc/kafka/secrets/kafka.client.keystore.jks
+  KAFKA_LISTENER_NAME_SASL__SSL_SSL_KEYSTORE_PASSWORD: confluent
+  KAFKA_LISTENER_NAME_SASL__SSL_SSL_KEY_PASSWORD: confluent
+
+services:
+  controller:
+    volumes:
+      - ../../environment/sasl-ssl/security:/etc/kafka/secrets
+    environment:
+      <<: *controller-to-brokers
+
+  controller2:
+    volumes:
+      - ../../environment/sasl-ssl/security:/etc/kafka/secrets
+    environment:
+      <<: *controller-to-brokers
+
+  controller3:
+    volumes:
+      - ../../environment/sasl-ssl/security:/etc/kafka/secrets
+    environment:
+      <<: *controller-to-brokers
