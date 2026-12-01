@@ -1,0 +1,77 @@
+---
+services:
+
+  # The MIT KDC of connect/connect-jdbc-oracle19-source: it creates the realm, the service principal
+  # HTTP/elasticsearch.kerberos-demo.local (the form Elasticsearch expects for SPNEGO) and the client
+  # principal connectuser, and exports their keytabs (HTTP.keytab, connectuser.keytab) and krb5.conf to
+  # the kerberos-shared volume.
+  kdc-server:
+    build: ../../connect/connect-jdbc-oracle19-source/kerberos/kdc-server
+    hostname: kdc-server.kerberos-demo.local
+    container_name: kdc-server
+    environment:
+      REALM: EXAMPLE.COM
+      SERVICE_NAME: HTTP
+      SERVICE_HOSTNAME: elasticsearch.kerberos-demo.local
+      CLIENT_PRINCIPAL: connectuser
+      KADMIN_PRINCIPAL: kadmin/admin
+      KADMIN_PASSWORD: adminpassword
+      SUPPORTED_ENCRYPTION_TYPES: aes256-cts-hmac-sha1-96:normal
+    volumes:
+      # not enough entropy to create the realm otherwise
+      - /dev/urandom:/dev/random
+      - kerberos-shared:/shared
+
+  elasticsearch:
+    image: elasticsearch:${ELASTIC_VERSION:-9.3.0}
+    hostname: elasticsearch.kerberos-demo.local
+    container_name: elasticsearch
+    depends_on:
+      - kdc-server
+    ports:
+      - "9200:9200"
+      - "9300:9300"
+    # the Kerberos realm reads its keytab when it starts: wait for the KDC to have exported it
+    # (the original entrypoint of the image is tini + docker-entrypoint.sh, the command below is its argument;
+    # the fourth item is $0 of sh -c, the command items after it are "$@")
+    entrypoint:
+      - sh
+      - -c
+      - until [ -f /usr/share/elasticsearch/config/kerberos/.ready ]; do sleep 1; done; exec /bin/tini -- /usr/local/bin/docker-entrypoint.sh "$$@"
+      - wait-for-keytab
+    command:
+      - elasticsearch
+      - -Ediscovery.type=single-node
+      - -Enetwork.host=0.0.0.0
+      # 🔑 the Kerberos realm is a Platinum feature: a self-generated trial licence (30 days, started with
+      # the container) enables it, the Basic licence does not
+      - -Expack.license.self_generated.type=trial
+      - -Expack.security.enabled=true
+      - -Expack.security.http.ssl.enabled=false
+      - -Expack.security.transport.ssl.enabled=false
+      - -Expack.security.authc.realms.kerberos.kerb1.order=3
+      # relative to the config directory, where the shared volume is mounted
+      - -Expack.security.authc.realms.kerberos.kerb1.keytab.path=kerberos/HTTP.keytab
+      - -Expack.security.authc.realms.kerberos.kerb1.remove_realm_name=false
+    environment:
+      ES_JAVA_OPTS: "-Xms512m -Xmx512m -Djava.security.krb5.conf=/usr/share/elasticsearch/config/kerberos/krb5.conf"
+      # password of the built-in superuser, used by the example to create the role and its mapping
+      ELASTIC_PASSWORD: password
+    volumes:
+      - kerberos-shared:/usr/share/elasticsearch/config/kerberos
+
+  connect:
+    depends_on:
+      - elasticsearch
+    volumes:
+      - kerberos-shared:/shared
+    environment:
+      CONNECT_PLUGIN_PATH: /usr/share/confluent-hub-components/confluentinc-kafka-connect-elasticsearch
+      KAFKA_OPTS: -Djava.security.krb5.conf=/shared/krb5.conf
+
+volumes:
+  kerberos-shared:
+
+networks:
+  default:
+    name: kerberos-demo.local

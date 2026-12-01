@@ -26,6 +26,7 @@ playground run -f elasticsearch-sink.sh
 | Script | Description |
 | --- | --- |
 | `elasticsearch-sink.sh` | Elasticsearch Sink connector writing to a local Elasticsearch container |
+| `elasticsearch-sink-kerberos.sh` | Kerberos (SPNEGO) authentication against an MIT KDC, no password, security enabled with a trial licence ([details](#kerberos-setup-details)) |
 
 ## What the script does
 
@@ -33,3 +34,54 @@ playground run -f elasticsearch-sink.sh
 2. Produces 10 Avro records to topic `test-elasticsearch-sink` with `playground topic produce`.
 3. Creates the `elasticsearch-sink` connector with `key.ignore=true` and `connection.url=http://elasticsearch:9200`.
 4. Queries `http://localhost:9200/test-elasticsearch-sink/_search` and checks that the records are indexed.
+
+## Kerberos setup details
+
+`elasticsearch-sink-kerberos.sh` authenticates the connector with Kerberos (SPNEGO) instead of a user name and a password:
+
+```json
+"connection.url": "http://elasticsearch.kerberos-demo.local:9200",
+"kerberos.user.principal": "connectuser@EXAMPLE.COM",
+"kerberos.keytab.path": "/shared/connectuser.keytab"
+```
+
+There is no `connection.username` and no `connection.password`. The keytab file name must end with `.keytab`.
+
+> [!IMPORTANT]
+> **The Kerberos realm is a Platinum feature of Elasticsearch**, not Basic. The example starts the cluster with a
+> self-generated trial licence (`xpack.license.self_generated.type=trial`), which enables every feature for 30 days.
+> The trial starts with the container, so every run of the example starts a new one. A cluster whose data is kept
+> for more than 30 days stops authenticating Kerberos users, and outside this example the Kerberos realm needs a
+> Platinum or Enterprise subscription.
+
+A plain MIT KDC is enough, the same image as `connect/connect-jdbc-oracle19-source` (`kerberos/kdc-server/` of that
+folder, with `SERVICE_NAME=HTTP`). It creates two principals and exports their keytabs and `krb5.conf` to a volume
+shared with the other containers:
+
+| Principal | Used by |
+| --- | --- |
+| `HTTP/elasticsearch.kerberos-demo.local@EXAMPLE.COM` | Elasticsearch, the form it expects for SPNEGO |
+| `connectuser@EXAMPLE.COM` | the connector, through its keytab |
+
+The realm is configured in the `command` of [`docker-compose.plaintext.kerberos.yml`](docker-compose.plaintext.kerberos.yml):
+
+```text
+-Expack.license.self_generated.type=trial
+-Expack.security.enabled=true
+-Expack.security.authc.realms.kerberos.kerb1.order=3
+-Expack.security.authc.realms.kerberos.kerb1.keytab.path=kerberos/HTTP.keytab
+-Expack.security.authc.realms.kerberos.kerb1.remove_realm_name=false
+```
+
+`keytab.path` is relative to the configuration directory, where the shared volume is mounted (`config/kerberos`), next to
+the `krb5.conf` given to the JVM with `-Djava.security.krb5.conf`. Elasticsearch waits for the KDC to have exported the
+keytab before it starts, and the host name of the URL has to match the service principal.
+
+A Kerberos user has no role by default. The principal is the user name (`connectuser@EXAMPLE.COM`, as
+`remove_realm_name` is `false`), so the example creates a role with the privileges the connector documents (`monitor` on
+the cluster, `create_index`, `read`, `write` and `view_index_metadata` on the indices) and maps the principal to it with
+`POST /_security/role_mapping`. The example then checks:
+
+- `GET /_license` returns `"type" : "trial"`;
+- an unauthenticated request is answered with `WWW-Authenticate: Negotiate`, which is what the Kerberos realm sends;
+- the 10 records are indexed, by a connector that has no password to authenticate with.
