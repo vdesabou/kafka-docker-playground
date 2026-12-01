@@ -36,9 +36,8 @@ playground start-environment --environment "${PLAYGROUND_ENVIRONMENT}" --docker-
 JAVA_MAJOR=$(playground container exec --container connect --command "java -version" 2>&1 | grep -oE 'version "[0-9]+' | grep -oE '[0-9]+' | head -1)
 if [ -n "$JAVA_MAJOR" ] && [ "$JAVA_MAJOR" -ge 23 ]
 then
-     logwarn "the Connect worker runs Java $JAVA_MAJOR: the Oracle thin driver cannot do Kerberos from Java 23 on (Subject.getSubject throws UnsupportedOperationException)"
-     logwarn "run it on a worker with Java 21 or 17, for example: playground run -f $0 --tag 7.7.1"
-     exit 111
+     log "🤎 the Connect worker runs Java $JAVA_MAJOR: the Oracle thin driver cannot do Kerberos from Java 23 on (Subject.getSubject throws UnsupportedOperationException), switching it to JDK 21"
+     playground container change-jdk --container connect --version 21
 fi
 
 log "⏳ Waiting for the KDC to create the realm and export the keytabs"

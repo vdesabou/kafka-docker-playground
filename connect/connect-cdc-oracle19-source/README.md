@@ -34,7 +34,7 @@ playground run -f cdc-oracle19-cdb-table.sh
 | `cdc-oracle19-cdb-table-mtls.sh` | CDB, TLS encryption + mutual TLS (case #3 of the [Oracle JDBC thin SSL white paper](https://www.oracle.com/technetwork/topics/wp-oracle-jdbc-thin-ssl-130128.pdf)) |
 | `cdc-oracle19-pdb-table-mtls.sh` | PDB, TLS encryption + mutual TLS |
 | `cdc-oracle19-cdb-table-mtls-db-auth.sh` | CDB, TLS encryption + mutual TLS + database authentication with the client certificate (case #4 of the white paper) |
-| `cdc-oracle19-pdb-table-kerberos.sh` | PDB, Kerberos authentication against an MIT KDC, no database password ([details](#kerberos-setup-details)). Needs a Connect worker on Java 21 or 17: `--tag 7.7.1` |
+| `cdc-oracle19-pdb-table-kerberos.sh` | PDB, Kerberos authentication against an MIT KDC, no database password ([details](#kerberos-setup-details)). Switches the Connect worker to JDK 21 when it runs Java 23 or later |
 | `cdc-oracle19-pdb-table-mtls-db-auth.sh` | PDB variant of the above. **Does not work**, see [Oracle CDC: mTLS with DB authentication cannot work with PDB](https://github.com/vdesabou/kafka-docker-playground/issues/833) |
 
 ## What the script does
@@ -200,11 +200,14 @@ KAFKA_OPTS: ... --add-exports=java.security.jgss/sun.security.krb5=ALL-UNNAMED
 ```
 
 > [!IMPORTANT]
-> The example **exits with code 111 (skipped) on a Connect worker running Java 23 or later**, which is the
+> **The example switches the Connect worker to JDK 21 when it runs on Java 23 or later**, which is the
 > case from Confluent Platform 8.3 (its images ship Java 25). The Oracle thin driver authenticates through `Subject.getSubject()`,
 > which throws `UnsupportedOperationException` from Java 23 on ([JEP 486](https://openjdk.org/jeps/486) then removed the security manager entirely in Java 24), and the connector fails with
-> `getSubject is not supported` whatever the Kerberos configuration. Run it on Java 21 or 17:
+> `getSubject is not supported` whatever the Kerberos configuration. The example installs an Azul JDK 21
+> in the worker and restarts it:
 >
 > ```bash
-> playground run -f cdc-oracle19-pdb-table-kerberos.sh --tag 7.7.1
+> playground container change-jdk --container connect --version 21
 > ```
+>
+> It used to `exit 111` (skipped) instead, which meant it never ran in CI on the default CP version.
