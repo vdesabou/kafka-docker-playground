@@ -166,9 +166,6 @@ playground connector log-level --level TRACE
 
 ### 🔑 SSL debug
 
-> [!NOTE]
-> The default `connect` service already sets `KAFKA_OPTS: -Ddynamic.worker.config.file=/dev/null` (see [`environment/plaintext/docker-compose.yml`](https://github.com/vdesabou/kafka-docker-playground/blob/master/environment/plaintext/docker-compose.yml)), so keep it when you override `KAFKA_OPTS` in the snippets below.
-
 Add `-Djavax.net.debug=all` in your `docker-compose` file:
 
 *Example:*
@@ -176,7 +173,7 @@ Add `-Djavax.net.debug=all` in your `docker-compose` file:
 ```yml
   connect:
     environment:
-      KAFKA_OPTS: -Ddynamic.worker.config.file=/dev/null -Djavax.net.debug=all
+      KAFKA_OPTS: -Djavax.net.debug=all
 ```
 
 Use `-Djavax.net.debug=ssl:handshake` instead of `-Djavax.net.debug=all` to only see the handshake.
@@ -192,7 +189,7 @@ Add `-Dsun.security.krb5.debug=true` in your `docker-compose` file:
 ```yml
   connect:
     environment:
-      KAFKA_OPTS: -Ddynamic.worker.config.file=/dev/null -Dsun.security.krb5.debug=true
+      KAFKA_OPTS: -Dsun.security.krb5.debug=true
 ```
 
 Or just use [CLI](/playground%20debug%20java-debug) `playground debug java-debug` with `--type kerberos`.
@@ -206,7 +203,7 @@ Add `-verbose:class` in your `docker-compose` file to troubleshoot a `ClassNotFo
 ```yml
   connect:
     environment:
-      KAFKA_OPTS: -Ddynamic.worker.config.file=/dev/null -verbose:class
+      KAFKA_OPTS: -verbose:class
 ```
 
 Or just use [CLI](/playground%20debug%20java-debug) `playground debug java-debug` with `--type class_loading`.
@@ -241,7 +238,7 @@ Example:
     volumes:
       - ../../connect/connect-servicenow-source/nginx-proxy/logging.properties:/tmp/logging.properties
     environment:
-      KAFKA_OPTS: -Ddynamic.worker.config.file=/dev/null -Djava.util.logging.config.file=/tmp/logging.properties
+      KAFKA_OPTS: -Djava.util.logging.config.file=/tmp/logging.properties
 ```
 
 This is how the `logging.properties` looks like:

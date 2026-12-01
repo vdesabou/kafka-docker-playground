@@ -56,7 +56,7 @@ container (most of them recreate it) and how to read what they print. Takes abou
    `generate-diagnostics` doesn't recreate anything, but it downloads and runs a jar **inside** the container.
 
 3. **`java-debug` adds its option to the `KAFKA_OPTS` of the container.** The four types are one JVM option each,
-   appended to what the environment already has (`☕ KAFKA_OPTS of connect: -Ddynamic.worker.config.file=/dev/null -verbose:class`):
+   appended to what the environment already has (nothing on the `connect` of `plaintext`: `☕ KAFKA_OPTS of connect: -verbose:class`):
 
    | `--type` | `KAFKA_OPTS` | What you read in the container logs |
    | --- | --- | --- |
@@ -65,9 +65,8 @@ container (most of them recreate it) and how to read what they print. Takes abou
    | `kerberos` | `-Dsun.security.krb5.debug=true` | `krb5.conf` read, KDC requests and errors, the keytab entries |
    | `class_loading` | `-verbose:class` | one line per class loaded, with the jar it came from |
 
-   So `-Ddynamic.worker.config.file=/dev/null` on `connect`, and **the JAAS file of the brokers**
-   (`-Djava.security.auth.login.config=…`) in the `sasl-plain`, `sasl-scram`, `sasl-ssl`, `kerberos` and
-   `ssl_kerberos` environments, stay. An option already there isn't added twice. The JDWP agent is not affected: it
+   So **the JAAS file of the brokers** (`-Djava.security.auth.login.config=…`) in the `sasl-plain`, `sasl-scram`,
+   `sasl-ssl`, `kerberos` and `ssl_kerberos` environments stays. An option already there isn't added twice. The JDWP agent is not affected: it
    comes from `JAVA_DEBUG_OPTS`.
 
 ---
@@ -172,8 +171,8 @@ It prints the new `KAFKA_OPTS` (the environment's value plus the option), the li
 then waits for Connect:
 
 ```text
-☕ KAFKA_OPTS of connect: -Ddynamic.worker.config.file=/dev/null -verbose:class
-📦 enabling containers connect with environment variables KAFKA_OPTS: -Ddynamic.worker.config.file=/dev/null -verbose:class
+☕ KAFKA_OPTS of connect: -verbose:class
+📦 enabling containers connect with environment variables KAFKA_OPTS: -verbose:class
 ⌛ Waiting up to 300 seconds for connect to start
 🚦 containers have started! (took … seconds)
 ```
@@ -344,7 +343,7 @@ playground container logs -c broker --grep "dt_socket" --no-follow
 
 ```bash
 playground debug java-debug -c connect --type class_loading
-# ☕ KAFKA_OPTS of connect: -Ddynamic.worker.config.file=/dev/null -verbose:class
+# ☕ KAFKA_OPTS of connect: -verbose:class
 playground connector create-or-update --connector filestream-sink << 'EOF'
 {
      "tasks.max": "1",

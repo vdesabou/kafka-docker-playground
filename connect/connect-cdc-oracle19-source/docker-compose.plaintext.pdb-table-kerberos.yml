@@ -45,7 +45,7 @@ services:
       # oracle.net.ano.AuthenticationService reaches into sun.security.krb5.internal, which the
       # java.security.jgss module does not export: without these the connector fails with
       # java.lang.IllegalAccessError ... cannot access class sun.security.krb5.internal.APReq
-      KAFKA_OPTS: -Ddynamic.worker.config.file=/dev/null -Djava.security.krb5.conf=/shared/krb5.conf
+      KAFKA_OPTS: -Djava.security.krb5.conf=/shared/krb5.conf
         --add-exports=java.security.jgss/sun.security.krb5=ALL-UNNAMED
         --add-exports=java.security.jgss/sun.security.krb5.internal=ALL-UNNAMED
         --add-exports=java.security.jgss/sun.security.krb5.internal.crypto=ALL-UNNAMED

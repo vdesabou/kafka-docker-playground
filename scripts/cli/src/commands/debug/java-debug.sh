@@ -25,7 +25,7 @@ do
 		esac
 		
 		# append to the KAFKA_OPTS the container already has: the brokers of the SASL / Kerberos environments need their
-		# -Djava.security.auth.login.config, connect its -Ddynamic.worker.config.file=/dev/null
+		# -Djava.security.auth.login.config
 		current_opts=$(get_container_env_value "${container}" KAFKA_OPTS)
 		if [[ " ${current_opts} " == *" ${OPTS} "* ]]
 		then
