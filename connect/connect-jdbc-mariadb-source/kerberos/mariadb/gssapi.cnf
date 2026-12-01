@@ -1,0 +1,7 @@
+[mariadb]
+# load the plugin at startup, no INSTALL SONAME needed
+plugin_load_add = auth_gssapi
+# gssapi_keytab_path and gssapi_principal_name are not dynamic: they can only be set at startup
+# the keytab and the service principal are created by the KDC container (SERVICE_NAME=mariadb)
+gssapi_keytab_path = /shared/mariadb.keytab
+gssapi_principal_name = mariadb/mariadb.kerberos-demo.local@EXAMPLE.COM
