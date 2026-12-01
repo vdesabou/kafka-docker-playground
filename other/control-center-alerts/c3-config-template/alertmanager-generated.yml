@@ -1,0 +1,9 @@
+# Control Center rewrites this file at startup and when actions are created in its UI
+# (CONTROL_CENTER_ALERTMANAGER_CONFIG_FILE)
+global:
+  resolve_timeout: 1m
+route:
+  receiver: default
+
+receivers:
+  - name: default

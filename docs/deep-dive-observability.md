@@ -281,7 +281,14 @@ playground run -f <example> --enable-control-center --control-center-tag <versio
   # io_confluent_kafka_server_request_handler_pool_request_handler_avg_idle_percent_rate_1_min …
   ```
 
-  (the image has `curl`, not `wget`). Its rules and alerts are evaluated every 60 s (`control-center-v2-config/prometheus.yml`).
+  (the image has `curl`, not `wget`).
+- **Alerts**: ⚠️ the start scripts of the Prometheus and Alertmanager images ignore the `--config.file` of the compose
+  file and read the config files of the image (`/etc/confluent-control-center`) unless `CONFIG_PATH` is set: in the
+  environments, `environment/plaintext/control-center-v2-config/prometheus.yml` is not read, Prometheus evaluates its
+  rules every 60 s and sends its alerts to `localhost:9093`, where nothing listens, and never reads the triggers that
+  Control Center writes in `/mnt/config`. [other/control-center-alerts](https://github.com/vdesabou/kafka-docker-playground/tree/master/other/control-center-alerts)
+  wires them like cp-all-in-one (`CONFIG_PATH: /mnt/config` and one shared config folder) and shows an alert firing then
+  resolved. The active alerts of Alertmanager: `playground control-center alerts [--name <alert> --wait-for active|resolved]`.
 - Health+ (Confluent telemetry to Confluent Cloud) is something else: it is turned on when `CONFLUENT_CLOUD_API_KEY`
   and `CONFLUENT_CLOUD_API_SECRET` are set (`docker-compose-telemetry.yml`).
 - Examples: [other/control-center-ldap-auth](https://github.com/vdesabou/kafka-docker-playground/tree/master/other/control-center-ldap-auth),

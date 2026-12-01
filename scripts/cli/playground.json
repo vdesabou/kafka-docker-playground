@@ -11565,6 +11565,58 @@
       ]
     },
     {
+      "name": "control-center",
+      "description": "🖥️ Control Center commands\n\n  alerts   the active alerts of the Alertmanager of Control Center (next-gen, CP 8), or wait for one\n\n🧪 Example: https://github.com/vdesabou/kafka-docker-playground/tree/master/other/control-center-alerts",
+      "usage": "playground control-center COMMAND",
+      "options": [],
+      "subcommands": [
+        {
+          "name": "alerts",
+          "description": "🔔 Active alerts of the Alertmanager of Control Center\n\nReads /api/v2/alerts?active=true of the alertmanager-c3-v2 container\n(from the netshoot image in its network namespace, nothing is\ninstalled in it): the alert name, its state, when it started and its\nsummary. Prometheus (prometheus-c3-v2) evaluates the alerting rules\n(the triggers of the Control Center UI, any other rule) and sends the\nalerts to it.\n\n--wait-for active waits until an alert named --name is active,\n--wait-for resolved until it is not active anymore, up to --max-wait\nseconds (exit 1 on timeout).\n\n⚠️ In the environments of the playground, Prometheus sends its alerts\nto localhost:9093 unless CONFIG_PATH=/mnt/config is set on\nprometheus-c3-v2 and alertmanager-c3-v2 with a prometheus-generated.yml\nthat targets alertmanager-c3-v2:9093: see the example.",
+          "usage": "playground control-center alerts [OPTIONS]",
+          "options": [
+            {
+              "names": [
+                "--name",
+                "-n"
+              ],
+              "argument": "NAME",
+              "description": "🏷️ Only the alerts with this name (label alertname)"
+            },
+            {
+              "names": [
+                "--wait-for"
+              ],
+              "argument": "STATE",
+              "description": "⏳ Wait until the alert of --name is active, or resolved (not active anymore)\n\nAllowed values: active, resolved"
+            },
+            {
+              "names": [
+                "--max-wait"
+              ],
+              "argument": "SECONDS",
+              "description": "⏱️ Max time in seconds to wait with --wait-for (default is 300)\n\nDefault value: 300"
+            },
+            {
+              "names": [
+                "--json"
+              ],
+              "argument": "",
+              "description": "🤖 Print the alerts as JSON (name, state, starts_at, summary, labels)"
+            },
+            {
+              "names": [
+                "--verbose",
+                "-v"
+              ],
+              "argument": "",
+              "description": "🐞 Show command being ran."
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "client-metrics",
       "description": "📡 Client metrics subscriptions (KIP-714)\n\nKafka clients (Java 3.7+, librdkafka 2.6+) push their own metrics to the\nbrokers, for the metrics named in a subscription, at its interval, when its\nmatch selector matches them (client_id, client_software_name, ...). The\nbroker hands them to a receiver: on Confluent Platform, the Confluent\ntelemetry reporter (confluent.telemetry.external.client.metrics.push.enabled),\nwhich sends them to Control Center (Prometheus). Wraps kafka-client-metrics.\nWorks on plaintext, secured environments and cfk.\n\n  create          create or update a subscription (metrics, interval, match)\n  list            subscriptions\n  describe        metrics, interval and match of a subscription\n  delete          delete a subscription\n\n🎓 Tip: the broker counts the pushes in\nkafka.network:type=RequestMetrics,name=RequestsPerSec,request=PushTelemetry\n(playground get-jmx-metrics -c broker -d kafka.network).\n\n🧪 Example: https://github.com/vdesabou/kafka-docker-playground/tree/master/other/client-metrics",
       "usage": "playground client-metrics COMMAND",

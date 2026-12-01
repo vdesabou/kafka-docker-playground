@@ -11905,6 +11905,56 @@ subcommands:
         the PLAYGROUND_CLUSTER environment variable, else the value set with 'playground
         state set run.cluster <cluster>'. Ignored in the other environments.\n\nAllowed
         values: us, europe"
+- name: control-center
+  description: "\U0001F5A5️ Control Center commands\n\n  alerts   the active alerts
+    of the Alertmanager of Control Center (next-gen, CP 8), or wait for one\n\n\U0001F9EA
+    Example: https://github.com/vdesabou/kafka-docker-playground/tree/master/other/control-center-alerts"
+  usage: playground control-center COMMAND
+  options: []
+  subcommands:
+  - name: alerts
+    description: "\U0001F514 Active alerts of the Alertmanager of Control Center\n\nReads
+      /api/v2/alerts?active=true of the alertmanager-c3-v2 container\n(from the netshoot
+      image in its network namespace, nothing is\ninstalled in it): the alert name,
+      its state, when it started and its\nsummary. Prometheus (prometheus-c3-v2) evaluates
+      the alerting rules\n(the triggers of the Control Center UI, any other rule)
+      and sends the\nalerts to it.\n\n--wait-for active waits until an alert named
+      --name is active,\n--wait-for resolved until it is not active anymore, up to
+      --max-wait\nseconds (exit 1 on timeout).\n\n⚠️ In the environments of the playground,
+      Prometheus sends its alerts\nto localhost:9093 unless CONFIG_PATH=/mnt/config
+      is set on\nprometheus-c3-v2 and alertmanager-c3-v2 with a prometheus-generated.yml\nthat
+      targets alertmanager-c3-v2:9093: see the example."
+    usage: playground control-center alerts [OPTIONS]
+    options:
+    - names:
+      - "--name"
+      - "-n"
+      argument: NAME
+      description: "\U0001F3F7️ Only the alerts with this name (label alertname)"
+    - names:
+      - "--wait-for"
+      argument: STATE
+      description: |-
+        ⏳ Wait until the alert of --name is active, or resolved (not active anymore)
+
+        Allowed values: active, resolved
+    - names:
+      - "--max-wait"
+      argument: SECONDS
+      description: |-
+        ⏱️ Max time in seconds to wait with --wait-for (default is 300)
+
+        Default value: 300
+    - names:
+      - "--json"
+      argument: ''
+      description: "\U0001F916 Print the alerts as JSON (name, state, starts_at, summary,
+        labels)"
+    - names:
+      - "--verbose"
+      - "-v"
+      argument: ''
+      description: "\U0001F41E Show command being ran."
 - name: client-metrics
   description: "\U0001F4E1 Client metrics subscriptions (KIP-714)\n\nKafka clients
     (Java 3.7+, librdkafka 2.6+) push their own metrics to the\nbrokers, for the metrics
