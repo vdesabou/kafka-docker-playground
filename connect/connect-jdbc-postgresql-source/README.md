@@ -147,7 +147,7 @@ Connection URL:
 
 ## Kerberos setup details
 
-`postgres-kerberos.sh` (and `postgres-sink-kerberos.sh` in `connect/connect-jdbc-postgresql-sink`) authenticates the connector with Kerberos (GSSAPI) instead of a database password:
+`postgres-kerberos.sh` (and `postgres-sink-kerberos.sh` in `connect/connect-jdbc-postgresql-sink`, `debezium-postgres-source-kerberos.sh` in `connect/connect-debezium-postgresql-source`, which reuse the files of `kerberos/`) authenticates the connector with Kerberos (GSSAPI) instead of a database password:
 
 ```json
 "connection.url": "jdbc:postgresql://postgres.kerberos-demo.local:5432/postgres?gsslib=gssapi&jaasApplicationName=pgjdbc&kerberosServerName=postgres",

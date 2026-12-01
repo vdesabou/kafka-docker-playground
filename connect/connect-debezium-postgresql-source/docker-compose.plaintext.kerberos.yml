@@ -1,0 +1,62 @@
+---
+services:
+
+  # Same KDC, PostgreSQL and JAAS setup as connect/connect-jdbc-postgresql-source/docker-compose.plaintext.kerberos.yml,
+  # plus wal_level=logical for the replication connection.
+  # The MIT KDC of connect/connect-jdbc-oracle19-source: it creates the realm, the service principal
+  # postgres/postgres.kerberos-demo.local and the client principal connectuser, and exports their
+  # keytabs (postgres.keytab, connectuser.keytab) and krb5.conf to the kerberos-shared volume.
+  kdc-server:
+    build: ../../connect/connect-jdbc-oracle19-source/kerberos/kdc-server
+    hostname: kdc-server.kerberos-demo.local
+    container_name: kdc-server
+    environment:
+      REALM: EXAMPLE.COM
+      SERVICE_NAME: postgres
+      SERVICE_HOSTNAME: postgres.kerberos-demo.local
+      CLIENT_PRINCIPAL: connectuser
+      KADMIN_PRINCIPAL: kadmin/admin
+      KADMIN_PASSWORD: adminpassword
+      SUPPORTED_ENCRYPTION_TYPES: aes256-cts-hmac-sha1-96:normal
+    volumes:
+      # not enough entropy to create the realm otherwise
+      - /dev/urandom:/dev/random
+      - kerberos-shared:/shared
+
+  # the official image is built with GSSAPI support and ships the pgoutput plugin: only pg_hba.conf,
+  # krb_server_keyfile and wal_level change
+  postgres:
+    image: postgres:15
+    # the JDBC driver asks for a ticket for postgres/<database.hostname>: the host name must match the
+    # service principal
+    hostname: postgres.kerberos-demo.local
+    container_name: postgres
+    command: ["postgres", "-c", "wal_level=logical"]
+    depends_on:
+      - kdc-server
+    environment:
+      - POSTGRES_USER=myuser
+      - POSTGRES_PASSWORD=mypassword
+      - POSTGRES_DB=postgres
+    volumes:
+      - ../../connect/connect-jdbc-postgresql-source/kerberos/init-kerberos.sh:/docker-entrypoint-initdb.d/init-kerberos.sh
+      - kerberos-shared:/shared
+
+  connect:
+    depends_on:
+      - postgres
+    volumes:
+      - kerberos-shared:/shared
+      - ../../connect/connect-jdbc-postgresql-source/kerberos/connect-jaas.conf:/etc/kafka/pgjdbc-jaas.conf
+    environment:
+      CONNECT_PLUGIN_PATH: /usr/share/confluent-hub-components/debezium-debezium-connector-postgresql
+      # pgjdbc logs in through JAAS (entry pgjdbc, with the keytab of connectuser), for the regular and the
+      # replication connections alike
+      KAFKA_OPTS: -Djava.security.krb5.conf=/shared/krb5.conf -Djava.security.auth.login.config=/etc/kafka/pgjdbc-jaas.conf
+
+volumes:
+  kerberos-shared:
+
+networks:
+  default:
+    name: kerberos-demo.local
