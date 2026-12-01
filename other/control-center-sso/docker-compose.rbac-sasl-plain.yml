@@ -1,0 +1,60 @@
+---
+# Control Center SSO with OIDC: Keycloak is the identity provider of the users who log in to Control Center (realm c3,
+# client c3-sso, authorization code flow). The rest of the rbac-sasl-plain environment is unchanged: MDS keeps LDAP for
+# the services, SSO only applies to the Control Center logins.
+#
+# Two URLs of Keycloak:
+# - http://localhost:8180: the browser (and the curl of the script, from the host) is redirected to it, and it is the
+#   issuer of the tokens (KC_HOSTNAME)
+# - http://keycloak:8080: MDS calls it from the broker container for the token and JWKS endpoints (back channel)
+services:
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:${KEYCLOAK_TAG:-26.0}
+    hostname: keycloak
+    container_name: keycloak
+    command: start-dev --import-realm
+    ports:
+      - "8180:8080"
+    volumes:
+      - ../../other/control-center-sso/keycloak/c3-realm.json:/opt/keycloak/data/import/c3-realm.json
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_HEALTH_ENABLED: "true"
+      KC_HTTP_ENABLED: "true"
+      # front channel (browser redirects, iss claim of the tokens): http://localhost:8180
+      KC_HOSTNAME: http://localhost:8180
+      # back channel (token and JWKS endpoints called by MDS): whatever host is used, http://keycloak:8080 here
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+      start_period: 10s
+
+  broker:
+    environment:
+      # SSO for Control Center, on the MDS of the broker
+      # https://docs.confluent.io/platform/current/security/authentication/sso-for-c3/configure-sso-using-oidc.html
+      KAFKA_CONFLUENT_METADATA_SERVER_SSO_MODE: oidc
+      KAFKA_CONFLUENT_OIDC_IDP_ISSUER: http://localhost:8180/realms/c3
+      KAFKA_CONFLUENT_OIDC_IDP_JWKS_ENDPOINT_URI: http://keycloak:8080/realms/c3/protocol/openid-connect/certs
+      KAFKA_CONFLUENT_OIDC_IDP_AUTHORIZE_BASE_ENDPOINT_URI: http://localhost:8180/realms/c3/protocol/openid-connect/auth
+      KAFKA_CONFLUENT_OIDC_IDP_TOKEN_BASE_ENDPOINT_URI: http://keycloak:8080/realms/c3/protocol/openid-connect/token
+      KAFKA_CONFLUENT_OIDC_IDP_CLIENT_ID: c3-sso
+      KAFKA_CONFLUENT_OIDC_IDP_CLIENT_SECRET: c3-sso-secret
+      KAFKA_CONFLUENT_OIDC_IDP_GROUPS_CLAIM_NAME: groups
+      # the scope requested for the groups claim (the default looks like "groups"): the realm has no client scope "groups",
+      # Keycloak would answer invalid_scope. The groups claim comes from the group membership mapper of the client c3-sso,
+      # so ask for the built-in scope "profile"
+      KAFKA_CONFLUENT_OIDC_IDP_GROUPS_CLAIM_SCOPE: profile
+      # the principal is User:<preferred_username> (alice), not User:<uuid of Keycloak> (sub)
+      KAFKA_CONFLUENT_OIDC_IDP_SUB_CLAIM_NAME: preferred_username
+      KAFKA_CONFLUENT_OIDC_IDP_REFRESH_TOKEN_ENABLED: "true"
+
+  control-center:
+    environment:
+      # the "Log in via SSO" button of the login page
+      CONTROL_CENTER_AUTH_SSO_MODE: oidc
