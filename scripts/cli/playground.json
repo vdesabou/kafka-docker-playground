@@ -12947,7 +12947,7 @@
     },
     {
       "name": "storage",
-      "description": "🪣 Object store commands\n\nList, read and wait for the objects that a sink connector writes to an\nobject store, without the command line of each provider (aws s3, gcloud\nstorage, az storage, hdfs dfs, sftp) and without downloading files by\nhand.\n\n  ls                 objects of the bucket, and a summary per topic-partition\n  cat                records of the objects (Avro, Parquet, JSON, CSV, text decoded)\n  wait-for-objects   wait until N objects are written\n\nSupported: Amazon S3, MinIO and other S3 compatible stores (store.url),\nGoogle Cloud Storage, Azure Blob Storage, ADLS Gen2, HDFS (no Kerberos) and\nSFTP, through one rclone container (rclone/rclone).\n\n🔗 With --connector (or the only running connector), the bucket, the\nfolder (topics.dir) and the credentials come from the config of the\nconnector, self-managed or fully managed. A secret masked by the REST API\nis read from the connect container (a ${file:...} config provider, the\n~/.aws/credentials file, the GCS key file of gcs.credentials.path), then\nfrom the example script, then from the playground secrets\n(AWS_ACCESS_KEY_ID, GCP_KEYFILE_CONTENT, AZURE_ACCOUNT_KEY).\n\n🌐 With --url, any location: s3://bucket/prefix (with --endpoint for\nMinIO), gs://bucket/prefix, az://account/container/prefix,\nhdfs://[user@]namenode:9000/path, sftp://user:password@host:22/path.\n\n🎓 Tip: in an example script, use 'storage wait-for-objects' instead of a\nfixed sleep, then 'storage cat' instead of a download + 'tools\nread-avro-file'. 'connector reconcile' compares the records of the\nobjects with the topic (lost, duplicated records).",
+      "description": "🪣 Object store commands\n\nList, read and wait for the objects that a sink connector writes to an\nobject store, without the command line of each provider (aws s3, gcloud\nstorage, az storage, hdfs dfs, sftp) and without downloading files by\nhand.\n\n  ls                 objects of the bucket, and a summary per topic-partition\n  cat                records of the objects (Avro, Parquet, JSON, CSV, text decoded)\n  wait-for-objects   wait until N objects are written\n\nSupported: Amazon S3, MinIO and other S3 compatible stores (store.url),\nGoogle Cloud Storage, Azure Blob Storage, ADLS Gen2, HDFS (no Kerberos) and\nSFTP, through one rclone container (rclone/rclone).\n\n🔗 With --connector (or the only running connector), the bucket, the\nfolder (topics.dir) and the credentials come from the config of the\nconnector, self-managed or fully managed. A secret masked by the REST API\nis read from the connect container (a ${file:...} config provider, the\n~/.aws/credentials file, the GCS key file of gcs.credentials.path), then\nfrom the example script, then from the playground secrets\n(AWS_ACCESS_KEY_ID, GCP_KEYFILE_CONTENT, AZURE_ACCOUNT_KEY).\n\n🌐 With --url, any location: s3://bucket/prefix (with --endpoint for\nMinIO), gs://bucket/prefix, az://account/container/prefix (with\n--endpoint for Azurite), hdfs://[user@]namenode:9000/path,\nsftp://user:password@host:22/path.\n\n🧪 Azurite (the Azure Storage emulator): an Azure Blob sink with store.url\nis read at that endpoint, and the development account devstoreaccount1\nneeds no key (its key is public).\n\n🎓 Tip: in an example script, use 'storage wait-for-objects' instead of a\nfixed sleep, then 'storage cat' instead of a download + 'tools\nread-avro-file'. 'connector reconcile' compares the records of the\nobjects with the topic (lost, duplicated records).",
       "usage": "playground storage COMMAND",
       "options": [],
       "subcommands": [
@@ -12976,7 +12976,7 @@
                 "--endpoint"
               ],
               "argument": "ENDPOINT",
-              "description": "🔌 Endpoint of an S3 compatible store, with an s3:// --url (http://minio:9000)"
+              "description": "🔌 Endpoint of an S3 compatible store, with an s3:// --url (http://minio:9000), or of Azurite, with an az:// --url (http://azurite:10000/devstoreaccount1)"
             },
             {
               "names": [
@@ -13049,7 +13049,7 @@
                 "--endpoint"
               ],
               "argument": "ENDPOINT",
-              "description": "🔌 Endpoint of an S3 compatible store, with an s3:// --url (http://minio:9000)"
+              "description": "🔌 Endpoint of an S3 compatible store, with an s3:// --url (http://minio:9000), or of Azurite, with an az:// --url (http://azurite:10000/devstoreaccount1)"
             },
             {
               "names": [
@@ -13143,7 +13143,7 @@
                 "--endpoint"
               ],
               "argument": "ENDPOINT",
-              "description": "🔌 Endpoint of an S3 compatible store, with an s3:// --url (http://minio:9000)"
+              "description": "🔌 Endpoint of an S3 compatible store, with an s3:// --url (http://minio:9000), or of Azurite, with an az:// --url (http://azurite:10000/devstoreaccount1)"
             },
             {
               "names": [

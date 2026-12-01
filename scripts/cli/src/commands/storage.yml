@@ -28,8 +28,13 @@ help: |-
   (AWS_ACCESS_KEY_ID, GCP_KEYFILE_CONTENT, AZURE_ACCOUNT_KEY).
 
   🌐 With --url, any location: s3://bucket/prefix (with --endpoint for
-  MinIO), gs://bucket/prefix, az://account/container/prefix,
-  hdfs://[user@]namenode:9000/path, sftp://user:password@host:22/path.
+  MinIO), gs://bucket/prefix, az://account/container/prefix (with
+  --endpoint for Azurite), hdfs://[user@]namenode:9000/path,
+  sftp://user:password@host:22/path.
+
+  🧪 Azurite (the Azure Storage emulator): an Azure Blob sink with store.url
+  is read at that endpoint, and the development account devstoreaccount1
+  needs no key (its key is public).
 
   🎓 Tip: in an example script, use 'storage wait-for-objects' instead of a
   fixed sleep, then 'storage cat' instead of a download + 'tools
@@ -75,7 +80,7 @@ commands:
       required: false
       arg: endpoint
       help: |-
-        🔌 Endpoint of an S3 compatible store, with an s3:// --url (http://minio:9000)
+        🔌 Endpoint of an S3 compatible store, with an s3:// --url (http://minio:9000), or of Azurite, with an az:// --url (http://azurite:10000/devstoreaccount1)
     - &prefix
       long: --prefix
       required: false
@@ -114,6 +119,7 @@ commands:
     - playground storage ls --url s3://mybucket/topics --endpoint http://minio:9000
     - playground storage ls --url gs://my-bucket/topics --include "partition=0/"
     - playground storage ls --url hdfs://namenode:9000/topics
+    - playground storage ls --url az://devstoreaccount1/mycontainer/topics --endpoint http://azurite:10000/devstoreaccount1
     x_example_outputs:
     - command: playground storage ls --url s3://mybucket/topics --endpoint http://minio:9000 --topic t1
       output: |-
