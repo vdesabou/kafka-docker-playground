@@ -35,6 +35,7 @@ playground run -f cdc-oracle21-cdb-table.sh
 | `cdc-oracle21-pdb-table-mtls.sh` | PDB, TLS encryption + mutual TLS |
 | `cdc-oracle21-cdb-table-mtls-db-auth.sh` | CDB, TLS encryption + mutual TLS + database authentication with the client certificate (case #4 of the white paper) |
 | `cdc-oracle21-pdb-table-mtls-db-auth.sh` | PDB variant of the above. **Does not work**, see [Oracle CDC: mTLS with DB authentication cannot work with PDB](https://github.com/vdesabou/kafka-docker-playground/issues/833) |
+| `cdc-oracle21-pdb-table-kerberos.sh` | PDB, Kerberos authentication against an MIT KDC, no database password ([details](#kerberos-setup-details)) |
 
 ## What the script does
 
@@ -44,6 +45,25 @@ playground run -f cdc-oracle21-cdb-table.sh
 4. Creates the Oracle CDC source connector (`start.from` = `snapshot`, redo log topic `redo-log-topic`, table topic template `${databaseName}.${schemaName}.${tableName}`).
 5. Inserts, updates and deletes rows, then adds a `country` column and inserts/updates more rows.
 6. Verifies the table topic (`ORCLCDB.C__MYUSER.CUSTOMERS` or `ORCLPDB1.C__MYUSER.CUSTOMERS`) and `redo-log-topic` with `playground topic consume`.
+
+## Kerberos setup details
+
+`cdc-oracle21-pdb-table-kerberos.sh` authenticates the Oracle CDC source with Kerberos instead of a database password. It uses the same setup as
+`oracle19-kerberos.sh` of `connect/connect-jdbc-oracle19-source`: an MIT KDC (no Active Directory is
+needed), an externally identified database user created in the `ORCLPDB1` pluggable database, a
+`sqlnet.ora` with `KERBEROS5`, and the ticket cache of the principal read by the connector. See
+[Kerberos setup details](../connect-jdbc-oracle19-source/README.md#kerberos-setup-details) of that example for the principals, the `sqlnet.ora` settings and why the
+user lives in the pluggable database.
+
+> [!NOTE]
+> The Oracle thin driver authenticates through `Subject.getSubject()`, which throws
+> `UnsupportedOperationException` from Java 23 on ([JEP 486](https://openjdk.org/jeps/486)), and the Connect
+> image of CP 8.3 and later ships Java 25. The example therefore switches the worker to an Azul JDK 21 with
+> `playground container change-jdk --container connect --version 21`.
+
+For the Oracle CDC connector the principal is also the database user and LogMiner runs in the root container,
+so the principal is called `c##connectuser`. The ticket cache is given to the connector with
+`oracle.kerberos.cache.file`, and `oracle.username` / `oracle.password` are empty.
 
 ## Output
 
