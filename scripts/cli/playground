@@ -18755,7 +18755,7 @@ playground_topic_tag_search_usage() {
 playground_quota_usage() {
   if [[ -n $long_usage ]]; then
     printf "playground quota\n\n"
-    printf "  🚦 Client quota commands\n  \n  Read, set and remove the client quotas of the brokers (wraps kafka-configs\n  --entity-type users|clients): produce and fetch bandwidth, request time\n  and partition mutation rate. Works on plaintext, secured environments and\n  cfk (not on Confluent Cloud, where quotas are managed with the client\n  quotas API).\n  \n    get      quotas of a user, client id or connector, or all of them\n    set      set one or more quotas\n    delete   remove quotas\n  \n  A quota applies to --user, --client-id, or both (the quota of that client\n  id for that user only). --all-users / --all-client-ids set the default\n  quota, used by every user / client id without a more specific one.\n  --connector targets the client ids of the tasks of a self-managed\n  connector: connector-consumer-<connector>-<task> for a sink,\n  connector-producer-<connector>-<task> for a source.\n  \n  🎓 Tip: to reproduce a throttled sink connector (lag growing,\n  fetch-throttle-time-avg above 0), set a small --consumer-byte-rate on it,\n  then follow the lag with 'playground connector show-lag'.\n\n"
+    printf "  🚦 Client quota commands\n  \n  Read, set and remove the client quotas of the brokers (wraps kafka-configs\n  --entity-type users|clients|ips): produce and fetch bandwidth, request time,\n  partition mutation rate, and the connection creation rate of a client IP.\n  Works on plaintext, secured environments and\n  cfk (not on Confluent Cloud, where quotas are managed with the client\n  quotas API).\n  \n    get      quotas of a user, client id or connector, or all of them\n    set      set one or more quotas\n    delete   remove quotas\n  \n  A quota applies to --user, --client-id, or both (the quota of that client\n  id for that user only). --all-users / --all-client-ids set the default\n  quota, used by every user / client id without a more specific one.\n  --connector targets the client ids of the tasks of a self-managed\n  connector: connector-consumer-<connector>-<task> for a sink,\n  connector-producer-<connector>-<task> for a source.\n  --ip / --all-ips take the connection creation rate quota of a client IP\n  (KIP-612, --connection-creation-rate): the broker delays then closes the\n  new connections of that IP above the rate.\n  \n  🎓 Tip: to reproduce a throttled sink connector (lag growing,\n  fetch-throttle-time-avg above 0), set a small --consumer-byte-rate on it,\n  then follow the lag with 'playground connector show-lag'.\n\n"
   else
     printf "playground quota - 🚦 Client quota commands\n\n"
   fi
@@ -18835,8 +18835,20 @@ playground_quota_get_usage() {
     echo
 
     # :flag.usage
+    printf "  %s\n" "$(magenta "--ip IP")"
+    printf "    🌐 Client IP address (connection_creation_rate quota of the connections from\n    that IP)\n"
+    printf "    %s\n" "Conflicts: --user, --client-id, --connector, --all-users, --all-client-ids, --all-ips"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--all-ips")"
+    printf "    🌐 Default connection_creation_rate quota of all client IPs (used by the IPs\n    without their own quota)\n"
+    printf "    %s\n" "Conflicts: --user, --client-id, --connector, --all-users, --all-client-ids, --ip"
+    echo
+
+    # :flag.usage
     printf "  %s\n" "$(magenta "--json")"
-    printf "    📗 Print the quotas as JSON (one object per entity: user, client_id, quotas),\n    and nothing else\n"
+    printf "    📗 Print the quotas as JSON (one object per entity: user, client_id, ip,\n    quotas), and nothing else\n"
     echo
 
     # :flag.usage
@@ -18861,6 +18873,7 @@ playground_quota_get_usage() {
     printf "  playground quota get --connector filestream-sink\n"
     printf "  playground quota get --user client --client-id my-app\n"
     printf "  playground quota get --json | jq '.[] | select(.client_id != null) | .quotas'\n"
+    printf "  playground quota get --ip 172.18.0.5\n"
     echo
 
   fi
@@ -18917,6 +18930,18 @@ playground_quota_set_usage() {
     echo
 
     # :flag.usage
+    printf "  %s\n" "$(magenta "--ip IP")"
+    printf "    🌐 Client IP address (connection_creation_rate quota of the connections from\n    that IP)\n"
+    printf "    %s\n" "Conflicts: --user, --client-id, --connector, --all-users, --all-client-ids, --all-ips"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--all-ips")"
+    printf "    🌐 Default connection_creation_rate quota of all client IPs (used by the IPs\n    without their own quota)\n"
+    printf "    %s\n" "Conflicts: --user, --client-id, --connector, --all-users, --all-client-ids, --ip"
+    echo
+
+    # :flag.usage
     printf "  %s\n" "$(magenta "--producer-byte-rate BYTES")"
     printf "    📤 Produce bandwidth, in bytes per second, per broker (producer_byte_rate)\n"
     echo
@@ -18934,6 +18959,11 @@ playground_quota_set_usage() {
     # :flag.usage
     printf "  %s\n" "$(magenta "--controller-mutation-rate RATE")"
     printf "    🧬 Partitions created or deleted per second (controller_mutation_rate)\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--connection-creation-rate RATE")"
+    printf "    🔌 New connections per second from a client IP, per broker\n    (connection_creation_rate, with --ip or --all-ips only)\n"
     echo
 
     # :flag.usage
@@ -18957,6 +18987,7 @@ playground_quota_set_usage() {
     printf "  playground quota set --connector filestream-sink --consumer-byte-rate 1024\n"
     printf "  playground quota set --client-id my-producer --producer-byte-rate 10240\n"
     printf "  playground quota set --all-users --request-percentage 50\n"
+    printf "  playground quota set --ip 172.18.0.5 --connection-creation-rate 2\n"
     echo
 
   fi
@@ -19013,6 +19044,18 @@ playground_quota_delete_usage() {
     echo
 
     # :flag.usage
+    printf "  %s\n" "$(magenta "--ip IP")"
+    printf "    🌐 Client IP address (connection_creation_rate quota of the connections from\n    that IP)\n"
+    printf "    %s\n" "Conflicts: --user, --client-id, --connector, --all-users, --all-client-ids, --all-ips"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--all-ips")"
+    printf "    🌐 Default connection_creation_rate quota of all client IPs (used by the IPs\n    without their own quota)\n"
+    printf "    %s\n" "Conflicts: --user, --client-id, --connector, --all-users, --all-client-ids, --ip"
+    echo
+
+    # :flag.usage
     printf "  %s\n" "$(magenta "--producer-byte-rate")"
     printf "    📤 Only remove producer_byte_rate\n"
     echo
@@ -19030,6 +19073,11 @@ playground_quota_delete_usage() {
     # :flag.usage
     printf "  %s\n" "$(magenta "--controller-mutation-rate")"
     printf "    🧬 Only remove controller_mutation_rate\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--connection-creation-rate")"
+    printf "    🔌 Only remove connection_creation_rate\n"
     echo
 
     # :flag.usage
@@ -19052,6 +19100,7 @@ playground_quota_delete_usage() {
     printf "%s\n" "$(bold "Examples")"
     printf "  playground quota delete --connector filestream-sink\n"
     printf "  playground quota delete --all-users --request-percentage\n"
+    printf "  playground quota delete --ip 172.18.0.5\n"
     echo
 
   fi
@@ -44222,10 +44271,24 @@ function get_connector_client_ids () {
 # --all-client-ids flags: fills quota_entities (one element per entity, its kafka-configs arguments separated by tabs)
 # and quota_entity_labels. returns 2 when no entity is set.
 function get_quota_entities () {
-  local user="$1" client_id="$2" connector="$3" all_users="$4" all_client_ids="$5"
+  local user="$1" client_id="$2" connector="$3" all_users="$4" all_client_ids="$5" ip="${6:-}" all_ips="${7:-}"
   local user_args="" user_label="" client_ids="" c
   quota_entities=()
   quota_entity_labels=()
+
+  # the connection creation rate quota of a client IP (KIP-612): an entity of its own, never combined with users or
+  # client ids
+  if [[ -n "$ip" ]]
+  then
+    quota_entities+=($'--entity-type\tips\t--entity-name\t'"$ip")
+    quota_entity_labels+=("ip $ip")
+    return 0
+  elif [[ -n "$all_ips" ]]
+  then
+    quota_entities+=($'--entity-type\tips\t--entity-default')
+    quota_entity_labels+=("all ips")
+    return 0
+  fi
 
   if [[ -n "$user" ]]
   then
@@ -99190,11 +99253,13 @@ playground_quota_get_command() {
   connector="${args[--connector]}"
   all_users="${args[--all-users]}"
   all_client_ids="${args[--all-client-ids]}"
+  ip="${args[--ip]}"
+  all_ips="${args[--all-ips]}"
   json="${args[--json]}"
   verbose="${args[--verbose]}"
 
   rc=0
-  get_quota_entities "$user" "$client_id" "$connector" "$all_users" "$all_client_ids" || rc=$?
+  get_quota_entities "$user" "$client_id" "$connector" "$all_users" "$all_client_ids" "$ip" "$all_ips" || rc=$?
   if [ $rc -eq 1 ]
   then
       exit 1
@@ -99208,13 +99273,13 @@ playground_quota_get_command() {
               (capture("^(?<type>[a-z-]+) '\''(?<name>.*)'\''$") // (capture("^the default (?<type>[a-z-]+)$") | .name = "<default>"))
               | { (if .type == "user-principal" then "user" elif .type == "client-id" then "client_id" else .type end): .name }) | add),
           quotas: (.configs | split(", ") | map(split("=") | { (.[0]): (.[1] | tonumber? // .) }) | add)
-      } | { user: (.entity.user // null), client_id: (.entity.client_id // null), quotas })'
+      } | { user: (.entity.user // null), client_id: (.entity.client_id // null), ip: (.entity.ip // null), quotas })'
   }
 
   if [ $rc -eq 2 ]
   then
       all_output=""
-      for entity in $'--entity-type\tusers' $'--entity-type\tclients' $'--entity-type\tusers\t--entity-type\tclients'
+      for entity in $'--entity-type\tusers' $'--entity-type\tclients' $'--entity-type\tusers\t--entity-type\tclients' $'--entity-type\tips'
       do
           output=$(run_quota_kafka_configs "$entity" --describe) || exit 1
           [[ -n "$output" ]] && all_output+="$output"$'\n'
@@ -99267,6 +99332,8 @@ playground_quota_set_command() {
   connector="${args[--connector]}"
   all_users="${args[--all-users]}"
   all_client_ids="${args[--all-client-ids]}"
+  ip="${args[--ip]}"
+  all_ips="${args[--all-ips]}"
   verbose="${args[--verbose]}"
 
   configs=()
@@ -99274,6 +99341,20 @@ playground_quota_set_command() {
   [[ -n "${args[--consumer-byte-rate]}" ]] && configs+=("consumer_byte_rate=${args[--consumer-byte-rate]}")
   [[ -n "${args[--request-percentage]}" ]] && configs+=("request_percentage=${args[--request-percentage]}")
   [[ -n "${args[--controller-mutation-rate]}" ]] && configs+=("controller_mutation_rate=${args[--controller-mutation-rate]}")
+  [[ -n "${args[--connection-creation-rate]}" ]] && configs+=("connection_creation_rate=${args[--connection-creation-rate]}")
+  # an IP entity only takes connection_creation_rate, and connection_creation_rate only an IP entity
+  if [[ -n "$ip" || -n "$all_ips" ]]
+  then
+      if [ ${#configs[@]} -ne 1 ] || [[ -z "${args[--connection-creation-rate]}" ]]
+      then
+          logerror "❌ --ip and --all-ips only take --connection-creation-rate"
+          exit 1
+      fi
+  elif [[ -n "${args[--connection-creation-rate]}" ]]
+  then
+      logerror "❌ --connection-creation-rate is the quota of a client IP: use it with --ip or --all-ips"
+      exit 1
+  fi
   if [[ -n "${args[--request-percentage]}" ]] && ! [[ "${args[--request-percentage]}" =~ ^[0-9]+(\.[0-9]+)?$ ]]
   then
       logerror "❌ --request-percentage must be a number, e.g. 50 or 0.2"
@@ -99281,16 +99362,16 @@ playground_quota_set_command() {
   fi
   if [ ${#configs[@]} -eq 0 ]
   then
-      logerror "❌ set at least one of --producer-byte-rate, --consumer-byte-rate, --request-percentage, --controller-mutation-rate"
+      logerror "❌ set at least one of --producer-byte-rate, --consumer-byte-rate, --request-percentage, --controller-mutation-rate, --connection-creation-rate"
       exit 1
   fi
   add_config=$(IFS=,; echo "${configs[*]}")
 
   rc=0
-  get_quota_entities "$user" "$client_id" "$connector" "$all_users" "$all_client_ids" || rc=$?
+  get_quota_entities "$user" "$client_id" "$connector" "$all_users" "$all_client_ids" "$ip" "$all_ips" || rc=$?
   if [ $rc -eq 2 ]
   then
-      logerror "❌ set the entity of the quota: --user, --client-id, --connector, --all-users or --all-client-ids"
+      logerror "❌ set the entity of the quota: --user, --client-id, --connector, --all-users, --all-client-ids, --ip or --all-ips"
       exit 1
   elif [ $rc -ne 0 ]
   then
@@ -99319,6 +99400,8 @@ playground_quota_delete_command() {
   connector="${args[--connector]}"
   all_users="${args[--all-users]}"
   all_client_ids="${args[--all-client-ids]}"
+  ip="${args[--ip]}"
+  all_ips="${args[--all-ips]}"
   verbose="${args[--verbose]}"
 
   keys=()
@@ -99326,12 +99409,13 @@ playground_quota_delete_command() {
   [[ -n "${args[--consumer-byte-rate]}" ]] && keys+=("consumer_byte_rate")
   [[ -n "${args[--request-percentage]}" ]] && keys+=("request_percentage")
   [[ -n "${args[--controller-mutation-rate]}" ]] && keys+=("controller_mutation_rate")
+  [[ -n "${args[--connection-creation-rate]}" ]] && keys+=("connection_creation_rate")
 
   rc=0
-  get_quota_entities "$user" "$client_id" "$connector" "$all_users" "$all_client_ids" || rc=$?
+  get_quota_entities "$user" "$client_id" "$connector" "$all_users" "$all_client_ids" "$ip" "$all_ips" || rc=$?
   if [ $rc -eq 2 ]
   then
-      logerror "❌ set the entity of the quota: --user, --client-id, --connector, --all-users or --all-client-ids"
+      logerror "❌ set the entity of the quota: --user, --client-id, --connector, --all-users, --all-client-ids, --ip or --all-ips"
       exit 1
   elif [ $rc -ne 0 ]
   then
@@ -165924,6 +166008,42 @@ playground_quota_get_parse_requirements() {
         ;;
 
       # :flag.case
+      --ip)
+        # :flag.conflicts
+        for conflict in --user --client-id --connector --all-users --all-client-ids --all-ips; do
+          if [[ -n "${args[$conflict]:-}" ]]; then
+            printf "conflicting options: %s cannot be used with %s\n" "$key" "$conflict" >&2
+            exit 1
+          fi
+        done
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--ip']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--ip requires an argument: --ip IP" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --all-ips)
+        # :flag.conflicts
+        for conflict in --user --client-id --connector --all-users --all-client-ids --ip; do
+          if [[ -n "${args[$conflict]:-}" ]]; then
+            printf "conflicting options: %s cannot be used with %s\n" "$key" "$conflict" >&2
+            exit 1
+          fi
+        done
+
+        # :flag.case_no_arg
+        args['--all-ips']=1
+        shift
+        ;;
+
+      # :flag.case
       --json)
 
         # :flag.case_no_arg
@@ -166108,6 +166228,42 @@ playground_quota_set_parse_requirements() {
         ;;
 
       # :flag.case
+      --ip)
+        # :flag.conflicts
+        for conflict in --user --client-id --connector --all-users --all-client-ids --all-ips; do
+          if [[ -n "${args[$conflict]:-}" ]]; then
+            printf "conflicting options: %s cannot be used with %s\n" "$key" "$conflict" >&2
+            exit 1
+          fi
+        done
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--ip']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--ip requires an argument: --ip IP" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --all-ips)
+        # :flag.conflicts
+        for conflict in --user --client-id --connector --all-users --all-client-ids --ip; do
+          if [[ -n "${args[$conflict]:-}" ]]; then
+            printf "conflicting options: %s cannot be used with %s\n" "$key" "$conflict" >&2
+            exit 1
+          fi
+        done
+
+        # :flag.case_no_arg
+        args['--all-ips']=1
+        shift
+        ;;
+
+      # :flag.case
       --producer-byte-rate)
 
         # :flag.case_arg
@@ -166159,6 +166315,20 @@ playground_quota_set_parse_requirements() {
           shift
         else
           printf "%s\n" "--controller-mutation-rate requires an argument: --controller-mutation-rate RATE" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --connection-creation-rate)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--connection-creation-rate']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--connection-creation-rate requires an argument: --connection-creation-rate RATE" >&2
           exit 1
         fi
         ;;
@@ -166238,6 +166408,15 @@ playground_quota_set_parse_requirements() {
     validation_output="$(validate_integer "${args['--controller-mutation-rate']:-}")"
     if [[ -n "${validation_output}" ]]; then
       printf "validation error in %s:\n%s\n" "--controller-mutation-rate RATE" "$validation_output" >&2
+      exit 1
+    fi
+  fi
+
+  # :flag.validations
+  if [[ -v args['--connection-creation-rate'] ]]; then
+    validation_output="$(validate_integer "${args['--connection-creation-rate']:-}")"
+    if [[ -n "${validation_output}" ]]; then
+      printf "validation error in %s:\n%s\n" "--connection-creation-rate RATE" "$validation_output" >&2
       exit 1
     fi
   fi
@@ -166368,6 +166547,42 @@ playground_quota_delete_parse_requirements() {
         ;;
 
       # :flag.case
+      --ip)
+        # :flag.conflicts
+        for conflict in --user --client-id --connector --all-users --all-client-ids --all-ips; do
+          if [[ -n "${args[$conflict]:-}" ]]; then
+            printf "conflicting options: %s cannot be used with %s\n" "$key" "$conflict" >&2
+            exit 1
+          fi
+        done
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--ip']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--ip requires an argument: --ip IP" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --all-ips)
+        # :flag.conflicts
+        for conflict in --user --client-id --connector --all-users --all-client-ids --ip; do
+          if [[ -n "${args[$conflict]:-}" ]]; then
+            printf "conflicting options: %s cannot be used with %s\n" "$key" "$conflict" >&2
+            exit 1
+          fi
+        done
+
+        # :flag.case_no_arg
+        args['--all-ips']=1
+        shift
+        ;;
+
+      # :flag.case
       --producer-byte-rate)
 
         # :flag.case_no_arg
@@ -166396,6 +166611,14 @@ playground_quota_delete_parse_requirements() {
 
         # :flag.case_no_arg
         args['--controller-mutation-rate']=1
+        shift
+        ;;
+
+      # :flag.case
+      --connection-creation-rate)
+
+        # :flag.case_no_arg
+        args['--connection-creation-rate']=1
         shift
         ;;
 
@@ -219026,6 +219249,33 @@ playground_quota_get_completion() {
 
         shift
         ;;
+      --ip)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--ip"]=1
+        completion_blocked_flags["--user"]=1
+        completion_blocked_flags["--client-id"]=1
+        completion_blocked_flags["--connector"]=1
+        completion_blocked_flags["--all-users"]=1
+        completion_blocked_flags["--all-client-ids"]=1
+        completion_blocked_flags["--all-ips"]=1
+
+        ;;
+      --all-ips)
+        completion_blocked_flags["--all-ips"]=1
+        completion_blocked_flags["--user"]=1
+        completion_blocked_flags["--client-id"]=1
+        completion_blocked_flags["--connector"]=1
+        completion_blocked_flags["--all-users"]=1
+        completion_blocked_flags["--all-client-ids"]=1
+        completion_blocked_flags["--ip"]=1
+
+        shift
+        ;;
       --json)
         completion_blocked_flags["--json"]=1
 
@@ -219064,6 +219314,8 @@ playground_quota_get_completion() {
     completion_flag_candidates --connector "$completion_current" --connector -c
     completion_flag_candidates --all-users "$completion_current" --all-users
     completion_flag_candidates --all-client-ids "$completion_current" --all-client-ids
+    completion_flag_candidates --ip "$completion_current" --ip
+    completion_flag_candidates --all-ips "$completion_current" --all-ips
     completion_flag_candidates --json "$completion_current" --json
     completion_flag_candidates --verbose "$completion_current" --verbose -v
     completion_flag_candidates --cluster "$completion_current" --cluster
@@ -219133,6 +219385,33 @@ playground_quota_set_completion() {
 
         shift
         ;;
+      --ip)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--ip"]=1
+        completion_blocked_flags["--user"]=1
+        completion_blocked_flags["--client-id"]=1
+        completion_blocked_flags["--connector"]=1
+        completion_blocked_flags["--all-users"]=1
+        completion_blocked_flags["--all-client-ids"]=1
+        completion_blocked_flags["--all-ips"]=1
+
+        ;;
+      --all-ips)
+        completion_blocked_flags["--all-ips"]=1
+        completion_blocked_flags["--user"]=1
+        completion_blocked_flags["--client-id"]=1
+        completion_blocked_flags["--connector"]=1
+        completion_blocked_flags["--all-users"]=1
+        completion_blocked_flags["--all-client-ids"]=1
+        completion_blocked_flags["--ip"]=1
+
+        shift
+        ;;
       --producer-byte-rate)
         shift
         if [[ $# -eq 0 ]]; then
@@ -219173,6 +219452,16 @@ playground_quota_set_completion() {
         completion_blocked_flags["--controller-mutation-rate"]=1
 
         ;;
+      --connection-creation-rate)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--connection-creation-rate"]=1
+
+        ;;
       --verbose | -v)
         completion_blocked_flags["--verbose"]=1
 
@@ -219206,10 +219495,13 @@ playground_quota_set_completion() {
     completion_flag_candidates --connector "$completion_current" --connector -c
     completion_flag_candidates --all-users "$completion_current" --all-users
     completion_flag_candidates --all-client-ids "$completion_current" --all-client-ids
+    completion_flag_candidates --ip "$completion_current" --ip
+    completion_flag_candidates --all-ips "$completion_current" --all-ips
     completion_flag_candidates --producer-byte-rate "$completion_current" --producer-byte-rate
     completion_flag_candidates --consumer-byte-rate "$completion_current" --consumer-byte-rate
     completion_flag_candidates --request-percentage "$completion_current" --request-percentage
     completion_flag_candidates --controller-mutation-rate "$completion_current" --controller-mutation-rate
+    completion_flag_candidates --connection-creation-rate "$completion_current" --connection-creation-rate
     completion_flag_candidates --verbose "$completion_current" --verbose -v
     completion_flag_candidates --cluster "$completion_current" --cluster
   fi
@@ -219278,6 +219570,33 @@ playground_quota_delete_completion() {
 
         shift
         ;;
+      --ip)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--ip"]=1
+        completion_blocked_flags["--user"]=1
+        completion_blocked_flags["--client-id"]=1
+        completion_blocked_flags["--connector"]=1
+        completion_blocked_flags["--all-users"]=1
+        completion_blocked_flags["--all-client-ids"]=1
+        completion_blocked_flags["--all-ips"]=1
+
+        ;;
+      --all-ips)
+        completion_blocked_flags["--all-ips"]=1
+        completion_blocked_flags["--user"]=1
+        completion_blocked_flags["--client-id"]=1
+        completion_blocked_flags["--connector"]=1
+        completion_blocked_flags["--all-users"]=1
+        completion_blocked_flags["--all-client-ids"]=1
+        completion_blocked_flags["--ip"]=1
+
+        shift
+        ;;
       --producer-byte-rate)
         completion_blocked_flags["--producer-byte-rate"]=1
 
@@ -219295,6 +219614,11 @@ playground_quota_delete_completion() {
         ;;
       --controller-mutation-rate)
         completion_blocked_flags["--controller-mutation-rate"]=1
+
+        shift
+        ;;
+      --connection-creation-rate)
+        completion_blocked_flags["--connection-creation-rate"]=1
 
         shift
         ;;
@@ -219331,10 +219655,13 @@ playground_quota_delete_completion() {
     completion_flag_candidates --connector "$completion_current" --connector -c
     completion_flag_candidates --all-users "$completion_current" --all-users
     completion_flag_candidates --all-client-ids "$completion_current" --all-client-ids
+    completion_flag_candidates --ip "$completion_current" --ip
+    completion_flag_candidates --all-ips "$completion_current" --all-ips
     completion_flag_candidates --producer-byte-rate "$completion_current" --producer-byte-rate
     completion_flag_candidates --consumer-byte-rate "$completion_current" --consumer-byte-rate
     completion_flag_candidates --request-percentage "$completion_current" --request-percentage
     completion_flag_candidates --controller-mutation-rate "$completion_current" --controller-mutation-rate
+    completion_flag_candidates --connection-creation-rate "$completion_current" --connection-creation-rate
     completion_flag_candidates --verbose "$completion_current" --verbose -v
     completion_flag_candidates --cluster "$completion_current" --cluster
   fi

@@ -7,8 +7,8 @@ help: |-
   🚦 Client quota commands
 
   Read, set and remove the client quotas of the brokers (wraps kafka-configs
-  --entity-type users|clients): produce and fetch bandwidth, request time
-  and partition mutation rate. Works on plaintext, secured environments and
+  --entity-type users|clients|ips): produce and fetch bandwidth, request time,
+  partition mutation rate, and the connection creation rate of a client IP. Works on plaintext, secured environments and
   cfk (not on Confluent Cloud, where quotas are managed with the client
   quotas API).
 
@@ -22,6 +22,9 @@ help: |-
   --connector targets the client ids of the tasks of a self-managed
   connector: connector-consumer-<connector>-<task> for a sink,
   connector-producer-<connector>-<task> for a source.
+  --ip / --all-ips take the connection creation rate quota of a client IP
+  (KIP-612, --connection-creation-rate): the broker delays then closes the
+  new connections of that IP above the rate.
 
   🎓 Tip: to reproduce a throttled sink connector (lag growing,
   fetch-throttle-time-avg above 0), set a small --consumer-byte-rate on it,
@@ -77,10 +80,23 @@ commands:
       conflicts: [--client-id, --connector]
       help: |-
         🏷️ Default quota of all client ids (used by the client ids without their own quota)
+    - &quota-ip
+      long: --ip
+      required: false
+      arg: ip
+      conflicts: [--user, --client-id, --connector, --all-users, --all-client-ids, --all-ips]
+      help: |-
+        🌐 Client IP address (connection_creation_rate quota of the connections from that IP)
+    - &quota-all-ips
+      long: --all-ips
+      required: false
+      conflicts: [--user, --client-id, --connector, --all-users, --all-client-ids, --ip]
+      help: |-
+        🌐 Default connection_creation_rate quota of all client IPs (used by the IPs without their own quota)
     - long: --json
       required: false
       help: |-
-        📗 Print the quotas as JSON (one object per entity: user, client_id, quotas), and nothing else
+        📗 Print the quotas as JSON (one object per entity: user, client_id, ip, quotas), and nothing else
     - import: src/flags/verbose.yml
     - import: src/flags/cluster.yml
     examples:
@@ -88,6 +104,7 @@ commands:
     - playground quota get --connector filestream-sink
     - playground quota get --user client --client-id my-app
     - playground quota get --json | jq '.[] | select(.client_id != null) | .quotas'
+    - playground quota get --ip 172.18.0.5
 
   - name: set
     group: Kafka
@@ -108,6 +125,8 @@ commands:
     - *quota-connector
     - *quota-all-users
     - *quota-all-client-ids
+    - *quota-ip
+    - *quota-all-ips
     - long: --producer-byte-rate
       required: false
       arg: bytes
@@ -131,12 +150,19 @@ commands:
       validate: integer
       help: |-
         🧬 Partitions created or deleted per second (controller_mutation_rate)
+    - long: --connection-creation-rate
+      required: false
+      arg: rate
+      validate: integer
+      help: |-
+        🔌 New connections per second from a client IP, per broker (connection_creation_rate, with --ip or --all-ips only)
     - import: src/flags/verbose.yml
     - import: src/flags/cluster.yml
     examples:
     - playground quota set --connector filestream-sink --consumer-byte-rate 1024
     - playground quota set --client-id my-producer --producer-byte-rate 10240
     - playground quota set --all-users --request-percentage 50
+    - playground quota set --ip 172.18.0.5 --connection-creation-rate 2
     x_example_outputs:
     - command: playground quota set --connector filestream-sink --consumer-byte-rate 1024
       output: |-
@@ -159,6 +185,8 @@ commands:
     - *quota-connector
     - *quota-all-users
     - *quota-all-client-ids
+    - *quota-ip
+    - *quota-all-ips
     - long: --producer-byte-rate
       required: false
       help: |-
@@ -175,8 +203,13 @@ commands:
       required: false
       help: |-
         🧬 Only remove controller_mutation_rate
+    - long: --connection-creation-rate
+      required: false
+      help: |-
+        🔌 Only remove connection_creation_rate
     - import: src/flags/verbose.yml
     - import: src/flags/cluster.yml
     examples:
     - playground quota delete --connector filestream-sink
     - playground quota delete --all-users --request-percentage
+    - playground quota delete --ip 172.18.0.5

@@ -1,0 +1,11 @@
+---
+services:
+  # the clients whose connections are limited: a container of their own, so that the limits set on its IP address
+  # never touch the connections of connect, schema-registry or control-center
+  client:
+    image: ${CP_KAFKA_IMAGE}:${CP_KAFKA_TAG}
+    hostname: client
+    container_name: client
+    entrypoint: ["sleep", "infinity"]
+    volumes:
+      - ../../other/connection-rate-limits/scripts:/tmp/scripts
