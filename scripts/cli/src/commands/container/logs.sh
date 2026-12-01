@@ -28,7 +28,9 @@ fi
 
 if [[ -z "$tail_lines" ]]
 then
-    if [[ -n "$since" ]] || [[ -n "$errors" ]] || { [[ -n "$grep" ]] && [[ -n "$no_follow" ]]; }
+    # --no-follow into a pipe or a file (a script: | grep, $(...), > file) reads the whole log: with the 200 lines of the
+    # terminal default, a line that a script greps after a long log (telemetry on CI) was silently missing
+    if [[ -n "$since" ]] || [[ -n "$errors" ]] || { [[ -n "$grep" ]] && [[ -n "$no_follow" ]]; } || { [[ -n "$no_follow" ]] && [ ! -t 1 ]; }
     then
         tail_lines="all"
     else

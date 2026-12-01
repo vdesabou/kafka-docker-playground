@@ -8027,7 +8027,8 @@ subcommands:
       argument: LINES
       description: "\U0001F522 Number of lines to show from the end of the logs, or
         \"all\"\n\nDefault is 200, or all when --since, --errors, or --grep with --no-follow
-        is used\n\nConflicts with: --open, --wait-for-log"
+        is used, and with --no-follow when the\noutput goes to a pipe or a file (a
+        script: | grep, $(...), > file)\n\nConflicts with: --open, --wait-for-log"
     - names:
       - "--no-follow"
       argument: ''

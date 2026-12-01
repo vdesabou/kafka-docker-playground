@@ -34,7 +34,7 @@ Takes about 15 minutes to read and run.
 
    | Flag | Returns when |
    | --- | --- |
-   | `--no-follow` | the bounded log is printed (default `--tail 200`) |
+   | `--no-follow` | the bounded log is printed (default `--tail 200` in a terminal, the whole log into a pipe or a file) |
    | `--errors` | the digest is printed (it never follows) |
    | `--wait-for-log "<text>"` | the text is found, or `--max-wait` is exceeded (exit 1) |
 
@@ -82,7 +82,9 @@ playground container logs -c connect --previous
 Gotchas:
 
 - **Default window**: `--tail 200`, except with `--since`, `--errors`, or `--grep` + `--no-follow`, where the whole log
-  is read. `--tail all` reads everything explicitly.
+  is read, and with `--no-follow` when the output goes to a pipe or a file (`| grep`, `$(...)`, `> file`): a script that
+  greps the output gets every line, not the last 200 (on CI the telemetry lines of a broker pushed the lines a script
+  looked for out of the 200). `--tail all` reads everything explicitly.
 - `--since` takes a duration (`10m`, `1h`) or a timestamp (`2026-09-24T16:00:00`), as `docker logs --since`.
 - `--grep` is a plain `grep` pattern (basic regular expression: `.` and `[` are special), applied line by line: you
   get the matching lines, not the stack trace around them. For the stack trace, use `--errors` or `--open`.

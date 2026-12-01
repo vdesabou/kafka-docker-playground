@@ -16092,7 +16092,7 @@ playground_container_logs_usage() {
 
     # :flag.usage
     printf "  %s\n" "$(magenta "--tail LINES")"
-    printf "    🔢 Number of lines to show from the end of the logs, or \"all\"\n    \n    Default is 200, or all when --since, --errors, or --grep with --no-follow is\n    used\n"
+    printf "    🔢 Number of lines to show from the end of the logs, or \"all\"\n    \n    Default is 200, or all when --since, --errors, or --grep with --no-follow is\n    used, and with --no-follow when the\n    output goes to a pipe or a file (a script: | grep, $(...), > file)\n"
     printf "    %s\n" "Conflicts: --open, --wait-for-log"
     echo
 
@@ -91836,7 +91836,9 @@ playground_container_logs_command() {
 
   if [[ -z "$tail_lines" ]]
   then
-      if [[ -n "$since" ]] || [[ -n "$errors" ]] || { [[ -n "$grep" ]] && [[ -n "$no_follow" ]]; }
+      # --no-follow into a pipe or a file (a script: | grep, $(...), > file) reads the whole log: with the 200 lines of the
+      # terminal default, a line that a script greps after a long log (telemetry on CI) was silently missing
+      if [[ -n "$since" ]] || [[ -n "$errors" ]] || { [[ -n "$grep" ]] && [[ -n "$no_follow" ]]; } || { [[ -n "$no_follow" ]] && [ ! -t 1 ]; }
       then
           tail_lines="all"
       else
