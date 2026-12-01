@@ -53,7 +53,7 @@ then
     logerror "❌ no segment of tiered was deleted from the broker disk after 240 seconds"
     playground topic describe --topic tiered
     log "broker log lines about the hotset, the retention and the deletion of segments of tiered:"
-    playground container logs -c broker --no-follow 2>/dev/null | grep -iE "hotset|retention|delet|tiered-0" | grep -v "^\s*at " | tail -30 | cut -c 1-400
+    playground container logs -c broker --no-follow --tail all 2>/dev/null | grep -iE "hotset|retention|delet|tiered-0" | grep -v "^\s*at " | tail -30 | cut -c 1-400
     exit 1
 fi
 log "✅ the tiered segments were deleted from the broker disk (only the hotset and the active segment stay)"
