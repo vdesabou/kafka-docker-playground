@@ -221,7 +221,7 @@ passed to the Oracle thin driver by the `connection.` prefix.
 
 Unlike SQL Server, Oracle needs **no Active Directory**: it matches the authenticated Kerberos principal
 against the name of an externally identified database user, so a plain MIT KDC is enough
-(`kerberos/kdc-server/`, the same image as `connect/connect-sftp-source`). The KDC creates two principals
+(`kerberos/kdc-server/`, the same image as `connect/connect-sftp-source`, also used by the PostgreSQL Kerberos examples with `SERVICE_NAME=postgres`). The KDC creates two principals
 and exports their keytabs to a volume shared with the other containers:
 
 | Principal | Used by |
