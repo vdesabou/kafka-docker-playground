@@ -25,6 +25,7 @@ playground run -f oracle19-sink.sh
 | `oracle19-sink-ssl.sh` | SSL encryption (TCPS on port 1532), server DN verified |
 | `oracle19-sink-mtls.sh` | SSL encryption + mutual TLS (case #3 in this [document](https://www.oracle.com/technetwork/topics/wp-oracle-jdbc-thin-ssl-130128.pdf)) |
 | `oracle19-sink-mtls-db-auth.sh` | SSL encryption + mutual TLS + DB authentication with the client certificate (case #4 in the same document) |
+| `oracle19-sink-kerberos.sh` | Kerberos authentication against an MIT KDC, no database password ([details](#kerberos-setup-details)) |
 
 The [Oracle JDBC thin driver SSL white paper](https://www.oracle.com/technetwork/topics/wp-oracle-jdbc-thin-ssl-130128.pdf) is the best resource for Oracle DB and SSL.
 
@@ -37,6 +38,26 @@ The [Oracle JDBC thin driver SSL white paper](https://www.oracle.com/technetwork
 5. Produces 2 Avro records (`id`, `product`, `quantity`, `price`) to topic `ORDERS` with `playground topic produce`.
 6. Runs `select * from ORDERS;` with `sqlplus` and checks that the `foo` row is present.
 7. `oracle19-sink.sh` only: compares the records of topic `ORDERS` with the rows of table `ORDERS` with `playground connector reconcile --connector oracle-sink`, which fails the example when a record is lost, duplicated or different.
+
+## Kerberos setup details
+
+`oracle19-sink-kerberos.sh` authenticates the JDBC sink with Kerberos instead of a database password. It uses the same setup as
+`oracle19-kerberos.sh` of `connect/connect-jdbc-oracle19-source`: an MIT KDC (no Active Directory is
+needed), an externally identified database user created in the `ORCLPDB1` pluggable database, a
+`sqlnet.ora` with `KERBEROS5`, and the ticket cache of the principal read by the connector. See
+[Kerberos setup details](../connect-jdbc-oracle19-source/README.md#kerberos-setup-details) of that example for the principals, the `sqlnet.ora` settings and why the
+user lives in the pluggable database.
+
+The table `ORDERS` is created by the connector (`auto.create`) in the schema of the Kerberos user, whose
+name is the principal, so the example quotes it: `"CONNECTUSER@EXAMPLE.COM".ORDERS`. The rows are counted with
+`playground db wait-for-rows --database ORCLPDB1`, because the table is in the pluggable database and not
+in the `ORCLCDB` root the CLI uses by default.
+
+> [!NOTE]
+> The Oracle thin driver authenticates through `Subject.getSubject()`, which throws
+> `UnsupportedOperationException` from Java 23 on ([JEP 486](https://openjdk.org/jeps/486)), and the Connect
+> image of CP 8.3 and later ships Java 25. The example therefore switches the worker to an Azul JDK 21 with
+> `playground container change-jdk --container connect --version 21`.
 
 ## SSL setup details
 
