@@ -1,0 +1,82 @@
+---
+services:
+
+  # Same stack as connect/connect-jdbc-sqlserver-source/docker-compose.plaintext.microsoft-kerberos.yml.
+  # Active Directory domain controller (KDC + LDAP + DNS): SQL Server on Linux resolves the
+  # Kerberos principal of a login through Active Directory, a plain MIT KDC is not enough.
+  samba-ad-dc:
+    build: ../../connect/connect-jdbc-sqlserver-source/kerberos/samba-ad-dc
+    hostname: dc.kdemo.local
+    container_name: samba-ad-dc
+    environment:
+      REALM: KDEMO.LOCAL
+      DOMAIN: KDEMO
+      ADMIN_PASSWORD: "Password123!"
+      DC_IP: 10.177.0.10
+      SQLSERVER_IP: 10.177.0.11
+      SQLSERVER_HOST: sqlserver
+    volumes:
+      # this is needed otherwise there is not enough entropy to provision the domain
+      - /dev/urandom:/dev/random
+      - kerberos-shared:/shared
+    networks:
+      default:
+        ipv4_address: 10.177.0.10
+        aliases:
+          - dc
+          - dc.kdemo.local
+          - kdemo.local
+          # SQL Server also reaches the domain by its NetBIOS name when it resolves
+          # KDEMO\\<user> (the --add-host contoso:<ip> of the Microsoft tutorial)
+          - kerberosdemo
+
+  sqlserver:
+    build: ../../connect/connect-jdbc-sqlserver-source/kerberos/sqlserver-ad
+    hostname: sqlserver.kdemo.local
+    container_name: sqlserver
+    user: root
+    depends_on:
+      - samba-ad-dc
+    ports:
+      - "1433:1433"
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: "Standard"
+      MSSQL_SA_PASSWORD: "Password!"
+    volumes:
+      - kerberos-shared:/shared
+      - ../../connect/connect-jdbc-sqlserver-source/kerberos/mssql-krb5.conf:/etc/krb5.conf
+      - ../../connect/connect-jdbc-sqlserver-source/kerberos/mssql.conf:/var/opt/mssql/mssql.conf
+    dns:
+      - 10.177.0.10
+    dns_search:
+      - kdemo.local
+    networks:
+      default:
+        ipv4_address: 10.177.0.11
+        aliases:
+          - sqlserver.kdemo.local
+
+  connect:
+    hostname: connect.kdemo.local
+    depends_on:
+      - sqlserver
+    volumes:
+      - kerberos-shared:/shared
+      - ../../connect/connect-jdbc-sqlserver-source/kerberos/krb5.conf:/etc/krb5.conf
+      - ../../connect/connect-jdbc-sqlserver-source/kerberos/connect-jaas.conf:/etc/kafka/sqljdbc-jaas.conf
+    environment:
+      CONNECT_PLUGIN_PATH: /usr/share/confluent-hub-components/confluentinc-kafka-connect-jdbc
+      # 🔑 where the JDBC driver finds the SQLJDBCDriver JAAS entry. Keep the existing -D options:
+      # overwriting KAFKA_OPTS instead of appending to it is how this breaks in the field.
+      KAFKA_OPTS: -Ddynamic.worker.config.file=/dev/null -Djava.security.auth.login.config=/etc/kafka/sqljdbc-jaas.conf
+
+volumes:
+  kerberos-shared:
+
+networks:
+  default:
+    name: kdemo.local
+    ipam:
+      config:
+        - subnet: 10.177.0.0/24

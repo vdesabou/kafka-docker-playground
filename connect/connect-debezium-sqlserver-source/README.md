@@ -18,6 +18,7 @@ playground run -f debezium-sqlserver-source.sh
 | --- | --- |
 | `debezium-sqlserver-source.sh` | Basic example capturing table `dbo.customers` of database `testDB` |
 | `debezium-sqlserver-source-ssl.sh` | SQL Server with TLS (self-signed certificate, `database.encrypt=true` with a JKS truststore) |
+| `debezium-sqlserver-source-kerberos.sh` | Windows integrated authentication with Kerberos, no database password, against a Samba Active Directory domain ([details](#kerberos-setup-details)) |
 | `debezium-sqlserver-source-incremental-snapshot.sh` | Ad hoc incremental snapshot of a newly added table, triggered through the signaling table `dbo.debezium_signal` |
 | `debezium-sqlserver-source-incremental-snapshot-kafka-signal.sh` | Same, triggered through the Kafka signal topic `dbz-signals` |
 | `debezium-sqlserver-source-standalone-worker.sh` | Connector run with `connect-standalone` inside the `connect` container (`standalone-worker/worker.properties` and `connector.properties`), plaintext environment only |
@@ -60,3 +61,46 @@ playground connector benchmark --nb-records 500000 --shape bulk,update,delete
 The connector is paused while the rows are loaded, then resumed, and the benchmark measures the time it takes to produce the records.
 
 `playground run -f debezium-sqlserver-source.sh --enable-sql-datagen` uses the same load once the example succeeded: one row per transaction (`--shape small-txn`) from 5 parallel sessions for 10 minutes (`SQL_DATAGEN_SESSIONS`, `SQL_DATAGEN_DURATION` in minutes), logging the rows inserted every 30 seconds.
+
+## Kerberos setup details
+
+`debezium-sqlserver-source-kerberos.sh` authenticates with Windows integrated authentication instead of a
+SQL login. The `database.*` keys that are not Debezium options are passed to the Microsoft JDBC driver, the
+same way `database.encrypt` already is:
+
+```json
+"database.hostname": "sqlserver.kdemo.local",
+"database.user": "KDEMO\\connectuser",
+"database.encrypt": "false",
+"database.integratedSecurity": "true",
+"database.authenticationScheme": "JavaKerberos"
+```
+
+There is no `database.password`. `database.hostname` must be the host name of the service principal
+`MSSQLSvc/sqlserver.kdemo.local`, not an alias or an IP address.
+
+It reuses the whole Kerberos stack of `connect/connect-jdbc-sqlserver-source` — the Samba Active Directory
+domain controller, the SSSD-enabled SQL Server image, the keytabs and the `SQLJDBCDriver` JAAS entry. See
+[Kerberos setup details](../connect-jdbc-sqlserver-source/README.md#kerberos-setup-details) there, including
+the rule that **the first label of the realm must be the NetBIOS domain name** (`KDEMO.LOCAL` / `KDEMO`).
+
+On top of that, CDC needs:
+
+- `EXEC sys.sp_cdc_enable_db` and `sys.sp_cdc_enable_table` on `dbo.customers`, run by `sa`;
+- SQL Server Agent, enabled with `sqlagent.enabled = true` in `kerberos/mssql.conf`;
+- `db_owner` for the Windows login, so Debezium can read the `cdc` schema and the change tables.
+
+The example checks the snapshot records, then a row inserted afterwards and captured through CDC, then that
+the connector sessions are Kerberos:
+
+```text
+auth_scheme   login_name
+KERBEROS      KDEMO\connectuser
+```
+
+> [!NOTE]
+> The Microsoft JDBC driver authenticates with Kerberos through `Subject.getSubject()`, which throws
+> `UnsupportedOperationException` from Java 23 on ([JEP 486](https://openjdk.org/jeps/486)), and the
+> Connect image of CP 8.3 and later ships Java 25. The example therefore switches the worker to an Azul
+> JDK 21 with `playground container change-jdk --container connect --version 21`. The first Kerberos
+> connection then takes about 100 seconds on a cold container, so the topic assertions allow 240 seconds.
