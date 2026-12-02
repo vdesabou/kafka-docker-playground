@@ -39,7 +39,10 @@ from typing import Dict, Any, Tuple
 _SECRET_KEY = (
     r'[\w.-]*(?:password|passwd|pwd|secret|token|api[_.-]?key|apikey|credentials?|'
     r'user\.info|auth\.info|private[_.-]?key|client[_.-]?secret|access[_.-]?key|account[_.-]?key|consumer[_.-]?(?:key|secret)|'
-    r'master[_.-]?key|encryption[_.-]?key|signing[_.-]?key|shared[_.-]?key|sas[_.-]?key)[\w.-]*'
+    r'master[_.-]?key|encryption[_.-]?key|signing[_.-]?key|shared[_.-]?key|sas[_.-]?key|'
+    # the value a config provider resolved, logged by in-house vault providers (resolvedPropValue:Zx9Qa7Lm3Kp2)
+    # (it ends the key: resolvedValueCount=3 is not one)
+    r'resolved[_.-]?(?:prop(?:erty)?[_.-]?)?value(?![a-z0-9]))[\w.-]*'
 )
 # (?<![\w.-]): a key starts at the beginning of a token. Without it, a long run of word characters (a base64 payload of
 # 100 KB on one line) was scanned again from each of its characters: quadratic, 10 s for 20,000 characters

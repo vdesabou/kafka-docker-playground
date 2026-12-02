@@ -67,9 +67,17 @@ WARNING: sun.misc.Unsafe::arrayBaseOffset has been called by com.google.protobuf
 [2026-11-07 10:41:01,000] INFO [DynamicConfigPublisher broker id=1] Updating cluster configuration : confluent.balancer.throttle.bytes.per.second -> 52428800 (kafka.server.metadata.DynamicConfigPublisher)
 [2026-11-07 10:41:02,000] INFO [DynamicConfigPublisher broker id=1] Updating topic orders with new configuration : leader.replication.throttled.replicas -> 0:1,0:4,follower.replication.throttled.replicas -> 0:1,retention.ms -> 1000 (kafka.server.metadata.DynamicConfigPublisher)
 [2026-11-07 10:41:03,000] INFO [DynamicConfigPublisher broker id=1] Updating topic payments with new configuration : retention.ms -> 1000 (kafka.server.metadata.DynamicConfigPublisher)
+[2026-11-07 10:42:00,000] INFO key:vault-path-orders-db,resolvedPropValue:Zx9Qa7Lm3Kp2Wd8R (com.example.vault.CustomConfigProvider:42)
+[2026-11-07 10:42:00,001] INFO key:vault-path-billing-db,resolvedPropValue:Bq4Tn8Yc2Hs6Pj1V (com.example.vault.CustomConfigProvider:42)
+[2026-11-07 10:42:01,000] INFO Connecting with user=app password=S3cretValue9 (com.example.app.DbClient:88)
+[2026-11-07 10:42:02,000] INFO password=required for this mode (com.example.app.Validator:10)
+[2026-11-07 10:42:03,000] INFO connection.password=${vault:secret/db:password} (com.example.app.Loader:12)
+[2026-11-07 10:42:04,000] INFO api_key=<redacted> (com.example.app.Client:13)
+[2026-11-07 10:42:05,000] INFO password=short1 (com.example.app.Client:14)
 EOF
 # a line of a log written on Windows (CRLF)
 printf '%s\r\n' '[2026-11-07 10:28:00,003] INFO [hdfs-sink|task-1] Starting commit and rotation (io.confluent.connect.hdfs3.TopicPartitionWriter:298)' >> "$tmp/events.log"
+printf '%s\r\n' '[2026-11-07 10:42:06,000] INFO key:vault-path-audit-db,resolvedPropValue:Mk7Rv3Np9Lq2Xs5T (com.example.vault.CustomConfigProvider:42)' >> "$tmp/events.log"
 samples+=("$tmp/events.log")
 # config changes between restarts only: two instances of a class in one run are not a change (the readiness check of the
 # image then the worker), a restart with another value is, and so is a connector reconfigured without a restart. Two clients
@@ -369,6 +377,19 @@ do
     if [ "$got" != "jdbc-sink dialect SqlServerDatabaseDialect,jdbc-source dialect PostgreSql,mdm-sink direction sink," ]
     then
         echo "❌ $awk_cmd: connector_hint events of events.log: $got"
+        failed=1
+    fi
+    # 🔓 the secrets written in clear to INFO lines: the key and the logger of each (the CRLF line included), counted per
+    # key and logger, never the value; a placeholder, a masked value, a plain word or a short value is not one
+    got=$(awk -F '\t' '$1 == "@@PGEVT@@" && $2 == "secret_in_clear" {print "ev " $6} $1 == "@@PGEVTN@@" && $2 == "secret_in_clear" {print "n " $3 "=" $4}' "$out.records" | LC_ALL=C sort | tr '\n' ',')
+    if [ "$got" != "ev password · com.example.app.DbClient,ev resolvedPropValue · com.example.vault.CustomConfigProvider,n password · com.example.app.DbClient=1,n resolvedPropValue · com.example.vault.CustomConfigProvider=3," ]
+    then
+        echo "❌ $awk_cmd: secret_in_clear events of events.log: $got"
+        failed=1
+    fi
+    if awk -F '\t' '$1 == "@@PGEVT@@" || $1 == "@@PGEVTN@@"' "$out.records" | grep -qE 'Zx9Qa7|Bq4Tn8|S3cretValue9|Mk7Rv3'
+    then
+        echo "❌ $awk_cmd: a secret value in the events of events.log"
         failed=1
     fi
     # the JVM of the components (jvm.spec of a Connect worker, java.version=, the Version: of a GC log), and the warnings of

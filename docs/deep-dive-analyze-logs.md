@@ -216,7 +216,7 @@ Good to know:
    section with why; `--include-harmless` keeps them.
 2. **Known causes first.** About 80 known causes (task killed, `errors.tolerance` exceeded, authentication, TLS, wrong
    `security.protocol`, unknown magic byte, fenced producer, rebalances, throttling, records not delivered in time, a
-   Connect worker that fails to start, a config provider placeholder `${secret:…}` that reached a connector, a broker,
+   Connect worker that fails to start, a config provider placeholder `${secret:…}` that reached a connector, 🔓 a password or a resolved secret written in clear to the logs (only its key and logger are shown), a broker,
    controller or ZooKeeper node that does not start: port already in use, cluster id mismatch, data folder of another
    node, storage not formatted, duplicate `node.id`, KRaft quorum or ZooKeeper ensemble not configured…)
    are recognized and come with **what to do**, often the `playground` command that checks it, and for most of them

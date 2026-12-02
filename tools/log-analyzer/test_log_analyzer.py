@@ -583,6 +583,28 @@ def test_fixed_bugs_found():
     check("on the card", card.get("fixed_bugs") and card["fixed_bugs"][0]["verdict"] == "affected", card.get("fixed_bugs"))
 
 
+def test_secrets_in_clear():
+    """🔓 the secret_in_clear events of the digest (key · logger, never the value) are one HIGH known cause without record,
+    a detail line per key · logger with its count, summed over the files"""
+    text = ("@@PGFILE@@|worker-1/connect.log|100|0|0|2026-11-07T10:00:00|2026-11-07T10:50:00\n"
+            "@@PGEVT@@|secret_in_clear|12|2026-11-07T10:42:00||resolvedPropValue · com.example.vault.CustomConfigProvider\n"
+            "@@PGEVT@@|secret_in_clear|15|2026-11-07T10:42:01||password · com.example.app.DbClient\n"
+            "@@PGEVTN@@|secret_in_clear|resolvedPropValue · com.example.vault.CustomConfigProvider|3|0\n"
+            "@@PGEVTN@@|secret_in_clear|password · com.example.app.DbClient|1|0\n"
+            "@@PGFILE@@|worker-2/connect.log|100|0|0|2026-11-07T10:00:00|2026-11-07T10:50:00\n"
+            "@@PGEVT@@|secret_in_clear|7|2026-11-07T10:43:00||resolvedPropValue · com.example.vault.CustomConfigProvider\n"
+            "@@PGEVTN@@|secret_in_clear|resolvedPropValue · com.example.vault.CustomConfigProvider|2|0\n")
+    with tempfile.TemporaryDirectory() as tmp:
+        res = log_report.analyze(log_report.parse_records(records_file(tmp, text)))
+    h = next((x for x in res["known_causes"] if x["title"] == log_report.SECRETS_IN_CLEAR_TITLE), None)
+    check("known cause", h is not None, [x["title"] for x in res["known_causes"]])
+    check("high, 6 lines in 2 files", h["severity"] == "HIGH" and h["occurrences"] == 6 and len(h["files"]) == 2, h)
+    details = "\n".join(h["details"])
+    check("per key and logger", "resolvedPropValue · com.example.vault.CustomConfigProvider: 5 line(s), first at worker-1/connect.log:12" in details
+          and "password · com.example.app.DbClient: 1 line(s), first at worker-1/connect.log:15" in details, details)
+    check("no secret: none in", log_report.secrets_in_clear([]) == [], "")
+
+
 def test_secret_registry_duplicate_urls_and_failed_start():
     """🪞 the secret registry group refusing two members with the same URL, 🚫 the worker exiting at startup, and 🧷 a
     ${provider:path:key} placeholder that reached a connector: known causes; a WARN quoting a placeholder is not one"""

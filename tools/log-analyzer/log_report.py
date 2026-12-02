@@ -890,6 +890,50 @@ def authorizer_stuck(files: List[dict]) -> List[dict]:
     return [hint]
 
 
+SECRETS_IN_CLEAR_TITLE = "🔓 Secret values written in clear text to the logs"
+SECRETS_IN_CLEAR_ADVICE = (
+    "a component writes the value of a secret (a password, a key, a value resolved by a config provider) to its log, "
+    "under the logger named here: anyone who can read these logs, and every copy attached to a ticket, has it. The values "
+    "are not shown in this report. Fix the logging of that component (log the key, never the resolved value), rotate the "
+    "credentials it printed, and purge or restrict the log files that hold them")
+
+
+def secrets_in_clear(files: List[dict]) -> List[dict]:
+    """🔓 the known cause of the secrets written in clear to INFO lines (secret_in_clear events of the digest: the key and
+    the logger of each, never the value): one hint, without record, a detail line per key · logger with its count and
+    first occurrence. [] when there is none"""
+    found: "OrderedDict[str, list]" = OrderedDict()
+    labels: "OrderedDict[str, bool]" = OrderedDict()
+    for f in files:
+        counts = {c["who"]: c["count"] for c in f.get("event_counts") or [] if c["kind"] == "secret_in_clear"}
+        for ev in f.get("events") or []:
+            if ev["kind"] != "secret_in_clear":
+                continue
+            who = ev.get("detail") or ""
+            n = counts.get(who) or 1
+            if who in found:
+                found[who][0] += n
+            else:
+                found[who] = [n, f["label"], ev.get("line"), ev.get("time")]
+            # every file it is in, not only the one of its first occurrence
+            labels.setdefault(f["label"], True)
+    if not found:
+        return []
+    total = sum(v[0] for v in found.values())
+    labels = list(labels)
+    first = next(iter(found.values()))
+    details = [f"{who}: {n} line(s), first at {label}:{line}" + (f" {t.replace('T', ' ')}" if t else "")
+               for who, (n, label, line, t) in found.items()]
+    where = (f"in {len(labels)} files (first at {first[1]} line {first[2]})" if len(labels) > 1
+             else f"in {first[1]} (first at line {first[2]})")
+    hint = {"severity": "HIGH", "title": SECRETS_IN_CLEAR_TITLE, "occurrences": total, "files": labels, "where": where,
+            "advice": SECRETS_IN_CLEAR_ADVICE,
+            "text": f"{SECRETS_IN_CLEAR_TITLE}: {total} line(s) {where}: {SECRETS_IN_CLEAR_ADVICE}",
+            "first": {"file": first[1], "line": first[2], "timestamp": first[3]},
+            "records": [], "_errors": 0, "_chains": [], "details": details}
+    hint.update(known_causes.links(SECRETS_IN_CLEAR_TITLE, [], False))
+    return [hint]
+
 CONNECTION_TITLE = "🔌 Connection failure"
 DNS_TITLE = "🌐 Host name not resolved (DNS)"
 # the host of a failed lookup: Java "UnknownHostException: db.acme.corp[: Name or service not known]", "DNS resolution
@@ -1748,7 +1792,8 @@ def analyze(files: List[dict], unit: str = "file") -> dict:
             index += 1
     ccloud = points_at_confluent_cloud(files)
     # 🚧 a broker stuck in its startup (INFO lines, no record) comes first: the errors of the others follow from it
-    hints = authorizer_stuck(files) + match_hints(files, unit, ccloud)
+    # 🔓 secrets written in clear to INFO lines (no record either): a finding of its own, whatever the errors
+    hints = authorizer_stuck(files) + secrets_in_clear(files) + match_hints(files, unit, ccloud)
     # 🏷️ several brokers in the input: the brokers each known cause comes from (the verdict names it)
     for h in hints:
         if brokers_of(h.get("files") or []):

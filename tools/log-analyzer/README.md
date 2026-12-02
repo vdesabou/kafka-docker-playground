@@ -327,6 +327,16 @@ that could not be created (`No resolvable bootstrap urls given in bootstrap.serv
 the known cause, in the terminal, the HTML report and the summary for a ticket. The DNS records of a component that
 starts, like its connection failures, go to the one 🌅 LOW known cause.
 
+🔓 `secrets_in_clear()` (in `analyze()`, after `authorizer_stuck()`): the value of a secret written in clear to an INFO
+line, from the `secret_in_clear` events of the digest: a key (`password`, `passwd`, `pwd`, `secret`, `api_key`,
+`access_key`, `private_key`, the `resolvedPropValue` / `resolved_property_value` of an in-house config provider)
+directly followed by `=` or `:` and a value of 8 characters or more with a letter and a digit or mixed case, so
+`password = [hidden]` (a config dump), `password=required`, `${vault:…}`, `<redacted>` and short values are not
+one. The digest keeps only the key and the logger (`<key> · <logger>`, first occurrence, then a count per key and
+logger in `@@PGEVTN@@`), **never the value**. One HIGH known cause without record (`SECRETS_IN_CLEAR_TITLE`), a
+detail line per key and logger: rotate the credentials, fix the logging. The sanitizer redacts the same
+`resolved…value` keys, which the INFO templates of the report would otherwise show.
+
 🚧 `authorizer_stuck()` (in `analyze()`, before `match_hints()`): a broker whose startup waits for its authorizer and never
 ends, from the events of the INFO lines (`authorizer_wait`, `authorizer_ready`, `authorizer_endpoint_wait|open`,
 `auth_reader_start|ready`, `unclean_recovery` of the digest): `Waiting for all of the authorizer futures to be completed`
