@@ -190,7 +190,7 @@ The CI, including the list of tests executed, is defined in [`.github/workflows/
 > A test is executed if:
 >
 > * It was failing in the last run
-> * A change has been made in the test directory
+> * What the test runs changed: the script, or a file of its directory that it uses (its docker compose file, a helper, a sub-folder…). A README, a `config-<class>.txt|json`, a comment, blank lines or another script of the directory don't re-run it (`run-tests.sh` stores a fingerprint of these files with each result)
 > * CP and/or connector version(s) has/have changed (a new CP version does not re-run fully managed connector tests: the connector runs in Confluent Cloud, so their last result with the previous CP version is kept)
 > * Last execution was more than 14 days ago
 

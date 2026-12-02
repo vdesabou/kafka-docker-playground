@@ -72,6 +72,122 @@ function duration_of() {
     fi
 }
 
+# name of the S3 result file of a script: <TAG>-<testdir>-<connector tag>-<script>[-cfk…][-podman]
+# (results of cfk and podman runs must neither overwrite nor be reused for the plaintext docker results)
+function result_file_name() {
+    local connector_tag="$1"
+    local script="$2"
+    local name="$TAG-$testdir-$connector_tag-$script"
+    if [[ "$PLAYGROUND_ENVIRONMENT" == cfk* ]]
+    then
+        name="$name-$PLAYGROUND_ENVIRONMENT"
+    fi
+    if [ "$container_engine" = "podman" ]
+    then
+        name="$name-podman"
+    fi
+    echo "$name"
+}
+
+# entries of the folder of a test that are documentation, written by CI or another test: a change in them does not re-run it
+function is_not_a_test_dependency() {
+    case "$1" in
+        *.md|config-*.txt|config-*.json|.gitignore|stop.sh|*.png|*.jpg|*.jpeg|*.gif|*.svg|*.sh)
+            return 0
+            ;;
+    esac
+    return 1
+}
+
+# top-level entries of the current folder (tracked by git) that the script $1 depends on, one per line:
+# - the script itself
+# - the entries it mentions, and the ones mentioned by those (docker compose files, helpers, properties…), until nothing new
+# - the entries that no script nor docker compose file of the folder mentions (they could be used through a variable)
+# Left out: README, config-<class>.txt|json (refreshed by CI), images, and the other scripts unless the script mentions them
+function test_dependency_entries() {
+    local script="$1"
+    local entries entry references all_references found
+    local -a selected=("$script")
+
+    entries=$(git ls-files -- . 2>/dev/null | cut -d / -f 1 | LC_ALL=C sort -u)
+    references=$(cat "$script")
+    found=1
+    while [ $found -eq 1 ]
+    do
+        found=0
+        for entry in $entries
+        do
+            if [[ " ${selected[*]} " == *" $entry "* ]] || [[ "$entry" == *.md ]] || [[ "$entry" == config-*.txt ]] || [[ "$entry" == config-*.json ]]
+            then
+                continue
+            fi
+            # a substring test, not one grep per entry: a false match only adds a dependency
+            if [[ "$references" == *"$entry"* ]]
+            then
+                selected+=("$entry")
+                found=1
+                case "$entry" in
+                    *.yml|*.yaml|*.sh|*.bash|*.properties|*.conf|*.cfg|*.env|*.ini|*.sql|*.json|*.xml|*.txt)
+                        if [ -f "$entry" ]
+                        then
+                            references="$references"$'\n'"$(cat "$entry")"
+                        fi
+                        ;;
+                esac
+            fi
+        done
+    done
+
+    all_references=$(cat ./*.sh ./*.yml ./*.yaml ./*.bash 2>/dev/null)
+    for entry in $entries
+    do
+        if [[ " ${selected[*]} " == *" $entry "* ]] || is_not_a_test_dependency "$entry"
+        then
+            continue
+        fi
+        if [[ "$all_references" != *"$entry"* ]]
+        then
+            selected+=("$entry")
+        fi
+    done
+
+    printf '%s\n' "${selected[@]}" | LC_ALL=C sort -u
+}
+
+# fingerprint of what a test runs (see test_dependency_entries), stored in its S3 result: the test re-runs when it changes.
+# Full-line comments, blank lines and trailing spaces don't count: a comment or a reformatting does not re-run it.
+# Run from the folder of the test.
+function test_fingerprint() {
+    local script="$1"
+    local entry file sha="shasum -a 256"
+    if command -v sha256sum > /dev/null 2>&1
+    then
+        sha="sha256sum"
+    fi
+    test_dependency_entries "$script" | while IFS= read -r entry
+    do
+        git ls-files -- "$entry" 2>/dev/null | while IFS= read -r file
+        do
+            echo "== $file"
+            if [ -L "$file" ]
+            then
+                echo "-> $(readlink "$file")"
+                continue
+            fi
+            case "$file" in
+                *.sh|*.bash|*.yml|*.yaml|*.properties|*.conf|*.cfg|*.env)
+                    # awk ends every line with a newline: a missing newline at the end of the file does not count either
+                    awk '{ sub(/[ \t\r]+$/, "") } /^[ \t]*#/ { next } NF { print }' "$file"
+                    ;;
+                *)
+                    cat "$file"
+                    echo
+                    ;;
+            esac
+        done
+    done | $sha | cut -c 1-16
+}
+
 nb_test_failed=0
 nb_test_skipped=0
 failed_tests=""
@@ -135,6 +251,7 @@ do
     fi
 
     cd $dir > /dev/null
+    testdir=$(echo "$dir" | sed 's/\//-/g')
 
     # 🤖 CI: ignore examples with github issues opened and with label 'CI ignore ⏭️' #7203
     # same name as the issues created by update-readme: only the first '-' becomes a '/' (multi-data-center/replicator-executable -> multi/data-center-replicator-executable)
@@ -154,7 +271,6 @@ do
             title="🔥 ${issue_dir} (podman)"
         fi
     fi
-    set +e
     issue_number=$(echo "$open_issues" | jq -r --arg title "$title" '.[] | select(.title == $title) | .number' 2>/dev/null | head -1)
     if [ -n "$issue_number" ]
     then
@@ -164,13 +280,12 @@ do
             log "####################################################"
             log "🐛 Skipping as test has an opened GH issue (${issue_number} $title) with label 'CI ignore ⏭️'"
             log "####################################################"
-            skipped_tests=$skipped_tests"$dir[$script]\n"
+            skipped_tests=$skipped_tests"$dir\n"
             let "nb_test_skipped++"
             cd - > /dev/null
             continue
         fi
     fi
-    set -e
         
     for script in *.sh
     do
@@ -209,19 +324,9 @@ do
             log "####################################################"
             log "⏭ skipping fully managed connector test $script in dir $dir" as $tag is not latest $latest_tag
             log "####################################################"
-            testdir=$(echo "$dir" | sed 's/\//-/g')
-            file="/tmp/$TAG-$testdir--$script"
-            if [[ "$PLAYGROUND_ENVIRONMENT" == cfk* ]]
-            then
-                file="$file-$PLAYGROUND_ENVIRONMENT"
-            fi
-            if [ "$container_engine" = "podman" ]
-            then
-                file="$file-podman"
-            fi
+            file="/tmp/$(result_file_name "" "$script")"
             rm -f $file
-            touch $file
-            echo "|$(date +%s)|skipped|$GITHUB_RUN_ID" > $file
+            echo "|$(date +%s)|skipped|$GITHUB_RUN_ID|$(test_fingerprint "$script")" > $file
             aws s3 cp "$file" "s3://kafka-docker-playground/ci/" --region us-east-1
             log "📄 INFO: <$file> was uploaded to S3 bucket"
             continue
@@ -258,38 +363,29 @@ do
                         fi
                     fi
                     
-                    # check if newer connector plugin version is available on hub
+                    # a connector plugin released on Hub in the last day that is not THE_CONNECTOR_TAG yet (the connector
+                    # versions of /tmp/README.txt come from a fallback README that lags behind Hub): the result file name
+                    # still has the previous version, re-run with the new one. When THE_CONNECTOR_TAG is already the new
+                    # version, its result file name is new: the test runs once, no need to force it on each CI run.
                     # (only once per plugin: consecutive scripts and directories often use the same one)
                     if [ "$connector_path" != "$last_checked_connector_path" ]
                     then
-                        output=$(playground connector-plugin versions --connector-plugin "$owner/$name" --force-refresh --last 1)
-                        last_updated=$(echo "$output" | head -n 1 | grep -v "<unknown>" | cut -d "(" -f 2 | cut -d " " -f 1)
+                        hub_versions=$(playground connector-plugin versions --connector-plugin "$owner/$name" --force-refresh --last 1 --json 2>/dev/null)
+                        hub_latest_version=$(echo "$hub_versions" | jq -r '.latest // empty' 2>/dev/null)
+                        hub_latest_days_ago=$(echo "$hub_versions" | jq -r '.versions[-1].days_ago // empty' 2>/dev/null)
                         last_checked_connector_path="$connector_path"
                     fi
-                    if [[ -n "$last_updated" ]]
+                    if [[ "$hub_latest_days_ago" =~ ^[0-9]+$ ]] && [ "$hub_latest_days_ago" -le 1 ] && [ -n "$hub_latest_version" ] && [ "$hub_latest_version" != "$THE_CONNECTOR_TAG" ]
                     then
-                        last_updated_days=$(echo $last_updated | tr -d '[:space:]')
-                        if [[ $last_updated_days -le 1 ]]
-                        then
-                            force_test_connector_plugin_version=1
-                        fi
+                        force_test_connector_plugin_version=1
                     fi
                 fi
             fi
         fi
 
-        testdir=$(echo "$dir" | sed 's/\//-/g')
-        file="$TAG-$testdir-$THE_CONNECTOR_TAG-$script"
-        if [[ "$PLAYGROUND_ENVIRONMENT" == cfk* ]]
-        then
-            file="$file-$PLAYGROUND_ENVIRONMENT"
-        fi
-        if [ "$container_engine" = "podman" ]
-        then
-            file="$file-podman"
-        fi
+        file=$(result_file_name "$THE_CONNECTOR_TAG" "$script")
         s3_file="s3://kafka-docker-playground/ci/$file"
-        set +e
+        fingerprint=$(test_fingerprint "$script")
         if [ -n "$s3_existing_results" ]
         then
             exists=$(echo "$s3_existing_results" | grep -Fx "$file")
@@ -330,6 +426,8 @@ do
             log "no prior S3 result for $dir/$script, scheduling execution"
             :
         else
+            previous_fingerprint=""
+            rm -f /tmp/$file
             aws s3 cp $s3_file /tmp/ --region us-east-1
             if [ ! -f /tmp/$file ]
             then
@@ -341,6 +439,8 @@ do
                 now=$(date +%s)
                 elapsed_time=$((now-last_execution_time))
                 gh_run_id=$(cat /tmp/$file | tail -1 | cut -d "|" -f 4)
+                # empty for a result written before the fingerprints
+                previous_fingerprint=$(cat /tmp/$file | tail -1 | cut -d "|" -f 5)
 
                 if [ ! -f /tmp/${gh_run_id}_1.json ]
                 then
@@ -352,7 +452,12 @@ do
                         then
                             logerror "❌ curl request <https://api.github.com/repos/vdesabou/kafka-docker-playground/actions/runs/${gh_run_id}/jobs?per_page=50&page=${i}> failed with error code $curl_output!"
                             cat "/tmp/${gh_run_id}_${i}.json"
-                            continue
+                            break
+                        fi
+                        # the last page: fewer jobs than per_page
+                        if [ "$(jq '.jobs | length' "/tmp/${gh_run_id}_${i}.json" 2>/dev/null || echo 0)" -lt 50 ]
+                        then
+                            break
                         fi
                     done
                 fi
@@ -415,14 +520,30 @@ do
                 log "####################################################"
                 aws s3 rm $s3_file --region us-east-1
             else
-                # get last commit time unix timestamp for the folder
-                now=$(date +%s)
-                last_git_commit=$(git log --format=%ct  -- ${DIR}/../${dir} | head -1)
-                if [[ $last_git_commit -gt $last_execution_time ]]
+                changed=0
+                if [ -n "$previous_fingerprint" ]
                 then
-                    elapsed_git_time=$((now-last_git_commit))
+                    # what the script runs changed (see test_fingerprint): not a README, a config-<class>.txt|json,
+                    # a comment, or another script of the folder
+                    if [ "$fingerprint" != "$previous_fingerprint" ]
+                    then
+                        changed=1
+                        change_reason="a change has been noticed in $script or a file it uses (fingerprint $previous_fingerprint -> $fingerprint)"
+                    fi
+                else
+                    # result written before the fingerprints: last commit of the folder, without the files that are not a dependency
+                    now=$(date +%s)
+                    last_git_commit=$(git log --format=%ct -- . ':(exclude)*.md' ':(exclude)config-*.txt' ':(exclude)config-*.json' ':(exclude)*.png' ':(exclude)*.jpg' ':(exclude)*.gif' ':(exclude)*.svg' | head -1)
+                    if [[ $last_git_commit -gt $last_execution_time ]]
+                    then
+                        changed=1
+                        change_reason="a change has been noticed $(displaytime $((now-last_git_commit))) ago"
+                    fi
+                fi
+                if [ $changed -eq 1 ]
+                then
                     log "####################################################"
-                    log "🆕 Test with CP $TAG and connector $THE_CONNECTOR_TAG has already been executed successfully $(displaytime $elapsed_time) ago, but a change has been noticed $(displaytime $elapsed_git_time) ago. Test url: $html_url"
+                    log "🆕 Test with CP $TAG and connector $THE_CONNECTOR_TAG has already been executed successfully $(displaytime $elapsed_time) ago, but $change_reason. Test url: $html_url"
                     log "####################################################"
                     aws s3 rm $s3_file --region us-east-1
                 else
@@ -441,16 +562,7 @@ do
         log "####################################################"
         SECONDS=0
         tmp_dir=$(mktemp -d -t pg-XXXXXXXXXX)
-        file_output="$tmp_dir/$TAG-$testdir-$THE_CONNECTOR_TAG-$script"
-        if [[ "$PLAYGROUND_ENVIRONMENT" == cfk* ]]
-        then
-            file_output="$file_output-$PLAYGROUND_ENVIRONMENT"
-        fi
-        if [ "$container_engine" = "podman" ]
-        then
-            file_output="$file_output-podman"
-        fi
-        file_output="$file_output.log"
+        file_output="$tmp_dir/$(result_file_name "$THE_CONNECTOR_TAG" "$script").log"
         rm -f $file_output
         touch $file_output
         test_timeout=$(test_timeout_of "$PWD/$script")
@@ -463,16 +575,7 @@ do
         ELAPSED="took: $(duration_of $SECONDS)"
         let ELAPSED_TOTAL+=$SECONDS
         CUMULATED="cumulated time: $(duration_of $ELAPSED_TOTAL)"
-        testdir=$(echo "$dir" | sed 's/\//-/g')
-        file="$tmp_dir/$TAG-$testdir-$THE_CONNECTOR_TAG-$script"
-        if [[ "$PLAYGROUND_ENVIRONMENT" == cfk* ]]
-        then
-            file="$file-$PLAYGROUND_ENVIRONMENT"
-        fi
-        if [ "$container_engine" = "podman" ]
-        then
-            file="$file-podman"
-        fi
+        file="$tmp_dir/$(result_file_name "$THE_CONNECTOR_TAG" "$script")"
         rm -f $file
         touch $file
         if [ $ret -eq 0 ]
@@ -481,27 +584,27 @@ do
             log "✅ RESULT: SUCCESS for $script in dir $dir ($ELAPSED - $CUMULATED)"
             log "####################################################"
 
-            echo "$connector_path|$(date +%s)|success|$GITHUB_RUN_ID" > $file
+            echo "$connector_path|$(date +%s)|success|$GITHUB_RUN_ID|$fingerprint" > $file
         elif [ $ret -eq 107 ]
         then
             log "####################################################"
             log "💀 RESULT: KNOWN ISSUE #907 for $script in dir $dir ($ELAPSED - $CUMULATED)"
             log "####################################################"
 
-            echo "$connector_path|$(date +%s)|known_issue#907|$GITHUB_RUN_ID" > $file
+            echo "$connector_path|$(date +%s)|known_issue#907|$GITHUB_RUN_ID|$fingerprint" > $file
         elif [ $ret -eq 111 ]
         then
             log "####################################################"
             log "⏭ RESULT: SKIPPED for $script in dir $dir ($ELAPSED - $CUMULATED)"
             log "####################################################"
 
-            echo "$connector_path|$(date +%s)|skipped|$GITHUB_RUN_ID" > $file
+            echo "$connector_path|$(date +%s)|skipped|$GITHUB_RUN_ID|$fingerprint" > $file
         else
             logerror "####################################################"
             logerror "🔥 RESULT: FAILURE for $script in dir $dir ($ELAPSED - $CUMULATED)"
             logerror "####################################################"
 
-            echo "$connector_path|$(date +%s)|failure|$GITHUB_RUN_ID" > $file
+            echo "$connector_path|$(date +%s)|failure|$GITHUB_RUN_ID|$fingerprint" > $file
 
             failed_tests=$failed_tests"$dir[$script]\n"
             let "nb_test_failed++"
