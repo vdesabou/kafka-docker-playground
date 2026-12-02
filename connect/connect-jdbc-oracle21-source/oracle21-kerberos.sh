@@ -47,8 +47,11 @@ playground container exec --container kdc-server --command "\
   kinit -k -t /shared/connectuser.keytab -c /shared/connectuser.ccache connectuser@${REALM} && \
   chmod 644 /shared/connectuser.ccache && klist -c /shared/connectuser.ccache"
 
+# Oracle 21c has a read-only Oracle home: the database and okinit read the network config from
+# $ORACLE_BASE_HOME/network/admin (/opt/oracle/homes/OraDB21Home1), whose sqlnet.ora is a symlink to the dbconfig
+# copy below, not from $ORACLE_HOME/network/admin as on 19c (where both paths are the same file)
 log "🔧 Enabling Kerberos on the database side (sqlnet.ora)"
-playground container exec --container oracle --command "cat >> \$ORACLE_HOME/network/admin/sqlnet.ora << 'EOF'
+playground container exec --container oracle --command "cat >> /opt/oracle/oradata/dbconfig/ORCLCDB/sqlnet.ora << 'EOF'
 
 SQLNET.AUTHENTICATION_SERVICES=(BEQ,KERBEROS5)
 SQLNET.KERBEROS5_CONF=/shared/krb5.conf
@@ -57,7 +60,7 @@ SQLNET.KERBEROS5_KEYTAB=/shared/oracle.keytab
 SQLNET.AUTHENTICATION_KERBEROS5_SERVICE=oracle
 SQLNET.FALLBACK_AUTHENTICATION=TRUE
 EOF"
-playground container exec --container oracle --command "cat \$ORACLE_HOME/network/admin/sqlnet.ora"
+playground container exec --container oracle --command "cat /opt/oracle/oradata/dbconfig/ORCLCDB/sqlnet.ora"
 
 log "Creating the externally identified user in ${PDB}"
 playground db sql << EOF
