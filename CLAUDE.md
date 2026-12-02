@@ -77,7 +77,7 @@ or replace what another checkout started. `PLAYGROUND_ALLOW_OTHER_SESSION_STOP=1
 is free. **Hooks** (`.claude/hooks/`) block edits of generated files, same-delimiter nested heredocs, `git stash` in a
 worktree, `git add` of what never goes in a commit, and examples / labs executed directly (`KDP_HOOK_ALLOW=1` in front
 only when the user asked for exactly that command). After an edit they run actionlint and `scripts/check-agent-docs.sh`
-(every `playground` command quoted in CLAUDE.md, the skills and `docs/which-command.md` must exist; CI runs it too).
+(every `playground` command and flag quoted in CLAUDE.md, the skills and `docs/which-command.md` must exist; CI runs it too).
 
 ## ⚠️ The CLI is generated — never edit `scripts/cli/playground`
 

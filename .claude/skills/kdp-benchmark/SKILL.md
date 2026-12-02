@@ -49,7 +49,7 @@ playground connector benchmark [--connector <c>]
   skew), a 1 s precision (MySQL `TIMESTAMP` without fsp), and all 0 ms (the connector sets the record
   timestamp from the source). Prefer `--shape small-txn`: a default `CURRENT_TIMESTAMP` is the start of the
   transaction of a whole bulk batch.
-- `playground topic consume --plot-latencies-timestamp-field` (gnuplot PNG) no longer exists.
+- The `--plot-latencies-timestamp-field` flag of `topic consume` (gnuplot PNG) no longer exists.
 
 ## Comparing versions, shapes, sessions
 
