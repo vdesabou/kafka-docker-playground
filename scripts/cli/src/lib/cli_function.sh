@@ -1397,6 +1397,47 @@ function get_catalog_topic_qualified_name() {
   fi
 }
 
+# Resolve the Stream Catalog qualified name (lsrc-xxx:.:<schema id>:<namespace.record>.<field>) of a field
+# of the latest value schema of a topic (subject <topic>-value).
+# Sets $qualified_name, returns 1 if the schema or the field is not (yet) in the catalog.
+function get_catalog_field_qualified_name() {
+  topic="$1"
+  field="$2"
+  local subject="${topic}-value"
+  handle_catalog_rest_api GET "/subjects/$(jq -rn --arg s "$subject" '$s | @uri')/versions/latest" || return 1
+  local schema_id
+  schema_id=$(echo "$curl_output" | jq -r '.id // empty')
+  if [ -z "$schema_id" ]
+  then
+    logerror "❌ subject $subject has no schema"
+    return 1
+  fi
+  handle_catalog_rest_api GET "/catalog/v1/search/basic?types=sr_field&query=$(jq -rn --arg f "$field" '$f | @uri')&limit=500" || return 1
+  qualified_name=$(echo "$curl_output" | jq -r --arg id "$schema_id" --arg field "$field" '[.entities[]? | select(.typeName == "sr_field") | .attributes.qualifiedName | select(contains(":" + $id + ":") and endswith("." + $field))][0] // empty')
+  if [ -z "$qualified_name" ]
+  then
+    logerror "❌ field $field of schema id $schema_id (subject $subject) was not found in the Stream Catalog (a newly registered schema can take a minute to show up)"
+    return 1
+  fi
+}
+
+# Resolve the entity of 'playground topic tag add|remove|show': the topic, or a field of its value schema.
+# Sets $entity_type, $qualified_name and $entity_label.
+function get_catalog_tag_entity() {
+  topic="$1"
+  field="$2"
+  if [ -n "$field" ]
+  then
+    entity_type="sr_field"
+    entity_label="field $field of subject ${topic}-value"
+    get_catalog_field_qualified_name "$topic" "$field" || return 1
+  else
+    entity_type="kafka_topic"
+    entity_label="topic $topic"
+    get_catalog_topic_qualified_name "$topic" || return 1
+  fi
+}
+
 # Run a kafka-* admin tool (kafka-consumer-groups, kafka-run-class ...) against
 # the current environment: bootstrap server and security properties are added,
 # and the tool runs in the broker/client container, the connect pod (cfk) or a

@@ -427,6 +427,7 @@ Monitoring: 📊 `--enable-jmx-grafana` works with the `mdc-plaintext` examples 
 
 - [Explicit Topic-Subject Associations](https://github.com/vdesabou/kafka-docker-playground/tree/master/schema-registry/explicit-topic-subject-associations): native (STRONG) and shared (WEAK) schemas linked to topics with `confluent.value.association` (CP 8.4+) :schema-registry/explicit-topic-subject-associations:
 - [How to use Data Contracts](https://github.com/vdesabou/kafka-docker-playground/tree/master/schema-registry/data-contracts): CEL rules, metadata, migration rules (`UPGRADE` / `DOWNGRADE` across `application.major.version` compatibility groups) and client-side field level encryption with a local KMS :schema-registry/data-contracts:
+- [Stream Catalog on Confluent Cloud](https://github.com/vdesabou/kafka-docker-playground/tree/master/ccloud/stream-catalog): tags on a topic and on a schema field, business metadata values, search by tag and by attribute value with `playground topic tag` and `playground topic business-metadata` :ccloud/stream-catalog:
 - [kafka-avro-console-producer recipes](https://github.com/vdesabou/kafka-docker-playground/tree/master/schema-registry/kafka-avro-console-producer): an optional field (Avro union), a String key with an Avro value :schema-registry/kafka-avro-console-producer:
 - [Multiple Event Types in the Same Topic](https://github.com/vdesabou/kafka-docker-playground/tree/master/schema-registry/multiple-event-types-in-topic) ![not tested](https://img.shields.io/badge/CI-not%20tested!-violet)
 - 🕹 [AVRO examples](https://github.com/vdesabou/kafka-docker-playground/tree/master/other/schema-format-avro) including a JAVA producer :other/schema-format-avro:
@@ -475,6 +476,8 @@ All the examples below run their statements with `playground ksqldb sql`, and wa
 
 - [Flink SQL with Kafka](https://github.com/vdesabou/kafka-docker-playground/tree/master/flink/flink-sql-kafka): streaming and batch Flink SQL on Kafka topics with `playground flink sql|list-jobs|cancel` :flink/flink-sql-kafka:
 - [Flink SQL on Confluent Cloud](https://github.com/vdesabou/kafka-docker-playground/tree/master/ccloud/flink-sql-kafka): a compute pool and Flink SQL statements on Confluent Cloud topics with `playground flink sql|list-jobs|cancel --environment ccloud` :ccloud/flink-sql-kafka:
+- [Stream Sharing on Confluent Cloud](https://github.com/vdesabou/kafka-docker-playground/tree/master/ccloud/stream-sharing): share a topic and its schema subject by email with `confluent stream-share provider invite create`, describe, list, resend and revoke the share :ccloud/stream-sharing:
+- [Tableflow on Confluent Cloud](https://github.com/vdesabou/kafka-docker-playground/tree/master/ccloud/tableflow): a topic materialized as an Iceberg table in Confluent Managed Storage, read through the Iceberg REST Catalog and with a Flink snapshot query :ccloud/tableflow:
 
 ### 🧑‍💻 Clients
 
