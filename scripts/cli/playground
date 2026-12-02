@@ -51558,29 +51558,22 @@ function wait_for_datagen_connector_to_inject_data () {
   sleep 3
   connector_name="$1"
   datagen_tasks="$2"
-  prefix_cmd="$3"
-  # the Connect REST API of the RBAC environments needs credentials
-  connect_auth=""
-  if [[ "$PLAYGROUND_ENVIRONMENT" == "rbac-sasl-plain" ]] || [[ "$PLAYGROUND_ENVIRONMENT" == "cfk-rbac" ]]
-  then
-    connect_auth="-u connectorSubmitter:connectorSubmitter"
-  elif [[ "$PLAYGROUND_ENVIRONMENT" == "rbac-oauth" ]]
-  then
-    connect_auth="--oauth2-bearer $(get_rbac_oauth_token superuser)"
-  fi
-  set +e
   # wait for all tasks to be FAILED with org.apache.kafka.connect.errors.ConnectException: Stopping connector: generated the configured xxx number of messages
-  MAX_WAIT=3600
+  # 'playground connector status --json' reaches the Connect REST API of every environment (https and client certificates
+  # on 2way-ssl, credentials on the RBAC ones, port-forward on CFK): a curl on http://localhost:8083 never saw the tasks
+  # finish there and gave up after the whole wait
+  set +e
+  MAX_WAIT=1800
   CUR_WAIT=0
   log "⌛ Waiting up to $MAX_WAIT seconds for connector $connector_name to finish injecting requested load"
-  $prefix_cmd curl -s $connect_auth -X GET http://localhost:8083/connectors/datagen-${connector_name}/status | jq .tasks[].trace | grep "generated the configured" | wc -l > /tmp/out.txt 2>&1
-  while [[ ! $(cat /tmp/out.txt) =~ "${datagen_tasks}" ]]; do
+  done_tasks=$(playground connector status --connector "datagen-${connector_name}" --json 2> /dev/null | jq '[.[0].tasks[]?.trace // empty | select(contains("generated the configured"))] | length' 2> /dev/null)
+  while [[ "${done_tasks:-0}" -lt "$datagen_tasks" ]]; do
     sleep 5
-    $prefix_cmd curl -s $connect_auth -X GET http://localhost:8083/connectors/datagen-${connector_name}/status | jq .tasks[].trace | grep "generated the configured" | wc -l > /tmp/out.txt 2>&1
-    CUR_WAIT=$(( CUR_WAIT+10 ))
+    done_tasks=$(playground connector status --connector "datagen-${connector_name}" --json 2> /dev/null | jq '[.[0].tasks[]?.trace // empty | select(contains("generated the configured"))] | length' 2> /dev/null)
+    CUR_WAIT=$(( CUR_WAIT+5 ))
     if [[ "$CUR_WAIT" -gt "$MAX_WAIT" ]]; then
-      echo -e "\nERROR: Please troubleshoot'.\n"
-      $prefix_cmd curl -s $connect_auth -X GET http://localhost:8083/connectors/datagen-${connector_name}/status | jq
+      logerror "❌ connector datagen-${connector_name}: ${done_tasks:-0} of $datagen_tasks task(s) generated their messages after $MAX_WAIT seconds"
+      playground connector status --connector "datagen-${connector_name}"
       exit 1
     fi
   done
