@@ -592,6 +592,14 @@ function sanitize_k8s_name() {
   echo "$raw_name" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9.-]+/-/g; s/^-+//; s/-+$//'
 }
 
+# an item of a compose entrypoint / command list as a single-quoted YAML scalar (it can contain ": ", "#", quotes),
+# with the escape of compose, $$, turned back into $ ("$$@" of an sh -c script is "$@" for the container)
+function compose_item_to_yaml_scalar() {
+  local value="${1//\$\$/\$}"
+
+  printf "'%s'" "${value//\'/\'\'}"
+}
+
 function sanitize_secret_key() {
   local raw_key="$1"
 
@@ -733,6 +741,73 @@ function reset_cfk_shared_volumes_dir() {
   then
     logwarn "⚠️ Could not reset the shared volumes directory ${CFK_SHARED_VOLUMES_DIR} on k3d node $server_node"
   fi
+}
+
+# Compose resolves <name>.<domain> when a service sets hostname: <name>.<domain> (the Kerberos examples: their service
+# principals hold that name, oracle/oracle.kerberos-demo.local). Kubernetes only resolves <service> and
+# <service>.confluent.svc.cluster.local: rewrite <x>.<domain> to <x>.confluent.svc.cluster.local in the CoreDNS of k3s,
+# whose Corefile imports the *.override keys of the optional ConfigMap kube-system/coredns-custom.
+CFK_COREDNS_CUSTOM_LABEL="app.kubernetes.io/managed-by=kafka-docker-playground"
+function configure_cfk_compose_domains() {
+  local compose_file="$1"
+  local domains=""
+  local domain=""
+  local escaped_domain=""
+  local owner=""
+  local tmp_dir=""
+
+  if [[ -f "$compose_file" ]]
+  then
+    domains=$(awk '
+      /^services:[[:space:]]*$/ { in_services=1; next }
+      in_services && /^[^[:space:]]/ { in_services=0 }
+      in_services && /^    hostname:[[:space:]]*/ {
+        h=$0; sub(/^    hostname:[[:space:]]*/, "", h); gsub(/["\047[:space:]]/, "", h)
+        if (h ~ /^[A-Za-z0-9-]+\.[A-Za-z0-9.-]+$/) { sub(/^[^.]*\./, "", h); print tolower(h) }
+      }
+    ' "$compose_file" | sort -u)
+  fi
+
+  owner=$(kubectl -n kube-system get configmap coredns-custom -o jsonpath='{.metadata.labels.app\.kubernetes\.io/managed-by}' 2>/dev/null || true)
+  if [[ -z "$domains" ]]
+  then
+    # a previous run left its rewrites: remove them
+    if [[ "$owner" == "kafka-docker-playground" ]]
+    then
+      kubectl -n kube-system delete configmap coredns-custom > /dev/null 2>&1 || true
+      kubectl -n kube-system rollout restart deployment coredns > /dev/null 2>&1 || true
+    fi
+    return 0
+  fi
+
+  if [[ -n "$(kubectl -n kube-system get configmap coredns-custom -o name 2>/dev/null || true)" ]] && [[ "$owner" != "kafka-docker-playground" ]]
+  then
+    logwarn "⚠️ ConfigMap kube-system/coredns-custom exists and was not created by the playground: not adding the rewrites of the compose hostnames ($(echo $domains | tr '\n' ' '))"
+    return 0
+  fi
+
+  tmp_dir=$(mktemp -d)
+  for domain in $domains
+  do
+    escaped_domain="${domain//./\\.}"
+    cat > "${tmp_dir}/playground-${domain}.override" << EOF
+rewrite stop {
+  name regex (.+)\.${escaped_domain}\.$ {1}.confluent.svc.cluster.local.
+  answer name (.+)\.confluent\.svc\.cluster\.local\.$ {1}.${domain}.
+}
+EOF
+  done
+  if kubectl -n kube-system create configmap coredns-custom --from-file="${tmp_dir}" --dry-run=client -o yaml \
+      | kubectl label --local -f - "${CFK_COREDNS_CUSTOM_LABEL}" -o yaml \
+      | kubectl apply -f - > /dev/null \
+    && kubectl -n kube-system rollout restart deployment coredns > /dev/null \
+    && kubectl -n kube-system rollout status deployment coredns --timeout=180s > /dev/null
+  then
+    log "🌐 <name>.$(echo $domains | sed 's/ /, <name>./g') of the compose hostnames resolve to the services of namespace confluent (CoreDNS rewrite)"
+  else
+    logwarn "⚠️ Could not configure the CoreDNS rewrite of the compose hostnames ($(echo $domains | tr '\n' ' '))"
+  fi
+  rm -rf "${tmp_dir}"
 }
 
 function collect_service_volume_mounts_from_compose() {
@@ -1252,10 +1327,14 @@ function generate_extra_pods_from_compose_override() {
 
   tmp_services_file=$(mktemp)
   local compose_field_sep=$'\034'
+  # the items of environment, entrypoint and command can contain ";" (sh -c scripts, JVM options): join them with
+  # a control character instead
+  local compose_item_sep=$'\035'
 
-  awk -v field_sep="$compose_field_sep" '
+  awk -v field_sep="$compose_field_sep" -v item_sep="$compose_item_sep" '
     function trim(s) { gsub(/^[[:space:]]+|[[:space:]]+$/, "", s); return s }
-    function unquote(s) { gsub(/^"|"$/, "", s); gsub(/^\047|\047$/, "", s); return s }
+    # a matching pair of quotes only: an unquoted sh -c item can end with "$$@"
+    function unquote(s) { if (s ~ /^".*"$/ || s ~ /^\047.*\047$/) { s = substr(s, 2, length(s) - 2) } return s }
     function append_list_items(raw, target) {
       local_raw = trim(raw)
       if (local_raw ~ /^\[.*\]$/) {
@@ -1263,7 +1342,7 @@ function generate_extra_pods_from_compose_override() {
         sub(/\]$/, "", local_raw)
         count = split(local_raw, parts, ",")
         for (i = 1; i <= count; i++) {
-          item = trim(unquote(parts[i]))
+          item = trim(unquote(trim(parts[i])))
           if (item != "") {
             if (target == "command") {
               commands[++command_count] = item
@@ -1282,7 +1361,7 @@ function generate_extra_pods_from_compose_override() {
       if (service != "" && (image != "" || build_context != "") && service != "connect") {
         env_joined=""
         for (i = 1; i <= env_count; i++) {
-          env_joined = env_joined (i > 1 ? ";" : "") envs[i]
+          env_joined = env_joined (i > 1 ? item_sep : "") envs[i]
         }
         ports_joined=""
         for (i = 1; i <= ports_count; i++) {
@@ -1290,11 +1369,11 @@ function generate_extra_pods_from_compose_override() {
         }
         entrypoint_joined=""
         for (i = 1; i <= entrypoint_count; i++) {
-          entrypoint_joined = entrypoint_joined (i > 1 ? ";" : "") entrypoints[i]
+          entrypoint_joined = entrypoint_joined (i > 1 ? item_sep : "") entrypoints[i]
         }
         command_joined=""
         for (i = 1; i <= command_count; i++) {
-          command_joined = command_joined (i > 1 ? ";" : "") commands[i]
+          command_joined = command_joined (i > 1 ? item_sep : "") commands[i]
         }
         volumes_joined=""
         for (i = 1; i <= volumes_count; i++) {
@@ -1357,28 +1436,28 @@ function generate_extra_pods_from_compose_override() {
       if ($0 ~ /^    image:[[:space:]]*/) {
         image=$0
         sub(/^    image:[[:space:]]*/, "", image)
-        image=trim(unquote(image))
+        image=trim(unquote(trim(image)))
         section=""
         next
       }
       if ($0 ~ /^    platform:[[:space:]]*/) {
         platform=$0
         sub(/^    platform:[[:space:]]*/, "", platform)
-        platform=trim(unquote(platform))
+        platform=trim(unquote(trim(platform)))
         section=""
         next
       }
       if ($0 ~ /^    user:[[:space:]]*/) {
         user_value=$0
         sub(/^    user:[[:space:]]*/, "", user_value)
-        user_value=trim(unquote(user_value))
+        user_value=trim(unquote(trim(user_value)))
         section=""
         next
       }
       if ($0 ~ /^    privileged:[[:space:]]*/) {
         privileged_value=$0
         sub(/^    privileged:[[:space:]]*/, "", privileged_value)
-        privileged_value=trim(unquote(privileged_value))
+        privileged_value=trim(unquote(trim(privileged_value)))
         section=""
         next
       }
@@ -1389,7 +1468,7 @@ function generate_extra_pods_from_compose_override() {
       if ($0 ~ /^    build:[[:space:]]*[^[:space:]].*$/) {
         build_context=$0
         sub(/^    build:[[:space:]]*/, "", build_context)
-        build_context=trim(unquote(build_context))
+        build_context=trim(unquote(trim(build_context)))
         section=""
         next
       }
@@ -1415,7 +1494,7 @@ function generate_extra_pods_from_compose_override() {
         tf=trim(tf)
         if (tf != "") {
           if (!append_list_items(tf, "tmpfs")) {
-            tmpfs[++tmpfs_count]=trim(unquote(tf))
+            tmpfs[++tmpfs_count]=trim(unquote(trim(tf)))
           }
         }
         section=""
@@ -1429,9 +1508,10 @@ function generate_extra_pods_from_compose_override() {
         ep=$0
         sub(/^    entrypoint:[[:space:]]*/, "", ep)
         ep=trim(ep)
-        if (ep != "") {
+        # a block scalar (entrypoint: >) is not supported: no item rather than a ">" one
+        if (ep != "" && ep !~ /^[>|][-+0-9]*$/) {
           if (!append_list_items(ep, "entrypoint")) {
-            entrypoints[++entrypoint_count]=trim(unquote(ep))
+            entrypoints[++entrypoint_count]=trim(unquote(trim(ep)))
           }
         }
         section=""
@@ -1449,9 +1529,10 @@ function generate_extra_pods_from_compose_override() {
         cmd=$0
         sub(/^    command:[[:space:]]*/, "", cmd)
         cmd=trim(cmd)
-        if (cmd != "") {
+        # a block scalar (command: >) is not supported: no item rather than a ">" one
+        if (cmd != "" && cmd !~ /^[>|][-+0-9]*$/) {
           if (!append_list_items(cmd, "command")) {
-            commands[++command_count]=trim(unquote(cmd))
+            commands[++command_count]=trim(unquote(trim(cmd)))
           }
         }
         section=""
@@ -1465,7 +1546,7 @@ function generate_extra_pods_from_compose_override() {
         if ($0 ~ /^      context:[[:space:]]*/) {
           bc=$0
           sub(/^      context:[[:space:]]*/, "", bc)
-          build_context=trim(unquote(bc))
+          build_context=trim(unquote(trim(bc)))
           next
         }
       }
@@ -1474,7 +1555,7 @@ function generate_extra_pods_from_compose_override() {
         if ($0 ~ /^      -[[:space:]]*/) {
           entry=$0
           sub(/^      -[[:space:]]*/, "", entry)
-          entry=trim(unquote(entry))
+          entry=trim(unquote(trim(entry)))
           if (entry != "") {
             envs[++env_count]=entry
           }
@@ -1487,7 +1568,7 @@ function generate_extra_pods_from_compose_override() {
           sub(/:.*/, "", key)
           val=kv
           sub(/^[^:]+:[[:space:]]*/, "", val)
-          val=trim(unquote(val))
+          val=trim(unquote(trim(val)))
           envs[++env_count]=key "=" val
           next
         }
@@ -1497,7 +1578,7 @@ function generate_extra_pods_from_compose_override() {
         if ($0 ~ /^      -[[:space:]]*/) {
           p=$0
           sub(/^      -[[:space:]]*/, "", p)
-          p=trim(unquote(p))
+          p=trim(unquote(trim(p)))
           if (p != "") {
             ports[++ports_count]=p
           }
@@ -1509,7 +1590,7 @@ function generate_extra_pods_from_compose_override() {
         if ($0 ~ /^[[:space:]]*-[[:space:]]*/) {
           v=$0
           sub(/^[[:space:]]*-[[:space:]]*/, "", v)
-          v=trim(unquote(v))
+          v=trim(unquote(trim(v)))
           if (v != "") {
             volumes[++volumes_count]=v
           }
@@ -1521,7 +1602,7 @@ function generate_extra_pods_from_compose_override() {
         if ($0 ~ /^[[:space:]]*-[[:space:]]*/) {
           t=$0
           sub(/^[[:space:]]*-[[:space:]]*/, "", t)
-          t=trim(unquote(t))
+          t=trim(unquote(trim(t)))
           if (t != "") {
             tmpfs[++tmpfs_count]=t
           }
@@ -1533,7 +1614,7 @@ function generate_extra_pods_from_compose_override() {
         if ($0 ~ /^[[:space:]]*-[[:space:]]*/) {
           e=$0
           sub(/^[[:space:]]*-[[:space:]]*/, "", e)
-          e=trim(unquote(e))
+          e=trim(unquote(trim(e)))
           if (e != "") {
             entrypoints[++entrypoint_count]=e
           }
@@ -1545,7 +1626,7 @@ function generate_extra_pods_from_compose_override() {
         if ($0 ~ /^[[:space:]]*-[[:space:]]*/) {
           c=$0
           sub(/^[[:space:]]*-[[:space:]]*/, "", c)
-          c=trim(unquote(c))
+          c=trim(unquote(trim(c)))
           if (c != "") {
             commands[++command_count]=c
           }
@@ -1557,7 +1638,7 @@ function generate_extra_pods_from_compose_override() {
         if ($0 ~ /^[[:space:]]*-[[:space:]]*/) {
           pr=$0
           sub(/^[[:space:]]*-[[:space:]]*/, "", pr)
-          pr=trim(unquote(pr))
+          pr=trim(unquote(trim(pr)))
           if (pr != "") {
             prof[++profiles_count]=pr
           }
@@ -1568,9 +1649,15 @@ function generate_extra_pods_from_compose_override() {
     END { flush_record() }
   ' "$compose_file" > "$tmp_services_file"
 
+  # prints the container port of a compose port mapping, followed by /udp for an udp one
   parse_compose_container_port() {
     local raw_port="$1"
+    local protocol_suffix=""
     raw_port=$(echo "$raw_port" | sed -E 's/^[[:space:]]+|[[:space:]]+$//g')
+    if [[ "$(echo "${raw_port##*/}" | tr '[:upper:]' '[:lower:]')" == "udp" ]] && [[ "$raw_port" == */* ]]
+    then
+      protocol_suffix="/udp"
+    fi
     raw_port="${raw_port%%/*}"
     if [[ "$raw_port" == *":"* ]]
     then
@@ -1582,7 +1669,7 @@ function generate_extra_pods_from_compose_override() {
     fi
     if [[ "$raw_port" =~ ^[0-9]+$ ]]
     then
-      echo "$raw_port"
+      echo "${raw_port}${protocol_suffix}"
     fi
   }
 
@@ -1604,9 +1691,13 @@ function generate_extra_pods_from_compose_override() {
 
     while IFS= read -r exposed_port
     do
-      exposed_port=$(echo "$exposed_port" | sed -E 's/^[[:space:]]+|[[:space:]]+$//g')
-      exposed_port="${exposed_port%%/*}"
-      if [[ "$exposed_port" =~ ^[0-9]+$ ]]
+      # 53/tcp and 53/udp (samba-ad-dc): 53 and 53/udp, the same port twice is rejected by Kubernetes
+      exposed_port=$(echo "$exposed_port" | sed -E 's/^[[:space:]]+|[[:space:]]+$//g' | tr '[:upper:]' '[:lower:]')
+      case "$exposed_port" in
+        */udp) ;;
+        *) exposed_port="${exposed_port%%/*}" ;;
+      esac
+      if [[ "$exposed_port" =~ ^[0-9]+(/udp)?$ ]] && [[ ! " ${parsed_ports[*]} " =~ " ${exposed_port} " ]]
       then
         parsed_ports+=("$exposed_port")
       fi
@@ -2012,7 +2103,7 @@ EOF
     if [[ -n "$env_list" ]]
     then
       echo "      env:" >> "$output_file"
-      IFS=';' read -r -a env_items <<< "$env_list"
+      IFS="$compose_item_sep" read -r -a env_items <<< "$env_list"
       for env_item in "${env_items[@]}"
       do
         if [[ -z "$env_item" ]]
@@ -2030,6 +2121,7 @@ EOF
         fi
 
         env_key=$(echo "$env_key" | sed -E 's/^[[:space:]]+|[[:space:]]+$//g')
+        env_value="${env_value//\$\$/\$}"
         escaped_value=$(printf '%s' "$env_value" | sed 's/\\/\\\\/g; s/"/\\"/g')
         if [[ -n "$env_key" ]]
         then
@@ -2044,7 +2136,7 @@ EOF
     if [[ -n "$command_list" ]]
     then
       command_written=0
-      IFS=';' read -r -a command_items <<< "$command_list"
+      IFS="$compose_item_sep" read -r -a command_items <<< "$command_list"
       for command_item in "${command_items[@]}"
       do
         if [[ -z "$command_item" ]]
@@ -2052,7 +2144,7 @@ EOF
           continue
         fi
         # Remove leading/trailing quotes from YAML array items if present
-        clean_item=$(echo "$command_item" | sed -e 's/^[[:space:]]*"//; s/"[[:space:]]*$//' -e 's/^[[:space:]]\+//; s/[[:space:]]\+$//')
+        clean_item=$(echo "$command_item" | sed -e 's/^[[:space:]]*"\(.*\)"[[:space:]]*$/\1/' -e 's/^[[:space:]]\+//; s/[[:space:]]\+$//')
         if [[ -z "$clean_item" ]]
         then
           continue
@@ -2062,14 +2154,14 @@ EOF
           echo "      args:" >> "$output_file"
           command_written=1
         fi
-        echo "        - $clean_item" >> "$output_file"
+        echo "        - $(compose_item_to_yaml_scalar "$clean_item")" >> "$output_file"
       done
     fi
 
     if [[ -n "$entrypoint_list" ]]
     then
       entrypoint_written=0
-      IFS=';' read -r -a entrypoint_items <<< "$entrypoint_list"
+      IFS="$compose_item_sep" read -r -a entrypoint_items <<< "$entrypoint_list"
       for entrypoint_item in "${entrypoint_items[@]}"
       do
         if [[ -z "$entrypoint_item" ]]
@@ -2077,7 +2169,7 @@ EOF
           continue
         fi
         # Remove leading/trailing quotes from YAML array items if present
-        clean_item=$(echo "$entrypoint_item" | sed -e 's/^[[:space:]]*"//; s/"[[:space:]]*$//' -e 's/^[[:space:]]\+//; s/[[:space:]]\+$//')
+        clean_item=$(echo "$entrypoint_item" | sed -e 's/^[[:space:]]*"\(.*\)"[[:space:]]*$/\1/' -e 's/^[[:space:]]\+//; s/[[:space:]]\+$//')
         if [[ -z "$clean_item" ]]
         then
           continue
@@ -2087,7 +2179,7 @@ EOF
           echo "      command:" >> "$output_file"
           entrypoint_written=1
         fi
-        echo "        - $clean_item" >> "$output_file"
+        echo "        - $(compose_item_to_yaml_scalar "$clean_item")" >> "$output_file"
       done
     fi
 
@@ -2098,8 +2190,10 @@ EOF
       IFS=';' read -r -a port_items <<< "$ports_list"
       for port_item in "${port_items[@]}"
       do
+        # <port> for tcp, <port>/udp for udp: "88:88" and "88:88/udp" are two ports for Kubernetes, and the same
+        # port twice is rejected (Duplicate value)
         container_port=$(parse_compose_container_port "$port_item")
-        if [[ -n "$container_port" ]]
+        if [[ -n "$container_port" ]] && [[ ! " ${parsed_ports[*]} " =~ " ${container_port} " ]]
         then
           if [[ "$has_any_port" -eq 0 ]]
           then
@@ -2107,7 +2201,15 @@ EOF
             has_any_port=1
           fi
           parsed_ports+=("$container_port")
-          echo "        - containerPort: ${container_port}" >> "$output_file"
+          if [[ "$container_port" == */udp ]]
+          then
+            {
+              echo "        - containerPort: ${container_port%/udp}"
+              echo "          protocol: UDP"
+            } >> "$output_file"
+          else
+            echo "        - containerPort: ${container_port}" >> "$output_file"
+          fi
         fi
       done
     fi
@@ -2210,11 +2312,22 @@ EOF
       service_port_index=1
       for container_port in "${parsed_ports[@]}"
       do
-        {
-          echo "    - name: port-${service_port_index}"
-          echo "      port: ${container_port}"
-          echo "      targetPort: ${container_port}"
-        } >> "$output_file"
+        # protocol before port: the port-forward loop below reads it first and skips the udp ports
+        if [[ "$container_port" == */udp ]]
+        then
+          {
+            echo "    - name: port-${service_port_index}-udp"
+            echo "      protocol: UDP"
+            echo "      port: ${container_port%/udp}"
+            echo "      targetPort: ${container_port%/udp}"
+          } >> "$output_file"
+        else
+          {
+            echo "    - name: port-${service_port_index}"
+            echo "      port: ${container_port}"
+            echo "      targetPort: ${container_port}"
+          } >> "$output_file"
+        fi
         ((service_port_index=service_port_index+1))
       done
     fi
@@ -3629,6 +3742,7 @@ done
 if [[ -f "${DOCKER_COMPOSE_FILE_OVERRIDE}" ]]
 then
   reset_cfk_shared_volumes_dir
+  configure_cfk_compose_domains "${DOCKER_COMPOSE_FILE_OVERRIDE}"
   CONNECT_MOUNT_RESOURCES_FILE=$(mktemp)
   CONNECT_MOUNT_PATCH_FILE=$(mktemp)
   if ! generate_connect_mounted_volumes_from_compose "${DOCKER_COMPOSE_FILE_OVERRIDE}" "${CONNECT_MOUNT_RESOURCES_FILE}" "${CONNECT_MOUNT_PATCH_FILE}"
@@ -4384,6 +4498,17 @@ then
     if [[ -z "$current_svc_name" ]] && [[ "$yaml_line" =~ ^[[:space:]]*name:[[:space:]]*([a-z0-9-]+) ]]
     then
       current_svc_name="${BASH_REMATCH[1]}"
+      continue
+    fi
+    # kubectl port-forward is tcp only: skip the port that follows a 'protocol: UDP' line
+    if [[ "$yaml_line" =~ ^[[:space:]]*protocol:[[:space:]]*UDP ]]
+    then
+      skip_udp_port=1
+      continue
+    fi
+    if [[ "${skip_udp_port:-0}" -eq 1 ]] && [[ "$yaml_line" =~ ^[[:space:]]*port:[[:space:]]*[0-9]+ ]]
+    then
+      skip_udp_port=0
       continue
     fi
     # Forward each port listed under spec.ports
