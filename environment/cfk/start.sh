@@ -797,17 +797,41 @@ rewrite stop {
 }
 EOF
   done
-  if kubectl -n kube-system create configmap coredns-custom --from-file="${tmp_dir}" --dry-run=client -o yaml \
+  # The reverse lookup too: a Kerberos client that canonicalizes the host name (the Oracle thin driver, the SPNEGO
+  # client of the Elasticsearch connector) asks for <service>/<reverse name of the IP>, which is
+  # <name>.confluent.svc.cluster.local on Kubernetes and not a principal of the KDC: answer <name>.<domain> instead
+  # (the first domain only, a PTR has one name)
+  domain=$(echo "$domains" | head -1)
+  cat > "${tmp_dir}/playground-zz-reverse.override" << EOF
+rewrite stop {
+  name regex (.+)\.in-addr\.arpa\.$ {1}.in-addr.arpa.
+  answer value (.+)\.confluent\.svc\.cluster\.local\.$ {1}.${domain}.
+}
+EOF
+  if apply_cfk_coredns_custom "${tmp_dir}"
+  then
+    log "🌐 <name>.$(echo $domains | sed 's/ /, <name>./g') of the compose hostnames resolve to the services of namespace confluent, and their reverse lookups answer <name>.${domain} (CoreDNS rewrite)"
+  else
+    # a CoreDNS that does not know 'answer value' does not start: keep the forward rewrite only
+    rm -f "${tmp_dir}/playground-zz-reverse.override"
+    if apply_cfk_coredns_custom "${tmp_dir}"
+    then
+      logwarn "⚠️ CoreDNS refused the reverse lookup rewrite: <name>.$(echo $domains | sed 's/ /, <name>./g') resolve, but a reverse lookup answers <name>.confluent.svc.cluster.local"
+    else
+      logwarn "⚠️ Could not configure the CoreDNS rewrite of the compose hostnames ($(echo $domains | tr '\n' ' '))"
+    fi
+  fi
+  rm -rf "${tmp_dir}"
+}
+
+function apply_cfk_coredns_custom() {
+  local overrides_dir="$1"
+
+  kubectl -n kube-system create configmap coredns-custom --from-file="${overrides_dir}" --dry-run=client -o yaml \
       | kubectl label --local -f - "${CFK_COREDNS_CUSTOM_LABEL}" -o yaml \
       | kubectl apply -f - > /dev/null \
     && kubectl -n kube-system rollout restart deployment coredns > /dev/null \
-    && kubectl -n kube-system rollout status deployment coredns --timeout=180s > /dev/null
-  then
-    log "🌐 <name>.$(echo $domains | sed 's/ /, <name>./g') of the compose hostnames resolve to the services of namespace confluent (CoreDNS rewrite)"
-  else
-    logwarn "⚠️ Could not configure the CoreDNS rewrite of the compose hostnames ($(echo $domains | tr '\n' ' '))"
-  fi
-  rm -rf "${tmp_dir}"
+    && kubectl -n kube-system rollout status deployment coredns --timeout=120s > /dev/null
 }
 
 function collect_service_volume_mounts_from_compose() {

@@ -58,6 +58,10 @@ The connector is paused while the rows are loaded, then resumed, and the benchma
 
 ## Kerberos setup details
 
+> [!NOTE]
+> The Kerberos example is skipped on CFK (`exit 111`): SQL Server finds the Active Directory domain through the DNS of
+> the Samba domain controller (`dns:` and fixed IP addresses in the compose override), which Kubernetes pods do not get.
+
 `sqlserver-microsoft-kerberos.sh` connects with Windows integrated authentication instead of a SQL login:
 
 ```json
