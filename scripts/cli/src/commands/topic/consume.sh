@@ -21,6 +21,7 @@ print_schema="${args[--print-schema]}"
 eval "deserializer_property=(${args[--deserializer-property]})"
 eval "tool_env_vars=(${args[--env]})"
 eval "consumer_property=(${args[--consumer-property]})"
+bootstrap_server_override="${args[--bootstrap-server]}"
 
 if [[ -n "$json" ]] || [[ -n "$count" ]]
 then
@@ -70,6 +71,12 @@ then
 fi
 
 get_environment_used
+
+if [[ -n "$bootstrap_server_override" ]] && [[ "$environment" == "ccloud" ]]
+then
+    logerror "❌ --bootstrap-server is not supported with ccloud: the bootstrap server and its security come from the Confluent Cloud account"
+    exit 1
+fi
 get_sr_url_and_security
 
 get_connect_image
@@ -1090,9 +1097,9 @@ do
     fi
     if [ $has_value_schema_id -eq 1 ]
     then
-      consumer_cmd+=("${tool_env[@]}" "kafka-$value_type-console-consumer" --bootstrap-server "$bootstrap_server" "$property_name" "schema.registry.url=$sr_url_cli")
+      consumer_cmd+=("${tool_env[@]}" "kafka-$value_type-console-consumer" --bootstrap-server "${bootstrap_server_override:-$bootstrap_server}" "$property_name" "schema.registry.url=$sr_url_cli")
     else
-      consumer_cmd+=("${tool_env[@]}" kafka-console-consumer --bootstrap-server "$bootstrap_server")
+      consumer_cmd+=("${tool_env[@]}" kafka-console-consumer --bootstrap-server "${bootstrap_server_override:-$bootstrap_server}")
     fi
   fi
 

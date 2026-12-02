@@ -17715,6 +17715,11 @@ playground_topic_consume_usage() {
     echo
 
     # :flag.usage
+    printf "  %s\n" "$(magenta "--bootstrap-server HOST:PORT")"
+    printf "    🔌 Bootstrap server of the console consumer, instead of the broker of the\n    environment: a proxy, a gateway (Confluent Gateway), a listener of another\n    cluster\n    \n    The security of that endpoint goes in --consumer-property\n    (security.protocol, sasl.mechanism, sasl.jaas.config…).\n    Only the console consumer uses it: the checks before it (topic exists,\n    schema, number of records) still use the\n    broker of the environment (--cluster on mdc), so point it at the cluster\n    behind the endpoint. Not with ccloud.\n"
+    echo
+
+    # :flag.usage
     printf "  %s\n" "$(magenta "--cluster CLUSTER")"
     printf "    🌍 Cluster to use in an mdc-* environment (us or europe)\n    \n    Default: the PLAYGROUND_CLUSTER environment variable, else the value set\n    with 'playground state set run.cluster <cluster>'. Ignored in the other\n    environments.\n"
     printf "    %s\n" "Allowed: us, europe"
@@ -17729,6 +17734,7 @@ playground_topic_consume_usage() {
     printf "%s\n" "$(bold "Examples")"
     printf "  playground topic consume --topic filestream --min-expected-messages 2\n  --timeout 30\n"
     printf "  playground topic consume --topic orders --deserializer-property\n  use.latest.with.metadata=application.major.version=1\n"
+    printf "  playground topic consume --topic orders --bootstrap-server gateway:19092\n"
     echo
 
   fi
@@ -17963,6 +17969,11 @@ playground_topic_produce_usage() {
     # :flag.usage
     printf "  %s\n" "$(magenta "--producer-property PRODUCER-PROPERTY (repeatable)")"
     printf "    🔩 Producer configuration parameters to use \n    \n    See docs:\n    https://docs.confluent.io/platform/current/installation/configuration/producer-configs.html#cp-config-producer\n    \n    🎓 Tip: you can pass multiple parameters by specifying --producer-property\n    multiple times\n    \n    Example: --producer-property \"max.request.size=990485760\"\n    --producer-property \"client.id=myid\"\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--bootstrap-server HOST:PORT")"
+    printf "    🔌 Bootstrap server of the console producer, instead of the broker of the\n    environment: a proxy, a gateway (Confluent Gateway), a listener of another\n    cluster\n    \n    The security of that endpoint goes in --producer-property\n    (security.protocol, sasl.mechanism, sasl.jaas.config…).\n    Only the console producer uses it: the checks before it (topic exists,\n    schema) still use the broker of the\n    environment (--cluster on mdc), so point it at the cluster behind the\n    endpoint. Not with ccloud.\n"
     echo
 
     # :flag.usage
@@ -95528,6 +95539,7 @@ playground_topic_consume_command() {
   eval "deserializer_property=(${args[--deserializer-property]})"
   eval "tool_env_vars=(${args[--env]})"
   eval "consumer_property=(${args[--consumer-property]})"
+  bootstrap_server_override="${args[--bootstrap-server]}"
 
   if [[ -n "$json" ]] || [[ -n "$count" ]]
   then
@@ -95577,6 +95589,12 @@ playground_topic_consume_command() {
   fi
 
   get_environment_used
+
+  if [[ -n "$bootstrap_server_override" ]] && [[ "$environment" == "ccloud" ]]
+  then
+      logerror "❌ --bootstrap-server is not supported with ccloud: the bootstrap server and its security come from the Confluent Cloud account"
+      exit 1
+  fi
   get_sr_url_and_security
 
   get_connect_image
@@ -96598,9 +96616,9 @@ playground_topic_consume_command() {
       fi
       if [ $has_value_schema_id -eq 1 ]
       then
-        consumer_cmd+=("${tool_env[@]}" "kafka-$value_type-console-consumer" --bootstrap-server "$bootstrap_server" "$property_name" "schema.registry.url=$sr_url_cli")
+        consumer_cmd+=("${tool_env[@]}" "kafka-$value_type-console-consumer" --bootstrap-server "${bootstrap_server_override:-$bootstrap_server}" "$property_name" "schema.registry.url=$sr_url_cli")
       else
-        consumer_cmd+=("${tool_env[@]}" kafka-console-consumer --bootstrap-server "$bootstrap_server")
+        consumer_cmd+=("${tool_env[@]}" kafka-console-consumer --bootstrap-server "${bootstrap_server_override:-$bootstrap_server}")
       fi
     fi
 
@@ -96776,6 +96794,7 @@ playground_topic_produce_command() {
   # Convert the space delimited string to an array
   eval "validate_config=(${args[--validate-config]})"
   eval "producer_property=(${args[--producer-property]})"
+  bootstrap_server_override="${args[--bootstrap-server]}"
   eval "serializer_property=(${args[--serializer-property]})"
   eval "tool_env_vars=(${args[--env]})"
   eval "references=(${args[--reference]})"
@@ -97132,6 +97151,12 @@ playground_topic_produce_command() {
   fi
 
   get_environment_used
+
+  if [[ -n "$bootstrap_server_override" ]] && [[ "$environment" == "ccloud" ]]
+  then
+      logerror "❌ --bootstrap-server is not supported with ccloud: the bootstrap server and its security come from the Confluent Cloud account"
+      exit 1
+  fi
   get_sr_url_and_security
 
   if [ "$nb_messages" -lt 1 ] && [ "$nb_messages" != "-1" ]
@@ -98394,9 +98419,9 @@ playground_topic_produce_command() {
           then
               copy_to_container "$value_schema_file" "$schema_container" "$value_schema_path"
           fi
-          producer_cmd+=("${tool_env[@]}" "kafka-${producer_schema_type}-console-producer" "$parameter_for_list_broker" "$bootstrap_server" "$property_name" "schema.registry.url=$sr_url_cli")
+          producer_cmd+=("${tool_env[@]}" "kafka-${producer_schema_type}-console-producer" "$parameter_for_list_broker" "${bootstrap_server_override:-$bootstrap_server}" "$property_name" "schema.registry.url=$sr_url_cli")
       else
-          producer_cmd+=("${tool_env[@]}" kafka-console-producer "$parameter_for_list_broker" "$bootstrap_server")
+          producer_cmd+=("${tool_env[@]}" kafka-console-producer "$parameter_for_list_broker" "${bootstrap_server_override:-$bootstrap_server}")
       fi
   fi
 
@@ -163525,6 +163550,20 @@ playground_topic_consume_parse_requirements() {
         ;;
 
       # :flag.case
+      --bootstrap-server)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--bootstrap-server']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--bootstrap-server requires an argument: --bootstrap-server HOST:PORT" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
       --cluster)
 
         # :flag.case_arg
@@ -164185,6 +164224,20 @@ playground_topic_produce_parse_requirements() {
           shift
         else
           printf "%s\n" "--producer-property requires an argument: --producer-property PRODUCER-PROPERTY" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --bootstrap-server)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--bootstrap-server']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--bootstrap-server requires an argument: --bootstrap-server HOST:PORT" >&2
           exit 1
         fi
         ;;
@@ -218296,6 +218349,16 @@ playground_topic_consume_completion() {
         shift
 
         ;;
+      --bootstrap-server)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--bootstrap-server"]=1
+
+        ;;
       --cluster)
         shift
         if [[ $# -eq 0 ]]; then
@@ -218342,6 +218405,7 @@ playground_topic_consume_completion() {
     completion_flag_candidates --deserializer-property "$completion_current" --deserializer-property
     completion_flag_candidates --env "$completion_current" --env
     completion_flag_candidates --consumer-property "$completion_current" --consumer-property
+    completion_flag_candidates --bootstrap-server "$completion_current" --bootstrap-server
     completion_flag_candidates --cluster "$completion_current" --cluster
   fi
 
@@ -218752,6 +218816,16 @@ playground_topic_produce_completion() {
         shift
 
         ;;
+      --bootstrap-server)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--bootstrap-server"]=1
+
+        ;;
       --record-size)
         shift
         if [[ $# -eq 0 ]]; then
@@ -218862,6 +218936,7 @@ playground_topic_produce_completion() {
     completion_flag_candidates --serializer-property "$completion_current" --serializer-property
     completion_flag_candidates --env "$completion_current" --env
     completion_flag_candidates --producer-property "$completion_current" --producer-property
+    completion_flag_candidates --bootstrap-server "$completion_current" --bootstrap-server
     completion_flag_candidates --record-size "$completion_current" --record-size
     completion_flag_candidates --keep-size-limits "$completion_current" --keep-size-limits
     completion_flag_candidates --transactional-id "$completion_current" --transactional-id

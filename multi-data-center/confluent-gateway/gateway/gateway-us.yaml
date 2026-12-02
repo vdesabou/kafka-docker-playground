@@ -1,0 +1,63 @@
+# Confluent Gateway configuration before the switchover: both routes point to the us cluster
+# https://docs.confluent.io/platform/current/gateway/gateway-deploy.html
+gateway:
+  name: gateway-playground
+  streamingDomains:
+    - name: us
+      type: kafka
+      kafkaCluster:
+        name: kafka-us
+        bootstrapServers:
+          - id: plaintext
+            endpoint: broker-us:9092
+        nodeIdRanges:
+          - name: us-range
+            start: 0
+            end: 2
+    - name: europe
+      type: kafka
+      kafkaCluster:
+        name: kafka-europe
+        bootstrapServers:
+          - id: plaintext
+            endpoint: broker-europe:9092
+        nodeIdRanges:
+          - name: europe-range
+            start: 0
+            end: 2
+  routes:
+    # clients bootstrap with gateway:19092, the SASL credentials (none here) are forwarded as they are
+    - name: switchover-route
+      endpoint: gateway:19092
+      brokerIdentificationStrategy:
+        type: port
+      streamingDomain:
+        name: us
+        bootstrapServerId: plaintext
+      security:
+        auth: passthrough
+    # clients authenticate to the gateway with SASL/PLAIN (users of gw-users.conf), the gateway connects
+    # to the plaintext broker without authentication
+    - name: auth-swap-route
+      endpoint: gateway:29092
+      brokerIdentificationStrategy:
+        type: port
+      streamingDomain:
+        name: us
+        bootstrapServerId: plaintext
+      security:
+        auth: swap
+        swapConfig:
+          clientAuth:
+            sasl:
+              mechanism: PLAIN
+              callbackHandlerClass: "org.apache.kafka.common.security.plain.internals.PlainServerCallbackHandler"
+              jaasConfig:
+                file: /opt/gateway/gw-users.conf
+          clusterAuth:
+            none: {}
+  admin:
+    bindAddress: 0.0.0.0
+    port: 9190
+    endpoints:
+      metrics: true

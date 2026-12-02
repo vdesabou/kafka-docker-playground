@@ -37,6 +37,7 @@ transaction_timeout="${args[--transaction-timeout]}"
 # Convert the space delimited string to an array
 eval "validate_config=(${args[--validate-config]})"
 eval "producer_property=(${args[--producer-property]})"
+bootstrap_server_override="${args[--bootstrap-server]}"
 eval "serializer_property=(${args[--serializer-property]})"
 eval "tool_env_vars=(${args[--env]})"
 eval "references=(${args[--reference]})"
@@ -393,6 +394,12 @@ then
 fi
 
 get_environment_used
+
+if [[ -n "$bootstrap_server_override" ]] && [[ "$environment" == "ccloud" ]]
+then
+    logerror "❌ --bootstrap-server is not supported with ccloud: the bootstrap server and its security come from the Confluent Cloud account"
+    exit 1
+fi
 get_sr_url_and_security
 
 if [ "$nb_messages" -lt 1 ] && [ "$nb_messages" != "-1" ]
@@ -1651,9 +1658,9 @@ else
         then
             copy_to_container "$value_schema_file" "$schema_container" "$value_schema_path"
         fi
-        producer_cmd+=("${tool_env[@]}" "kafka-${producer_schema_type}-console-producer" "$parameter_for_list_broker" "$bootstrap_server" "$property_name" "schema.registry.url=$sr_url_cli")
+        producer_cmd+=("${tool_env[@]}" "kafka-${producer_schema_type}-console-producer" "$parameter_for_list_broker" "${bootstrap_server_override:-$bootstrap_server}" "$property_name" "schema.registry.url=$sr_url_cli")
     else
-        producer_cmd+=("${tool_env[@]}" kafka-console-producer "$parameter_for_list_broker" "$bootstrap_server")
+        producer_cmd+=("${tool_env[@]}" kafka-console-producer "$parameter_for_list_broker" "${bootstrap_server_override:-$bootstrap_server}")
     fi
 fi
 
