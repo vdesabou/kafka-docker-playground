@@ -8,6 +8,9 @@
 #                                            (oracle: read by SQLNET.KERBEROS5_KEYTAB,
 #                                             postgres: read by krb_server_keyfile)
 #   connectuser@REALM                        the client the JDBC connector authenticates as
+#   <SERVICE_NAME>/<host>@REALM              for each host of SERVICE_EXTRA_HOSTNAMES (space separated, optional),
+#                                            in <SERVICE_NAME>.keytab too: a client that canonicalizes the host
+#                                            name with a reverse DNS lookup gets the short name on podman
 # Also used by connect/connect-jdbc-postgresql-source and connect/connect-jdbc-postgresql-sink.
 set -e
 
@@ -16,6 +19,7 @@ ORACLE_HOSTNAME="${ORACLE_HOSTNAME:-oracle.kerberos-demo.local}"
 SERVICE_NAME="${SERVICE_NAME:-oracle}"
 SERVICE_HOSTNAME="${SERVICE_HOSTNAME:-$ORACLE_HOSTNAME}"
 CLIENT_PRINCIPAL="${CLIENT_PRINCIPAL:-connectuser}"
+SERVICE_EXTRA_HOSTNAMES="${SERVICE_EXTRA_HOSTNAMES:-}"
 SHARED="${SHARED:-/shared}"
 KADMIN_PRINCIPAL_FULL=$KADMIN_PRINCIPAL@$REALM
 KDC_KADMIN_SERVER=$(hostname -f)
@@ -75,6 +79,11 @@ kadmin.local -q "addprinc -randkey ${CLIENT_PRINCIPAL}@${REALM}"
 rm -f "${SHARED}/${SERVICE_NAME}.keytab" "${SHARED}/${CLIENT_PRINCIPAL}.keytab"
 kadmin.local -q "ktadd -k ${SHARED}/${SERVICE_NAME}.keytab ${SERVICE_NAME}/${SERVICE_HOSTNAME}@${REALM}"
 kadmin.local -q "ktadd -k ${SHARED}/${CLIENT_PRINCIPAL}.keytab ${CLIENT_PRINCIPAL}@${REALM}"
+for extra_hostname in ${SERVICE_EXTRA_HOSTNAMES}
+do
+  kadmin.local -q "addprinc -randkey ${SERVICE_NAME}/${extra_hostname}@${REALM}"
+  kadmin.local -q "ktadd -k ${SHARED}/${SERVICE_NAME}.keytab ${SERVICE_NAME}/${extra_hostname}@${REALM}"
+done
 
 # the database and Connect containers do not run as root
 chmod 644 "${SHARED}/${SERVICE_NAME}.keytab" "${SHARED}/${CLIENT_PRINCIPAL}.keytab"

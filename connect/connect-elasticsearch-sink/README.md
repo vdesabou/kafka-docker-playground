@@ -61,7 +61,15 @@ shared with the other containers:
 | Principal | Used by |
 | --- | --- |
 | `HTTP/elasticsearch.kerberos-demo.local@EXAMPLE.COM` | Elasticsearch, the form it expects for SPNEGO |
+| `HTTP/elasticsearch@EXAMPLE.COM` | Elasticsearch too (same `HTTP.keytab`, `SERVICE_EXTRA_HOSTNAMES`), for podman |
 | `connectuser@EXAMPLE.COM` | the connector, through its keytab |
+
+> [!NOTE]
+> The HTTP client of the connector does not ask for a ticket for the host name of `connection.url`: it asks for
+> `HTTP/<canonical name>`, the name a reverse DNS lookup of the Elasticsearch IP returns. That is
+> `elasticsearch.kerberos-demo.local` on docker, but only `elasticsearch` on podman, so without the second principal
+> the connector fails on podman with `Server not found in Kerberos database (7) - LOOKING_UP_SERVER` in the Connect
+> log and `status: 401` in the validation error.
 
 The realm is configured in the `command` of [`docker-compose.plaintext.kerberos.yml`](docker-compose.plaintext.kerberos.yml):
 

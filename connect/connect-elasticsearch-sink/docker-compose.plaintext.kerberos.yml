@@ -13,6 +13,9 @@ services:
       REALM: EXAMPLE.COM
       SERVICE_NAME: HTTP
       SERVICE_HOSTNAME: elasticsearch.kerberos-demo.local
+      # the HTTP client of the connector asks for HTTP/<reverse DNS name of the Elasticsearch IP>: the full name
+      # on docker, the short name "elasticsearch" on podman (aardvark-dns), so HTTP.keytab holds both
+      SERVICE_EXTRA_HOSTNAMES: elasticsearch
       CLIENT_PRINCIPAL: connectuser
       KADMIN_PRINCIPAL: kadmin/admin
       KADMIN_PASSWORD: adminpassword
