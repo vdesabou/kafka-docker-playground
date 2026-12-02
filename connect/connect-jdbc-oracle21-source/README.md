@@ -70,6 +70,12 @@ The connector is paused while the rows are loaded, then resumed, and the benchma
 
 ## Kerberos setup details
 
+> [!NOTE]
+> Not supported with `--environment cfk` (the example exits 111): the database accepts only Kerberos tickets for
+> `oracle/<its own hostname>`. With docker the container hostname is `oracle.kerberos-demo.local`; a Kubernetes pod
+> hostname cannot have dots, so the pod is `oracle` while the clients ask for `oracle/oracle.kerberos-demo.local`, and the
+> database closes the connection (`IO Error: Got minus one from a read call`).
+
 `oracle21-kerberos.sh` authenticates the JDBC source with Kerberos instead of a database password. It uses the same setup as
 `oracle19-kerberos.sh` of `connect/connect-jdbc-oracle19-source`: an MIT KDC (no Active Directory is
 needed), an externally identified database user created in the `ORCLPDB1` pluggable database, a
