@@ -1,34 +1,25 @@
 ==========================
-Transforms: handleTombstones
+Transforms: insertField
 ==========================
-🔘 transforms.handleTombstones.type
+🔘 transforms.insertField.type
 
-Class for the 'handleTombstones' transformation.
+Class for the 'insertField' transformation.
 
 	 - Type: CLASS
 	 - Default: null
 	 - Importance: HIGH
 	 - Required: true
 
-🔘 transforms.handleTombstones.plugin.version
+🔘 transforms.insertField.plugin.version
 
-Version of the 'handleTombstones' transformation.
+Version of the 'insertField' transformation.
 
 	 - Type: STRING
-	 - Default: undefined
+	 - Default: 8.4.1-ce
 	 - Importance: HIGH
 	 - Required: false
 
-🔘 transforms.handleTombstones.behavior
-
-How to handle tombstone records.If set to 'ignore', then the record will be ignored silently, with a DEBUG messagewritten to log.If set to 'warn', then the record will be ignored silently, with a WARN messagewritten to log.If set to 'fail', then the execution will fail, and a org.apache.kafka.connect.errors.DataException will be thrown, with aDEBUG message written to log.
-
-	 - Type: STRING
-	 - Default: WARN
-	 - Importance: MEDIUM
-	 - Required: false
-
-🔘 transforms.handleTombstones.negate
+🔘 transforms.insertField.negate
 
 Whether the configured predicate should be negated.
 
@@ -37,9 +28,72 @@ Whether the configured predicate should be negated.
 	 - Importance: MEDIUM
 	 - Required: false
 
-🔘 transforms.handleTombstones.predicate
+🔘 transforms.insertField.offset.field
+
+Field name for Kafka offset - only applicable to sink connectors.<br/>Suffix with <code>!</code> to make this a required field, or <code>?</code> to keep it optional (the default).
+
+	 - Type: STRING
+	 - Default: null
+	 - Importance: MEDIUM
+	 - Required: false
+
+🔘 transforms.insertField.partition.field
+
+Field name for Kafka partition. Suffix with <code>!</code> to make this a required field, or <code>?</code> to keep it optional (the default).
+
+	 - Type: STRING
+	 - Default: null
+	 - Importance: MEDIUM
+	 - Required: false
+
+🔘 transforms.insertField.predicate
 
 The alias of a predicate used to determine whether to apply this transformation.
+
+	 - Type: STRING
+	 - Default: null
+	 - Importance: MEDIUM
+	 - Required: false
+
+🔘 transforms.insertField.replace.null.with.default
+
+Whether to replace fields that have a default value and that are null to the default value. When set to true, the default value is used, otherwise null is used.
+
+	 - Type: BOOLEAN
+	 - Default: true
+	 - Importance: MEDIUM
+	 - Required: false
+
+🔘 transforms.insertField.static.field
+
+Field name for static data field. Suffix with <code>!</code> to make this a required field, or <code>?</code> to keep it optional (the default).
+
+	 - Type: STRING
+	 - Default: null
+	 - Importance: MEDIUM
+	 - Required: false
+
+🔘 transforms.insertField.static.value
+
+Static field value, if field name configured.
+
+	 - Type: STRING
+	 - Default: null
+	 - Importance: MEDIUM
+	 - Required: false
+
+🔘 transforms.insertField.timestamp.field
+
+Field name for record timestamp. Suffix with <code>!</code> to make this a required field, or <code>?</code> to keep it optional (the default).
+
+	 - Type: STRING
+	 - Default: null
+	 - Importance: MEDIUM
+	 - Required: false
+
+🔘 transforms.insertField.topic.field
+
+Field name for Kafka topic. Suffix with <code>!</code> to make this a required field, or <code>?</code> to keep it optional (the default).
 
 	 - Type: STRING
 	 - Default: null
