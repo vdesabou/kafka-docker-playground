@@ -221,8 +221,9 @@ the run links as unchecked boxes in the PR body. Then tick them, or say what fai
 - `test_name` accepts several space-separated directories (it becomes `🚀 <test_name>`). One explicit
   `gh workflow run` line per engine × environment: in zsh, a `for combo in …; set -- $combo` loop doesn't
   word-split.
-- `run-tests.sh` always reruns a test whose last result is `failure`, or whose folder changed since its last
-  result. A regression run on a test that last **passed** and did not change is skipped
+- `run-tests.sh` always reruns a test whose last result is `failure`, or when what it runs changed since its last
+  result (fingerprint of the script and the files of its folder it uses: a README, `config-<class>.*`, a comment or
+  another script of the folder don't count). A regression run on a test that last **passed** and did not change is skipped
   (`✅ Skipping as test … has already been executed successfully`): maintainers remove its result first with
   `playground force-ci <pattern> --force` (`<pattern>`: the S3 file name with `/` as `-`). Never `force-ci --all`.
 
