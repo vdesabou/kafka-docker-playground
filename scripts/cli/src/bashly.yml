@@ -16,6 +16,10 @@ environment_variables:
   help: "Set by --vvv, propagated to the nested playground calls (internal)"
 - name: PLAYGROUND_CLUSTER
   help: "🌍 Cluster used by the topic, consumer-group, connector, schema, broker and quota commands in an mdc-* environment (us or europe) when --cluster is not set"
+- name: PLAYGROUND_AGENT
+  help: "🤖 1: agent mode (on by default under Claude Code, which sets CLAUDECODE=1), 0: off. Logs are not followed, no editor, no clipboard, repro bootstrap implies --no-run, and an environment is not started over the containers of another checkout"
+- name: PLAYGROUND_ALLOW_OTHER_SESSION_STOP
+  help: "🤖 Agent mode only: 1 lets a run stop the containers of another checkout, kill-all (container-kill-all-before-run) and CFK port-forwards of another session"
 
 # Use bash code here directly or a function name that references code elsewhere.
 help_header_override: |

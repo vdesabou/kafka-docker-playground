@@ -13,6 +13,12 @@ pipeline_step="${args[--pipeline-step]}"
 eval "connector_plugin_array=(${args[--connector-plugin]})"
 
 no_run="${args[--no-run]}"
+# 🤖 agent mode: the run at the end opens an editor, then stops the environment that is running
+if [[ -z "$no_run" ]] && is_agent_session
+then
+  logwarn "🤖 agent session: --no-run is implied (the run would open an editor and stop the running environment). Run the model afterwards with playground run -f <model>"
+  no_run=1
+fi
 schema_file_key="${args[--producer-schema-key]}"
 schema_file_value="${args[--producer-schema-value]}"
 expected="${args[--expected]}"
@@ -1518,6 +1524,8 @@ echo "playground run -f $repro_dir/$repro_test_filename"
 if [[ "$OSTYPE" == "darwin"* ]]
 then
     clipboard=$(playground config get clipboard)
+    # 🤖 agent mode: the clipboard belongs to the user, who is working in parallel
+    if is_agent_session; then clipboard=false; fi
     if [ "$clipboard" == "" ]
     then
         playground config set clipboard true

@@ -17,7 +17,8 @@ and `.claude/settings.json` are picked up.
 | [`kdp-contributing`](kdp-contributing/SKILL.md) | issue, commit, pull request and docs rules | used before an issue or a PR |
 
 Full documentation: <https://kafka-docker-playground.io/#/claude-code>. When you add a skill here, add it to this table
-and to [`docs/claude-code.md`](../../docs/claude-code.md).
+and to [`docs/claude-code.md`](../../docs/claude-code.md): [`scripts/check-agent-docs.sh`](../../scripts/check-agent-docs.sh)
+(run in CI) fails otherwise, and also when a `playground` command quoted in a skill no longer exists.
 
 `CLAUDE.md` is loaded in every session, so keep it short: put a playbook or a long reference in a skill (loaded only
 when its description matches the request), and a new question → command mapping in

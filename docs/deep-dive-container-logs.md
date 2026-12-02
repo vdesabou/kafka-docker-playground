@@ -38,6 +38,10 @@ Takes about 15 minutes to read and run.
    | `--errors` | the digest is printed (it never follows) |
    | `--wait-for-log "<text>"` | the text is found, or `--max-wait` is exceeded (exit 1) |
 
+   Under an AI agent (Claude Code exports `CLAUDECODE=1`; `PLAYGROUND_AGENT=1` forces it, `0` turns it off), the CLI
+   never follows: without any of these flags it prints the last 200 lines (or the whole `--since` / `--grep` window)
+   with a `🤖 agent session: the logs are not followed` warning.
+
 2. **The digest only trusts explicit levels, and groups records by message and root cause.** A record counts when its
    first line carries an explicit level: an uppercase token (` ERROR `, `[ERROR]`, `"ERROR"`), a logfmt / JSON field
    (`level=error`, `"level":"error"`) or a klog prefix (`E1012 …`), plus uncaught Java exceptions on level-less lines

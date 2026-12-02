@@ -3,6 +3,13 @@ test_file=$(playground state get run.test_file)
 cfk_port_forward_pids=$(ps -axo pid=,command= | grep -E '[k]ubectl( |.* )port-forward ' | grep 'confluent' | awk '{print $1}')
 
 docker_command=$(playground state get run.docker_command)
+# 🤖 agent mode: with no environment recorded here (a fresh worktree), the CFK port-forwards running on the machine
+# belong to another checkout (another session's CFK cluster): leave them alone
+if [ -z "$environment" ] && [ -n "$cfk_port_forward_pids" ] && is_agent_session && [ -z "${PLAYGROUND_ALLOW_OTHER_SESSION_STOP:-}" ]
+then
+    logwarn "🤖 agent session: not stopping the CFK port-forward process(es) $(echo "$cfk_port_forward_pids" | tr '\n' ' ' | sed 's/ *$//'): no environment is recorded in $root_folder/playground.ini, they belong to another checkout"
+    cfk_port_forward_pids=""
+fi
 # the values of 'container set-environment-variables' belong to the containers that are about to go
 clear_env_overrides
 if [ -z "$test_file" ] && [ -z "$docker_command" ] && [ -z "$cfk_port_forward_pids" ]

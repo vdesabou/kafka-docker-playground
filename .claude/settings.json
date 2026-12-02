@@ -1,9 +1,17 @@
 {
   "permissions": {
     "allow": [
+      "Bash(playground find-command:*)",
       "Bash(playground find-example:*)",
       "Bash(playground status)",
+      "Bash(playground history:*)",
       "Bash(playground connector status:*)",
+      "Bash(playground connector flow:*)",
+      "Bash(playground connector history:*)",
+      "Bash(playground connector tasks:*)",
+      "Bash(playground connector metrics:*)",
+      "Bash(playground connector show-lag:*)",
+      "Bash(playground connector lint:*)",
       "Bash(playground container logs:*)",
       "Bash(playground container display-error-all:*)",
       "Bash(playground container get-properties:*)",
@@ -17,6 +25,12 @@
       "Bash(playground connector-plugin versions:*)",
       "Bash(playground connector-plugin search-jar:*)",
       "Bash(playground connector-plugin display-last-updated:*)",
+      "Bash(playground connector-plugin info:*)",
+      "Bash(playground connector-plugin changelog:*)",
+      "Bash(playground connector-plugin config-diff:*)",
+      "Bash(playground connector-plugin dependencies:*)",
+      "Bash(playground cp-changelog:*)",
+      "Bash(playground ccloud-changelog:*)",
       "Bash(playground analyze logs:*)",
       "Bash(playground analyze oracle-xstream-report:*)",
       "Bash(playground get-ci-result:*)",
@@ -24,6 +38,8 @@
       "Bash(playground topic list:*)",
       "Bash(playground topic describe:*)",
       "Bash(playground topic get-number-records:*)",
+      "Bash(playground consumer-group list:*)",
+      "Bash(playground consumer-group describe:*)",
       "Bash(playground broker health:*)",
       "Bash(playground broker describe:*)",
       "Bash(playground broker metrics:*)",
@@ -32,6 +48,12 @@
       "Bash(playground broker transactions describe:*)",
       "Bash(playground broker transactions find-hanging:*)",
       "Bash(playground schema get:*)",
+      "Bash(playground schema describe:*)",
+      "Bash(playground schema diff:*)",
+      "Bash(playground schema history:*)",
+      "Bash(playground schema check-compatibility:*)",
+      "Bash(playground streams status:*)",
+      "Bash(playground db cdc-check:*)",
       "Bash(playground state get:*)",
       "Bash(playground config get:*)",
       "Bash(gh issue list:*)",
@@ -53,7 +75,34 @@
       "Bash(git check-ignore:*)",
       "Bash(git rev-parse:*)",
       "Bash(git worktree list:*)",
-      "Bash(bash -n:*)"
+      "Bash(bash -n:*)",
+      "Bash(scripts/check-agent-docs.sh:*)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/pre-tool-use.sh",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/post-tool-use.sh",
+            "timeout": 150
+          }
+        ]
+      }
     ]
   }
 }

@@ -45,6 +45,8 @@ function print_config () {
     if [[ "$OSTYPE" == "darwin"* ]]
     then
         clipboard=$(playground config get clipboard)
+        # 🤖 agent mode: the clipboard belongs to the user, who is working in parallel
+        if is_agent_session; then clipboard=false; fi
         if [ "$clipboard" == "" ]
         then
             playground config set clipboard true

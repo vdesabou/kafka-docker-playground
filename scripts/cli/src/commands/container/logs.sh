@@ -26,6 +26,19 @@ then
     no_follow=1
 fi
 
+# 🤖 agent mode: a followed log never returns, and the agent waits on it forever
+if [[ -z "$no_follow" ]] && [[ -z "$log" ]] && [[ -z "$open" ]] && is_agent_session
+then
+    no_follow=1
+    # --since and --grep read their whole window (see below); otherwise the last lines, as in a terminal, not the
+    # whole log that a --no-follow into a pipe reads
+    if [[ -z "$tail_lines" ]] && [[ -z "$since" ]] && [[ -z "$grep" ]]
+    then
+        tail_lines="200"
+    fi
+    logwarn "🤖 agent session: the logs are not followed${tail_lines:+ (last $tail_lines lines)}. Use --errors for a digest, --since, --grep, or --wait-for-log to wait for a line"
+fi
+
 if [[ -z "$tail_lines" ]]
 then
     # --no-follow into a pipe or a file (a script: | grep, $(...), > file) reads the whole log: with the 200 lines of the

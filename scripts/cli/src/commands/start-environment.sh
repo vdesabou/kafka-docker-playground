@@ -27,6 +27,13 @@ then
     set +e
     # false by default: only the containers of the previous example are stopped
     container_kill_all_before_run=$(playground config get container-kill-all-before-run)
+    # 🤖 agent mode: never stop what another checkout (another session) started
+    maybe_refuse_to_stop_other_checkouts
+    if [ "$container_kill_all_before_run" == "true" ] && is_agent_session && [ -z "${PLAYGROUND_ALLOW_OTHER_SESSION_STOP:-}" ]
+    then
+        logwarn "🤖 agent session: container-kill-all-before-run is true, but only the example of this checkout is stopped (kill-all would also kill the containers of other sessions)"
+        container_kill_all_before_run=false
+    fi
     if [ "$container_kill_all_before_run" == "true" ]
     then
         if [[ "$environment" != cfk* ]] && [[ -z "$(docker ps -qa 2> /dev/null)" ]]
