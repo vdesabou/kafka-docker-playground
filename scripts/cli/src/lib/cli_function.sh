@@ -1198,11 +1198,30 @@ function export_running_cp_tags () {
   export CP_CONNECT_TAG=$(docker inspect -f '{{.Config.Image}}' connect 2> /dev/null | cut -d ":" -f 2)
 }
 
+# podman has no "restarting" state: a container that exits at startup and that its restart policy restarts at once
+# shows running between two restarts (every ~3 s). Prints the number of restarts when the restart policy restarted it
+# at least 3 times and the last start is less than 15 s old (a healthy container has RestartCount 0). StartedAt is UTC
+# with docker (…Z), local time with an offset with podman
+function container_restart_loop_count () {
+  local restarts started now
+  read -r restarts started <<< "$(docker inspect -f '{{.RestartCount}} {{.State.StartedAt}}' "$1" 2>/dev/null)"
+  [[ "${restarts:-0}" =~ ^[0-9]+$ ]] && [[ "$restarts" -ge 3 ]] || return 1
+  started=$(jq -rn --arg s "$started" '
+    def epoch: capture("^(?<d>[0-9-]+T[0-9:]+)(\\.[0-9]+)?(?<z>Z|[+-][0-9]{2}:?[0-9]{2})$")
+        | (.d + "Z" | fromdateiso8601) - (if .z == "Z" then 0 else (.z | gsub(":"; "")) as $o
+            | (($o[1:3] | tonumber) * 3600 + ($o[3:5] | tonumber) * 60) * (if $o[0:1] == "-" then -1 else 1 end) end);
+    ($s | epoch?) // 0' 2>/dev/null)
+  now=$(date +%s)
+  [[ "$started" =~ ^[0-9]+$ ]] && (( now - started < 15 )) || return 1
+  echo "$restarts"
+}
+
 # docker environments: exits with an error when no broker container of the cluster runs (stopped, or exiting at startup
-# and restarted in a loop: docker says Running for a restarting container, its Status is restarting), instead of letting
-# a command take the topics for missing ("could not create topic")
+# and restarted in a loop: docker says Running for a restarting container, its Status is restarting; podman says
+# running, see container_restart_loop_count), instead of letting a command take the topics for missing ("could not
+# create topic") or time out on UnknownHostException
 function exit_if_no_broker_running () {
-  local running_environment b status states=""
+  local running_environment b status restarts states=""
   running_environment=$(playground state get run.environment 2>/dev/null)
   if [[ "$running_environment" == "ccloud" || "$running_environment" == cfk* ]] || is_mdc_environment
   then
@@ -1213,6 +1232,11 @@ function exit_if_no_broker_running () {
     status=$(docker inspect -f '{{.State.Status}}' "$b" 2>/dev/null) || continue
     if [[ "$status" == "running" ]] && is_container_running "$b"
     then
+      if restarts=$(container_restart_loop_count "$b")
+      then
+        states="$states, $b is restarting (restarted $restarts times by its restart policy)"
+        continue
+      fi
       return 0
     fi
     states="$states, $b is $status"
