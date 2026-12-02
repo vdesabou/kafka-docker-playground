@@ -28,6 +28,7 @@ help: |-
     dlq inspect / replay   dead letter queue grouped by error, and replay
     set-schema-compatibility   compatibility of the topic subjects
     tag             stream catalog tags (Confluent Cloud only)
+    business-metadata   stream catalog business metadata (Confluent Cloud only)
 
   Serialisation is handled for you: 'produce' registers the schema you give
   it and 'consume' works out from the payload whether it is avro, protobuf,
@@ -2350,18 +2351,19 @@ commands:
 
       Tag definitions live in the Stream Catalog of the environment, served
       by the Schema Registry endpoint. Create a tag once, then assign it to
-      topics and search topics by tag.
+      topics (or to a field of their value schema, with --field) and search
+      them by tag.
 
         list     tag definitions
         create   create a tag definition
         delete   delete a tag definition
-        add      assign a tag to a topic
-        remove   remove a tag from a topic
-        show     tags assigned to a topic
-        search   topics having a tag
+        add      assign a tag to a topic or a schema field
+        remove   remove a tag from a topic or a schema field
+        show     tags assigned to a topic or a schema field
+        search   topics (or schema fields) having a tag
 
-      🎓 Tip: a newly created topic can take a minute to show up in the
-      Stream Catalog before a tag can be assigned to it.
+      🎓 Tip: a newly created topic or schema can take a minute to show up in
+      the Stream Catalog before a tag can be assigned to it.
     commands:
     - name: list
       help: |-
@@ -2384,9 +2386,18 @@ commands:
         default: ""
         help: |-
           📝 Tag description
+      - long: --entity-types
+        required: false
+        arg: entity-types
+        default: "kafka_topic"
+        help: |-
+          🧩 Comma-separated entity types the tag applies to: kafka_topic,
+          sr_field, sr_schema, sr_record, cf_entity (any Confluent Cloud
+          entity)… Use kafka_topic,sr_field to tag topics and schema fields.
       - import: src/flags/verbose.yml
       examples:
       - playground topic tag create --tag PII --description "Personally identifiable information"
+      - playground topic tag create --tag PII --entity-types kafka_topic,sr_field
 
     - name: delete
       help: |-
@@ -2422,9 +2433,17 @@ commands:
         help: |-
           🗳 Topic name
       - *catalog-tag
+      - &catalog-field
+        long: --field
+        required: false
+        arg: field
+        help: |-
+          🧬 Field of the latest value schema of the topic (subject
+          <topic>-value), instead of the topic itself
       - import: src/flags/verbose.yml
       examples:
       - playground topic tag add --topic pageviews --tag PII
+      - playground topic tag add --topic pageviews --tag PII --field userid
 
     - name: remove
       help: |-
@@ -2432,24 +2451,164 @@ commands:
       flags:
       - *topic-required
       - *catalog-tag
+      - *catalog-field
       - import: src/flags/verbose.yml
       examples:
       - playground topic tag remove --topic pageviews --tag PII
+      - playground topic tag remove --topic pageviews --tag PII --field userid
 
     - name: show
       help: |-
         🔎 Show tags assigned to a topic
       flags:
       - *topic-required
+      - *catalog-field
       - import: src/flags/verbose.yml
       examples:
       - playground topic tag show --topic pageviews
+      - playground topic tag show --topic pageviews --field userid
 
     - name: search
       help: |-
-        🔎 Search topics having a tag
+        🔎 Search topics (or schema fields) having a tag
       flags:
       - *catalog-tag
+      - long: --fields
+        help: |-
+          🧬 Search the schema fields having the tag, instead of the topics
       - import: src/flags/verbose.yml
       examples:
       - playground topic tag search --tag PII
+      - playground topic tag search --tag PII --fields
+
+  - name: business-metadata
+    group: Topic
+    filters:
+    - ccloud_environment
+    help: |-
+      📇 Stream Catalog business metadata (Confluent Cloud only)
+
+      A business metadata definition is a named set of string attributes
+      (team, slack channel, owner email…) stored in the Stream Catalog of the
+      environment, served by the Schema Registry endpoint. Create the
+      definition once, then set its attribute values on topics and search
+      topics by attribute value.
+
+      Needs the Stream Governance Advanced package of the environment
+      (Essentials: HTTP 403).
+
+        list     business metadata definitions
+        create   create a definition with its attributes
+        delete   delete a definition
+        set      set the attribute values of a definition on a topic
+        remove   remove a definition (and its values) from a topic
+        show     business metadata of a topic
+        search   topics whose attribute value starts with a prefix
+
+      🎓 Tip: a newly created topic can take a minute to show up in the
+      Stream Catalog before business metadata can be set on it.
+    commands:
+    - name: list
+      help: |-
+        📇 List business metadata definitions
+      flags:
+      - import: src/flags/verbose.yml
+
+    - name: create
+      help: |-
+        🆕 Create a business metadata definition, applicable to topics
+      flags:
+      - &bm-name
+        long: --name
+        required: true
+        arg: name
+        help: |-
+          📇 Business metadata definition name (letters, digits and underscores, starting with a letter)
+      - long: --attribute
+        required: true
+        arg: attribute
+        repeatable: true
+        help: |-
+          🔤 Attribute name (string, optional)
+
+          🎓 Tip: pass several attributes by specifying --attribute multiple times
+      - long: --description
+        required: false
+        arg: description
+        default: ""
+        help: |-
+          📝 Description
+      - import: src/flags/verbose.yml
+      examples:
+      - playground topic business-metadata create --name Team --attribute teamName --attribute slackChannel
+
+    - name: delete
+      help: |-
+        ❌ Delete a business metadata definition
+
+        It must not be set on any topic anymore.
+      flags:
+      - *bm-name
+      - import: src/flags/verbose.yml
+      examples:
+      - playground topic business-metadata delete --name Team
+
+    - name: set
+      help: |-
+        ✍️ Set the attribute values of a business metadata definition on a topic
+
+        Creates the values the first time, updates them afterwards.
+      flags:
+      - *topic-required
+      - *bm-name
+      - long: --value
+        required: true
+        arg: value
+        repeatable: true
+        help: |-
+          🔤 Attribute value, as <attribute>=<value>
+
+          🎓 Tip: pass several values by specifying --value multiple times
+      - import: src/flags/verbose.yml
+      examples:
+      - playground topic business-metadata set --topic orders --name Team --value teamName=payments --value slackChannel=payments-oncall
+
+    - name: remove
+      help: |-
+        🧽 Remove a business metadata definition (and its values) from a topic
+      flags:
+      - *topic-required
+      - *bm-name
+      - import: src/flags/verbose.yml
+      examples:
+      - playground topic business-metadata remove --topic orders --name Team
+
+    - name: show
+      help: |-
+        🔎 Show the business metadata of a topic
+      flags:
+      - *topic-required
+      - import: src/flags/verbose.yml
+      examples:
+      - playground topic business-metadata show --topic orders
+
+    - name: search
+      help: |-
+        🔎 Search topics whose attribute value starts with a prefix
+
+        Only a prefix search on string attributes is supported by the catalog.
+      flags:
+      - *bm-name
+      - long: --attribute
+        required: true
+        arg: attribute
+        help: |-
+          🔤 Attribute name
+      - long: --value
+        required: true
+        arg: value
+        help: |-
+          🔤 Value prefix
+      - import: src/flags/verbose.yml
+      examples:
+      - playground topic business-metadata search --name Team --attribute teamName --value pay
