@@ -24,4 +24,4 @@ cluster, in its compose override or with the CLI:
 playground run -f academy/environment-plaintext/broker-repro-000017-broker-never-joins-duplicate-node-id.sh
 ```
 
-The labs `other/deep-dive-labs/academy-broker.sh` (000017 to 000022, 000034, 000035, 000040 and 000047) and `academy-areas.sh` (000026 to 000029, 000043) replay them and their fixes every night.
+The labs `other/deep-dive-labs/academy-broker.sh` (000017 to 000022, 000034, 000035, 000040 and 000047) and `academy-areas.sh` (000026, 000027 and 000043) replay them and their fixes every night.
