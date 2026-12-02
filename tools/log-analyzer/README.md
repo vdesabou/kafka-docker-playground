@@ -859,7 +859,9 @@ errors), which `analyze logs` adds when files of the bundle contain Kafka Stream
 For the terminal of `analyze logs`: `--text-summary` prints the bounded 🧭 summary (time range, period covered, per-connector counts,
 known causes with their advice, root causes no known cause explains, configuration inventory and changes),
 `--show-config <name>` the configs of a connector / config class / client id, `--connector <name>` (repeatable,
-`--with-worker`) keeps only the records and configs of these connectors everywhere, and `--json-sections` picks the
+`--with-worker`) keeps only the records and configs of these connectors everywhere (🫥 in the summary, the ticket and 📥
+when a connector has no line in its own `[name|task-N]` / `[name|worker]` context: its tasks run on a worker whose logs
+are not in the input, so "no record found" does not mean healthy; `.summary.connectors_without_context` of `--json`), and `--json-sections` picks the
 sections of `--json`.
 
 ```bash
