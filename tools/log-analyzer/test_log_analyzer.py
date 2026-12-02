@@ -3445,6 +3445,36 @@ def test_schema_registry_refused_converter():
     check("40301: 🔰", "🔰 Schema Registry refused the client" in got, got)
 
 
+def test_connector_without_context():
+    """🫥 --connector on the logs of a worker that runs none of its tasks (only REST calls / config validations mention it):
+    said in the summary, the ticket and 📥, instead of a bare "no record found"; not said for a connector with INFO lines
+    only, nor for logs without the connector context (no MDC)"""
+    text = ("@@PGFILE@@|connect.log|1000|1|0|2026-11-27T12:55:56|2026-12-02T18:09:36\n"
+            "@@PGREC@@|ERROR|3|10|30|2026-11-27T12:57:03|2026-11-27T13:00:00\n"
+            "[2026-11-27 12:57:03,643] ERROR [orders-slow-sink|task-6] Error while processing HTTP request with Url : https://api.example.com/orders, Status code : 429, Reason Phrase : Too Many Requests,  (io.confluent.connect.http.writer.HttpWriterImpl:504)\n"
+            "@@PGTS@@|2026-11-27T12:57:03\n"
+            "@@PGINFON@@|900|5|0\n@@PGINFOC@@|orders-slow-sink|50\n@@PGINFOC@@|payments-fast-sink|20\n@@PGINFOC@@||830\n")
+    no_mdc = ("@@PGFILE@@|connect.log|100|0|0|2026-11-27T12:55:56|2026-11-27T13:55:56\n"
+              "@@PGINFON@@|100|2|0\n@@PGINFOC@@||100\n")
+    with tempfile.TemporaryDirectory() as tmp:
+        files = log_report.parse_records(records_file(tmp, text))
+        got = log_report.connectors_without_context(files, ["payments-slow-sink", "payments-fast-sink", "orders-slow-sink"])
+        log_report.filter_connectors(files, ["payments-slow-sink"])
+        res = log_report.analyze(files)
+        res["filter"] = {"connectors": ["payments-slow-sink"], "with_worker": False}
+        res["summary"]["connectors_without_context"] = log_report.connectors_without_context(files, ["payments-slow-sink"])
+        res["data_to_request"] = log_report.data_to_request(res, files)
+        without_mdc = log_report.connectors_without_context(log_report.parse_records(records_file(tmp, no_mdc)), ["payments-slow-sink"])
+    check("only the connector without a line", got == ["payments-slow-sink"], got)
+    check("no MDC: not decided", without_mdc == [], without_mdc)
+    summary = log_report.text_summary(res, ["payments-slow-sink"])
+    check("summary", "🫥 --connector payments-slow-sink: no line of its tasks" in summary, summary)
+    ticket = log_report.ticket_markdown(res, "connect.log", "ERROR/FATAL/WARN")
+    check("ticket", "**Not in these logs:**" in ticket, ticket)
+    asks = [x["what"] for x in res["data_to_request"]]
+    check("📥 first", asks and asks[0] == "the Connect logs of the worker(s) that run the tasks of payments-slow-sink", asks)
+
+
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]
     failed = 0
