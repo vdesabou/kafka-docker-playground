@@ -49,4 +49,13 @@ playground container set-environment-variables -c broker \
     --env "KAFKA_INTER_BROKER_PROTOCOL_VERSION: '$ibp'"
 sleep 20
 
+# DEBUG (throwaway branch debug-academy-podman): the state podman reports for a broker that exits at startup
+echo "DEBUGACAD restart policy: $(docker inspect -f '{{.HostConfig.RestartPolicy.Name}}' broker 2>&1)"
+for i in $(seq 1 15)
+do
+    echo "DEBUGACAD $(date +%T) $(docker inspect -f 'status={{.State.Status}} running={{.State.Running}} restarting={{.State.Restarting}} restarts={{.RestartCount}} exit={{.State.ExitCode}} started={{.State.StartedAt}}' broker 2>&1)"
+    sleep 2
+done
+docker logs --tail 15 broker 2>&1 | sed 's/^/DEBUGACAD broker log: /'
+
 playground --output-level ERROR topic produce -t orders --nb-messages 5 --forced-value '{"order": %g, "phase": "dual-write"}' || logerror "❌ the orders cannot be sent"

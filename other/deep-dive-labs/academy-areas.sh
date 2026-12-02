@@ -224,6 +224,13 @@ do
     playground topic produce --topic windowed-input --nb-messages 1 --key "${reading%%:*}" --value "{\"ts\":$(( T0 + ${reading##*:} * 1000 )),\"value\":1}" --value-format raw > /dev/null
 done
 sleep 15
+# DEBUG (throwaway branch debug-academy-podman): retention deletes the 2026-01-01 records? config seen by the app?
+echo "DEBUGACAD $(date +%T) grace seen by streams: $(docker exec streams grep grace /etc/kafka-streams/streams.properties 2>&1)"
+docker exec broker kafka-get-offsets --bootstrap-server broker:9092 --topic windowed-output 2>&1 | sed 's/^/DEBUGACAD offsets end windowed-output: /'
+docker exec broker kafka-get-offsets --bootstrap-server broker:9092 --topic windowed-output --time -2 2>&1 | sed 's/^/DEBUGACAD offsets start windowed-output: /'
+docker exec broker kafka-get-offsets --bootstrap-server broker:9092 --topic windowed-input --time -2 2>&1 | sed 's/^/DEBUGACAD offsets start windowed-input: /'
+docker logs broker 2>&1 | grep -E "windowed-(input|output)" | grep -iE "retention|delet|roll" | tail -20 | sed 's/^/DEBUGACAD broker: /'
+docker logs --tail 40 streams 2>&1 | sed 's/^/DEBUGACAD streams: /'
 lab_run playground topic consume --topic windowed-output
 lab_expect_contains "Key:sensor-b@2026-01-01T00:10:00Z|Value:5"
 mv -f "$windowed_conf.lab" "$windowed_conf"
