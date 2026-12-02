@@ -13,13 +13,14 @@ What makes it work:
 
 | Piece | Where | What it does |
 |---|---|---|
-| Project guide | [`CLAUDE.md`](https://github.com/vdesabou/kafka-docker-playground/blob/master/CLAUDE.md) | Loaded at the start of every session, so kept short (~19 KB): how examples, environments and the CLI work, an index of the command families, the hard rules, how to test. The details load on demand from skills and from the [command catalog](/which-command.md) |
+| Project guide | [`CLAUDE.md`](https://github.com/vdesabou/kafka-docker-playground/blob/master/CLAUDE.md) | Loaded at the start of every session, so kept short (~15 KB): how examples, environments and the CLI work, an index of the command families, the hard rules, how to test. The details load on demand from skills and from the [command catalog](/which-command.md) |
 | Skills | [`.claude/skills/`](https://github.com/vdesabou/kafka-docker-playground/tree/master/.claude/skills) | Step-by-step playbooks for recurring tasks (below) |
 | Agent-friendly CLI commands | [CLI](/cli.md) | One bounded, non-interactive call answers the common questions (see [below](/claude-code?id=%f0%9f%a5%87-agent-friendly-commands)); `playground find-command "<question>"` finds the right one |
 | Permissions | [`.claude/settings.json`](https://github.com/vdesabou/kafka-docker-playground/blob/master/.claude/settings.json) | Read-only commands (`playground find-command`, `status`, `connector status`, `connector flow`, `container logs`, `analyze logs`…) run without asking; everything else asks first |
 | Hooks | [`.claude/hooks/`](https://github.com/vdesabou/kafka-docker-playground/tree/master/.claude/hooks) | Block the mistakes that cost the most, whatever the prompt says (see "What Claude will and won't do" below), and check each edit (CLI regeneration, actionlint, agent docs) |
 | Agent mode of the CLI | `CLAUDECODE=1`, set by Claude Code | Logs are not followed, no editor, no clipboard, and an environment is never started over the containers of another checkout (another session) |
 | Agent docs check | [`scripts/check-agent-docs.sh`](https://github.com/vdesabou/kafka-docker-playground/blob/master/scripts/check-agent-docs.sh) | Fails (in CI too) when a `playground` command quoted in `CLAUDE.md`, a skill or the command catalog no longer exists, or when a skill is missing from the tables |
+| Other agents | [`AGENTS.md`](https://github.com/vdesabou/kafka-docker-playground/blob/master/AGENTS.md) | Codex, Cursor, GitHub Copilot… read it: it points them to `CLAUDE.md`, the skills (plain Markdown playbooks) and `PLAYGROUND_AGENT=1` |
 
 ## 🚀 Getting started
 
@@ -132,6 +133,54 @@ outbound server attached…).
 ```
 
 To see what it works with without a report: `playground analyze oracle-xstream-report --sample synthetic_failures`.
+
+### 🧭 kdp-commands
+
+Used by itself, before Claude greps the repository, reads raw logs or types a raw `docker`, `curl` or `kafka-*` command.
+It asks [`playground find-command`](/playground%20find-command) first (the best 5 commands for a question, with their usage
+and deep dive), then reads `playground <command> --help`, the [command catalog](/which-command.md) (🥇 question → command,
+"Good to know" gotchas, 🥈 raw command → `playground`) and the matching [deep dive](/deep-dives.md) for a "why does X
+behave like this" question. When you add a command, it reminds you to add its row to the catalog, so that
+`find-command` finds it.
+
+```text
+> is there a command that shows which task does all the work?
+> how do I see what is in the dead letter queue?
+```
+
+### 🧪 kdp-repro-model
+
+Creates and maintains [reproduction models](/deep-dive-reproduction-models.md): always scaffolded with
+`playground repro bootstrap -f <example> -d "<case number> <description>" --no-run` (never a hand-written script), then
+the scenario built from the customer config, the 🎯 expected / 💥 actual / 🩹 status header, a verdict at the end with
+`playground repro assert` (reproduced or not, with the versions), `playground repro bisect` to find the version where
+the verdict changes, and `repro export` / `repro import` bundles to share it. The secret scan (`playground repro check`,
+also a pre-commit hook) keeps credentials and customer data out of the models.
+
+```text
+> reproduce this DLQ issue with the HTTP sink, the customer config is in ~/Downloads/connector.json
+> find the version of the JDBC source where this stopped failing
+```
+
+### ⬆️ kdp-bump-cp-version
+
+Updates the default Confluent Platform version (`TAG`): checks that the images are published for amd64 and arm64 and
+that the release has a changelog, changes the `# default tag` line of `scripts/utils.sh`, the `tag:` matrices of the CI,
+the docs and the deep-dive lab pinned on the default, regenerates the CLI, runs one example as a smoke test, and asks
+before opening the "👾⬆️ Upgrade playground to default CP &lt;version&gt;" issue and pull request.
+
+```text
+> /kdp-bump-cp-version 8.4.0
+> CP 8.5.0 is out, make it the default
+```
+
+### 🤝 kdp-contributing
+
+Used by itself before an issue, a commit, a branch, a pull request or a change under `docs/`: duplicate search, issue
+titles with two emojis (type, then topic), labels and the monthly milestone, what never goes in a commit (the
+`reproduction-models` submodule, `playground.ini`, credentials, hand edits of generated files), how CI runs and
+verifies a fix, and which pages of `docs/` are hand-written, templates or generated. Claude always asks before
+creating an issue and again before opening a pull request.
 
 ## 🔒 Internal skills (Confluent employees only)
 
