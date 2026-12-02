@@ -14342,3 +14342,23 @@ function print_pipeline_messages () {
     esac
   done <<< "$1"
 }
+
+# Import an image built locally (docker build -t <name>:<tag>) into the k3d cluster <cluster>. podman stores such an
+# image as localhost/<name>:<tag> and k3d matches the name literally ("Image '<name>:<tag>' is not a file and couldn't be
+# found in the container runtime"): tag it docker.io/library/<name>:<tag>, the name kubelet resolves the <name>:<tag> of
+# the pod spec to, and import that one, as import_image_into_k3d of environment/cfk/start.sh does
+function k3d_import_local_image () {
+  local image="$1"
+  local cluster="$2"
+  local import_ref="$1"
+
+  if container_engine_is_podman && [[ "$image" != */* ]]
+  then
+    import_ref="docker.io/library/$image"
+    if ! docker image inspect "$import_ref" > /dev/null 2>&1
+    then
+      docker tag "localhost/$image" "$import_ref" || return 1
+    fi
+  fi
+  k3d image import "$import_ref" --cluster "$cluster"
+}
