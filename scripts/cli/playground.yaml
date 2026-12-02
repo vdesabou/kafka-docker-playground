@@ -8303,7 +8303,8 @@ subcommands:
     between brokers, move leaders\n  dump-log        the batches of a partition on
     disk: producers, transactions, sizes\n  dlq inspect / replay   dead letter queue
     grouped by error, and replay\n  set-schema-compatibility   compatibility of the
-    topic subjects\n  tag             stream catalog tags (Confluent Cloud only)\n\nSerialisation
+    topic subjects\n  tag             stream catalog tags (Confluent Cloud only)\n
+    \ business-metadata   stream catalog business metadata (Confluent Cloud only)\n\nSerialisation
     is handled for you: 'produce' registers the schema you give\nit and 'consume'
     works out from the payload whether it is avro, protobuf,\njson schema or plain
     text.\n\n\U0001F393 Tip: in an example script, 'consume --min-expected-messages
@@ -9694,12 +9695,14 @@ subcommands:
   - name: tag
     description: "\U0001F3F7️ Stream Catalog tags (Confluent Cloud only)\n\nTag definitions
       live in the Stream Catalog of the environment, served\nby the Schema Registry
-      endpoint. Create a tag once, then assign it to\ntopics and search topics by
-      tag.\n\n  list     tag definitions\n  create   create a tag definition\n  delete
-      \  delete a tag definition\n  add      assign a tag to a topic\n  remove   remove
-      a tag from a topic\n  show     tags assigned to a topic\n  search   topics having
-      a tag\n\n\U0001F393 Tip: a newly created topic can take a minute to show up
-      in the\nStream Catalog before a tag can be assigned to it."
+      endpoint. Create a tag once, then assign it to\ntopics (or to a field of their
+      value schema, with --field) and search\nthem by tag.\n\n  list     tag definitions\n
+      \ create   create a tag definition\n  delete   delete a tag definition\n  add
+      \     assign a tag to a topic or a schema field\n  remove   remove a tag from
+      a topic or a schema field\n  show     tags assigned to a topic or a schema field\n
+      \ search   topics (or schema fields) having a tag\n\n\U0001F393 Tip: a newly
+      created topic or schema can take a minute to show up in\nthe Stream Catalog
+      before a tag can be assigned to it."
     usage: playground topic tag COMMAND
     options: []
     subcommands:
@@ -9725,6 +9728,13 @@ subcommands:
         - "--description"
         argument: DESCRIPTION
         description: "\U0001F4DD Tag description"
+      - names:
+        - "--entity-types"
+        argument: ENTITY-TYPES
+        description: "\U0001F9E9 Comma-separated entity types the tag applies to:
+          kafka_topic,\nsr_field, sr_schema, sr_record, cf_entity (any Confluent Cloud\nentity)…
+          Use kafka_topic,sr_field to tag topics and schema fields.\n\nDefault value:
+          kafka_topic"
       - names:
         - "--verbose"
         - "-v"
@@ -9760,6 +9770,11 @@ subcommands:
         argument: TAG
         description: "\U0001F3F7️ Tag name\n\nRequired: ✓ Yes"
       - names:
+        - "--field"
+        argument: FIELD
+        description: "\U0001F9EC Field of the latest value schema of the topic (subject\n<topic>-value),
+          instead of the topic itself"
+      - names:
         - "--verbose"
         - "-v"
         argument: ''
@@ -9778,6 +9793,11 @@ subcommands:
         argument: TAG
         description: "\U0001F3F7️ Tag name\n\nRequired: ✓ Yes"
       - names:
+        - "--field"
+        argument: FIELD
+        description: "\U0001F9EC Field of the latest value schema of the topic (subject\n<topic>-value),
+          instead of the topic itself"
+      - names:
         - "--verbose"
         - "-v"
         argument: ''
@@ -9792,18 +9812,181 @@ subcommands:
         argument: TOPIC
         description: "\U0001F5F3 Topic name\n\nRequired: ✓ Yes"
       - names:
+        - "--field"
+        argument: FIELD
+        description: "\U0001F9EC Field of the latest value schema of the topic (subject\n<topic>-value),
+          instead of the topic itself"
+      - names:
         - "--verbose"
         - "-v"
         argument: ''
         description: "\U0001F41E Show command being ran."
     - name: search
-      description: "\U0001F50E Search topics having a tag"
+      description: "\U0001F50E Search topics (or schema fields) having a tag"
       usage: playground topic tag search [OPTIONS]
       options:
       - names:
         - "--tag"
         argument: TAG
         description: "\U0001F3F7️ Tag name\n\nRequired: ✓ Yes"
+      - names:
+        - "--fields"
+        argument: ''
+        description: "\U0001F9EC Search the schema fields having the tag, instead
+          of the topics"
+      - names:
+        - "--verbose"
+        - "-v"
+        argument: ''
+        description: "\U0001F41E Show command being ran."
+  - name: business-metadata
+    description: "\U0001F4C7 Stream Catalog business metadata (Confluent Cloud only)\n\nA
+      business metadata definition is a named set of string attributes\n(team, slack
+      channel, owner email…) stored in the Stream Catalog of the\nenvironment, served
+      by the Schema Registry endpoint. Create the\ndefinition once, then set its attribute
+      values on topics and search\ntopics by attribute value.\n\nNeeds the Stream
+      Governance Advanced package of the environment\n(Essentials: HTTP 403).\n\n
+      \ list     business metadata definitions\n  create   create a definition with
+      its attributes\n  delete   delete a definition\n  set      set the attribute
+      values of a definition on a topic\n  remove   remove a definition (and its values)
+      from a topic\n  show     business metadata of a topic\n  search   topics whose
+      attribute value starts with a prefix\n\n\U0001F393 Tip: a newly created topic
+      can take a minute to show up in the\nStream Catalog before business metadata
+      can be set on it."
+    usage: playground topic business-metadata COMMAND
+    options: []
+    subcommands:
+    - name: list
+      description: "\U0001F4C7 List business metadata definitions"
+      usage: playground topic business-metadata list [OPTIONS]
+      options:
+      - names:
+        - "--verbose"
+        - "-v"
+        argument: ''
+        description: "\U0001F41E Show command being ran."
+    - name: create
+      description: "\U0001F195 Create a business metadata definition, applicable to
+        topics"
+      usage: playground topic business-metadata create [OPTIONS]
+      options:
+      - names:
+        - "--name"
+        argument: NAME
+        description: "\U0001F4C7 Business metadata definition name (letters, digits
+          and underscores, starting with a letter)\n\nRequired: ✓ Yes"
+      - names:
+        - "--attribute"
+        argument: ATTRIBUTE
+        description: "\U0001F524 Attribute name (string, optional)\n\n\U0001F393 Tip:
+          pass several attributes by specifying --attribute multiple times\n\nRequired:
+          ✓ Yes\nRepeatable: ✓ Yes"
+      - names:
+        - "--description"
+        argument: DESCRIPTION
+        description: "\U0001F4DD Description"
+      - names:
+        - "--verbose"
+        - "-v"
+        argument: ''
+        description: "\U0001F41E Show command being ran."
+    - name: delete
+      description: |-
+        ❌ Delete a business metadata definition
+
+        It must not be set on any topic anymore.
+      usage: playground topic business-metadata delete [OPTIONS]
+      options:
+      - names:
+        - "--name"
+        argument: NAME
+        description: "\U0001F4C7 Business metadata definition name (letters, digits
+          and underscores, starting with a letter)\n\nRequired: ✓ Yes"
+      - names:
+        - "--verbose"
+        - "-v"
+        argument: ''
+        description: "\U0001F41E Show command being ran."
+    - name: set
+      description: |-
+        ✍️ Set the attribute values of a business metadata definition on a topic
+
+        Creates the values the first time, updates them afterwards.
+      usage: playground topic business-metadata set [OPTIONS]
+      options:
+      - names:
+        - "--topic"
+        - "-t"
+        argument: TOPIC
+        description: "\U0001F5F3 Topic name\n\nRequired: ✓ Yes"
+      - names:
+        - "--name"
+        argument: NAME
+        description: "\U0001F4C7 Business metadata definition name (letters, digits
+          and underscores, starting with a letter)\n\nRequired: ✓ Yes"
+      - names:
+        - "--value"
+        argument: VALUE
+        description: "\U0001F524 Attribute value, as <attribute>=<value>\n\n\U0001F393
+          Tip: pass several values by specifying --value multiple times\n\nRequired:
+          ✓ Yes\nRepeatable: ✓ Yes"
+      - names:
+        - "--verbose"
+        - "-v"
+        argument: ''
+        description: "\U0001F41E Show command being ran."
+    - name: remove
+      description: "\U0001F9FD Remove a business metadata definition (and its values)
+        from a topic"
+      usage: playground topic business-metadata remove [OPTIONS]
+      options:
+      - names:
+        - "--topic"
+        - "-t"
+        argument: TOPIC
+        description: "\U0001F5F3 Topic name\n\nRequired: ✓ Yes"
+      - names:
+        - "--name"
+        argument: NAME
+        description: "\U0001F4C7 Business metadata definition name (letters, digits
+          and underscores, starting with a letter)\n\nRequired: ✓ Yes"
+      - names:
+        - "--verbose"
+        - "-v"
+        argument: ''
+        description: "\U0001F41E Show command being ran."
+    - name: show
+      description: "\U0001F50E Show the business metadata of a topic"
+      usage: playground topic business-metadata show [OPTIONS]
+      options:
+      - names:
+        - "--topic"
+        - "-t"
+        argument: TOPIC
+        description: "\U0001F5F3 Topic name\n\nRequired: ✓ Yes"
+      - names:
+        - "--verbose"
+        - "-v"
+        argument: ''
+        description: "\U0001F41E Show command being ran."
+    - name: search
+      description: "\U0001F50E Search topics whose attribute value starts with a prefix\n\nOnly
+        a prefix search on string attributes is supported by the catalog."
+      usage: playground topic business-metadata search [OPTIONS]
+      options:
+      - names:
+        - "--name"
+        argument: NAME
+        description: "\U0001F4C7 Business metadata definition name (letters, digits
+          and underscores, starting with a letter)\n\nRequired: ✓ Yes"
+      - names:
+        - "--attribute"
+        argument: ATTRIBUTE
+        description: "\U0001F524 Attribute name\n\nRequired: ✓ Yes"
+      - names:
+        - "--value"
+        argument: VALUE
+        description: "\U0001F524 Value prefix\n\nRequired: ✓ Yes"
       - names:
         - "--verbose"
         - "-v"

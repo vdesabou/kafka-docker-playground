@@ -28,7 +28,8 @@ work on every environment the playground starts, local or Confluent Cloud. Takes
 | wait until a topic has N records (scripts) | `playground topic wait-for-records -t <t> --min-expected-messages N --max-wait 120` |
 | delete topics (a regex works) and their subjects | `playground topic delete -t <t>` (`--skip-delete-schema`) |
 | what consumer groups committed, raw | `playground topic display-consumer-offsets` (follows: ctrl-c) |
-| Stream Catalog tags (Confluent Cloud) | `playground topic tag list\|create\|add\|remove\|show\|search\|delete` |
+| Stream Catalog tags (Confluent Cloud), on a topic or a schema field (`--field`) | `playground topic tag list\|create\|add\|remove\|show\|search\|delete` |
+| Stream Catalog business metadata (Confluent Cloud) | `playground topic business-metadata list\|create\|set\|remove\|show\|search\|delete` |
 
 ---
 
@@ -455,7 +456,8 @@ playground topic display-consumer-offsets              # follows, ctrl-c
 playground broker config get [--broker <id>] [--key <k> | --all] [--json]
 playground broker config set --key <k> --value <v> [--broker <id>]   # cluster-wide without --broker
 playground broker config delete --key <k> [--broker <id>]
-playground topic tag list|create|delete|add|remove|show|search   # Confluent Cloud
+playground topic tag list|create|delete|add|remove|show|search   # Confluent Cloud (--field: a schema field)
+playground topic business-metadata list|create|delete|set|remove|show|search   # Confluent Cloud
 ```
 
 - Thin wrappers around `kafka-topics` / `kafka-configs`: unknown arguments are passed through.
