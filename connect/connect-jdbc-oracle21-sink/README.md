@@ -45,7 +45,9 @@ The [Oracle JDBC thin driver SSL white paper](https://www.oracle.com/technetwork
 needed), an externally identified database user created in the `ORCLPDB1` pluggable database, a
 `sqlnet.ora` with `KERBEROS5`, and the ticket cache of the principal read by the connector. See
 [Kerberos setup details](../connect-jdbc-oracle19-source/README.md#kerberos-setup-details) of that example for the principals, the `sqlnet.ora` settings and why the
-user lives in the pluggable database.
+user lives in the pluggable database. One difference with 19c: the Oracle home of 21c is read-only, so the database and `okinit` read
+`/opt/oracle/oradata/dbconfig/ORCLCDB/sqlnet.ora` (through `$ORACLE_BASE_HOME/network/admin`), not `$ORACLE_HOME/network/admin/sqlnet.ora`:
+the Kerberos settings go there.
 
 The table `ORDERS` is created by the connector (`auto.create`) in the schema of the Kerberos user, whose
 name is the principal, so the example quotes it: `"CONNECTUSER@EXAMPLE.COM".ORDERS`. The rows are counted with
