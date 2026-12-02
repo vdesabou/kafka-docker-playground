@@ -40126,7 +40126,9 @@ function summarize_log_errors() {
             || index($0, "esolved") || index($0, "wd") || index($0, "WD") || index($0, "ey=") || index($0, "ey:") \
             || index($0, "EY=") || index($0, "EY:"))) {
             sc_low = tolower($0)
-            if (match(sc_low, /(password|passwd|pwd|secret|api[_.-]?key|apikey|access[_.-]?key|private[_.-]?key|resolved[_.-]?(prop(erty)?[_.-]?)?value)[=:][^ \t,;&"\]\)}]+/)) {
+            # ] first in the bracket, nothing escaped in it: busybox awk takes a \] in a bracket literally and the
+            # bracket ends there (POSIX leaves it undefined)
+            if (match(sc_low, /(password|passwd|pwd|secret|api[_.-]?key|apikey|access[_.-]?key|private[_.-]?key|resolved[_.-]?(prop(erty)?[_.-]?)?value)[=:][^] \t,;&")}]+/)) {
                 sc_tok = substr($0, RSTART, RLENGTH)
                 sc_sep = match(sc_tok, /[=:]/)
                 sc_key = substr(sc_tok, 1, sc_sep - 1)
