@@ -59,6 +59,7 @@ request matches it, and follows its steps. They are versioned with the repositor
 | [`kdp-bump-cp-version`](https://github.com/vdesabou/kafka-docker-playground/blob/master/.claude/skills/kdp-bump-cp-version/SKILL.md) | update the default CP version: images check, `scripts/utils.sh`, CI matrix, docs, CLI regeneration, smoke test | `/kdp-bump-cp-version 8.4.0`, "CP 8.5.0 is out, make it the default" |
 | [`kdp-commands`](https://github.com/vdesabou/kafka-docker-playground/blob/master/.claude/skills/kdp-commands/SKILL.md) | pick the `playground` command that answers a question (`find-command`, the [command catalog](/which-command.md), the deep dives) before grepping or reading raw logs | used by itself; "is there a command that shows which task does all the work?" |
 | [`kdp-repro-model`](https://github.com/vdesabou/kafka-docker-playground/blob/master/.claude/skills/kdp-repro-model/SKILL.md) | create, verify (`repro assert`, `repro bisect`), export and import reproduction models | "reproduce this DLQ issue with the HTTP sink" |
+| [`kdp-ci-fix`](https://github.com/vdesabou/kafka-docker-playground/blob/master/.claude/skills/kdp-ci-fix/SKILL.md) | find the root cause of one failing CI test (🔥 issue) and fix it: full job log, timeline, classification, local reproduction, fix, targeted CI run from the branch | `/kdp-ci-fix 9056`, "why is connect/connect-hdfs3-sink failing on cfk?" |
 | [`kdp-contributing`](https://github.com/vdesabou/kafka-docker-playground/blob/master/.claude/skills/kdp-contributing/SKILL.md) | the issue, commit, pull request and docs rules of the repository | used by itself before an issue or a PR |
 
 ### 👾 kdp-new-example
@@ -172,6 +173,21 @@ before opening the "👾⬆️ Upgrade playground to default CP &lt;version&gt;"
 ```text
 > /kdp-bump-cp-version 8.4.0
 > CP 8.5.0 is out, make it the default
+```
+
+### 🚑 kdp-ci-fix
+
+Goes deep on one failing CI test, from a 🔥 issue, a test directory or a job URL. It reads the full job log with
+[`playground get-ci-result --logs`](/playground%20get-ci-result) (the right job of the run, the failing section, a digest),
+builds the timeline (first failing run, last green run, what changed in between: commits, connector release
+notes, CP changelog), classifies the cause (example bug, CLI or environment regression, product regression, flaky
+timing, runner, third-party credentials) with a confidence level, reproduces it locally with the CI flags, fixes it on
+a branch, and asks before opening the issue and the pull request. Every fix is then verified by a targeted CI run from
+its branch; when the failure only happens on CI, a throwaway debug branch prints the missing evidence first.
+
+```text
+> /kdp-ci-fix 9056
+> why is connect/connect-hdfs3-sink failing on cfk? fix it
 ```
 
 ### 🤝 kdp-contributing
