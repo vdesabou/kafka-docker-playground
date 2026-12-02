@@ -1,0 +1,121 @@
+---
+# Confluent Platform in FIPS 140-3 mode, on top of environment/2way-ssl (KRaft)
+# https://docs.confluent.io/platform/current/security/compliance.html
+#
+# - enable.fips / enable.fips.mode: the broker and the controller validate their configuration at startup (listeners
+#   SSL or SASL_SSL only, TLSv1.2 / TLSv1.3 only, FIPS cipher suites only) and do not start otherwise
+# - security.providers: the Bouncy Castle FIPS providers (JCA + JSSE), shipped in the cp-server image
+# - BCFKS keystores and truststores, PKIX key and trust managers
+# - the CONTROLLER listener moves from PLAINTEXT to SSL: "Kafka listener security protocols must be configured as
+#   SASL_SSL or SSL", the controller listener included (on the brokers, it is in listener.security.protocol.map)
+
+x-fips: &fips
+  KAFKA_ENABLE_FIPS: "true"
+  KAFKA_ENABLE_FIPS_MODE: fips-140-3
+  KAFKA_SECURITY_PROVIDERS: io.confluent.kafka.security.fips.provider.BcFipsProviderCreator,io.confluent.kafka.security.fips.provider.BcFipsJsseProviderCreator
+  KAFKA_SSL_ENABLED_PROTOCOLS: TLSv1.3,TLSv1.2
+  # FIPS 140-3 suites usable with the RSA certificates of the environment (the docs example has an ECDSA one)
+  KAFKA_SSL_CIPHER_SUITES: TLS_AES_128_GCM_SHA256,TLS_AES_256_GCM_SHA384,TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384
+  KAFKA_SSL_KEYMANAGER_ALGORITHM: PKIX
+  KAFKA_SSL_TRUSTMANAGER_ALGORITHM: PKIX
+  KAFKA_SSL_KEYSTORE_TYPE: BCFKS
+  KAFKA_SSL_TRUSTSTORE_TYPE: BCFKS
+  # the image builds ssl.keystore.location as /etc/kafka/secrets/<KAFKA_SSL_KEYSTORE_FILENAME>: ../fips is the volume
+  # written by the fips-keystores service
+  KAFKA_SSL_TRUSTSTORE_FILENAME: ../fips/truststore.bcfks
+  KAFKA_SSL_KEYSTORE_CREDENTIALS: ../fips/password
+  KAFKA_SSL_KEY_CREDENTIALS: ../fips/password
+  KAFKA_SSL_TRUSTSTORE_CREDENTIALS: ../fips/password
+  KAFKA_SSL_CLIENT_AUTH: "required"
+  KAFKA_SSL_ENDPOINT_IDENTIFICATION_ALGORITHM: "HTTPS"
+
+# the metrics reporter of the brokers (a client of the inter-broker listener, in the FIPS JVM): BCFKS client stores
+x-fips-metrics-reporter: &fips-metrics-reporter
+  CONFLUENT_METRICS_REPORTER_SSL_KEYSTORE_TYPE: BCFKS
+  CONFLUENT_METRICS_REPORTER_SSL_TRUSTSTORE_TYPE: BCFKS
+  CONFLUENT_METRICS_REPORTER_SSL_KEYSTORE_LOCATION: /etc/kafka/fips/kafka.client.keystore.bcfks
+  CONFLUENT_METRICS_REPORTER_SSL_TRUSTSTORE_LOCATION: /etc/kafka/fips/truststore.bcfks
+  CONFLUENT_METRICS_REPORTER_SSL_KEYMANAGER_ALGORITHM: PKIX
+  CONFLUENT_METRICS_REPORTER_SSL_TRUSTMANAGER_ALGORITHM: PKIX
+
+# the controllers: CONTROLLER listener in SSL, and their client of the inter-broker listener of the brokers (the
+# balancer of Self-Balancing Clusters, environment/2way-ssl/docker-compose-kraft.yml) with the BCFKS client stores
+x-fips-controller: &fips-controller
+  <<: *fips
+  KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:SSL,SSL:SSL
+  KAFKA_LISTENER_NAME_SSL_SSL_KEYSTORE_TYPE: BCFKS
+  KAFKA_LISTENER_NAME_SSL_SSL_TRUSTSTORE_TYPE: BCFKS
+  KAFKA_LISTENER_NAME_SSL_SSL_KEYSTORE_LOCATION: /etc/kafka/fips/kafka.client.keystore.bcfks
+  KAFKA_LISTENER_NAME_SSL_SSL_TRUSTSTORE_LOCATION: /etc/kafka/fips/truststore.bcfks
+
+x-fips-depends-on: &fips-depends-on
+  fips-keystores:
+    condition: service_completed_successfully
+
+services:
+
+  # PKCS12 → BCFKS, and the certificates of the controllers, once the 2way-ssl environment created its CA
+  fips-keystores:
+    image: ${CP_CONNECT_IMAGE}:${CP_CONNECT_TAG}
+    hostname: fips-keystores
+    container_name: fips-keystores
+    user: "0"
+    entrypoint: ["bash", "/fips-keystores.bash"]
+    volumes:
+      - ../../environment/2way-ssl/security:/etc/kafka/secrets:ro
+      - ../../other/fips/fips-keystores.bash:/fips-keystores.bash:ro
+      - fips-keystores:/etc/kafka/fips
+
+  controller:
+    depends_on: *fips-depends-on
+    volumes:
+      - fips-keystores:/etc/kafka/fips:ro
+    environment:
+      <<: *fips-controller
+      KAFKA_SSL_KEYSTORE_FILENAME: ../fips/kafka.controller.keystore.bcfks
+
+  controller2:
+    depends_on: *fips-depends-on
+    volumes:
+      - fips-keystores:/etc/kafka/fips:ro
+    environment:
+      <<: *fips-controller
+      KAFKA_SSL_KEYSTORE_FILENAME: ../fips/kafka.controller2.keystore.bcfks
+
+  controller3:
+    depends_on: *fips-depends-on
+    volumes:
+      - fips-keystores:/etc/kafka/fips:ro
+    environment:
+      <<: *fips-controller
+      KAFKA_SSL_KEYSTORE_FILENAME: ../fips/kafka.controller3.keystore.bcfks
+
+  broker:
+    depends_on: *fips-depends-on
+    volumes:
+      - fips-keystores:/etc/kafka/fips:ro
+    environment:
+      <<: [*fips, *fips-metrics-reporter]
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: SSL:SSL,CONTROLLER:SSL
+      KAFKA_SSL_KEYSTORE_FILENAME: ../fips/kafka.broker.keystore.bcfks
+
+  broker2:
+    depends_on: *fips-depends-on
+    volumes:
+      - fips-keystores:/etc/kafka/fips:ro
+    environment:
+      <<: [*fips, *fips-metrics-reporter]
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: SSL:SSL,CONTROLLER:SSL
+      KAFKA_SSL_KEYSTORE_FILENAME: ../fips/kafka.broker2.keystore.bcfks
+
+  broker3:
+    depends_on: *fips-depends-on
+    volumes:
+      - fips-keystores:/etc/kafka/fips:ro
+    environment:
+      <<: [*fips, *fips-metrics-reporter]
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: SSL:SSL,CONTROLLER:SSL
+      KAFKA_SSL_KEYSTORE_FILENAME: ../fips/kafka.broker3.keystore.bcfks
+
+volumes:
+  fips-keystores:
