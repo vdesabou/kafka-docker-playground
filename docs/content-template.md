@@ -474,6 +474,7 @@ All the examples below run their statements with `playground ksqldb sql`, and wa
 
 - [Flink SQL with Kafka](https://github.com/vdesabou/kafka-docker-playground/tree/master/flink/flink-sql-kafka): streaming and batch Flink SQL on Kafka topics with `playground flink sql|list-jobs|cancel` :flink/flink-sql-kafka:
 - [Flink SQL on Confluent Cloud](https://github.com/vdesabou/kafka-docker-playground/tree/master/ccloud/flink-sql-kafka): a compute pool and Flink SQL statements on Confluent Cloud topics with `playground flink sql|list-jobs|cancel --environment ccloud` :ccloud/flink-sql-kafka:
+- [Stream Sharing on Confluent Cloud](https://github.com/vdesabou/kafka-docker-playground/tree/master/ccloud/stream-sharing): share a topic and its schema subject by email with `confluent stream-share provider invite create`, describe, list, resend and revoke the share :ccloud/stream-sharing:
 
 ### 🧑‍💻 Clients
 
