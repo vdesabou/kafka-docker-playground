@@ -100014,8 +100014,13 @@ playground_broker_scram_list_command() {
   rows=$(echo "$output" | awk '
       /^SCRAM credential configs for user-principal / {
           u = $0 ; sub(/^SCRAM credential configs for user-principal \x27/, "", u) ; sub(/\x27 are .*/, "", u)
-          m = $0 ; sub(/.* are /, "", m) ; gsub(/=iterations=/, " (iterations ", m) ; gsub(/, /, "), ", m)
-          print u "\t" m ")"
+          m = $0 ; sub(/.* are /, "", m)
+          # the broker lists the mechanisms in no stable order: sort them (SCRAM-SHA-256 before SCRAM-SHA-512)
+          n = split(m, mech, /, /)
+          for (i = 2; i <= n; i++) { v = mech[i] ; j = i - 1 ; while (j > 0 && mech[j] > v) { mech[j + 1] = mech[j] ; j-- } ; mech[j + 1] = v }
+          out = ""
+          for (i = 1; i <= n; i++) { e = mech[i] ; sub(/=iterations=/, " (iterations ", e) ; out = out (i > 1 ? ", " : "") e ")" }
+          print u "\t" out
       }' | sort)
 
   if [[ -z "$rows" ]]
