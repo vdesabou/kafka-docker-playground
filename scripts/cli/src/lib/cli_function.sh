@@ -6789,6 +6789,12 @@ function open_file_with_editor() {
 		# running with CI
 		return
 	fi
+  if is_agent_session
+  then
+    # an editor started by an agent opens on the user's screen, or waits forever (code --wait)
+    log "📖 🤖 agent session: not opening an editor, the file is ${filename}"
+    return
+  fi
   editor=$(playground config get editor)
   if [ "$editor" != "" ] && command -v "$editor" > /dev/null
   then
@@ -14361,4 +14367,56 @@ function k3d_import_local_image () {
     fi
   fi
   k3d image import "$import_ref" --cluster "$cluster"
+}
+
+# 🤖 agent mode: the CLI runs under an AI coding agent (Claude Code exports CLAUDECODE=1 in every shell it starts), or
+# PLAYGROUND_AGENT=1 is set by hand. PLAYGROUND_AGENT=0 turns it off. In agent mode the CLI never waits on a terminal
+# (logs are not followed, no editor, no clipboard) and never stops what another checkout (worktree, clone) started on
+# the shared docker daemon: several agent sessions often run side by side on one machine
+function is_agent_session () {
+  if [ "${PLAYGROUND_AGENT:-}" == "0" ]
+  then
+    return 1
+  fi
+  [ -n "${PLAYGROUND_AGENT:-}" ] || [ -n "${CLAUDECODE:-}" ]
+}
+
+# running containers that docker compose started from another folder than this checkout: "<container> (<folder>)"
+function get_containers_of_other_checkouts () {
+  local root
+  root=$(cd "$root_folder" 2> /dev/null && pwd -P)
+  [ -z "$root" ] && return 0
+  docker ps --format '{{.Names}}|{{.Label "com.docker.compose.project.working_dir"}}' 2> /dev/null | awk -F'|' -v root="$root" '$2 != "" && index($2 "/", root "/") != 1 { print $1 " (" $2 ")" }'
+}
+
+# 🤖 agent mode: stop before 'playground stop' / 'container kill-all' would remove the containers of another checkout.
+# PLAYGROUND_ALLOW_OTHER_SESSION_STOP=1 goes ahead anyway (the user said the machine is free)
+function maybe_refuse_to_stop_other_checkouts () {
+  is_agent_session || return 0
+  [ -n "${PLAYGROUND_ALLOW_OTHER_SESSION_STOP:-}" ] && return 0
+  local others
+  others=$(get_containers_of_other_checkouts)
+  [ -z "$others" ] && return 0
+  logerror "❌ 🤖 agent session: containers started from another checkout (another session?) are running, starting an environment would stop or replace them:"
+  echo "$others" | head -20 | sed 's/^/     /'
+  logerror "⏳ wait until they are gone (docker ps), or ask the user. To go ahead anyway: PLAYGROUND_ALLOW_OTHER_SESSION_STOP=1"
+  exit 1
+}
+
+# the kafka-docker-playground checkout holding a file ("" when none, or for a reproduction model: the submodule is
+# often a symlink shared by the worktrees)
+function get_checkout_of_file () {
+  local file="$1"
+  local dir
+  dir=$(cd "$(dirname "$file")" 2> /dev/null && pwd -P) || return 0
+  [[ "$dir/" == */reproduction-models/* ]] && return 0
+  while [ -n "$dir" ] && [ "$dir" != "/" ]
+  do
+    if [ -f "$dir/scripts/cli/playground" ] && [ -f "$dir/scripts/utils.sh" ]
+    then
+      echo "$dir"
+      return 0
+    fi
+    dir=$(dirname "$dir")
+  done
 }

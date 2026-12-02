@@ -1,0 +1,44 @@
+name: Check agent docs
+
+# The guidance written for AI agents (CLAUDE.md, .claude/skills/, docs/which-command.md, docs/claude-code.md) quotes
+# hundreds of playground commands: scripts/check-agent-docs.sh fails when one no longer exists, when a skill has a wrong
+# frontmatter or is missing from the skill tables. Plus the tests of the Claude Code hooks (.claude/hooks/). A few seconds.
+on:
+  pull_request:
+    paths:
+      - "CLAUDE.md"
+      - ".claude/**"
+      - "docs/which-command.md"
+      - "docs/claude-code.md"
+      - "scripts/cli/src/bashly.yml"
+      - "scripts/cli/src/commands/**.yml"
+      - "scripts/check-agent-docs.sh"
+      - ".github/workflows/check-agent-docs.yml"
+  push:
+    branches:
+      - master
+    paths:
+      - "CLAUDE.md"
+      - ".claude/**"
+      - "docs/which-command.md"
+      - "docs/claude-code.md"
+      - "scripts/cli/src/bashly.yml"
+      - "scripts/cli/src/commands/**.yml"
+      - "scripts/check-agent-docs.sh"
+      - ".github/workflows/check-agent-docs.yml"
+  workflow_dispatch:
+
+jobs:
+  check-agent-docs:
+    name: Check agent docs
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+
+      - name: Quoted commands and skills
+        run: scripts/check-agent-docs.sh
+
+      - name: Claude Code hooks
+        run: .claude/hooks/test-hooks.sh

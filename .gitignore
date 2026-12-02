@@ -105,6 +105,7 @@ cfk-reports
 config.yaml
 .claude/*
 !.claude/skills/
+!.claude/hooks/
 jfr-analysis-output
 log-analysis-output
 jscissors-analysis-output

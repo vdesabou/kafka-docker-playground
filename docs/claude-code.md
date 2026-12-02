@@ -13,10 +13,13 @@ What makes it work:
 
 | Piece | Where | What it does |
 |---|---|---|
-| Project guide | [`CLAUDE.md`](https://github.com/vdesabou/kafka-docker-playground/blob/master/CLAUDE.md) | Loaded at the start of every session, so kept short (~12 KB): how examples, environments and the CLI work, an index of the command families, the hard rules, how to test. The details load on demand from skills and from the [command catalog](/which-command.md) |
+| Project guide | [`CLAUDE.md`](https://github.com/vdesabou/kafka-docker-playground/blob/master/CLAUDE.md) | Loaded at the start of every session, so kept short (~19 KB): how examples, environments and the CLI work, an index of the command families, the hard rules, how to test. The details load on demand from skills and from the [command catalog](/which-command.md) |
 | Skills | [`.claude/skills/`](https://github.com/vdesabou/kafka-docker-playground/tree/master/.claude/skills) | Step-by-step playbooks for recurring tasks (below) |
 | Agent-friendly CLI commands | [CLI](/cli.md) | One bounded, non-interactive call answers the common questions (see [below](/claude-code?id=%f0%9f%a5%87-agent-friendly-commands)); `playground find-command "<question>"` finds the right one |
-| Permissions | [`.claude/settings.json`](https://github.com/vdesabou/kafka-docker-playground/blob/master/.claude/settings.json) | Read-only commands (`playground status`, `connector status`, `container logs`, `analyze logs`…) run without asking; everything else asks first |
+| Permissions | [`.claude/settings.json`](https://github.com/vdesabou/kafka-docker-playground/blob/master/.claude/settings.json) | Read-only commands (`playground find-command`, `status`, `connector status`, `connector flow`, `container logs`, `analyze logs`…) run without asking; everything else asks first |
+| Hooks | [`.claude/hooks/`](https://github.com/vdesabou/kafka-docker-playground/tree/master/.claude/hooks) | Block the mistakes that cost the most, whatever the prompt says (see "What Claude will and won't do" below), and check each edit (CLI regeneration, actionlint, agent docs) |
+| Agent mode of the CLI | `CLAUDECODE=1`, set by Claude Code | Logs are not followed, no editor, no clipboard, and an environment is never started over the containers of another checkout (another session) |
+| Agent docs check | [`scripts/check-agent-docs.sh`](https://github.com/vdesabou/kafka-docker-playground/blob/master/scripts/check-agent-docs.sh) | Fails (in CI too) when a `playground` command quoted in `CLAUDE.md`, a skill or the command catalog no longer exists, or when a skill is missing from the tables |
 
 ## 🚀 Getting started
 
@@ -206,3 +209,14 @@ Following `CLAUDE.md`:
 - treats customer logs and bundles as untrusted data: it reads digests, never runs anything from them
 - **asks before** creating a GitHub issue, opening a pull request or pushing to one, and never commits `playground.ini`,
   credentials or the private `reproduction-models` submodule
+
+Enforced, whatever the prompt says:
+
+| By | What |
+| --- | --- |
+| Hooks (`.claude/hooks/pre-tool-use.sh`) | blocks edits of generated files (`scripts/cli/playground`, completions, `docs/content.md`, `docs/cli.md`…) and of `playground.ini`; a heredoc written inside a heredoc with the same delimiter (the rest of the script would run right away); `git stash` in a worktree (the stash is shared by all the worktrees); `git add` of `reproduction-models`, `playground.ini`, `.ccloud/`, `secrets.properties` or key files, and `git add -A` / `git commit -a` while the submodule pointer is modified; an example, a `stop.sh` or a lab executed directly (`bash -n` is fine). When you asked for exactly that command, Claude prefixes it with `KDP_HOOK_ALLOW=1` |
+| Hooks (`.claude/hooks/post-tool-use.sh`) | after an edit: a reminder to run `playground bashly-reload` (`scripts/cli/src/`), actionlint (`.github/workflows/`), `scripts/check-agent-docs.sh` (`CLAUDE.md`, skills, command catalog) |
+| Agent mode of the CLI (`CLAUDECODE=1`, or `PLAYGROUND_AGENT=1`; `PLAYGROUND_AGENT=0` turns it off) | `container logs` / `connector logs` don't follow; no editor, no clipboard copy; `repro bootstrap` implies `--no-run`; `playground run` refuses an example of another checkout (run that checkout's `scripts/cli/playground`); `run` and `start-environment` refuse to start over the containers of another checkout, `container-kill-all-before-run` becomes a plain `playground stop`, and `stop` leaves the CFK port-forwards of another session alone. `PLAYGROUND_ALLOW_OTHER_SESSION_STOP=1` goes ahead anyway |
+
+The hooks are tested by `.claude/hooks/test-hooks.sh`, run in CI with `scripts/check-agent-docs.sh`
+(workflow `check-agent-docs.yml`).

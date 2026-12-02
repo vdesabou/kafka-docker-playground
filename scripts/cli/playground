@@ -559,6 +559,16 @@ playground_usage() {
     printf "    🌍 Cluster used by the topic, consumer-group, connector, schema, broker and\n    quota commands in an mdc-* environment (us or europe) when --cluster is not\n    set\n"
     echo
 
+    # :environment_variable.usage
+    printf "  %s\n" "$(cyan "PLAYGROUND_AGENT")"
+    printf "    🤖 1: agent mode (on by default under Claude Code, which sets CLAUDECODE=1),\n    0: off. Logs are not followed, no editor, no clipboard, repro bootstrap\n    implies --no-run, and an environment is not started over the containers of\n    another checkout\n"
+    echo
+
+    # :environment_variable.usage
+    printf "  %s\n" "$(cyan "PLAYGROUND_ALLOW_OTHER_SESSION_STOP")"
+    printf "    🤖 Agent mode only: 1 lets a run stop the containers of another checkout,\n    kill-all (container-kill-all-before-run) and CFK port-forwards of another\n    session\n"
+    echo
+
   fi
 }
 
@@ -38705,6 +38715,12 @@ function open_file_with_editor() {
 		# running with CI
 		return
 	fi
+  if is_agent_session
+  then
+    # an editor started by an agent opens on the user's screen, or waits forever (code --wait)
+    log "📖 🤖 agent session: not opening an editor, the file is ${filename}"
+    return
+  fi
   editor=$(playground config get editor)
   if [ "$editor" != "" ] && command -v "$editor" > /dev/null
   then
@@ -46275,6 +46291,58 @@ function k3d_import_local_image () {
     fi
   fi
   k3d image import "$import_ref" --cluster "$cluster"
+}
+
+# 🤖 agent mode: the CLI runs under an AI coding agent (Claude Code exports CLAUDECODE=1 in every shell it starts), or
+# PLAYGROUND_AGENT=1 is set by hand. PLAYGROUND_AGENT=0 turns it off. In agent mode the CLI never waits on a terminal
+# (logs are not followed, no editor, no clipboard) and never stops what another checkout (worktree, clone) started on
+# the shared docker daemon: several agent sessions often run side by side on one machine
+function is_agent_session () {
+  if [ "${PLAYGROUND_AGENT:-}" == "0" ]
+  then
+    return 1
+  fi
+  [ -n "${PLAYGROUND_AGENT:-}" ] || [ -n "${CLAUDECODE:-}" ]
+}
+
+# running containers that docker compose started from another folder than this checkout: "<container> (<folder>)"
+function get_containers_of_other_checkouts () {
+  local root
+  root=$(cd "$root_folder" 2> /dev/null && pwd -P)
+  [ -z "$root" ] && return 0
+  docker ps --format '{{.Names}}|{{.Label "com.docker.compose.project.working_dir"}}' 2> /dev/null | awk -F'|' -v root="$root" '$2 != "" && index($2 "/", root "/") != 1 { print $1 " (" $2 ")" }'
+}
+
+# 🤖 agent mode: stop before 'playground stop' / 'container kill-all' would remove the containers of another checkout.
+# PLAYGROUND_ALLOW_OTHER_SESSION_STOP=1 goes ahead anyway (the user said the machine is free)
+function maybe_refuse_to_stop_other_checkouts () {
+  is_agent_session || return 0
+  [ -n "${PLAYGROUND_ALLOW_OTHER_SESSION_STOP:-}" ] && return 0
+  local others
+  others=$(get_containers_of_other_checkouts)
+  [ -z "$others" ] && return 0
+  logerror "❌ 🤖 agent session: containers started from another checkout (another session?) are running, starting an environment would stop or replace them:"
+  echo "$others" | head -20 | sed 's/^/     /'
+  logerror "⏳ wait until they are gone (docker ps), or ask the user. To go ahead anyway: PLAYGROUND_ALLOW_OTHER_SESSION_STOP=1"
+  exit 1
+}
+
+# the kafka-docker-playground checkout holding a file ("" when none, or for a reproduction model: the submodule is
+# often a symlink shared by the worktrees)
+function get_checkout_of_file () {
+  local file="$1"
+  local dir
+  dir=$(cd "$(dirname "$file")" 2> /dev/null && pwd -P) || return 0
+  [[ "$dir/" == */reproduction-models/* ]] && return 0
+  while [ -n "$dir" ] && [ "$dir" != "/" ]
+  do
+    if [ -f "$dir/scripts/cli/playground" ] && [ -f "$dir/scripts/utils.sh" ]
+    then
+      echo "$dir"
+      return 0
+    fi
+    dir=$(dirname "$dir")
+  done
 }
 
 # src/lib/colors.sh
@@ -67821,6 +67889,20 @@ playground_run_command() {
     exit 1
   fi
 
+  # an example of another checkout (a worktree, a clone) run with the playground of this one: docker compose would mount
+  # the files of this checkout ($root_folder), not the ones of the example's checkout
+  test_file_checkout=$(get_checkout_of_file "$test_file")
+  root_folder_real=$(cd "$root_folder" 2> /dev/null && pwd -P)
+  if [ -n "$test_file_checkout" ] && [ -n "$root_folder_real" ] && [ "$test_file_checkout" != "$root_folder_real" ]
+  then
+    if is_agent_session
+    then
+      logerror "❌ 🤖 $test_file belongs to the checkout $test_file_checkout, but this playground is the one of $root_folder_real: run export PATH=\"$test_file_checkout/scripts/cli:\$PATH\" first"
+      exit 1
+    fi
+    logwarn "⚠️ $test_file belongs to the checkout $test_file_checkout, but this playground is the one of $root_folder_real: the environment files of $root_folder_real are used (export PATH=\"$test_file_checkout/scripts/cli:\$PATH\" to use the ones of $test_file_checkout)"
+  fi
+
   # its folder names (ccloud, fm-…) are tested on this path, not on the absolute one: a clone or a worktree in
   # .../my-ccloud-tests/ must not turn every example into a ccloud example
   test_file_rel=$(example_relative_path "$test_file")
@@ -69653,8 +69735,19 @@ playground_run_command() {
   maybe_cleanup_ccloud_run_resources
   # already done, don't do it again in the 'playground stop' below
   export PG_SKIP_CCLOUD_RUN_CLEANUP=1
+  # 🤖 agent mode: never stop what another checkout (another session) started. A fully managed connector example starts
+  # no container, but its 'playground stop' below still stops the previous example of this checkout only: no check
+  if [[ "$(basename "$(dirname "$test_file")")" != *fm-* ]]
+  then
+    maybe_refuse_to_stop_other_checkouts
+  fi
   # false by default: only the containers of the previous example are stopped
   container_kill_all_before_run=$(playground config get container-kill-all-before-run)
+  if [ "$container_kill_all_before_run" == "true" ] && is_agent_session && [ -z "${PLAYGROUND_ALLOW_OTHER_SESSION_STOP:-}" ]
+  then
+    logwarn "🤖 agent session: container-kill-all-before-run is true, but only the example of this checkout is stopped (kill-all would also kill the containers of other sessions)"
+    container_kill_all_before_run=false
+  fi
   if [ "$container_kill_all_before_run" == "true" ]
   then
     playground container kill-all
@@ -69790,6 +69883,8 @@ playground_run_command() {
   if [[ "$OSTYPE" == "darwin"* ]]
   then
       clipboard=$(playground config get clipboard)
+      # 🤖 agent mode: the clipboard belongs to the user, who is working in parallel
+      if is_agent_session; then clipboard=false; fi
       if [ "$clipboard" == "" ]
       then
           playground config set clipboard true
@@ -71292,6 +71387,13 @@ playground_start_environment_command() {
       set +e
       # false by default: only the containers of the previous example are stopped
       container_kill_all_before_run=$(playground config get container-kill-all-before-run)
+      # 🤖 agent mode: never stop what another checkout (another session) started
+      maybe_refuse_to_stop_other_checkouts
+      if [ "$container_kill_all_before_run" == "true" ] && is_agent_session && [ -z "${PLAYGROUND_ALLOW_OTHER_SESSION_STOP:-}" ]
+      then
+          logwarn "🤖 agent session: container-kill-all-before-run is true, but only the example of this checkout is stopped (kill-all would also kill the containers of other sessions)"
+          container_kill_all_before_run=false
+      fi
       if [ "$container_kill_all_before_run" == "true" ]
       then
           if [[ "$environment" != cfk* ]] && [[ -z "$(docker ps -qa 2> /dev/null)" ]]
@@ -72147,6 +72249,13 @@ playground_stop_command() {
   cfk_port_forward_pids=$(ps -axo pid=,command= | grep -E '[k]ubectl( |.* )port-forward ' | grep 'confluent' | awk '{print $1}')
 
   docker_command=$(playground state get run.docker_command)
+  # 🤖 agent mode: with no environment recorded here (a fresh worktree), the CFK port-forwards running on the machine
+  # belong to another checkout (another session's CFK cluster): leave them alone
+  if [ -z "$environment" ] && [ -n "$cfk_port_forward_pids" ] && is_agent_session && [ -z "${PLAYGROUND_ALLOW_OTHER_SESSION_STOP:-}" ]
+  then
+      logwarn "🤖 agent session: not stopping the CFK port-forward process(es) $(echo "$cfk_port_forward_pids" | tr '\n' ' ' | sed 's/ *$//'): no environment is recorded in $root_folder/playground.ini, they belong to another checkout"
+      cfk_port_forward_pids=""
+  fi
   # the values of 'container set-environment-variables' belong to the containers that are about to go
   clear_env_overrides
   if [ -z "$test_file" ] && [ -z "$docker_command" ] && [ -z "$cfk_port_forward_pids" ]
@@ -74794,6 +74903,12 @@ playground_repro_bootstrap_command() {
   eval "connector_plugin_array=(${args[--connector-plugin]})"
 
   no_run="${args[--no-run]}"
+  # 🤖 agent mode: the run at the end opens an editor, then stops the environment that is running
+  if [[ -z "$no_run" ]] && is_agent_session
+  then
+    logwarn "🤖 agent session: --no-run is implied (the run would open an editor and stop the running environment). Run the model afterwards with playground run -f <model>"
+    no_run=1
+  fi
   schema_file_key="${args[--producer-schema-key]}"
   schema_file_value="${args[--producer-schema-value]}"
   expected="${args[--expected]}"
@@ -76289,6 +76404,8 @@ EOF
   if [[ "$OSTYPE" == "darwin"* ]]
   then
       clipboard=$(playground config get clipboard)
+      # 🤖 agent mode: the clipboard belongs to the user, who is working in parallel
+      if is_agent_session; then clipboard=false; fi
       if [ "$clipboard" == "" ]
       then
           playground config set clipboard true
@@ -91973,6 +92090,19 @@ playground_container_logs_command() {
   if [[ -n "$errors" ]]
   then
       no_follow=1
+  fi
+
+  # 🤖 agent mode: a followed log never returns, and the agent waits on it forever
+  if [[ -z "$no_follow" ]] && [[ -z "$log" ]] && [[ -z "$open" ]] && is_agent_session
+  then
+      no_follow=1
+      # --since and --grep read their whole window (see below); otherwise the last lines, as in a terminal, not the
+      # whole log that a --no-follow into a pipe reads
+      if [[ -z "$tail_lines" ]] && [[ -z "$since" ]] && [[ -z "$grep" ]]
+      then
+          tail_lines="200"
+      fi
+      logwarn "🤖 agent session: the logs are not followed${tail_lines:+ (last $tail_lines lines)}. Use --errors for a digest, --since, --grep, or --wait-for-log to wait for a line"
   fi
 
   if [[ -z "$tail_lines" ]]
@@ -108574,6 +108704,8 @@ playground_connector_plugin_sourcecode_command() {
               if [[ "$OSTYPE" == "darwin"* ]]
               then
                   clipboard=$(playground config get clipboard)
+                  # 🤖 agent mode: the clipboard belongs to the user, who is working in parallel
+                  if is_agent_session; then clipboard=false; fi
                   if [ "$clipboard" == "" ]
                   then
                       playground config set clipboard true
@@ -116562,6 +116694,8 @@ playground_connector_show_config_command() {
     if [[ "$OSTYPE" == "darwin"* ]]
     then
         clipboard=$(playground config get clipboard)
+        # 🤖 agent mode: the clipboard belongs to the user, who is working in parallel
+        if is_agent_session; then clipboard=false; fi
         if [ "$clipboard" == "" ]
         then
             playground config set clipboard true
@@ -117887,6 +118021,8 @@ playground_connector_select_config_command() {
       if [[ "$OSTYPE" == "darwin"* ]]
       then
           clipboard=$(playground config get clipboard)
+          # 🤖 agent mode: the clipboard belongs to the user, who is working in parallel
+          if is_agent_session; then clipboard=false; fi
           if [ "$clipboard" == "" ]
           then
               playground config set clipboard true
@@ -118125,6 +118261,8 @@ playground_connector_snippets_command() {
   if [[ "$OSTYPE" == "darwin"* ]]
   then
       clipboard=$(playground config get clipboard)
+      # 🤖 agent mode: the clipboard belongs to the user, who is working in parallel
+      if is_agent_session; then clipboard=false; fi
       if [ "$clipboard" == "" ]
       then
           playground config set clipboard true
@@ -119637,6 +119775,8 @@ then
     if [[ "$OSTYPE" == "darwin"* ]]
     then
         clipboard=$(playground config get clipboard)
+        # 🤖 agent mode: the clipboard belongs to the user, who is working in parallel
+        if is_agent_session; then clipboard=false; fi
         if [ "$clipboard" == "" ]
         then
             playground config set clipboard true
@@ -121304,6 +121444,8 @@ parse_requirements() {
 
   env_var_names+=("PG_VERBOSE_MODE")
   env_var_names+=("PLAYGROUND_CLUSTER")
+  env_var_names+=("PLAYGROUND_AGENT")
+  env_var_names+=("PLAYGROUND_ALLOW_OTHER_SESSION_STOP")
 
   # :command.command_filter
   action=${1:-}

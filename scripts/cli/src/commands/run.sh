@@ -406,6 +406,20 @@ then
   exit 1
 fi
 
+# an example of another checkout (a worktree, a clone) run with the playground of this one: docker compose would mount
+# the files of this checkout ($root_folder), not the ones of the example's checkout
+test_file_checkout=$(get_checkout_of_file "$test_file")
+root_folder_real=$(cd "$root_folder" 2> /dev/null && pwd -P)
+if [ -n "$test_file_checkout" ] && [ -n "$root_folder_real" ] && [ "$test_file_checkout" != "$root_folder_real" ]
+then
+  if is_agent_session
+  then
+    logerror "❌ 🤖 $test_file belongs to the checkout $test_file_checkout, but this playground is the one of $root_folder_real: run export PATH=\"$test_file_checkout/scripts/cli:\$PATH\" first"
+    exit 1
+  fi
+  logwarn "⚠️ $test_file belongs to the checkout $test_file_checkout, but this playground is the one of $root_folder_real: the environment files of $root_folder_real are used (export PATH=\"$test_file_checkout/scripts/cli:\$PATH\" to use the ones of $test_file_checkout)"
+fi
+
 # its folder names (ccloud, fm-…) are tested on this path, not on the absolute one: a clone or a worktree in
 # .../my-ccloud-tests/ must not turn every example into a ccloud example
 test_file_rel=$(example_relative_path "$test_file")
@@ -2235,8 +2249,19 @@ fi
 maybe_cleanup_ccloud_run_resources
 # already done, don't do it again in the 'playground stop' below
 export PG_SKIP_CCLOUD_RUN_CLEANUP=1
+# 🤖 agent mode: never stop what another checkout (another session) started. A fully managed connector example starts
+# no container, but its 'playground stop' below still stops the previous example of this checkout only: no check
+if [[ "$(basename "$(dirname "$test_file")")" != *fm-* ]]
+then
+  maybe_refuse_to_stop_other_checkouts
+fi
 # false by default: only the containers of the previous example are stopped
 container_kill_all_before_run=$(playground config get container-kill-all-before-run)
+if [ "$container_kill_all_before_run" == "true" ] && is_agent_session && [ -z "${PLAYGROUND_ALLOW_OTHER_SESSION_STOP:-}" ]
+then
+  logwarn "🤖 agent session: container-kill-all-before-run is true, but only the example of this checkout is stopped (kill-all would also kill the containers of other sessions)"
+  container_kill_all_before_run=false
+fi
 if [ "$container_kill_all_before_run" == "true" ]
 then
   playground container kill-all
@@ -2372,6 +2397,8 @@ file_unlock "$root_folder/playground-run-history"
 if [[ "$OSTYPE" == "darwin"* ]]
 then
     clipboard=$(playground config get clipboard)
+    # 🤖 agent mode: the clipboard belongs to the user, who is working in parallel
+    if is_agent_session; then clipboard=false; fi
     if [ "$clipboard" == "" ]
     then
         playground config set clipboard true
