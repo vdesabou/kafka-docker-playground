@@ -51,10 +51,11 @@ playground repro bootstrap -f "${PWD}/connect/connect-http-sink/http_no_auth.sh"
   (`<base>-repro-<description>.sh`) and into the compose override
   (`docker-compose.<environment>.repro-<description>.yml`). Start the description with the 6-digit case
   number when there is one (e.g. `-d "123456 dlq not working"`) — bootstrap detects it and links the case.
-- **Always pass `--no-run`** from an agent: the command generates the files and returns in a few seconds,
-  printing the `playground run -f …` line. Without it, bootstrap opens the generated file in the editor,
-  then runs `playground run --force-interactive-repro`, which kills every container and stops the
-  running environment (in a terminal it asks first when containers run; an agent has no terminal and is not asked).
+- **Always pass `--no-run`** from an agent (agent mode implies it, `CLAUDECODE=1` / `PLAYGROUND_AGENT=1`: pass it
+  anyway, other agents may not set it): the command generates the files and returns in a few seconds, printing the
+  `playground run -f …` line. Without it, bootstrap opens the generated file in the editor, then runs
+  `playground run --force-interactive-repro`, which kills every container and stops the running environment (in a
+  terminal it asks first when containers run; an agent has no terminal and is not asked).
 
 Then edit the generated file to build the scenario, and run it with `playground run -f <generated file>`.
 

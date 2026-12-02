@@ -41,7 +41,19 @@ issue and deliver it as a pull request linked to that issue.
     `Fixes #<issue number>`.
   - Use the same labels as the issue, and no milestone (only the issue has one).
 - **CI:** a new example only runs in CI once its directory is added to a 🚀 line of the `test_list` matrix
-  in `.github/workflows/ci.yml` (see "Testing" in CLAUDE.md).
+  in `.github/workflows/ci.yml` (see "CI" below).
+
+## CI
+
+`scripts/run-tests.sh` (see "Testing" in CLAUDE.md for its usage and exit codes) is what CI runs. Things to know:
+
+- `scripts/tests-ignored.txt` — scripts never run by CI (helper scripts, broken examples).
+- `scripts/tests-retriable.txt` — scripts retried on failure (flaky, e.g. kerberos/hdfs).
+- **Each example is killed after `PLAYGROUND_TEST_TIMEOUT` (default `60m`, `120m` for the scripts that start `--environment ansible`)** by `run-tests.sh` (exit `124`, not retried), so a hung example no longer blocks its job until the 6 hours GitHub limit. In CI, the EXIT trap of `playground run` then deletes the fully managed connectors and the topics the run created (success, failure or timeout), except a topic that a connector of another job uses (the cluster is shared, and a few examples use the same topic names): `run-tests.sh` deletes those at the end of the job (`cloud-resources cleanup --recorded-topics-only`), podman nightly included.
+- CI also auto-skips a test if a GitHub issue titled `🔥 <dir>` is open with the label `CI ignore ⏭️`.
+- 🔥 issues are created, commented and closed by `playground update-readme` after the nightly. A run started with `test_name` only **closes** the 🔥 issue of a test whose scripts are all successful and at least one ran in that run (job `close-fixed-issues`); its failures never create or comment an issue.
+
+CI (`.github/workflows/ci.yml`) runs nightly (cron) and on `workflow_dispatch` with optional `test_name` / `playground_environment` inputs; `playground force-ci` / `scripts/launch-github-action.sh` trigger it. To verify a fix of an example, first remove its last CI result (otherwise CI skips a test that already ran with the same versions): `playground force-ci <test> --force` (maintainers: it deletes the result file in `s3://kafka-docker-playground/ci/`), then dispatch `ci.yml` on the fix branch with `test_name`.
 
 ## Docs generation
 

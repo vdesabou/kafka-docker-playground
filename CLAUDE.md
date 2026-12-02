@@ -27,22 +27,19 @@ playground <command> --help                                       # flags + exam
 The full catalog is `docs/which-command.md` (🥇 question → command, "Good to know" gotchas, 🥈 raw command →
 `playground`); skill **`kdp-commands`** explains how to use it. Families, to know what exists:
 
-| Area | Commands |
+| Area | Main commands (one line each; details, flags and the full list in `docs/which-command.md`) |
 | --- | --- |
-| state of the run | `status`, `history` (`--session`: what was done to the environment since it started), `connector status`, `connector flow` (source → topic → sinks: records, lag, DLQ), `broker health`, `broker describe` |
-| a connector that fails / is slow | `connector diagnose`, `connector tasks`, `connector history` (`--with-logs`: topics + logs + playground actions in one timeline), `connector metrics`, `connector show-lag`, `connector offsets`, `topic dlq inspect\|replay`, `connector smt test`, `connector validate`, `connector lint` (risky settings that validate fine), `connector diff`, `connector reconcile` (topic vs table: lost, duplicated, different rows) |
-| logs and JVM | `container logs --errors`, `analyze logs` (customer bundles, CFK bundles), `analyze thread-dump\|gc-logs\|heap-dump\|flight-recorder\|jscissors`, `debug thread-dump\|heap-dump\|flight-recorder\|jscissors\|log-level`, `debug resources` (cpu and memory limits on the fly, OOM kills, fill a disk) |
-| network and time | `debug tcp-dump`, `analyze tcp-dump`, `debug degrade-traffic\|block-traffic`, `tcp-proxy`, `debug clock` (shift the clock of a container: expiries, clock skew), `debug dns` (NXDOMAIN, a wrong ip, a slow resolver for one hostname) |
-| connector versions | `connector upgrade-check` (can this config be upgraded to version Y / CP 8: verdict), `connector-plugin info\|changelog\|config-diff\|config-key\|dependencies\|cve-scan\|sourcecode\|fm-versions`, `cp-changelog`, `ccloud-changelog` (Confluent Cloud release notes: by date, connector, category), `repro bisect` |
-| customer configs | `connector create-or-update\|validate\|diff\|convert` read CFK / Strimzi / terraform / `.properties` / `expand=info` dumps; `repro bootstrap --config` |
-| schemas | `schema check-compatibility\|diff\|history\|describe\|validate\|import\|export\|test-rules\|exporter\|compare` |
-| Kafka admin | `topic produce\|consume\|wait-for-records\|compare\|reassign\|elect-leader\|dump-log`, `consumer-group` (`consume --group-protocol classic\|consumer`: KIP-848), `share-group` (Queues for Kafka), `client-metrics` (KIP-714 subscriptions), `cluster-link` (links and mirror topics), `quota`, `rbac role-binding\|user\|acl\|cluster-registry` (MDS of the RBAC environments), `broker config\|scram\|delegation-token\|balancer\|remove\|feature\|stop\|start\|rolling-restart\|transactions\|metrics`, `ksqldb`, `flink`, `streams status` (Kafka Streams instances: state, rebalances, tasks, restores) |
-| databases of the examples | `db sql` (Oracle, PostgreSQL, MySQL, SQL Server, Db2, MongoDB, credentials found for you), `db wait-for-rows`, `db cdc-check` (CDC prerequisites: archivelog, wal_level, binlog, CDC tables…) |
-| message brokers of the examples | `mq put\|get\|wait` (IBM MQ, RabbitMQ, MQTT, ActiveMQ, Solace: send, browse without removing, wait for N messages or a queue drained by the connector) |
-| object stores of the sinks | `storage ls\|cat\|wait-for-objects` (S3, MinIO, GCS, Azure Blob, ADLS Gen2, HDFS, SFTP: bucket and credentials from the connector, Avro / Parquet / JSON decoded, offset gaps and duplicates per partition) |
-| third-party accounts of the examples | `account salesforce setup\|check` (org: External Client App with JWT, Platform Event, CDC), `account gcp setup\|check` (project: APIs, service account, key stored as `GCP_KEYFILE_CONTENT`); `check` is read-only and says what is missing, `account azure setup\|check` (subscription: service principal with its roles, resource providers), `account snowflake setup\|check` (account identifier, admin login, roles, edition), `account aws setup\|check` (keys, region, one probe per service, IAM role of the assume-role variants), `account servicenow setup\|check` (developer instance: URL, admin login, hibernation), `account databricks setup\|check` (token, SQL warehouse, S3 staging bucket, grants), `account <zendesk\|jira\|marketo\|clickhouse\|couchbase\|mongodb-atlas\|pagerduty> setup\|check` (SaaS: 3 values each, expired / paused / idle) |
-| Confluent Cloud | `account ccloud setup\|check` (your own environment and clusters, one per cloud, in the secrets profile; `check` is read-only), `cloud-resources ccloud list` (what still runs for you, org-wide), `cloud-resources cleanup --resource ccloud`, `cloud-resources nightly-cleanup enable\|status\|disable` |
-| CI, performance, specific | `tools http-server set-response\|reset\|requests` (the httpserver of the http examples), `tools cert create\|inspect\|convert` (keystores, truststores, certificates, server chains: generate, why TLS fails, JKS / PKCS12 / PEM / Kafka PEM properties), `get-ci-result --logs`, `connector benchmark` (skill `kdp-benchmark`), `analyze oracle-xstream-report` (skill `kdp-xstream-report`), `debug cfk sourcecode`, `control-center alerts` (active alerts of the Alertmanager of Control Center, `--wait-for active\|resolved`) |
+| state of the run | `status`, `history --session`, `connector status`, `connector flow`, `broker health` |
+| a connector that fails / is slow | `connector diagnose\|tasks\|history --with-logs\|metrics\|show-lag\|offsets\|lint\|diff\|reconcile`, `topic dlq inspect\|replay`, `connector smt test` |
+| logs and JVM | `container logs --errors`, `analyze logs` (customer and CFK bundles), `analyze thread-dump\|heap-dump\|flight-recorder\|gc-logs`, `debug thread-dump\|heap-dump\|flight-recorder\|log-level\|resources` |
+| network and time | `debug tcp-dump\|degrade-traffic\|block-traffic\|clock\|dns`, `analyze tcp-dump`, `tcp-proxy` |
+| connector versions | `connector upgrade-check`, `connector-plugin info\|changelog\|config-diff\|dependencies\|cve-scan\|sourcecode`, `cp-changelog`, `ccloud-changelog`, `repro bisect` |
+| customer configs (CFK, Strimzi, terraform, `.properties`) | `connector create-or-update\|validate\|diff\|convert`, `repro bootstrap --config` |
+| schemas | `schema check-compatibility\|diff\|history\|describe\|validate\|test-rules\|compare` |
+| Kafka admin | `topic`, `consumer-group`, `share-group`, `client-metrics`, `cluster-link`, `quota`, `rbac`, `broker`, `ksqldb`, `flink`, `streams status` |
+| systems of the examples | `db sql\|wait-for-rows\|cdc-check`, `mq put\|get\|wait`, `storage ls\|cat\|wait-for-objects`, `tools http-server`, `tools cert create\|inspect\|convert` |
+| accounts and Confluent Cloud | `account <salesforce\|gcp\|azure\|aws\|snowflake\|databricks\|ccloud\|…> setup\|check` (`check` is read-only), `cloud-resources ccloud list`, `cloud-resources cleanup` |
+| CI and performance | `get-ci-result --logs`, `connector benchmark` (skill `kdp-benchmark`), `analyze oracle-xstream-report` (skill `kdp-xstream-report`) |
 
 Gotchas that bite every time (the rest is in "Good to know" of `docs/which-command.md`):
 
@@ -74,19 +71,13 @@ names (`broker`, `connect`…), compose project and network (`plaintext_default`
 - Write a script that contains heredocs with the Write tool, never `cat > file <<EOF` (an inner `EOF` ends the outer
   heredoc and the rest runs in your shell).
 
-**Agent mode of the CLI.** Claude Code exports `CLAUDECODE=1`, and the CLI then (`PLAYGROUND_AGENT=1` forces it,
-`PLAYGROUND_AGENT=0` turns it off): doesn't follow logs, doesn't open an editor, doesn't copy to the clipboard,
-implies `--no-run` for `repro bootstrap`, refuses to run an example of another checkout with this checkout's CLI, and
-refuses to start an environment over the containers of another checkout. It also downgrades
-`container-kill-all-before-run` to a plain `playground stop`, and leaves another session's CFK port-forwards alone.
-`PLAYGROUND_ALLOW_OTHER_SESSION_STOP=1` goes ahead anyway, only when the user says the machine is free.
-
-**Hooks** (`.claude/hooks/`, wired in `.claude/settings.json`) block edits of generated files and of `playground.ini`,
-nested heredocs with the same delimiter, `git stash` in a worktree, `git add` of what never goes in a commit, and
-examples / labs executed directly. If the user explicitly asked for exactly that command, prefix it with `KDP_HOOK_ALLOW=1`.
-After an edit, they remind you to run `bashly-reload` (`scripts/cli/src/`), run actionlint (`.github/workflows/`) and
-run `scripts/check-agent-docs.sh` (CLAUDE.md, skills, `docs/which-command.md`: every quoted `playground` command
-must exist; CI runs it too).
+**Agent mode of the CLI** (`CLAUDECODE=1`, exported by Claude Code; `PLAYGROUND_AGENT=0|1` overrides): no log
+follow, no editor, no clipboard, `repro bootstrap` implies `--no-run`, and `run` / `start-environment` refuse to stop
+or replace what another checkout started. `PLAYGROUND_ALLOW_OTHER_SESSION_STOP=1` only when the user says the machine
+is free. **Hooks** (`.claude/hooks/`) block edits of generated files, same-delimiter nested heredocs, `git stash` in a
+worktree, `git add` of what never goes in a commit, and examples / labs executed directly (`KDP_HOOK_ALLOW=1` in front
+only when the user asked for exactly that command). After an edit they run actionlint and `scripts/check-agent-docs.sh`
+(every `playground` command quoted in CLAUDE.md, the skills and `docs/which-command.md` must exist; CI runs it too).
 
 ## ⚠️ The CLI is generated — never edit `scripts/cli/playground`
 
@@ -156,18 +147,13 @@ scripts/run-tests.sh ALL 8.3.0 cfk                        # pin CP version + env
 
 - **`ALL` is derived from `.github/workflows/ci.yml`** — it greps lines containing 🚀 in the `test_list` matrix. **A new example only runs in CI once it is added to a 🚀 string in that matrix.**
 - **Exit codes are meaningful**: `0` success, `111` skipped (use this when a connector/CP version combination is unsupported — see the `connect_cp_version_greater_than_8` guard at the top of many examples), `107` known issue #907, anything else = failure.
-- `scripts/tests-ignored.txt` — scripts never run by CI (helper scripts, broken examples).
-- `scripts/tests-retriable.txt` — scripts retried on failure (flaky, e.g. kerberos/hdfs).
-- **Each example is killed after `PLAYGROUND_TEST_TIMEOUT` (default `60m`, `120m` for the scripts that start `--environment ansible`)** by `run-tests.sh` (exit `124`, not retried), so a hung example no longer blocks its job until the 6 hours GitHub limit. In CI, the EXIT trap of `playground run` then deletes the fully managed connectors and the topics the run created (success, failure or timeout), except a topic that a connector of another job uses (the cluster is shared, and a few examples use the same topic names): `run-tests.sh` deletes those at the end of the job (`cloud-resources cleanup --recorded-topics-only`), podman nightly included.
-- CI also auto-skips a test if a GitHub issue titled `🔥 <dir>` is open with the label `CI ignore ⏭️`.
-- 🔥 issues are created, commented and closed by `playground update-readme` after the nightly. A run started with `test_name` only **closes** the 🔥 issue of a test whose scripts are all successful and at least one ran in that run (job `close-fixed-issues`); its failures never create or comment an issue.
-
-CI (`.github/workflows/ci.yml`) runs nightly (cron) and on `workflow_dispatch` with optional `test_name` / `playground_environment` inputs; `playground force-ci` / `scripts/launch-github-action.sh` trigger it.
+- CI details (ignored / retriable scripts, `PLAYGROUND_TEST_TIMEOUT`, cleanup of the shared cluster, 🔥 issues,
+  `playground force-ci`): skill `kdp-contributing`.
 
 ## Reproduction Models
 
-**⚠️ Always scaffold a new repro model with `playground repro bootstrap` — never hand-write the `.sh`**, and from
-an agent always pass `--no-run` (without it, bootstrap opens an editor then stops the running environment):
+**⚠️ Always scaffold a new repro model with `playground repro bootstrap` — never hand-write the `.sh`** (`--no-run`:
+implied in agent mode, without it bootstrap opens an editor then stops the running environment):
 
 ```bash
 playground repro bootstrap -f "${PWD}/connect/connect-http-sink/http_no_auth.sh" -d "123456 dlq not working" --no-run
