@@ -8,4 +8,4 @@ no LDAP group, only its ACLs count):
 | --- | --- | --- |
 | `ldap-authorizer-repro-000042-exactly-once-source-transactional-id-not-authorized.sh` | a source connector of a worker with `exactly.once.source.support=enabled`, as `charlie`, with ACLs on its topic and on the offsets topic, not on its transactional id | [the exactly-once source connector cannot use its transactional id](https://kafka-docker-playground.io/#/academy?id=acls-the-exactly-once-source-connector-cannot-use-its-transactional-id) |
 
-The lab `other/deep-dive-labs/academy-areas.sh` replays it and its fix every night.
+The lab `other/deep-dive-labs/academy-security.sh` replays it and its fix every night.
