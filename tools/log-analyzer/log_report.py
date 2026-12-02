@@ -396,6 +396,30 @@ def filter_connectors(files: List[dict], names: List[str], with_worker: bool = F
                         if (config_connector(c) in wanted) or (with_worker and not config_connector(c))]
 
 
+def connectors_without_context(files: List[dict], names: List[str]) -> List[str]:
+    """🫥 the connectors of --connector without a single line in their own Connect context ([name|task-0], [name|worker])
+    in any file: no record, no INFO line, no event. Their tasks run on a worker whose logs are not in the input (the
+    worker logs only the REST calls and the config validations of Control Center for it), or the name is wrong: a bare
+    "no record found" would read as healthy. Not decided without the connector context in the logs (no MDC)"""
+    if not any(any(((f.get("info") or {}).get("by_connector") or {})) or any(r["connector"] for r in f["records"])
+               or any(ev.get("connector") for ev in f.get("events") or []) for f in files):
+        return []
+    out = []
+    for name in names:
+        n = sum(r["count"] for f in files for r in f["records"] if r["connector"] == name)
+        n += sum(((f.get("info") or {}).get("by_connector") or {}).get(name, 0) for f in files)
+        n += sum(1 for f in files for ev in f.get("events") or [] if ev.get("connector") == name)
+        if not n:
+            out.append(name)
+    return out
+
+
+def connectors_without_context_text(names: List[str]) -> str:
+    return (f"🫥 --connector {', '.join(names)}: no line of its tasks or of the connector itself in these logs (no "
+            f"[{names[0]}|task-N] or [{names[0]}|worker] context): its tasks run on a worker whose logs are not here "
+            "(this one may only log its REST calls and config validations), or the name is wrong")
+
+
 def all_records(files: List[dict]):
     for f in files:
         for r in f["records"]:
@@ -4098,6 +4122,13 @@ def data_to_request(res: dict, files: List[dict]) -> List[dict]:
     def ask(what, why, how=""):
         if not any(x["what"] == what for x in out):
             out.append({"what": what, "why": why, "how": how})
+    absent = s.get("connectors_without_context") or []
+    if absent:
+        ask(f"the Connect logs of the worker(s) that run the tasks of {', '.join(absent)}",
+            "these logs have no line of its tasks: what happened to it (errors, offset resets, restarts) was logged on "
+            "another worker",
+            f"curl -s http://<worker>:8083/connectors/{absent[0]}/status (the worker_id of each task), then the "
+            "connect.log files of those workers over the same period")
     for i in s.get("incomplete_inputs") or []:
         ask(f"a complete copy of {i['file']}", f"it was not fully read ({i['reason']}): the missing part may hold the errors")
     # 📷 screenshots: the log files themselves first, they bring the startup, a longer window and the exact characters
@@ -5521,6 +5552,8 @@ def text_summary(res: dict, connectors: List[str], top: int = 5) -> str:
                f"{s['files_with_findings']} file(s){span}")
     if s.get("no_kafka_log"):
         out.append(f"   🔎 No Kafka / Connect log in the input: {not_logs_text(s)}")
+    if s.get("connectors_without_context"):
+        out.append(f"   {connectors_without_context_text(s['connectors_without_context'])}")
     # what the logs themselves cover, and whether that window is wide enough to hold the context of an incident
     if s["log_duration_seconds"] is not None:
         covered = f"   🕐 Period covered: {period_text(s['log_first_timestamp'], s['log_last_timestamp'])} ({human_duration(s['log_duration_seconds'])})"
@@ -6249,6 +6282,8 @@ def ticket_markdown(res: dict, title: str, levels: str, unit: str = "file") -> s
     s = res["summary"]
     out = [f"## 🔥 Log analysis: {title}", ""]
     out.append(f"**Verdict:** {verdict(res, levels, unit)[1]}")
+    if s.get("connectors_without_context"):
+        out.append(f"**Not in these logs:** {md_cell(connectors_without_context_text(s['connectors_without_context']))}")
     covered = "none (no Kafka / Connect log)" if s.get("no_kafka_log") else period_text(s.get("log_first_timestamp"), s.get("log_last_timestamp"))
     dur = s.get("log_duration_seconds")
     out.append(f"**Period covered:** {covered}" + (f" ({human_duration(dur)})" if dur is not None else "")
@@ -9990,6 +10025,7 @@ def main() -> int:
         res["summary"]["jvm_versions"] = add_jvm_versions(res["summary"]["jvm_versions"], args.jvm_versions)
     if args.connector:
         res["filter"] = {"connectors": args.connector, "with_worker": args.with_worker}
+        res["summary"]["connectors_without_context"] = connectors_without_context(files, args.connector)
     res["summary"]["binary_files_skipped"] = args.skipped
     if args.bytes_read is not None:
         res["summary"]["bytes_read"] = args.bytes_read
