@@ -968,10 +968,20 @@ commands:
         Example: --consumer-property 'sasl.jaas.config=org.apache.kafka.common.security.scram.ScramLoginModule required username="<token id>" password="<hmac>" tokenauth="true";' (a client that logs in with a delegation token)
 
         🎓 Tip: you can pass multiple parameters by specifying --consumer-property multiple times
+    - long: --bootstrap-server
+      arg: host:port
+      required: false
+      help: |-
+        🔌 Bootstrap server of the console consumer, instead of the broker of the environment: a proxy, a gateway (Confluent Gateway), a listener of another cluster
+
+        The security of that endpoint goes in --consumer-property (security.protocol, sasl.mechanism, sasl.jaas.config…).
+        Only the console consumer uses it: the checks before it (topic exists, schema, number of records) still use the
+        broker of the environment (--cluster on mdc), so point it at the cluster behind the endpoint. Not with ccloud.
     - import: src/flags/cluster.yml
     examples:
     - playground topic consume --topic filestream --min-expected-messages 2 --timeout 30
     - playground topic consume --topic orders --deserializer-property use.latest.with.metadata=application.major.version=1
+    - playground topic consume --topic orders --bootstrap-server gateway:19092
     x_example_outputs:
     - command: playground topic consume --topic filestream --min-expected-messages 2 --timeout 30
       output: |-
@@ -1435,6 +1445,15 @@ commands:
         Example: --producer-property "max.request.size=990485760" --producer-property "client.id=myid"
       required: false
       repeatable: true
+    - long: --bootstrap-server
+      arg: host:port
+      required: false
+      help: |-
+        🔌 Bootstrap server of the console producer, instead of the broker of the environment: a proxy, a gateway (Confluent Gateway), a listener of another cluster
+
+        The security of that endpoint goes in --producer-property (security.protocol, sasl.mechanism, sasl.jaas.config…).
+        Only the console producer uses it: the checks before it (topic exists, schema) still use the broker of the
+        environment (--cluster on mdc), so point it at the cluster behind the endpoint. Not with ccloud.
 
     - long: --record-size
       arg: record-size

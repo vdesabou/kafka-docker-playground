@@ -8347,6 +8347,13 @@
             },
             {
               "names": [
+                "--bootstrap-server"
+              ],
+              "argument": "HOST:PORT",
+              "description": "🔌 Bootstrap server of the console consumer, instead of the broker of the environment: a proxy, a gateway (Confluent Gateway), a listener of another cluster\n\nThe security of that endpoint goes in --consumer-property (security.protocol, sasl.mechanism, sasl.jaas.config…).\nOnly the console consumer uses it: the checks before it (topic exists, schema, number of records) still use the\nbroker of the environment (--cluster on mdc), so point it at the cluster behind the endpoint. Not with ccloud."
+            },
+            {
+              "names": [
                 "--cluster"
               ],
               "argument": "CLUSTER",
@@ -8613,6 +8620,13 @@
               ],
               "argument": "PRODUCER-PROPERTY",
               "description": "🔩 Producer configuration parameters to use \n\nSee docs: https://docs.confluent.io/platform/current/installation/configuration/producer-configs.html#cp-config-producer\n\n🎓 Tip: you can pass multiple parameters by specifying --producer-property multiple times\n\nExample: --producer-property \"max.request.size=990485760\" --producer-property \"client.id=myid\"\n\nRepeatable: ✓ Yes"
+            },
+            {
+              "names": [
+                "--bootstrap-server"
+              ],
+              "argument": "HOST:PORT",
+              "description": "🔌 Bootstrap server of the console producer, instead of the broker of the environment: a proxy, a gateway (Confluent Gateway), a listener of another cluster\n\nThe security of that endpoint goes in --producer-property (security.protocol, sasl.mechanism, sasl.jaas.config…).\nOnly the console producer uses it: the checks before it (topic exists, schema) still use the broker of the\nenvironment (--cluster on mdc), so point it at the cluster behind the endpoint. Not with ccloud."
             },
             {
               "names": [

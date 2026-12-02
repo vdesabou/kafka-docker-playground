@@ -1,0 +1,32 @@
+---
+services:
+  # cluster linking us -> europe: the replication the switchover relies on, outside the gateway
+  broker-europe:
+    environment:
+      KAFKA_CONFLUENT_CLUSTER_LINK_ENABLE: "true"
+      KAFKA_CONFLUENT_CLUSTER_LINK_METADATA_TOPIC_REPLICATION_FACTOR: "1"
+
+  broker-us:
+    environment:
+      KAFKA_CONFLUENT_CLUSTER_LINK_METADATA_TOPIC_REPLICATION_FACTOR: "1"
+
+  # the client applications of the example (kafka-console-producer / consumer, kafka-topics) run here
+  connect-us:
+    volumes:
+      - ../../multi-data-center/confluent-gateway/client:/tmp/gateway-client:ro
+
+  # https://docs.confluent.io/platform/current/gateway/gateway-deploy.html
+  # Trial mode (no GATEWAY_LICENSES): at most four routes, no hot reload
+  gateway:
+    image: confluentinc/confluent-gateway:${CONFLUENT_GATEWAY_TAG:-1.4.0}
+    hostname: gateway
+    container_name: gateway
+    depends_on:
+      - broker-us
+      - broker-europe
+    environment:
+      # switched to /opt/gateway/gateway-europe.yaml by the switchover (playground container set-environment-variables)
+      GATEWAY_CONFIG_FILE: /opt/gateway/gateway-us.yaml
+      GATEWAY_HEAP_OPTS: "-Xms1g -Xmx1g"
+    volumes:
+      - ../../multi-data-center/confluent-gateway/gateway:/opt/gateway:ro
