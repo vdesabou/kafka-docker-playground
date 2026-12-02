@@ -39287,6 +39287,9 @@ function log_awk() {
 #              direction sink|source: the record of an error reported by the runtime (LogReporter) was consumed or produced
 #   @@PGEVT@@<tab>kafka_version<tab>line<tab>timestamp<tab><tab>version ("Kafka version: 8.3.2-ce" of AppInfoParser)
 #   @@PGEVT@@<tab>librdkafka_version<tab>line<tab>timestamp<tab><tab>version ("librdkafka v2.3.0" of a non-Java client)
+#   @@PGEVT@@<tab>secret_in_clear<tab>line<tab>timestamp<tab><tab><key> · <logger>: the value of a secret written in clear
+#              to an INFO line (password=…, the resolvedPropValue:… of a config provider), the first one of each key and
+#              logger; the value itself is never written to the records file
 #   @@PGEVT@@<tab>jvm_version<tab>line<tab>timestamp<tab><tab>version [vendor] (jvm.spec of a Connect worker, java.version=,
 #             the Version: of a GC log, the header of a thread dump)
 #   @@PGEVT@@<tab>worker_rebalance|consumer_rejoin|connector_start|task_start|process_start|process_start_failed|process_stop|controller_change<tab>
@@ -39314,7 +39317,7 @@ function log_awk() {
 #              under pressure (INFO / WARN lines: ISR changes, followers failing to fetch, requests timing out, log cleaner
 #              stopped, quota throttling, responses to clients already gone, Tiered Storage uploads retried: "broker ·
 #              tiered-0 (AmazonS3Exception: …)", the cause read from the exception lines that follow), 300 of each kind at most
-#   @@PGEVTN@@<tab>kind<tab>connector or group<tab>count: how many of them in the whole file
+#   @@PGEVTN@@<tab>kind<tab>connector or group<tab>count: how many of them in the whole file (secret_in_clear: per key · logger)
 # then the INFO lines as templates (it_add: numbers, ids, quoted values, lists masked, the [connector|task-0] context apart):
 #   @@PGINFON@@<tab>INFO lines<tab>templates<tab>lines of new templates past the cap of 3000
 #   @@PGINFOC@@<tab>connector (empty: no context)<tab>INFO lines
@@ -40115,6 +40118,41 @@ function summarize_log_errors() {
                 ev[++nev] = "kafka_version\t" NR "\t" timestamp_of($0) "\t\t" ev_version
             }
         }
+        # 🔓 the value of a secret written in clear to the log: a password key followed by its value, or the value
+        # resolved by an in-house config provider (resolvedPropValue:<value>). Only the key and the logger are kept,
+        # never the value. A key = value with spaces around the = (the Config values: dumps, where secrets are [hidden])
+        # is not looked at. The index() calls keep the cost of tolower() and match() to the few lines that may hold one
+        if (records_file != "" && (index($0, "assw") || index($0, "ASSW") || index($0, "ecret") || index($0, "ECRET") \
+            || index($0, "esolved") || index($0, "wd") || index($0, "WD") || index($0, "ey=") || index($0, "ey:") \
+            || index($0, "EY=") || index($0, "EY:"))) {
+            sc_low = tolower($0)
+            # ] first in the bracket, nothing escaped in it: busybox awk takes a \] in a bracket literally and the
+            # bracket ends there (POSIX leaves it undefined)
+            if (match(sc_low, /(password|passwd|pwd|secret|api[_.-]?key|apikey|access[_.-]?key|private[_.-]?key|resolved[_.-]?(prop(erty)?[_.-]?)?value)[=:][^] \t,;&")}]+/)) {
+                sc_tok = substr($0, RSTART, RLENGTH)
+                sc_sep = match(sc_tok, /[=:]/)
+                sc_key = substr(sc_tok, 1, sc_sep - 1)
+                sc_val = substr(sc_tok, sc_sep + 1)
+                # not a secret: a short value, a placeholder (${vault:…}, [hidden], <redacted>, ****), a word without a
+                # digit nor mixed case (password=required, secret:none)
+                if (length(sc_val) >= 8 && sc_val !~ /^[$[<*]/ && tolower(sc_val) !~ /redacted|hidden|null|true|false|xxxx/ \
+                    && sc_val ~ /[A-Za-z]/ && (sc_val ~ /[0-9]/ || (sc_val ~ /[a-z]/ && sc_val ~ /[A-Z]/))) {
+                    sc_logger = ""
+                    if (match($0, /\([A-Za-z0-9_.$]+(:[0-9]+)?\)[ \t\r]*$/)) {
+                        sc_logger = substr($0, RSTART + 1, RLENGTH - 1)
+                        sub(/\)[ \t\r]*$/, "", sc_logger)
+                        sub(/:[0-9]+$/, "", sc_logger)
+                    }
+                    sc_who = sc_key " · " (sc_logger != "" ? sc_logger : "unknown logger")
+                    sc_n[sc_who]++
+                    if (!(sc_who in sc_seen)) {
+                        sc_seen[sc_who] = 1
+                        sc_keys[++nsc] = sc_who
+                        ev[++nev] = "secret_in_clear\t" NR "\t" timestamp_of($0) "\t\t" sc_who
+                    }
+                }
+            }
+        }
         # the JVM that runs the component: "jvm.spec = Eclipse Adoptium, OpenJDK 64-Bit Server VM, 21.0.5, 21.0.5+11-LTS" of
         # the WorkerInfo of a Connect worker, "java.version=17.0.9" (ZooKeeper environment, system property dumps), the
         # "Version: 17.0.9+9 (release)" of a unified GC log, "Full thread dump OpenJDK 64-Bit Server VM (17.0.9+9 mixed mode"
@@ -40569,6 +40607,7 @@ function summarize_log_errors() {
             }
             for (i = 1; i <= nev; i++) printf "@@PGEVT@@\t%s\n", ev[i] >> records_file
             for (i = 1; i <= nlc_keys; i++) printf "@@PGEVTN@@\t%s\t%d\t%d\n", lc_keys[i], lc_count[lc_keys[i]], lc_leave[lc_keys[i]] + 0 >> records_file
+            for (i = 1; i <= nsc; i++) printf "@@PGEVTN@@\tsecret_in_clear\t%s\t%d\t0\n", sc_keys[i], sc_n[sc_keys[i]] >> records_file
             # the authentication failures seen by a broker per client IP and error, over the whole file (500 of them at most)
             for (i = 1; i <= nau; i++) {
                 au_k = au_detail(au_keys[i])

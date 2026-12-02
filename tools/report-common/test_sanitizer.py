@@ -21,6 +21,9 @@ import known_causes  # noqa: E402
 from sanitizer import DataSanitizer, sanitize_stream  # noqa: E402
 
 LEAKS = [
+    # the value a config provider resolved, logged by an in-house vault provider
+    ("INFO key:vault-path-orders-db,resolvedPropValue:Zx9Qa7Lm3Kp2Wd8R (com.example.vault.CustomConfigProvider:42)", "Zx9Qa7Lm3Kp2Wd8R"),
+    ("resolved_property_value=Bq4Tn8Yc2Hs6Pj1V", "Bq4Tn8Yc2Hs6Pj1V"),
     ('sasl.jaas.config=org.apache.kafka.common.security.plain.PlainLoginModule required username="u" password="s3cr3tP4ss";', "s3cr3tP4ss"),
     ("basic.auth.user.info=ABCDEFGHIJKLMNOP:veryS3cretValue123", "veryS3cretValue123"),
     ("aws.secret.access.key=wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY", "wJalrXUtnFEMI"),
@@ -51,6 +54,8 @@ LEAKS = [
 ]
 
 KEPT = [
+    # a key that only starts like the resolved value of a config provider
+    "INFO resolvedValueCount=3 entries",
     # an Oracle driver package named alone as a logger (nt is a TLD)
     "curl -s -X PUT http://connect:8083/admin/loggers/oracle.net.nt -d '{\"level\": \"DEBUG\"}'; log4j.logger.oracle.net.nt=DEBUG",
     "2026-11-06 10:00:00,123 ERROR [my-sink|task-0] WorkerSinkTask{id=my-sink-0} Task threw an uncaught exception",
