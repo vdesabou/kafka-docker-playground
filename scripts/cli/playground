@@ -46257,6 +46257,26 @@ function print_pipeline_messages () {
   done <<< "$1"
 }
 
+# Import an image built locally (docker build -t <name>:<tag>) into the k3d cluster <cluster>. podman stores such an
+# image as localhost/<name>:<tag> and k3d matches the name literally ("Image '<name>:<tag>' is not a file and couldn't be
+# found in the container runtime"): tag it docker.io/library/<name>:<tag>, the name kubelet resolves the <name>:<tag> of
+# the pod spec to, and import that one, as import_image_into_k3d of environment/cfk/start.sh does
+function k3d_import_local_image () {
+  local image="$1"
+  local cluster="$2"
+  local import_ref="$1"
+
+  if container_engine_is_podman && [[ "$image" != */* ]]
+  then
+    import_ref="docker.io/library/$image"
+    if ! docker image inspect "$import_ref" > /dev/null 2>&1
+    then
+      docker tag "localhost/$image" "$import_ref" || return 1
+    fi
+  fi
+  k3d image import "$import_ref" --cluster "$cluster"
+}
+
 # src/lib/colors.sh
 print_in_color() {
   local color="$1"
@@ -92553,7 +92573,7 @@ EOF
           then
               k3d_cluster_name=${current_context#k3d-}
               log "📦 Importing image $local_image into k3d cluster $k3d_cluster_name"
-              if ! k3d image import "$local_image" --cluster "$k3d_cluster_name" > /tmp/pg-change-jdk-k3d-import.log 2>&1
+              if ! k3d_import_local_image "$local_image" "$k3d_cluster_name" > /tmp/pg-change-jdk-k3d-import.log 2>&1
               then
                   logerror "❌ failed to import image $local_image into k3d cluster $k3d_cluster_name"
                   cat /tmp/pg-change-jdk-k3d-import.log
@@ -93303,7 +93323,7 @@ playground_container_set_environment_variables_command() {
           then
               k3d_cluster_name=${current_context#k3d-}
               log "📦 Importing image $local_image into k3d cluster $k3d_cluster_name"
-              if ! k3d image import "$local_image" --cluster "$k3d_cluster_name" > /tmp/pg-setenv-k3d-import.log 2>&1
+              if ! k3d_import_local_image "$local_image" "$k3d_cluster_name" > /tmp/pg-setenv-k3d-import.log 2>&1
               then
                   logerror "❌ failed to import image $local_image into k3d cluster $k3d_cluster_name"
                   cat /tmp/pg-setenv-k3d-import.log

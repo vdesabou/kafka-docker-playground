@@ -198,7 +198,7 @@ EOF
         then
             k3d_cluster_name=${current_context#k3d-}
             log "📦 Importing image $local_image into k3d cluster $k3d_cluster_name"
-            if ! k3d image import "$local_image" --cluster "$k3d_cluster_name" > /tmp/pg-change-jdk-k3d-import.log 2>&1
+            if ! k3d_import_local_image "$local_image" "$k3d_cluster_name" > /tmp/pg-change-jdk-k3d-import.log 2>&1
             then
                 logerror "❌ failed to import image $local_image into k3d cluster $k3d_cluster_name"
                 cat /tmp/pg-change-jdk-k3d-import.log
