@@ -692,6 +692,49 @@ function parse_compose_file_volume_mount() {
   printf '%s|%s\n' "$source_path" "$target_path"
 }
 
+# A named volume of the compose file (kerberos-shared:/shared) is shared by docker between the services that mount it:
+# the KDC writes keytabs and ticket caches there, the database and Connect read them. The k3d cluster has a single node
+# (--agents 0), so the same hostPath directory of that node, mounted in each pod, shares it the same way.
+CFK_SHARED_VOLUMES_DIR="${CFK_SHARED_VOLUMES_DIR:-/var/lib/playground-shared-volumes}"
+
+# prints <volume name>|<target path> when the volume item mounts a named volume (not a file or a directory of the host)
+function parse_compose_named_volume_mount() {
+  local raw_volume="$1"
+  local source_name=""
+  local target_path=""
+
+  raw_volume=$(echo "$raw_volume" | sed -E 's/^[[:space:]]+|[[:space:]]+$//g' | sed -E "s/^[\"']//; s/[\"']$//")
+  if [[ "$raw_volume" != *":"* ]]
+  then
+    return 1
+  fi
+
+  source_name="${raw_volume%%:*}"
+  target_path="${raw_volume#*:}"
+  target_path="${target_path%%:*}"
+
+  if [[ -z "$target_path" ]] || [[ ! "$source_name" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ ]]
+  then
+    return 1
+  fi
+
+  printf '%s|%s\n' "$source_name" "$target_path"
+}
+
+function cfk_shared_volume_k8s_name() {
+  echo "shared-$(sanitize_k8s_name "$1")"
+}
+
+# like docker, which removes the volumes with the containers before a run: start from empty shared volumes
+function reset_cfk_shared_volumes_dir() {
+  local server_node="k3d-${K3D_CLUSTER_NAME}-server-0"
+
+  if ! docker exec "$server_node" sh -c "rm -rf '${CFK_SHARED_VOLUMES_DIR}' && mkdir -p '${CFK_SHARED_VOLUMES_DIR}'" > /dev/null 2>&1
+  then
+    logwarn "⚠️ Could not reset the shared volumes directory ${CFK_SHARED_VOLUMES_DIR} on k3d node $server_node"
+  fi
+}
+
 function collect_service_volume_mounts_from_compose() {
   local compose_file="$1"
   local output_file="$2"
@@ -772,6 +815,27 @@ function generate_connect_mounted_volumes_from_compose() {
   do
     if [[ "$service_name" != "connect" ]]
     then
+      continue
+    fi
+
+    if parsed_volume=$(parse_compose_named_volume_mount "$raw_volume")
+    then
+      if [[ "$has_mounts" -eq 0 ]]
+      then
+        cat > "$patch_file" << EOF
+spec:
+  mountedVolumes:
+    volumes:
+EOF
+        has_mounts=1
+      fi
+
+      cat >> "$patch_file" << EOF
+      - name: $(cfk_shared_volume_k8s_name "${parsed_volume%%|*}")
+        hostPath:
+          path: ${CFK_SHARED_VOLUMES_DIR}/${parsed_volume%%|*}
+          type: DirectoryOrCreate
+EOF
       continue
     fi
 
@@ -877,6 +941,15 @@ EOF
     do
       if [[ "$service_name" != "connect" ]]
       then
+        continue
+      fi
+
+      if parsed_volume=$(parse_compose_named_volume_mount "$raw_volume")
+      then
+        cat >> "$patch_file" << EOF
+      - name: $(cfk_shared_volume_k8s_name "${parsed_volume%%|*}")
+        mountPath: $(echo "${parsed_volume#*|}" | compose_envsubst)
+EOF
         continue
       fi
 
@@ -1161,6 +1234,10 @@ function generate_extra_pods_from_compose_override() {
   local tmpfs_volume_names=()
   local tmpfs_mount_paths=()
   local tmpfs_size_limits=()
+  local named_volume=""
+  local named_volume_names=()
+  local named_volume_host_paths=()
+  local named_volume_mount_paths=()
   local file_size_bytes=0
   local bake_tmp_dir=""
   local bake_filename=""
@@ -1616,6 +1693,9 @@ function generate_extra_pods_from_compose_override() {
     tmpfs_volume_names=()
     tmpfs_mount_paths=()
     tmpfs_size_limits=()
+    named_volume_names=()
+    named_volume_host_paths=()
+    named_volume_mount_paths=()
 
     if [[ -n "$image" ]]
     then
@@ -1708,6 +1788,14 @@ function generate_extra_pods_from_compose_override() {
       IFS=';' read -r -a volume_items <<< "$volumes_list"
       for volume_item in "${volume_items[@]}"
       do
+        if named_volume=$(parse_compose_named_volume_mount "$volume_item")
+        then
+          named_volume_names+=("$(cfk_shared_volume_k8s_name "${named_volume%%|*}")")
+          named_volume_host_paths+=("${CFK_SHARED_VOLUMES_DIR}/${named_volume%%|*}")
+          named_volume_mount_paths+=("$(echo "${named_volume#*|}" | compose_envsubst)")
+          continue
+        fi
+
         if ! parsed_volume=$(parse_compose_file_volume_mount "$volume_item")
         then
           continue
@@ -1893,7 +1981,7 @@ EOF
       echo "        privileged: true" >> "$output_file"
     fi
 
-    if [[ "${#volume_names[@]}" -gt 0 ]] || [[ "${#tmpfs_volume_names[@]}" -gt 0 ]]
+    if [[ "${#volume_names[@]}" -gt 0 ]] || [[ "${#tmpfs_volume_names[@]}" -gt 0 ]] || [[ "${#named_volume_names[@]}" -gt 0 ]]
     then
       echo "      volumeMounts:" >> "$output_file"
       for tmpfs_index in "${!tmpfs_volume_names[@]}"
@@ -1910,6 +1998,13 @@ EOF
           mountPath: ${volume_mount_paths[$volume_index]}
           subPath: ${volume_secret_keys[$volume_index]}
           readOnly: true
+EOF
+      done
+      for named_index in "${!named_volume_names[@]}"
+      do
+        cat >> "$output_file" << EOF
+        - name: ${named_volume_names[$named_index]}
+          mountPath: ${named_volume_mount_paths[$named_index]}
 EOF
       done
     fi
@@ -2067,7 +2162,7 @@ EOF
       echo "        - containerPort: 55555" >> "$output_file"
     fi
 
-    if [[ "${#volume_names[@]}" -gt 0 ]] || [[ "${#tmpfs_volume_names[@]}" -gt 0 ]]
+    if [[ "${#volume_names[@]}" -gt 0 ]] || [[ "${#tmpfs_volume_names[@]}" -gt 0 ]] || [[ "${#named_volume_names[@]}" -gt 0 ]]
     then
       echo "  volumes:" >> "$output_file"
       for tmpfs_index in "${!tmpfs_volume_names[@]}"
@@ -2085,6 +2180,15 @@ EOF
     - name: ${volume_names[$volume_index]}
       secret:
         secretName: ${volume_secret_names[$volume_index]}
+EOF
+      done
+      for named_index in "${!named_volume_names[@]}"
+      do
+        cat >> "$output_file" << EOF
+    - name: ${named_volume_names[$named_index]}
+      hostPath:
+        path: ${named_volume_host_paths[$named_index]}
+        type: DirectoryOrCreate
 EOF
       done
     fi
@@ -3524,6 +3628,7 @@ done
 
 if [[ -f "${DOCKER_COMPOSE_FILE_OVERRIDE}" ]]
 then
+  reset_cfk_shared_volumes_dir
   CONNECT_MOUNT_RESOURCES_FILE=$(mktemp)
   CONNECT_MOUNT_PATCH_FILE=$(mktemp)
   if ! generate_connect_mounted_volumes_from_compose "${DOCKER_COMPOSE_FILE_OVERRIDE}" "${CONNECT_MOUNT_RESOURCES_FILE}" "${CONNECT_MOUNT_PATCH_FILE}"

@@ -58,6 +58,7 @@ read it. Takes about 15 minutes to read, and about 10 minutes to run the lab.
    | the `environment` of `connect` | `spec.podTemplate.envVars` of the `Connect` CR |
    | files mounted in `connect` | Kubernetes Secrets mounted in connect-0 (a file too large for a Secret is baked into the image instead) |
    | every other service (a database, a mock server…) | a Pod named after the service, and a Service when it declares ports: the example reaches it by the same name |
+   | a named volume shared by several services (`kerberos-shared:/shared` of the Kerberos examples) | one directory of the k3d node, `/var/lib/playground-shared-volumes/<volume>` (a `hostPath`, the cluster has a single node), mounted in each of their pods and in connect-0, emptied at each start: what the KDC writes there, the database and the worker read |
 
    The worker configuration is in `configOverrides.server` of the `Connect` CR: converters (`StringConverter` key,
    `AvroConverter` value), `plugin.path`, replication factors 1, bootstrap `kafka:9071`, Schema Registry
@@ -626,7 +627,7 @@ k3d cluster delete playground-cfk                      # playground stop keeps t
 
 - One k3d cluster `playground-cfk`, the CFK operator kept between runs, CRs in namespace `confluent`.
 - The compose override is translated: plugins → `spec.build.onDemand`, environment → `podTemplate.envVars`, other
-  services → pods.
+  services → pods, named volumes → one `hostPath` directory of the k3d node shared by the pods that mount them.
 - Pods, not containers: `connect-0`, `kafka:9071`, `schemaregistry:8081`, REST through port-forwards on localhost.
 - Connectors are `Connector` CRs: lower case names, `broker:9092` / `schema-registry` rewritten, annotations for
   pause / resume / restart.
