@@ -14,6 +14,7 @@ and `.claude/settings.json` are picked up.
 | [`kdp-bump-cp-version`](kdp-bump-cp-version/SKILL.md) | update the default CP version (`TAG`), CI matrix and docs | `/kdp-bump-cp-version 8.4.0` |
 | [`kdp-commands`](kdp-commands/SKILL.md) | pick the `playground` command that answers a question (`find-command`, `docs/which-command.md`) | "is there a command for which task does all the work?" |
 | [`kdp-repro-model`](kdp-repro-model/SKILL.md) | create, verify, bisect, export or import a reproduction model | "reproduce this DLQ issue with the HTTP sink" |
+| [`kdp-ci-fix`](kdp-ci-fix/SKILL.md) | find the root cause of one failing CI test (🔥 issue), fix it and verify the fix with a targeted CI run | `/kdp-ci-fix 9056`, "why is connect/connect-hdfs3-sink failing on cfk?" |
 | [`kdp-contributing`](kdp-contributing/SKILL.md) | issue, commit, pull request and docs rules | used before an issue or a PR |
 
 Full documentation: <https://kafka-docker-playground.io/#/claude-code>. When you add a skill here, add it to this table

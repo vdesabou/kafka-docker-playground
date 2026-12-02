@@ -149,6 +149,7 @@ scripts/run-tests.sh ALL 8.3.0 cfk                        # pin CP version + env
 - **Exit codes are meaningful**: `0` success, `111` skipped (use this when a connector/CP version combination is unsupported — see the `connect_cp_version_greater_than_8` guard at the top of many examples), `107` known issue #907, anything else = failure.
 - CI details (ignored / retriable scripts, `PLAYGROUND_TEST_TIMEOUT`, cleanup of the shared cluster, 🔥 issues,
   `playground force-ci`): skill `kdp-contributing`.
+- A failing CI test (🔥 issue): skill **`kdp-ci-fix`** (full job log, timeline, cause, fix, targeted CI run).
 
 ## Reproduction Models
 
