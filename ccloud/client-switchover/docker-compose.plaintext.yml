@@ -1,0 +1,47 @@
+---
+services:
+
+  # the self-managed source cluster ("onprem"): one KRaft node, broker and controller (combined mode)
+  broker1:
+    image: ${CP_KAFKA_IMAGE}:${CP_KAFKA_TAG}
+    hostname: broker1
+    container_name: broker1
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: 'broker,controller'
+      KAFKA_CONTROLLER_QUORUM_VOTERS: '1@broker1:29093'
+      KAFKA_LISTENERS: 'PLAINTEXT://broker1:9092,CONTROLLER://broker1:29093'
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://broker1:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: 'CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT'
+      KAFKA_CONTROLLER_LISTENER_NAMES: 'CONTROLLER'
+      KAFKA_INTER_BROKER_LISTENER_NAME: 'PLAINTEXT'
+      # base64 UUID, see "kafka-storage random-uuid"
+      CLUSTER_ID: 'Q2xpZW50U3dpdGNob3Zlcg'
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_CONFLUENT_LICENSE_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_CONFLUENT_BALANCER_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_CONFLUENT_METRICS_REPORTER_TOPIC_REPLICAS: 1
+      KAFKA_DEFAULT_REPLICATION_FACTOR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      CONFLUENT_SUPPORT_CUSTOMER_ID: 'anonymous'
+
+  # https://docs.confluent.io/cloud/current/cp-component/gateway/gateway-deploy.html
+  # Trial mode (no GATEWAY_LICENSES): at most four routes, no hot reload, self-managed and Confluent Cloud routing
+  # both enabled
+  gateway:
+    image: confluentinc/confluent-gateway-for-cloud:${CONFLUENT_GATEWAY_TAG:-1.4.0}
+    hostname: gateway
+    container_name: gateway
+    depends_on:
+      - broker1
+    environment:
+      # switched to /opt/gateway/generated/gateway-ccloud.yaml by the switchover
+      # (playground container set-environment-variables)
+      GATEWAY_CONFIG_FILE: /opt/gateway/gateway-onprem.yaml
+      GATEWAY_HEAP_OPTS: "-Xms1g -Xmx1g"
+    volumes:
+      # generated/ (gitignored) is written by client-switchover.sh after the start: the configuration with the
+      # Confluent Cloud bootstrap server and the file secret store with the API key
+      - ../../ccloud/client-switchover/gateway:/opt/gateway:ro

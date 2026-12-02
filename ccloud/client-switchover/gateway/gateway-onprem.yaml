@@ -1,0 +1,42 @@
+# Confluent Gateway configuration before the switchover: the route points to the self-managed cluster (broker1)
+# https://docs.confluent.io/cloud/current/cp-component/gateway/gateway-migrate.html
+gateway:
+  name: gateway-playground
+  streamingDomains:
+    - name: onprem
+      type: kafka
+      kafkaCluster:
+        name: kafka-onprem
+        bootstrapServers:
+          - id: plaintext
+            endpoint: broker1:9092
+        nodeIdRanges:
+          - name: onprem-range
+            start: 1
+            end: 1
+  routes:
+    # clients bootstrap with gateway:19092 and authenticate to the gateway with SASL/PLAIN (users of gw-users.conf);
+    # the gateway connects to the plaintext broker without authentication
+    - name: switchover-route
+      endpoint: gateway:19092
+      brokerIdentificationStrategy:
+        type: port
+      streamingDomain:
+        name: onprem
+        bootstrapServerId: plaintext
+      security:
+        auth: swap
+        swapConfig:
+          clientAuth:
+            sasl:
+              mechanism: PLAIN
+              callbackHandlerClass: "org.apache.kafka.common.security.plain.internals.PlainServerCallbackHandler"
+              jaasConfig:
+                file: /opt/gateway/gw-users.conf
+          clusterAuth:
+            none: {}
+  admin:
+    bindAddress: 0.0.0.0
+    port: 9190
+    endpoints:
+      metrics: true

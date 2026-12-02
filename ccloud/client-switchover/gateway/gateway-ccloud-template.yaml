@@ -1,0 +1,71 @@
+# Confluent Gateway configuration after the switchover: the same route (same endpoint, same client credentials) now
+# points to the Confluent Cloud cluster. client-switchover.sh writes generated/gateway-ccloud.yaml from this template
+# (:BOOTSTRAP_SERVERS:, __NODE_ID_START__, __NODE_ID_END__).
+# https://docs.confluent.io/cloud/current/cp-component/gateway/gateway-migrate.html
+gateway:
+  name: gateway-playground
+  # file secret store: one file per client username, containing the swapped username and password ("<api key>:<api secret>")
+  # https://docs.confluent.io/cloud/current/cp-component/gateway/gateway-security.html
+  secretStores:
+    - name: file-store
+      provider:
+        type: File
+        config:
+          path: /opt/gateway/generated/secrets
+          separator: ":"
+  streamingDomains:
+    - name: onprem
+      type: kafka
+      kafkaCluster:
+        name: kafka-onprem
+        bootstrapServers:
+          - id: plaintext
+            endpoint: broker1:9092
+        nodeIdRanges:
+          - name: onprem-range
+            start: 1
+            end: 1
+    - name: ccloud
+      type: kafka
+      kafkaCluster:
+        name: kafka-ccloud
+        bootstrapServers:
+          - id: sasl-ssl
+            endpoint: ":BOOTSTRAP_SERVERS:"
+            ssl: {}
+        # port-based broker identification: the broker IDs the Confluent Cloud cluster advertises, read by the script
+        nodeIdRanges:
+          - name: ccloud-range
+            start: __NODE_ID_START__
+            end: __NODE_ID_END__
+  routes:
+    - name: switchover-route
+      endpoint: gateway:19092
+      brokerIdentificationStrategy:
+        type: port
+      streamingDomain:
+        name: ccloud
+        bootstrapServerId: sasl-ssl
+      security:
+        auth: swap
+        swapConfig:
+          # unchanged: the clients keep their SASL/PLAIN credentials of the gateway
+          clientAuth:
+            sasl:
+              mechanism: PLAIN
+              callbackHandlerClass: "org.apache.kafka.common.security.plain.internals.PlainServerCallbackHandler"
+              jaasConfig:
+                file: /opt/gateway/gw-users.conf
+          secretStore: file-store
+          # the gateway authenticates to Confluent Cloud with the API key mapped to the client user
+          clusterAuth:
+            sasl:
+              mechanism: PLAIN
+              callbackHandlerClass: "org.apache.kafka.common.security.authenticator.SaslClientCallbackHandler"
+              jaasConfig:
+                file: /opt/gateway/cluster-plain.tmpl.conf
+  admin:
+    bindAddress: 0.0.0.0
+    port: 9190
+    endpoints:
+      metrics: true

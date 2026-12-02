@@ -400,6 +400,7 @@ With Confluent Cloud:
 
 - ♻️ Confluent Replicator [OnPrem to Confluent Cloud examples](https://github.com/vdesabou/kafka-docker-playground/tree/master/ccloud/replicator) (strings, Avro, Schema Registry with basic auth) :ccloud/replicator:
 - 🌎️ [Apache Mirror Maker 2](https://github.com/vdesabou/kafka-docker-playground/tree/master/ccloud/mirrormaker2) :ccloud/mirrormaker2:
+- 🚪 [Client switchover to Confluent Cloud](https://github.com/vdesabou/kafka-docker-playground/tree/master/ccloud/client-switchover): Confluent Cloud Gateway moves a route from a self-managed cluster to Confluent Cloud, the client keeps its bootstrap and credentials (authentication swapping to the API key) :ccloud/client-switchover:
 
 Monitoring: 📊 `--enable-jmx-grafana` works with the `mdc-plaintext` examples above: Kafka cluster, Kafka Connect cluster (Replicator, MirrorMaker 2 connectors), Cluster Linking and Kafka Lag Exporter dashboards, for each cluster
 
