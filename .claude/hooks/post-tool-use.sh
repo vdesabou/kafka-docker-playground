@@ -3,7 +3,7 @@
 #
 # - scripts/cli/src/**            : reminds to regenerate the CLI (the edit does nothing until bashly-reload)
 # - .github/workflows/*.yml       : runs actionlint (docker), and shows its findings to the agent
-# - CLAUDE.md, skills, which-command.md, claude-code.md : runs scripts/check-agent-docs.sh (commands that don't exist)
+# - CLAUDE.md, AGENTS.md, skills, which-command.md, claude-code.md : runs scripts/check-agent-docs.sh (commands and flags that don't exist)
 #
 # Exit code 2 shows stderr to the agent (the edit is already done); a JSON additionalContext adds a reminder.
 #
@@ -46,7 +46,7 @@ case "$rel" in
     fi
     remind "kafka-docker-playground: docker is not available, so actionlint did not check $rel. Run it before committing: docker run --rm -v \"\$PWD:/repo\" -w /repo rhysd/actionlint:latest $rel"
     ;;
-  CLAUDE.md|.claude/skills/*|docs/which-command.md|docs/claude-code.md)
+  CLAUDE.md|AGENTS.md|.claude/skills/*|docs/which-command.md|docs/claude-code.md)
     if [ -x "$root/scripts/check-agent-docs.sh" ]
     then
       out=$("$root/scripts/check-agent-docs.sh" 2>&1)
