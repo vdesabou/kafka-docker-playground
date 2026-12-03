@@ -11,6 +11,16 @@ then
      exit 111
 fi
 
+# The connector always gives oracle.password (default "") to its UCP pool, and UCP with an empty password fails the
+# Kerberos login: ORA-12631, Username retrieval failed. Checked with 2.15.3, the latest release; no fix planned yet, so
+# every released version is skipped. A --connector-zip build (no CONNECTOR_TAG) still runs, to test a fix. When a
+# release fixes it, skip only the versions before it: ! version_gt "$CONNECTOR_TAG" "<last broken version>"
+if [ -n "$CONNECTOR_TAG" ]
+then
+     logwarn "Kerberos authentication fails with Oracle CDC Source $CONNECTOR_TAG (connector bug, no fixed version yet): ORA-12631, Username retrieval failed, see https://github.com/vdesabou/kafka-docker-playground/issues/10759"
+     exit 111
+fi
+
 REALM="EXAMPLE.COM"
 # LogMiner runs in the root container, so the connector needs a C## common user. With Kerberos the
 # authenticated principal *is* the database user name, so the principal is called c##connectuser and
