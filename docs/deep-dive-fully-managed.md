@@ -252,7 +252,9 @@ Gotchas:
 - **Tips when you don't use them yet**: the end of `playground run` of a Confluent Cloud example (success or failure)
   and `playground status` suggest `playground account ccloud setup` when the run used a cluster created just for it, and
   `playground cloud-resources nightly-cleanup enable` when it is not scheduled, at most once a day each (kept in
-  `playground.ini` `[hints]`). Hide them with `playground config set ccloud-hints.enabled false`.
+  `playground.ini` `[hints]`). Hide them with `playground config set ccloud-hints.enabled false`. Before any run, the
+  one-line installer ends with both commands (and `confluent login --save`) when the Confluent CLI is installed, and
+  `playground account ccloud setup` ends with `nightly-cleanup enable` when it is not scheduled.
 - The connector is billed while it exists, RUNNING or not: delete it, don't just pause it.
 
 ---

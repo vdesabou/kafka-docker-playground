@@ -37,6 +37,8 @@ playground run -f connect/connect-aws-s3-sink/s3-sink.sh --tag 8.4.1
 
 Prefer menus? `playground run` alone lets you pick the example and its options. Nothing installed yet? [Try it in your browser](https://codespaces.new/vdesabou/kafka-docker-playground?quickstart=1): Docker and the CLI are already set up.
 
+☁️ Fully managed connectors on Confluent Cloud? Set up [your own clusters, and a nightly cleanup](https://kafka-docker-playground.io/#/how-to-use?id=%f0%9f%8f%97%ef%b8%8f-recommended-your-own-clusters-and-a-nightly-cleanup) once (`playground account ccloud setup`, `playground cloud-resources nightly-cleanup enable`): no cluster to create on each run, nothing left billed overnight.
+
 ## ✨ What you can do
 
 | You want to | The playground gives you |

@@ -257,6 +257,15 @@ path_has_dir() {
   case ":$PATH:" in *":$1:"*) return 0 ;; *) return 1 ;; esac
 }
 
+# true when the Confluent CLI is there at the end (found, or installed by brew or into ~/.local/bin): the final
+# message then suggests the Confluent Cloud setup
+confluent_cli_present() {
+  command -v confluent > /dev/null 2>&1 && return 0
+  [ -x "$HOME/.local/bin/confluent" ] && return 0
+  [ -n "$brew_bin" ] && [ -x "$(dirname "$brew_bin")/confluent" ] && return 0
+  return 1
+}
+
 check_confluent_cli() {
   local version
   if command -v confluent > /dev/null 2>&1
@@ -1449,6 +1458,16 @@ main() {
   echo "   playground find-example \"s3 sink\"     # find an example to run"
   echo "   playground run                         # pick one in the menu and run it"
   echo ""
+  if confluent_cli_present
+  then
+    log "☁️ fully managed connectors (Confluent Cloud)? set it up once: no cluster to create on each run, nothing left billed overnight:"
+    echo ""
+    echo "   confluent login --save                             # a saved login, also needed by the nightly cleanup"
+    echo "   playground account ccloud setup --dry-run          # your own clusters, one per cloud, reused by every example"
+    echo "   playground cloud-resources nightly-cleanup enable  # delete what your examples leave running, every night"
+    echo ""
+    log "details: ${KDP_DOCS_URL}/#/how-to-use?id=%f0%9f%8f%97%ef%b8%8f-recommended-your-own-clusters-and-a-nightly-cleanup"
+  fi
   log "how to use: ${KDP_DOCS_URL}/#/how-to-use"
   if [ "$nb_warnings" -gt 0 ] || [ "$nb_errors" -gt 0 ]
   then
