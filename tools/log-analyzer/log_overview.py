@@ -34,6 +34,8 @@ LEVEL_RE = re.compile(r"(?:^|[\s\[|])(FATAL|ERROR|WARN|WARNING|INFO|DEBUG|TRACE|
 LOWER_LEVEL_RE = re.compile(r"(?:^|[\s{,])\"?level\"?\s*[=:]\s*\"?(fatal|error|warn|warning|info|debug|trace)\b"
                             r"|^\S*\d{2}:\d{2}:\d{2}\S*\s+\[?(fatal|error|warn|warning|info|debug|trace)\b"
                             r"|^(crit|fail|warn|info|dbug|trce):", re.IGNORECASE)
+# a journalctl export: "Dec 03 12:44:17 host connect-distributed[1234]: " in front of each line (of a stack trace too)
+JOURNAL_PREFIX_RE = re.compile(r"^[A-Z][a-z]{2} [ \d]\d \d\d:\d\d:\d\d \S+ [^\s:]+: ")
 KLOG_RE = re.compile(r"^([IWEF])\d{4} \d{2}:\d{2}:\d{2}")
 KLOG_LEVELS = {"I": "INFO", "W": "WARN", "E": "ERROR", "F": "FATAL"}
 DOTNET_LEVELS = {"crit": "FATAL", "fail": "ERROR", "warn": "WARN", "info": "INFO", "dbug": "DEBUG", "trce": "TRACE"}
@@ -86,6 +88,9 @@ def mask(message: str) -> str:
 
 def parse_line(line: str):
     """(level, logger, message) of the first line of a record, None for a continuation line"""
+    # the journalctl prefix pushes the level past the 80 characters searched below (the digest strips it too:
+    # timestamp_of of summarize_log_errors)
+    line = JOURNAL_PREFIX_RE.sub("", line, count=1)
     if not line.strip() or line[0] in " \t" or line.startswith("Caused by:"):
         return None
     m = JVM_RE.match(line)
