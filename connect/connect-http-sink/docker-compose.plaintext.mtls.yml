@@ -18,7 +18,7 @@ services:
 
 
   testssl:
-    image: drwetter/testssl.sh
+    image: drwetter/testssl.sh:3.2
     hostname: testssl
     container_name: testssl
     entrypoint: ["sh", "-c", "sleep infinity"]
