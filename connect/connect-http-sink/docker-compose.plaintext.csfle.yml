@@ -1,0 +1,25 @@
+---
+services:
+
+  schema-registry:
+    environment:
+      # client-side encryption (CSFLE and CSPE): the rule sets, and the DEK Registry that stores the encrypted data encryption keys
+      SCHEMA_REGISTRY_RESOURCE_EXTENSION_CLASS: io.confluent.kafka.schemaregistry.rulehandler.RuleSetResourceExtension,io.confluent.dekregistry.DekRegistryResourceExtension
+      # a Confluent Enterprise license with the CSFLE Add-On (without it, registering a schema with an encryption rule fails:
+      # "Both enterprise and add-on CSFLE licenses are required.", error code 40201)
+      SCHEMA_REGISTRY_CONFLUENT_LICENSE: ${CSFLE_LICENSE}
+      SCHEMA_REGISTRY_CONFLUENT_LICENSE_ADDON_CSFLE: ${CSFLE_LICENSE}
+
+  connect:
+    environment:
+      CONNECT_PLUGIN_PATH: /usr/share/confluent-hub-components/confluentinc-kafka-connect-http
+
+  httpserver:
+    build:
+      context: ../../connect/connect-http-sink/httpserver
+    hostname: httpserver
+    container_name: httpserver
+    # always rebuilt: an image cached before a change of server.js would miss its endpoints
+    pull_policy: build
+    ports:
+      - "9006:9006"
