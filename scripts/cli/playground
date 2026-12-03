@@ -19550,6 +19550,7 @@ playground_broker_usage() {
   printf "  %s   🏭 Describe the active producers of a topic\n" "$(green "transactions describe-producers")"
   printf "  %s   🧟 Find hanging transactions\n" "$(green "transactions find-hanging")      "
   printf "  %s   🧹 Abort a hanging transaction\n" "$(green "transactions abort")             "
+  printf "  %s   💣 Force abort the ongoing transaction of a transactional id\n" "$(green "transactions force-terminate")   "
   printf "  %s   ⚖️ Self-Balancing Clusters commands\n" "$(green "balancer")                       "
   printf "  %s   ⚖️ Status of the balancer\n" "$(green "balancer status")                "
   printf "  %s   🧹 Remove a broker with Self-Balancing\n" "$(green "remove")                         "
@@ -20655,7 +20656,7 @@ playground_broker_rolling_restart_usage() {
 playground_broker_transactions_usage() {
   if [[ -n $long_usage ]]; then
     printf "playground broker transactions\n\n"
-    printf "  💱 Transaction commands\n  \n  Inspect the transactions of the cluster and recover from hanging ones\n  (wraps kafka-transactions). Works on plaintext, secured environments and\n  cfk.\n  \n    list                 transactional ids, coordinator and state\n    describe             one transactional id: partitions, duration\n    describe-producers   producers of a topic, open transactions\n    find-hanging         transactions forgotten by their coordinator\n    abort                abort a hanging transaction\n  \n  An open transaction holds the last stable offset (LSO) of its partitions:\n  read_committed consumers (sink connectors of a topic written by an\n  exactly-once source, Kafka Streams with exactly_once_v2...) don't read\n  past it, and their lag never drains. It ends when it commits, aborts, or\n  after transaction.timeout.ms. A hanging transaction never ends: find it\n  with find-hanging and abort it.\n\n"
+    printf "  💱 Transaction commands\n  \n  Inspect the transactions of the cluster and recover from hanging ones\n  (wraps kafka-transactions). Works on plaintext, secured environments and\n  cfk.\n  \n    list                 transactional ids, coordinator and state\n    describe             one transactional id: partitions, duration\n    describe-producers   producers of a topic, open transactions\n    find-hanging         transactions forgotten by their coordinator\n    abort                abort a hanging transaction\n    force-terminate      abort the ongoing transaction of a transactional id\n  \n  An open transaction holds the last stable offset (LSO) of its partitions:\n  read_committed consumers (sink connectors of a topic written by an\n  exactly-once source, Kafka Streams with exactly_once_v2...) don't read\n  past it, and their lag never drains. It ends when it commits, aborts, or\n  after transaction.timeout.ms. A hanging transaction never ends: find it\n  with find-hanging and abort it.\n\n"
   else
     printf "playground broker transactions - 💱 Transaction commands\n\n"
   fi
@@ -20671,6 +20672,7 @@ playground_broker_transactions_usage() {
   printf "  %s   🏭 Describe the active producers of a topic\n" "$(green "describe-producers")"
   printf "  %s   🧟 Find hanging transactions\n" "$(green "find-hanging")      "
   printf "  %s   🧹 Abort a hanging transaction\n" "$(green "abort")             "
+  printf "  %s   💣 Force abort the ongoing transaction of a transactional id\n" "$(green "force-terminate")   "
   echo
 
   # :command.long_usage
@@ -20962,6 +20964,55 @@ playground_broker_transactions_abort_usage() {
     # :command.usage_examples
     printf "%s\n" "$(bold "Examples")"
     printf "  playground broker transactions abort --topic orders --partition 0\n  --start-offset 1234\n"
+    echo
+
+  fi
+}
+
+# :command.usage
+playground_broker_transactions_force_terminate_usage() {
+  if [[ -n $long_usage ]]; then
+    printf "playground broker transactions force-terminate\n\n"
+    printf "  💣 Force abort the ongoing transaction of a transactional id\n  \n  Wraps kafka-transactions force-terminate (KIP-939, requires\n  administrative privileges): the coordinator aborts the ongoing\n  transaction of --transactional-id and bumps its producer epoch, so\n  the producer that opened it is fenced (ProducerFencedException on its\n  next call). Its records are discarded, and read_committed consumers\n  move on.\n  \n  Unlike abort, it needs the transactional id only, not the partitions\n  and start offsets, and it works on a transaction its coordinator\n  still tracks (state Ongoing). A hanging transaction, forgotten by its\n  coordinator, needs abort (find-hanging).\n  \n  kafka-transactions force-terminate creates a transactional id it does\n  not know: this command checks first that it exists, and exits with 1\n  otherwise.\n  \n  🎓 Tip: KIP-939 is meant for two-phase commit transactions\n  (transaction.two.phase.commit.enable=true), which never time out. In\n  CP 8.4.1 the Java producer accepts that config but does not send it\n  to the coordinator: its transactions still expire after\n  transaction.timeout.ms.\n\n"
+  else
+    printf "playground broker transactions force-terminate - 💣 Force abort the ongoing transaction of a transactional id\n\n"
+  fi
+
+  printf "%s\n" "$(bold "== Usage ==")"
+  printf "  playground broker transactions force-terminate [OPTIONS]\n"
+  printf "  playground broker transactions force-terminate --help | -h\n"
+  echo
+
+  # :command.long_usage
+  if [[ -n "$long_usage" ]]; then
+    # :command.usage_options
+    printf "%s\n" "$(bold "== Options ==")"
+
+    # :command.usage_flags
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--transactional-id, -i TRANSACTIONAL-ID (required)")"
+    printf "    🆔 Transactional id (playground broker transactions list --state Ongoing)\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--verbose, -v")"
+    printf "    🐞 Show command being ran.\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--cluster CLUSTER")"
+    printf "    🌍 Cluster to use in an mdc-* environment (us or europe)\n    \n    Default: the PLAYGROUND_CLUSTER environment variable, else the value set\n    with 'playground state set run.cluster <cluster>'. Ignored in the other\n    environments.\n"
+    printf "    %s\n" "Allowed: us, europe"
+    echo
+
+    # :command.usage_fixed_flags
+    printf "  %s\n" "$(magenta "--help, -h")"
+    printf "    Show this help\n"
+    echo
+
+    # :command.usage_examples
+    printf "%s\n" "$(bold "Examples")"
+    printf "  playground broker transactions force-terminate --transactional-id payments-txn\n"
     echo
 
   fi
@@ -101607,6 +101658,48 @@ playground_broker_transactions_abort_command() {
 }
 
 # :command.function
+playground_broker_transactions_force_terminate_command() {
+
+  # src/commands/broker/transactions/force-terminate.sh
+  transactional_id="${args[--transactional-id]}"
+  verbose="${args[--verbose]}"
+
+  # kafka-transactions force-terminate does not check the transactional id: an unknown one is created (state Empty)
+  state=$(run_kafka_admin_subcommand_tool kafka-transactions describe --transactional-id "$transactional_id" 2>/dev/null | sed -n '/^CoordinatorId/,$p' | head -2 | awk -F'\t' '
+      { for (f = 1; f <= NF; f++) gsub(/^[ ]+|[ ]+$/, "", $f) }
+      NR == 1 { for (i = 1; i <= NF; i++) if ($i == "TransactionState") col = i }
+      NR == 2 && col { print $col }')
+  if [[ ! -n "$state" ]]
+  then
+      logerror "❌ transactional id $transactional_id not found (playground broker transactions list): force-terminate would create it"
+      exit 1
+  fi
+  if [ "$state" != "Ongoing" ]
+  then
+      logwarn "💱 transactional id $transactional_id is $state, not Ongoing: there is no transaction to abort, its producer epoch is bumped anyway"
+  fi
+
+  log "💣 Force terminating the ongoing transaction of $transactional_id ($state)"
+  rc=0
+  output=$(run_kafka_admin_subcommand_tool kafka-transactions force-terminate --transactional-id "$transactional_id" 2>&1) || rc=$?
+  output=$(echo "$output" | grep -v -E "^$|SLF4J|log4j|^WARNING|^[[:space:]]+at " || true)
+  if [ $rc -ne 0 ] || echo "$output" | grep -q -E "^Error|Exception"
+  then
+      logerror "❌ kafka-transactions force-terminate failed:"
+      echo "$output"
+      if echo "$output" | grep -q -E "invalid choice|unrecognized arguments"
+      then
+          logerror "   this version of kafka-transactions has no force-terminate (KIP-939): use playground broker transactions abort"
+      fi
+      exit 1
+  fi
+  [[ -n "$output" ]] && echo "$output"
+  log "✅ transaction of $transactional_id force terminated: aborted, and its producer fenced (epoch bumped)"
+  playground broker transactions describe --transactional-id "$transactional_id"
+
+}
+
+# :command.function
 playground_broker_balancer_status_command() {
 
   # src/commands/broker/balancer/status.sh
@@ -171700,6 +171793,13 @@ playground_broker_transactions_parse_requirements() {
       shift $#
       ;;
 
+    force-terminate)
+      action="force-terminate"
+      shift
+      playground_broker_transactions_force_terminate_parse_requirements "$@"
+      shift $#
+      ;;
+
     # :command.command_fallback
     "")
       playground_broker_transactions_usage >&2
@@ -172436,6 +172536,113 @@ playground_broker_transactions_abort_parse_requirements() {
       printf "validation error in %s:\n%s\n" "--start-offset OFFSET" "$validation_output" >&2
       exit 1
     fi
+  fi
+
+  # :command.whitelist_filter
+  if [[ ${args['--cluster']:-} ]] && [[ ! ${args['--cluster']:-} =~ ^(us|europe)$ ]]; then
+    printf "%s\n" "--cluster must be one of: us, europe" >&2
+    exit 1
+  fi
+
+}
+
+# :command.parse_requirements
+playground_broker_transactions_force_terminate_parse_requirements() {
+  local key
+
+  # :command.fixed_flags_filter
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      --help | -h)
+        long_usage=yes
+        playground_broker_transactions_force_terminate_usage
+        exit
+        ;;
+
+      *)
+        break
+        ;;
+
+    esac
+  done
+
+  # :command.command_filter
+  action="broker transactions force-terminate"
+
+  # :command.parse_requirements_while
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      # :flag.case
+      --transactional-id | -i)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--transactional-id']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--transactional-id requires an argument: --transactional-id, -i TRANSACTIONAL-ID" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --verbose | -v)
+
+        # :flag.case_no_arg
+        args['--verbose']=1
+        shift
+        ;;
+
+      # :flag.case
+      --cluster)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--cluster']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--cluster requires an argument: --cluster CLUSTER" >&2
+          exit 1
+        fi
+        ;;
+
+      --)
+        shift
+        while [[ $# -gt 0 ]]; do
+          key="$1"
+          # :command.parse_requirements_case
+          # :command.parse_requirements_case_simple
+          printf "invalid argument: %s\n" "$key" >&2
+          exit 1
+
+        done
+        break
+        ;;
+
+      -?*)
+        printf "invalid option: %s\n" "$key" >&2
+        exit 1
+        ;;
+
+      *)
+        # :command.parse_requirements_case
+        # :command.parse_requirements_case_simple
+        printf "invalid argument: %s\n" "$key" >&2
+        exit 1
+
+        ;;
+
+    esac
+  done
+
+  # :command.required_flags_filter
+  if [[ -z ${args['--transactional-id']+x} ]]; then
+    printf "missing required flag: --transactional-id, -i TRANSACTIONAL-ID\n" >&2
+    exit 1
   fi
 
   # :command.whitelist_filter
@@ -223991,6 +224198,11 @@ playground_broker_transactions_completion() {
         playground_broker_transactions_abort_completion "$completion_current" "$@"
         return
         ;;
+      force-terminate)
+        shift
+        playground_broker_transactions_force_terminate_completion "$completion_current" "$@"
+        return
+        ;;
       --help | -h)
         completion_blocked_flags["--help"]=1
         shift
@@ -224000,7 +224212,7 @@ playground_broker_transactions_completion() {
         ;;
     esac
   done
-  completion_candidates "$completion_current" list describe describe-producers find-hanging abort
+  completion_candidates "$completion_current" list describe describe-producers find-hanging abort force-terminate
 
   if [[ $completion_current == -* ]]; then
     completion_flag_candidates --help "$completion_current" --help -h
@@ -224379,6 +224591,62 @@ playground_broker_transactions_abort_completion() {
     completion_flag_candidates --topic "$completion_current" --topic -t
     completion_flag_candidates --partition "$completion_current" --partition -p
     completion_flag_candidates --start-offset "$completion_current" --start-offset
+    completion_flag_candidates --verbose "$completion_current" --verbose -v
+    completion_flag_candidates --cluster "$completion_current" --cluster
+  fi
+
+}
+
+# :command.completion_function
+playground_broker_transactions_force_terminate_completion() {
+  local completion_current="$1"
+  shift
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --help | -h)
+        completion_blocked_flags["--help"]=1
+        shift
+        ;;
+      --transactional-id | -i)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--transactional-id"]=1
+
+        ;;
+      --verbose | -v)
+        completion_blocked_flags["--verbose"]=1
+
+        shift
+        ;;
+      --cluster)
+        shift
+        if [[ $# -eq 0 ]]; then
+          local -a completion_values=(
+            "us"
+            "europe"
+          )
+          completion_candidates "$completion_current" "${completion_values[@]}"
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--cluster"]=1
+
+        ;;
+      *)
+        return
+        ;;
+    esac
+  done
+
+  if [[ $completion_current == -* ]]; then
+    completion_flag_candidates --help "$completion_current" --help -h
+    completion_flag_candidates --transactional-id "$completion_current" --transactional-id -i
     completion_flag_candidates --verbose "$completion_current" --verbose -v
     completion_flag_candidates --cluster "$completion_current" --cluster
   fi
@@ -238792,6 +239060,7 @@ run() {
     "broker transactions describe-producers") playground_broker_transactions_describe_producers_command ;;
     "broker transactions find-hanging") playground_broker_transactions_find_hanging_command ;;
     "broker transactions abort") playground_broker_transactions_abort_command ;;
+    "broker transactions force-terminate") playground_broker_transactions_force_terminate_command ;;
     "broker balancer") playground_broker_balancer_command ;;
     "broker balancer status") playground_broker_balancer_status_command ;;
     "broker remove") playground_broker_remove_command ;;

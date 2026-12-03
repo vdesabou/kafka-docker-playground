@@ -668,6 +668,7 @@ commands:
       describe-producers   producers of a topic, open transactions
       find-hanging         transactions forgotten by their coordinator
       abort                abort a hanging transaction
+      force-terminate      abort the ongoing transaction of a transactional id
 
     An open transaction holds the last stable offset (LSO) of its partitions:
     read_committed consumers (sink connectors of a topic written by an
@@ -843,6 +844,44 @@ commands:
       - import: src/flags/cluster.yml
       examples:
       - playground broker transactions abort --topic orders --partition 0 --start-offset 1234
+
+    - name: force-terminate
+      group: Kafka
+      help: |-
+        💣 Force abort the ongoing transaction of a transactional id
+
+        Wraps kafka-transactions force-terminate (KIP-939, requires
+        administrative privileges): the coordinator aborts the ongoing
+        transaction of --transactional-id and bumps its producer epoch, so
+        the producer that opened it is fenced (ProducerFencedException on its
+        next call). Its records are discarded, and read_committed consumers
+        move on.
+
+        Unlike abort, it needs the transactional id only, not the partitions
+        and start offsets, and it works on a transaction its coordinator
+        still tracks (state Ongoing). A hanging transaction, forgotten by its
+        coordinator, needs abort (find-hanging).
+
+        kafka-transactions force-terminate creates a transactional id it does
+        not know: this command checks first that it exists, and exits with 1
+        otherwise.
+
+        🎓 Tip: KIP-939 is meant for two-phase commit transactions
+        (transaction.two.phase.commit.enable=true), which never time out. In
+        CP 8.4.1 the Java producer accepts that config but does not send it
+        to the coordinator: its transactions still expire after
+        transaction.timeout.ms.
+      flags:
+      - long: --transactional-id
+        short: -i
+        required: true
+        arg: transactional-id
+        help: |-
+          🆔 Transactional id (playground broker transactions list --state Ongoing)
+      - import: src/flags/verbose.yml
+      - import: src/flags/cluster.yml
+      examples:
+      - playground broker transactions force-terminate --transactional-id payments-txn
 
 - name: balancer
   expose: always

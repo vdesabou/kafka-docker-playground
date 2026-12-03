@@ -99,3 +99,31 @@ fi
 
 log "Step 10: the 5 records produced after the transaction, read with read_committed"
 playground topic consume --topic payments --isolation-level read_committed --min-expected-messages 5 --timeout 60
+
+if ! version_gt $TAG_BASE "7.99.99"
+then
+    log "Steps 11 and 12 (force-terminate, KIP-939) run with CP 8.0 or later"
+    exit 0
+fi
+
+log "Step 11: another transaction left open by payments-txn, ended by its transactional id: force-terminate (KIP-939) aborts it and fences its producer"
+playground topic produce -t payments --nb-messages 10 --value "payment-in-transaction-%g" --transactional-id payments-txn --transaction open --transaction-timeout 900000
+playground topic produce -t payments --nb-messages 5 --value "payment-after-second-transaction-%g"
+committed=$(nb_records payments read_committed)
+if [ "$committed" != "5" ]
+then
+    logerror "❌ read_committed consumers should still see 5 records while the second transaction is open, got $committed"
+    exit 1
+fi
+epoch_before=$(playground broker transactions describe --transactional-id payments-txn 2>/dev/null | awk '$1 == "ProducerEpoch:" {print $2}')
+playground broker transactions force-terminate --transactional-id payments-txn
+epoch_after=$(playground broker transactions describe --transactional-id payments-txn 2>/dev/null | awk '$1 == "ProducerEpoch:" {print $2}')
+log "producer epoch of payments-txn: $epoch_before before, $epoch_after after: the producer that opened the transaction is fenced"
+if [ -z "$epoch_after" ] || [ "$epoch_after" -le "$epoch_before" ]
+then
+    logerror "❌ force-terminate should bump the producer epoch of payments-txn"
+    exit 1
+fi
+
+log "Step 12: read_committed consumers see the 10 records produced outside the transactions, the aborted ones are skipped"
+playground topic consume --topic payments --isolation-level read_committed --min-expected-messages 10 --timeout 60

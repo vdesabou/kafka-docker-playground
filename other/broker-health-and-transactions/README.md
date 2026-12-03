@@ -2,7 +2,7 @@
 
 ## Objective
 
-Showcase the [`playground broker`](https://kafka-docker-playground.io/#/playground%20broker) commands on 3 brokers: check the health of the cluster, crash and restart a broker, restart all the brokers like a rolling upgrade, read the broker metrics, and find and abort an open transaction that blocks `read_committed` consumers.
+Showcase the [`playground broker`](https://kafka-docker-playground.io/#/playground%20broker) commands on 3 brokers: check the health of the cluster, crash and restart a broker, restart all the brokers like a rolling upgrade, read the broker metrics, and find and abort an open transaction that blocks `read_committed` consumers, by its start offset (`abort`) or by its transactional id (`force-terminate`, KIP-939).
 
 🍪 Deep dive: [brokers and transactions](https://kafka-docker-playground.io/#/deep-dive-broker)
 
@@ -26,6 +26,22 @@ It starts the plaintext environment with 3 brokers (ids 1, 2 and 3, like `--enab
 8. produces 5 records without transaction: `topic consume --isolation-level read_committed --count` stays at 0 (read_uncommitted counts them all), because the open transaction holds the last stable offset (LSO)
 9. checks that the transaction is not hanging (its coordinator still tracks it, it would be aborted after `transaction.timeout.ms`, 15 minutes here) with `broker transactions find-hanging`, and aborts it anyway: `broker transactions abort --topic payments --partition 0 --start-offset <offset>`. The LSO moves, read_committed now counts the 5 records (the aborted ones are skipped)
 10. consumes the 5 records with `--isolation-level read_committed`
+11. (CP 8.0 or later) leaves a second transaction of `payments-txn` open, produces 5 more records (read_committed still counts 5), then ends it by its transactional id: `broker transactions force-terminate --transactional-id payments-txn` (`kafka-transactions force-terminate`, KIP-939). The coordinator aborts it and bumps the producer epoch, which fences the producer that opened it:
+
+    ```text
+    💣 Force terminating the ongoing transaction of payments-txn (Ongoing)
+    ✅ transaction of payments-txn force terminated: aborted, and its producer fenced (epoch bumped)
+    ```
+
+12. consumes the 10 records produced outside the transactions with `--isolation-level read_committed`
+
+`force-terminate` only needs the transactional id, but the coordinator must still track the transaction (`Ongoing`): a hanging transaction (`find-hanging`) needs `abort`. The raw `kafka-transactions force-terminate` creates a transactional id it does not know; `playground broker transactions force-terminate` checks it exists first.
+
+KIP-939 is meant for two-phase commit transactions (`transaction.two.phase.commit.enable=true` on the brokers, a static config, and on the producer), which never time out. In CP 8.4.1, the Java producer accepts `transaction.two.phase.commit.enable=true` but does not send it to the coordinator (its `InitProducerId` request only carries `transactionTimeoutMs`), so its transactions still expire after `transaction.timeout.ms`, with or without the broker config:
+
+```text
+INFO [TransactionCoordinator id=1] Completed rollback of ongoing transaction for transactionalId payments-2pc due to timeout (kafka.coordinator.transaction.TransactionCoordinator)
+```
 
 ## Use it in a repro
 
@@ -46,4 +62,7 @@ playground topic produce -t <topic> --nb-messages 10 --value 'x-%g' --transactio
 # the lag of a read_committed sink is stuck: is a transaction open?
 playground broker transactions describe-producers --topic <topic>
 playground broker transactions find-hanging --topic <topic>
+
+# end the open transaction of a transactional id (the coordinator still tracks it)
+playground broker transactions force-terminate --transactional-id <id>
 ```
