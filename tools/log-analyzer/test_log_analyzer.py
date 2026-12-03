@@ -237,6 +237,12 @@ def test_overview_levels():
     check("zap", log_overview.parse_line("2026-11-06T10:00:00.000Z\terror\tcontroller\tfailed")[0] == "ERROR")
     check("dotnet", log_overview.parse_line("fail: Confluent.Kafka[0]")[0] == "ERROR")
     check("mask 0x", log_overview.mask("addr 0xdeadbeef") == "addr <hex>", log_overview.mask("addr 0xdeadbeef"))
+    # journalctl export: the host + unit prefix pushes the log4j level past 80 characters
+    prefix = "Dec 03 12:44:17 connect-host-01.example.internal connect-distributed[3963961]: "
+    parsed = log_overview.parse_line(prefix + "[2026-12-03 12:44:17,279] DEBUG [my-source|task-0] poll() - returning 0 "
+                                     "record(s). (io.example.MySourceTask:157)")
+    check("journalctl level", parsed[0] == "DEBUG" and parsed[1] == "io.example.MySourceTask", parsed)
+    check("journalctl stack frame", log_overview.parse_line(prefix + "\tat io.example.MySourceTask.poll(MySourceTask.java:1)") is None)
 
 
 def test_overview_unleveled_after_leveled():
