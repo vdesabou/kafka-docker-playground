@@ -2796,6 +2796,33 @@ function ccloud_reuse_known_schema_registry_creds () {
   return 1
 }
 
+# SCHEMA_REGISTRY_CREDS is loaded from the secrets profile when it is not exported, while ENVIRONMENT can be exported for
+# another environment: the key of the usual environment then fails every Schema Registry call of the example
+# (RestClientException: Unauthorized to access the resource; error code: 401). Checks the key against the Schema
+# Registry of $ENVIRONMENT and unsets it when it is refused (401), so that a key of that environment is reused (cluster
+# cache) or created. A key that passed is remembered (state ccloud.SCHEMA_REGISTRY_CREDS_CHECKED) to skip the check next
+# time. Keeps the key when the Schema Registry of the environment cannot be described or reached (not a verdict).
+function ccloud_check_schema_registry_creds_environment () {
+  [ -n "$SCHEMA_REGISTRY_CREDS" ] && [ -n "$ENVIRONMENT" ] || return 0
+  local checked sr_endpoint code
+  checked="$ENVIRONMENT:$(ccloud_cache_hash "$SCHEMA_REGISTRY_CREDS")"
+  [ "$(playground state get ccloud.SCHEMA_REGISTRY_CREDS_CHECKED 2>/dev/null)" == "$checked" ] && return 0
+  sr_endpoint=$(confluent schema-registry cluster describe --environment "$ENVIRONMENT" -o json 2>/dev/null | jq -r '.endpoint_url // empty' 2>/dev/null)
+  [ -n "$sr_endpoint" ] || return 0
+  code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 -u "$SCHEMA_REGISTRY_CREDS" "$sr_endpoint/subjects")
+  case "$code" in
+    200|403)
+      playground state set ccloud.SCHEMA_REGISTRY_CREDS_CHECKED "$checked"
+      ;;
+    401)
+      logwarn "🔑 SCHEMA_REGISTRY_CREDS (API key ${SCHEMA_REGISTRY_CREDS%%:*}) is refused by the Schema Registry of environment $ENVIRONMENT (401): it is a key of another environment (the secrets profile holds the one of your usual environment). Ignoring it: a Schema Registry key of $ENVIRONMENT is reused or created"
+      unset SCHEMA_REGISTRY_CREDS
+      export SCHEMA_REGISTRY_CREDS_REFUSED=1
+      ;;
+  esac
+  return 0
+}
+
 function bootstrap_ccloud_environment () {
 
   local expected_cloud="$1"
@@ -2988,6 +3015,8 @@ function bootstrap_ccloud_environment () {
     esac
   fi
 
+  ccloud_check_schema_registry_creds_environment
+
   if [ -z "$CLUSTER_NAME" ]
   then
     #
@@ -3151,7 +3180,13 @@ function bootstrap_ccloud_environment () {
   if [ -z "$schema_registry_creds_given" ] && [ "$SCHEMA_REGISTRY_CREDS_CREATED_FOR_USER" == "1" ] && [ -z "$GITHUB_RUN_NUMBER" ]
   then
     log "🔑 created the Schema Registry API key ${SCHEMA_REGISTRY_CREDS%%:*} of environment $ENVIRONMENT, owned by you (no service account)"
-    log "🎓 to reuse it on every machine and cluster of this environment, store it: playground secrets set SCHEMA_REGISTRY_CREDS (value: ${SCHEMA_REGISTRY_CREDS%%:*}:<secret>, also in .ccloud/env.delta)"
+    if [ "$SCHEMA_REGISTRY_CREDS_REFUSED" == "1" ]
+    then
+      # the secrets profile keeps the key of the usual environment: don't suggest overwriting it
+      log "🎓 to reuse it with ENVIRONMENT=$ENVIRONMENT, export it with it: SCHEMA_REGISTRY_CREDS=${SCHEMA_REGISTRY_CREDS%%:*}:<secret> (also in .ccloud/env.delta). The other clusters of $ENVIRONMENT already reuse it from the cache"
+    else
+      log "🎓 to reuse it on every machine and cluster of this environment, store it: playground secrets set SCHEMA_REGISTRY_CREDS (value: ${SCHEMA_REGISTRY_CREDS%%:*}:<secret>, also in .ccloud/env.delta)"
+    fi
   fi
 
   if [[ ! -n "$connect_migration_utility" ]]
