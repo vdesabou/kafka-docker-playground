@@ -994,6 +994,20 @@ function determine_kraft_mode() {
   fi
 }
 
+# Control Center next-gen, its Prometheus and its Alertmanager share one config folder (/mnt/config, CONFIG_PATH of the
+# prometheus-c3-v2 and alertmanager-c3-v2 images): a fresh copy of environment/plaintext/control-center-v2-config at
+# each start, in control-center-v2-config-run/ (git ignored), because Control Center writes in it (the triggers and
+# actions created in its UI)
+function prepare_control_center_config() {
+  local template="${DIR}/../../environment/plaintext/control-center-v2-config"
+  local run="${DIR}/../../environment/plaintext/control-center-v2-config-run"
+  if [ -d "$template" ]
+  then
+    rm -rf "$run"
+    cp -R "$template" "$run"
+  fi
+}
+
 function set_profiles() {
   local nb_connect_services_value="${nb_connect_services:-0}"
   local docker_compose_file_override="${DOCKER_COMPOSE_FILE_OVERRIDE:-}"
@@ -1032,6 +1046,7 @@ function set_profiles() {
     log "Use http://localhost:9021 to login"
     profile_control_center_command="--profile control-center"
     playground state set flags.ENABLE_CONTROL_CENTER 1
+    prepare_control_center_config
   fi
   determine_c3_telemetry
 

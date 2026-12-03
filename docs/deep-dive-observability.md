@@ -282,13 +282,17 @@ playground run -f <example> --enable-control-center --control-center-tag <versio
   ```
 
   (the image has `curl`, not `wget`).
-- **Alerts**: ⚠️ the start scripts of the Prometheus and Alertmanager images ignore the `--config.file` of the compose
-  file and read the config files of the image (`/etc/confluent-control-center`) unless `CONFIG_PATH` is set: in the
-  environments, `environment/plaintext/control-center-v2-config/prometheus.yml` is not read, Prometheus evaluates its
-  rules every 60 s and sends its alerts to `localhost:9093`, where nothing listens, and never reads the triggers that
-  Control Center writes in `/mnt/config`. [other/control-center-alerts](https://github.com/vdesabou/kafka-docker-playground/tree/master/other/control-center-alerts)
-  wires them like cp-all-in-one (`CONFIG_PATH: /mnt/config` and one shared config folder) and shows an alert firing then
-  resolved. The active alerts of Alertmanager: `playground control-center alerts [--name <alert> --wait-for active|resolved]`.
+- **Alerts**: the start scripts of the Prometheus and Alertmanager images ignore the `--config.file` of a compose
+  `command:` and read `$CONFIG_PATH/prometheus-generated.yml` / `alertmanager-generated.yml` (by default the files of
+  the image: alerts sent to `localhost:9093`, where nothing listens, triggers of Control Center never read). The
+  environments set `CONFIG_PATH: /mnt/config` and `SHOULD_LOG_TO_FILE: "false"` (logs in `docker logs`) on both, and
+  mount one folder in the 3 containers, like cp-all-in-one: `environment/plaintext/control-center-v2-config-run/`, a
+  fresh copy of `control-center-v2-config/` at each start, because Control Center writes the triggers and actions of its
+  UI in it. Prometheus sends its alerts to `alertmanager-c3-v2:9093`, evaluates the rules every 15 s, and also loads the
+  `playground-*-rules.yml` files that an example mounts there.
+  [other/control-center-alerts](https://github.com/vdesabou/kafka-docker-playground/tree/master/other/control-center-alerts)
+  shows an alert firing then resolved. The active alerts of Alertmanager:
+  `playground control-center alerts [--name <alert> --wait-for active|resolved]`.
 - Health+ (Confluent telemetry to Confluent Cloud) is something else: it is turned on when `CONFLUENT_CLOUD_API_KEY`
   and `CONFLUENT_CLOUD_API_SECRET` are set (`docker-compose-telemetry.yml`).
 - Examples: [other/control-center-ldap-auth](https://github.com/vdesabou/kafka-docker-playground/tree/master/other/control-center-ldap-auth),

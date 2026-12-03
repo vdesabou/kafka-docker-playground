@@ -603,7 +603,7 @@ services:
     profiles:
     - control-center
     volumes:
-      - ../../environment/plaintext/control-center-v2-config:/mnt/config
+      - ../../environment/plaintext/control-center-v2-config-run:/mnt/config
 
     environment:
       CONTROL_CENTER_BOOTSTRAP_SERVERS: 'broker:9092'
@@ -638,7 +638,7 @@ services:
       CONTROL_CENTER_PROMETHEUS_URL: http://prometheus-c3-v2:9090
       CONTROL_CENTER_PROMETHEUS_RULES_FILE: /mnt/config/trigger_rules-generated.yml
       CONTROL_CENTER_ALERTMANAGER_URL: http://alertmanager-c3-v2:9093
-      CONTROL_CENTER_ALERTMANAGER_CONFIG_FILE: /mnt/config/alertmanager.yml
+      CONTROL_CENTER_ALERTMANAGER_CONFIG_FILE: /mnt/config/alertmanager-generated.yml
 
   prometheus-c3-v2:
     image: confluentinc/cp-enterprise-prometheus:2.0.0
@@ -647,8 +647,14 @@ services:
     profiles:
     - control-center
     volumes:
-      - ../../environment/plaintext/control-center-v2-config:/mnt/config
-    command: "--config.file=/mnt/config/prometheus.yml --enable-feature=otlp-write-receiver --web.enable-lifecycle"
+      - ../../environment/plaintext/control-center-v2-config-run:/mnt/config
+    # the start script of the image ignores its arguments and reads $CONFIG_PATH/prometheus-generated.yml and
+    # web-config-prom.yml (the files of the image, /etc/confluent-control-center, without CONFIG_PATH: alerts sent to
+    # localhost:9093, triggers of Control Center never read). The folder is a copy of control-center-v2-config (set_profiles)
+    environment:
+      CONFIG_PATH: /mnt/config
+      # logs on stdout (docker logs), not in a file of the container
+      SHOULD_LOG_TO_FILE: "false"
 
   alertmanager-c3-v2:
     image: confluentinc/cp-enterprise-alertmanager:2.0.0
@@ -659,8 +665,12 @@ services:
     depends_on:
       - prometheus-c3-v2
     volumes:
-      - ../../environment/plaintext/control-center-v2-config:/mnt/config
-    command: "--web.external-url=http://localhost --config.file=/etc/alertmanager/alertmanager.yml"
+      - ../../environment/plaintext/control-center-v2-config-run:/mnt/config
+    # the start script of the image ignores its arguments and reads $CONFIG_PATH/alertmanager-generated.yml, which
+    # Control Center rewrites (CONTROL_CENTER_ALERTMANAGER_CONFIG_FILE)
+    environment:
+      CONFIG_PATH: /mnt/config
+      SHOULD_LOG_TO_FILE: "false"
 
   rest-proxy:
     image: ${CP_REST_PROXY_IMAGE}:${CP_REST_PROXY_TAG}
