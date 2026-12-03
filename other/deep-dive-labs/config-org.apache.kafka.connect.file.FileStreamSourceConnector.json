@@ -3,6 +3,7 @@
     "file": "",
     "key.converter.converter.encoding": "UTF-8",
     "key.converter.converter.type": "",
+    "producer.override.sasl.jaas.config": "",
     "task.parallel.transform.chunk.size": "10000",
     "task.parallel.transform.enabled": "false",
     "task.parallel.transform.threads": "2",
