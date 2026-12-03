@@ -14,6 +14,8 @@ TAG_GOLD="kdp_gold_${SUFFIX}"
 BM_TEAM="kdp_team_${SUFFIX}"
 # business metadata needs the Stream Governance Advanced package of the environment: set when its definition is created
 BM_CREATED=""
+# the tag definitions created so far: the cleanup deletes only those (a run failing before them would retry 404s)
+TAGS_CREATED=()
 
 function cleanup_cloud_resources {
     set +e
@@ -26,7 +28,11 @@ function cleanup_cloud_resources {
     playground topic tag remove --topic "$TOPIC" --tag "$TAG_GOLD" > /dev/null 2>&1
     playground topic delete --topic "$TOPIC"
     # the catalog refuses to delete a definition still assigned to an entity (HTTP 409): retry while it catches up
-    definitions=("tag:$TAG_PII" "tag:$TAG_GOLD")
+    definitions=()
+    for tag in "${TAGS_CREATED[@]}"
+    do
+        definitions+=("tag:$tag")
+    done
     if [ -n "$BM_CREATED" ]
     then
         definitions+=("business-metadata:$BM_TEAM")
@@ -116,7 +122,9 @@ EOF
 
 log "🏷️ Tag definitions: $TAG_PII for topics and schema fields, $TAG_GOLD for topics"
 playground topic tag create --tag "$TAG_PII" --description "Personally identifiable information" --entity-types kafka_topic,sr_field
+TAGS_CREATED+=("$TAG_PII")
 playground topic tag create --tag "$TAG_GOLD" --description "Gold data product"
+TAGS_CREATED+=("$TAG_GOLD")
 playground topic tag list | grep "$TAG_PII"
 playground topic tag list | grep "$TAG_GOLD"
 

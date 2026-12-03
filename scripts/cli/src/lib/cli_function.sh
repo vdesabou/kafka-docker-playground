@@ -1366,9 +1366,10 @@ function get_security_broker() {
 # Honors $verbose to print the command.
 # Usage: handle_catalog_rest_api <method> <path> [json body]
 function handle_catalog_rest_api() {
-  method="$1"
-  path="$2"
-  body="$3"
+  # local: a caller keeping its own method / body (topic business-metadata set) must not see them overwritten
+  local method="$1"
+  local path="$2"
+  local body="$3"
 
   get_kafka_docker_playground_dir
   DELTA_CONFIGS_ENV=$KAFKA_DOCKER_PLAYGROUND_DIR/.ccloud/env.delta
