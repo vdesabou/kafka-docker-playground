@@ -7981,7 +7981,7 @@ playground_open_usage() {
 playground_stop_usage() {
   if [[ -n $long_usage ]]; then
     printf "playground stop\n\n"
-    printf "  🛑 Stop currently running example\n  \n  Tears down every container of the environment and of the example, and\n  removes their volumes, by replaying the docker compose command stored in\n  playground.ini. Nothing is left behind, so the next example starts clean.\n  This also works when the example file no longer exists (deleted\n  reproduction model, removed worktree).\n  \n  ❕ Data is not kept: topics, connectors and the content of the databases\n     started by the example are gone.\n  \n  For a Confluent Cloud example, the connectors and topics it created are\n  listed and deleted too, after asking for confirmation. Change this with\n  'playground config cleanup-ccloud-resources-after-run ask|true|false'.\n\n"
+    printf "  🛑 Stop currently running example\n  \n  Tears down every container of the environment and of the example, and\n  removes their volumes, by replaying the docker compose command stored in\n  playground.ini. Nothing is left behind, so the next example starts clean.\n  This also works when the example file no longer exists (deleted\n  reproduction model, removed worktree).\n  \n  Every checkout (main checkout, worktrees, clones) uses the same docker\n  compose project (\"plaintext\"): when containers of that project were started\n  by another checkout, 'docker compose down' is not run, and only the\n  containers of this checkout are removed.\n  \n  ❕ Data is not kept: topics, connectors and the content of the databases\n     started by the example are gone.\n  \n  For a Confluent Cloud example, the connectors and topics it created are\n  listed and deleted too, after asking for confirmation. Change this with\n  'playground config cleanup-ccloud-resources-after-run ask|true|false'.\n\n"
   else
     printf "playground stop - 🛑 Stop currently running example\n\n"
   fi
@@ -46804,12 +46804,23 @@ function is_agent_session () {
   [ -n "${PLAYGROUND_AGENT:-}" ] || [ -n "${CLAUDECODE:-}" ]
 }
 
-# running containers that docker compose started from another folder than this checkout: "<container> (<folder>)"
+# running containers that docker compose started from another folder than this checkout: "<container> (<folder>)".
+# With a project name as argument: only the containers of that docker compose project
 function get_containers_of_other_checkouts () {
+  local project="${1:-}"
   local root
   root=$(cd "$root_folder" 2> /dev/null && pwd -P)
   [ -z "$root" ] && return 0
-  docker ps --format '{{.Names}}|{{.Label "com.docker.compose.project.working_dir"}}' 2> /dev/null | awk -F'|' -v root="$root" '$2 != "" && index($2 "/", root "/") != 1 { print $1 " (" $2 ")" }'
+  docker ps ${project:+--filter "label=com.docker.compose.project=$project"} --format '{{.Names}}|{{.Label "com.docker.compose.project.working_dir"}}' 2> /dev/null | awk -F'|' -v root="$root" '$2 != "" && index($2 "/", root "/") != 1 { print $1 " (" $2 ")" }'
+}
+
+# containers (running or not) of a docker compose project that this checkout started: one name per line
+function get_containers_of_this_checkout () {
+  local project="$1"
+  local root
+  root=$(cd "$root_folder" 2> /dev/null && pwd -P)
+  [ -z "$root" ] && return 0
+  docker ps -a --filter "label=com.docker.compose.project=$project" --format '{{.Names}}|{{.Label "com.docker.compose.project.working_dir"}}' 2> /dev/null | awk -F'|' -v root="$root" '$2 != "" && index($2 "/", root "/") == 1 { print $1 }'
 }
 
 # 🤖 agent mode: stop before 'playground stop' / 'container kill-all' would remove the containers of another checkout.
@@ -72876,6 +72887,28 @@ playground_stop_command() {
       fi
       rm -f "$info" "${info%.info}.log"
   done
+
+  # the compose project is named after the folder of the first -f file: environment/plaintext/docker-compose.yml for every
+  # environment, so every checkout (main checkout, worktrees, clones) uses the same project "plaintext". 'docker compose
+  # down' removes all the containers of the project, also those another checkout started: remove only ours then
+  first_compose_file=$(echo "$docker_command" | grep -oE -- '-f [^ ]+' | head -1 | cut -c4-)
+  if [ -n "$first_compose_file" ]
+  then
+      compose_project=$(basename "$(dirname "$first_compose_file")" | tr '[:upper:]' '[:lower:]')
+      others=$(get_containers_of_other_checkouts "$compose_project")
+      if [ -n "$others" ]
+      then
+          logwarn "⚠️ containers of docker compose project $compose_project were started by another checkout: not running 'docker compose down', it would remove them too:"
+          echo "$others" | head -20 | sed 's/^/     /'
+          own=$(get_containers_of_this_checkout "$compose_project")
+          if [ -n "$own" ]
+          then
+              log "🛑 removing the containers of this checkout only: $(echo "$own" | tr '\n' ' ' | sed 's/ *$//')"
+              docker rm -f -v $own > /dev/null 2>&1 || true
+          fi
+          exit 0
+      fi
+  fi
 
   echo "$docker_command" > $tmp_dir/tmp
 

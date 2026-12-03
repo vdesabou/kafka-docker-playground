@@ -14490,12 +14490,23 @@ function is_agent_session () {
   [ -n "${PLAYGROUND_AGENT:-}" ] || [ -n "${CLAUDECODE:-}" ]
 }
 
-# running containers that docker compose started from another folder than this checkout: "<container> (<folder>)"
+# running containers that docker compose started from another folder than this checkout: "<container> (<folder>)".
+# With a project name as argument: only the containers of that docker compose project
 function get_containers_of_other_checkouts () {
+  local project="${1:-}"
   local root
   root=$(cd "$root_folder" 2> /dev/null && pwd -P)
   [ -z "$root" ] && return 0
-  docker ps --format '{{.Names}}|{{.Label "com.docker.compose.project.working_dir"}}' 2> /dev/null | awk -F'|' -v root="$root" '$2 != "" && index($2 "/", root "/") != 1 { print $1 " (" $2 ")" }'
+  docker ps ${project:+--filter "label=com.docker.compose.project=$project"} --format '{{.Names}}|{{.Label "com.docker.compose.project.working_dir"}}' 2> /dev/null | awk -F'|' -v root="$root" '$2 != "" && index($2 "/", root "/") != 1 { print $1 " (" $2 ")" }'
+}
+
+# containers (running or not) of a docker compose project that this checkout started: one name per line
+function get_containers_of_this_checkout () {
+  local project="$1"
+  local root
+  root=$(cd "$root_folder" 2> /dev/null && pwd -P)
+  [ -z "$root" ] && return 0
+  docker ps -a --filter "label=com.docker.compose.project=$project" --format '{{.Names}}|{{.Label "com.docker.compose.project.working_dir"}}' 2> /dev/null | awk -F'|' -v root="$root" '$2 != "" && index($2 "/", root "/") == 1 { print $1 }'
 }
 
 # 🤖 agent mode: stop before 'playground stop' / 'container kill-all' would remove the containers of another checkout.

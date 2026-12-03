@@ -97,6 +97,28 @@ do
     rm -f "$info" "${info%.info}.log"
 done
 
+# the compose project is named after the folder of the first -f file: environment/plaintext/docker-compose.yml for every
+# environment, so every checkout (main checkout, worktrees, clones) uses the same project "plaintext". 'docker compose
+# down' removes all the containers of the project, also those another checkout started: remove only ours then
+first_compose_file=$(echo "$docker_command" | grep -oE -- '-f [^ ]+' | head -1 | cut -c4-)
+if [ -n "$first_compose_file" ]
+then
+    compose_project=$(basename "$(dirname "$first_compose_file")" | tr '[:upper:]' '[:lower:]')
+    others=$(get_containers_of_other_checkouts "$compose_project")
+    if [ -n "$others" ]
+    then
+        logwarn "⚠️ containers of docker compose project $compose_project were started by another checkout: not running 'docker compose down', it would remove them too:"
+        echo "$others" | head -20 | sed 's/^/     /'
+        own=$(get_containers_of_this_checkout "$compose_project")
+        if [ -n "$own" ]
+        then
+            log "🛑 removing the containers of this checkout only: $(echo "$own" | tr '\n' ' ' | sed 's/ *$//')"
+            docker rm -f -v $own > /dev/null 2>&1 || true
+        fi
+        exit 0
+    fi
+fi
+
 echo "$docker_command" > $tmp_dir/tmp
 
 sed -e "s|up -d|down -v --remove-orphans|g" \
