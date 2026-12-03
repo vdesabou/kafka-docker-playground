@@ -72,7 +72,7 @@ It asks before each change, and only does this:
 
 6. **runs** [playground doctor](/playground%20doctor) to check that the container engine is ready
 
-Then open a new terminal and run `playground run`.
+Then open a new terminal and run `playground run`. When the Confluent CLI is installed, the last lines also suggest the one-time setup for fully managed connectors: [your own clusters, and a nightly cleanup](/how-to-use?id=🏗️-recommended-your-own-clusters-and-a-nightly-cleanup).
 
 ##### 🐳 Container engine
 
@@ -511,9 +511,10 @@ All you have to do is to be already logged in with [confluent CLI](https://docs.
 
 ### 🏗️ Recommended: your own clusters, and a nightly cleanup
 
-Set it up once, in your organization or in one shared by your team:
+Set it up once, in your organization or in one shared by your team, right after the install: without it, each run of a fully managed example creates a cluster just for itself (minutes to wait, billed until `playground stop`), and a connector you forget is billed per task-hour until someone deletes it.
 
 ```bash
+confluent login --save                                        # a saved login: the nightly cleanup runs without you
 playground account ccloud setup --dry-run                     # the plan: nothing is created
 playground account ccloud setup                               # environment pg-<user>, clusters pg-<user>-aws|gcp|azure, API keys
 playground account ccloud check                               # later: is all of it still there and valid? (read-only)
@@ -521,13 +522,13 @@ playground cloud-resources nightly-cleanup enable     # delete what your example
 ```
 
 * [playground account ccloud setup](/playground%20account%20ccloud%20setup) creates an environment `pg-<user>` with one Basic cluster per cloud (`--cloud aws|gcp|azure`, and `--cloud databricks` for an AWS `us-east-2` one used by the Databricks example), with API keys owned by you, and stores all the variables of this section in your [secrets profile](/deep-dive-secrets.md). Every `playground run` of a fully managed example then uses the cluster of the right cloud: no cluster to wait for on each run, and no topic shared with colleagues. The AWS / Azure regions follow `AWS_REGION` / `AZURE_REGION`. Run it again any time: what exists is reused. [playground account ccloud check](/playground%20account%20ccloud%20check) verifies, read-only, that the environment, clusters and API keys stored in the profile still exist and work (a deleted key, a wrong secret, a cluster on the wrong cloud, a variable exported in your shell that hides the profile).
-* [playground cloud-resources nightly-cleanup](/playground%20cloud-resources%20nightly-cleanup) `enable` schedules, every night (`--time`, default `02:00`; a launchd agent on macOS, a crontab line on Linux), the deletion of your connectors `*_<user>` on any cluster of the organization with their dlq/success/error topics, of the `pg-<user>-sa-*` environments the playground creates when no cluster is set, and of the topics your runs created on shared clusters. It keeps your own clusters and their topics, and never deletes service accounts nor API keys. `--resource aws --resource gcp --resource azure` adds the leftovers of the AWS, GCP and Azure examples (a cloud whose credentials would need a prompt at night is skipped, with a notification). `status` shows what the last runs deleted, `disable` removes it.
+* [playground cloud-resources nightly-cleanup](/playground%20cloud-resources%20nightly-cleanup) `enable` schedules, every night (`--time`, default `02:00`; a launchd agent on macOS, a crontab line on Linux), the deletion of your connectors `*_<user>` on any cluster of the organization with their dlq/success/error topics, of the `pg-<user>-sa-*` environments the playground creates when no cluster is set, and of the topics your runs created on shared clusters. It keeps your own clusters and their topics, and never deletes service accounts nor API keys. `--resource aws --resource gcp --resource azure` adds the leftovers of the AWS, GCP and Azure examples (a cloud whose credentials would need a prompt at night is skipped, with a notification). It needs the saved login of `confluent login --save`: when the `confluent` CLI is logged out, the run does nothing and says so (a notification on macOS). `status` shows what the last runs deleted, `disable` removes it; the log is in `~/Library/Logs/kafka-docker-playground/nightly-cleanup.log` on macOS, `~/.local/state/kafka-docker-playground/nightly-cleanup.log` on Linux. For what the cleanups don't know about (a cluster created by hand), [playground cloud-resources cost-reminder](/playground%20cloud-resources%20cost-reminder) notifies you of what is still billed. All the cleanups and what each one deletes: [🧹 Cleanup and scheduled jobs](/toolkit-cleanup.md); the full model: [deep dive: fully managed connectors](/deep-dive-fully-managed.md).
 
 > [!WARNING]
 > Variables exported in your shell (`export CLUSTER_NAME=…` in `~/.zshrc`) win over the secrets profile: remove them, `playground account ccloud setup` and `playground account ccloud check` warn about them.
 
 > [!TIP]
-> When you don't use them yet, `playground run` of a Confluent Cloud example ends with a tip about these two commands (at most once a day each). Hide the tips with `playground config set ccloud-hints.enabled false`.
+> The playground suggests these commands where they help: at the end of the [one-line installer](/how-to-use?id=⚡-install-in-one-command) when the Confluent CLI is installed, at the end of `playground account ccloud setup` when the nightly cleanup is not scheduled, and, when you don't use them yet, at the end of `playground run` of a Confluent Cloud example and in `playground status` (at most once a day each). Hide the tips of `run` and `status` with `playground config set ccloud-hints.enabled false`.
 
 ### ⚙️ Other ways: a cluster per run, or clusters you created yourself
 

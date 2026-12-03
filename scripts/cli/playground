@@ -62728,6 +62728,10 @@ playground_account_ccloud_setup_command() {
       log "👉 playground secrets profile $profile        # to use them"
   fi
   log "👉 playground cleanup-cloud-details      # forget the cluster of the previous runs"
+  if ! nightly_cleanup_enabled
+  then
+      log "👉 playground cloud-resources nightly-cleanup enable      # delete what your examples leave running (connectors are billed per task-hour), every night"
+  fi
   log "👉 playground run -f ccloud/fm-datagen-source/fully-managed-datagen-source.sh"
   log "🎓 new API keys can take a minute or two to be usable"
 

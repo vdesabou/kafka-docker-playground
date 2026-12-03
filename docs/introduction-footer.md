@@ -13,6 +13,8 @@ playground run -f connect/connect-aws-s3-sink/s3-sink.sh --tag 8.4.1
 
 Prefer menus? `playground run` alone lets you pick the example and its options. All the ways to run (Codespaces, EC2, Podman) and the prerequisites are in **[🚀 How to Use](/how-to-use.md)**; every example, with its README and CI status, is in the **[👾 Examples](/examples.md)** page.
 
+☁️ Fully managed connectors on Confluent Cloud? Set up **[your own clusters, and a nightly cleanup](/how-to-use?id=🏗️-recommended-your-own-clusters-and-a-nightly-cleanup)** once (`playground account ccloud setup`, `playground cloud-resources nightly-cleanup enable`): no cluster to create on each run, nothing left billed overnight.
+
 🎬 Want the explanation too? The **[Bite size sessions](/sessions.md)** are 2–3 minute narrated walkthroughs of one command, from the symptom to the HTML report.
 
 ## ✨ What you can do

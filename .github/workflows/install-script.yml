@@ -47,6 +47,8 @@ jobs:
           # the runner cannot read the private submodule: skipped with one line, without waiting for a prompt
           grep -F "reproduction models: private submodule not readable" "$RUNNER_TEMP/install.log"
           test ! -e "$KDP_DIR/reproduction-models/.git"
+          # the Confluent CLI is installed: the final message suggests the Confluent Cloud setup
+          grep -F "playground cloud-resources nightly-cleanup enable" "$RUNNER_TEMP/install.log"
 
       - name: playground and the Confluent CLI are in the PATH of a new shell
         run: |
