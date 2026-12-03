@@ -8,10 +8,10 @@ reproduce and troubleshoot yourself).
 
 | Area | Covers | Start here |
 | --- | --- | --- |
-| 🔗 Connect | self-managed and fully managed connectors, Kafka Connect, offsets and lag, the dead letter queue, plugin versions, customer configs | [🔗 Connect](/area-connect.md), the 170+ self-managed and 100+ fully managed examples of [👾 Content](/content?id=🔗-connect) |
+| 🔗 Connect | self-managed and fully managed connectors, Kafka Connect, offsets and lag, the dead letter queue, plugin versions, customer configs, MQTT Proxy | [🔗 Connect](/area-connect.md), the 170+ self-managed and 100+ fully managed examples of [👾 Content](/content?id=🔗-connect) |
 | 🖥️ Brokers, clients and observability | Kafka brokers, KRaft, replication, transactions, Java clients, Control Center, metrics | [🖥️ Brokers, clients and observability](/area-core-observability.md), its examples in [👾 Content](/content?id=🖥️-brokers-clients-and-observability) |
-| 🌊 Streams, schemas and non-Java clients | Schema Registry, data governance (data contracts, CSFLE and CSPE client-side encryption, Stream Catalog), ksqlDB, Flink, Kafka Streams, .NET / JavaScript / Python / Go / Rust / C clients | [🌊 Streams, schemas and non-Java clients](/area-streams-schema-registry.md), its examples in [👾 Content](/content?id=🌊-streams-schemas-and-non-java-clients) |
-| 🛡️ Platform, security and Cloud infra | CFK, SASL / SSL / Kerberos / LDAP / RBAC / OAuth, certificates, connectivity to Confluent Cloud | [🛡️ Platform, security and Cloud infra](/area-platform-security.md), its examples in [👾 Content](/content?id=🛡️-platform-security-and-cloud-infra) |
+| 🌊 Streams, schemas and non-Java clients | Schema Registry, data governance (data contracts, CSFLE and CSPE client-side encryption, Stream Catalog), Tableflow, ksqlDB, Flink, Kafka Streams, .NET / JavaScript / Python / Go / Rust / C clients | [🌊 Streams, schemas and non-Java clients](/area-streams-schema-registry.md), its examples in [👾 Content](/content?id=🌊-streams-schemas-and-non-java-clients) |
+| 🛡️ Platform, security and Cloud infra | CFK and cp-ansible (installs and day-2 operations), SASL / SSL / Kerberos / LDAP / RBAC / OAuth, certificates, connectivity to Confluent Cloud | [🛡️ Platform, security and Cloud infra](/area-platform-security.md), its examples in [👾 Content](/content?id=🛡️-platform-security-and-cloud-infra) |
 
 > [!TIP]
 > Don't know the command? Describe the symptom in your words: `playground find-command "<symptom>"` prints the 5 best
