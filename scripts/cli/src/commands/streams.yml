@@ -9,7 +9,9 @@ help: |-
   reproduction model), from what the Kafka Streams library logs and from
   their consumer group: no JMX, no code in the application.
 
-    status     state of each instance, rebalances, threads, active and standby tasks, restoration, known errors
+    status         state of each instance, rebalances, threads, active and standby tasks, restoration, known errors
+    group          the streams group of an application (group.protocol=streams, KIP-1071): state, members, tasks, lag
+    group-config   the configs of a streams group (standby replicas, session timeout...), set on the broker
 
   🎓 Tip: the same Kafka Streams view of a customer's log files is in
   'playground analyze logs' (🌊 Kafka Streams section).
@@ -115,3 +117,108 @@ commands:
     - playground streams status --html
     - playground streams status --sample kafka_streams --html
     - playground streams status --application-id streams-count --json | jq '.applications[0].instances[] | {instance, state, rebalances}'
+
+  - name: group
+    group: Kafka Streams
+    filters:
+    - not_ccloud_environment
+    help: |-
+      👥 Describe the streams group of a Kafka Streams application (KIP-1071)
+
+      With group.protocol=streams (the streams rebalance protocol, Kafka
+      Streams 4.2 and CP 8.2 or later), the broker assigns the tasks: the
+      group of the application (group id = application.id) is a streams
+      group. kafka-consumer-groups does not list it (--list --type) and
+      refuses to describe it ("Group ... is not a consumer group"): this
+      command wraps kafka-streams-groups --describe instead.
+
+      Prints the state of the group (coordinator, assignor, state, number
+      of members), the members with their process, client id and task
+      assignment (ACTIVE: <subtopology>:[<partitions>]; STANDBY: ...), and
+      the lag of each input and repartition topic partition.
+
+      --verbose-members adds the member epoch, the target assignment and
+      the topology epoch of each member (a member whose assignment is not
+      its target yet is still reconciling).
+    flags:
+    - long: --application-id
+      short: -a
+      required: true
+      arg: application_id
+      help: |-
+        🆔 application.id of the Kafka Streams application (the group id)
+    - long: --verbose-members
+      required: false
+      help: |-
+        🔬 Also show the member epoch, target assignment and topology epoch of each member
+    - long: --wait-for-members
+      required: false
+      arg: nb
+      validate: integer
+      help: |-
+        ⏳ Wait until the group has exactly this number of members, then describe it (a member
+        killed leaves the group after streams.session.timeout.ms, 45 seconds by default; exit 1
+        after --max-wait)
+    - long: --max-wait
+      required: false
+      arg: seconds
+      validate: integer
+      default: "120"
+      help: |-
+        ⏱️ Max time in seconds to wait with --wait-for-members (default is 120)
+    - import: src/flags/verbose.yml
+    examples:
+    - playground streams group --application-id streams-rebalance-protocol
+    - playground streams group --application-id streams-rebalance-protocol --wait-for-members 2
+    - playground streams group --application-id streams-rebalance-protocol --verbose-members
+
+  - name: group-config
+    group: Kafka Streams
+    filters:
+    - not_ccloud_environment
+    help: |-
+      ⚙️ Show or change the configs of a streams group (KIP-1071)
+
+      With group.protocol=streams, settings that a classic Kafka Streams
+      application has in its StreamsConfig are group configs, set on the
+      broker (kafka-configs --entity-type groups --entity-name
+      <application.id>): streams.num.standby.replicas (the client logs
+      "Standby replicas are configured broker-side in the streams group
+      protocol and will be ignored"), streams.session.timeout.ms,
+      streams.heartbeat.interval.ms, streams.assignor.name...
+
+      ⚠️ The group config names have no group. prefix:
+      group.streams.num.standby.replicas is the broker default they fall
+      back to, refused as a group config ("Unknown group config name").
+      The broker bounds some of them: streams.session.timeout.ms must be
+      between group.streams.min.session.timeout.ms and
+      group.streams.max.session.timeout.ms (45000 to 60000 by default).
+
+      A change applies to the next assignment of the group, without a
+      restart of the members (standby tasks show up within seconds).
+
+      Without --set or --delete, describes the configs of the group.
+    flags:
+    - long: --application-id
+      short: -a
+      required: true
+      arg: application_id
+      help: |-
+        🆔 application.id of the Kafka Streams application (the group id)
+    - long: --set
+      required: false
+      arg: config
+      repeatable: true
+      help: |-
+        ✏️ A config to set, as key=value (can be set several times), e.g. streams.num.standby.replicas=1
+    - long: --delete
+      required: false
+      arg: config
+      repeatable: true
+      help: |-
+        🗑️ A config to delete, back to the broker default (can be set several times)
+    - import: src/flags/verbose.yml
+    examples:
+    - playground streams group-config --application-id streams-rebalance-protocol
+    - playground streams group-config --application-id streams-rebalance-protocol --set streams.num.standby.replicas=1
+    - playground streams group-config --application-id streams-rebalance-protocol --delete streams.num.standby.replicas

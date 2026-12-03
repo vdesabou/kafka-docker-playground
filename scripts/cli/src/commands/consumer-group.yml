@@ -34,7 +34,7 @@ commands:
     - long: --type
       required: false
       help: |-
-        🧬 Also display the type of each group: classic (classic rebalance protocol) or consumer (KIP-848 consumer rebalance protocol)
+        🧬 Also display the type of each group: classic (classic rebalance protocol), consumer (KIP-848 consumer rebalance protocol) or streams (KIP-1071, Kafka Streams with group.protocol=streams, from kafka-streams-groups: kafka-consumer-groups does not list them)
     - import: src/flags/verbose.yml
     - import: src/flags/cluster.yml
     examples:

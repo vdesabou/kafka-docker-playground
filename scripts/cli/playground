@@ -405,6 +405,8 @@ playground_usage() {
   printf "%s\n" "$(bold "Kafka Streams commands:")"
   printf "  %s   🌊 Kafka Streams commands\n" "$(green "streams")                                   "
   printf "  %s   🌊 Show the state of the Kafka Streams instances\n" "$(green "streams status")                            "
+  printf "  %s   👥 Describe the streams group of a Kafka Streams application (KIP-1071)\n" "$(green "streams group")                             "
+  printf "  %s   ⚙️ Show or change the configs of a streams group (KIP-1071)\n" "$(green "streams group-config")                      "
   echo
   printf "%s\n" "$(bold "Database commands:")"
   printf "  %s   🛢️ Database commands\n" "$(green "db")                                        "
@@ -22150,7 +22152,7 @@ playground_consumer_group_list_usage() {
 
     # :flag.usage
     printf "  %s\n" "$(magenta "--type")"
-    printf "    🧬 Also display the type of each group: classic (classic rebalance protocol)\n    or consumer (KIP-848 consumer rebalance protocol)\n"
+    printf "    🧬 Also display the type of each group: classic (classic rebalance protocol),\n    consumer (KIP-848 consumer rebalance protocol) or streams (KIP-1071, Kafka\n    Streams with group.protocol=streams, from kafka-streams-groups:\n    kafka-consumer-groups does not list them)\n"
     echo
 
     # :flag.usage
@@ -24799,7 +24801,7 @@ playground_ksqldb_metrics_usage() {
 playground_streams_usage() {
   if [[ -n $long_usage ]]; then
     printf "playground streams\n\n"
-    printf "  🌊 Kafka Streams commands\n  \n  Look at the Kafka Streams applications of the running example (the\n  instances of other/kafka-streams, or the Streams containers of a\n  reproduction model), from what the Kafka Streams library logs and from\n  their consumer group: no JMX, no code in the application.\n  \n    status     state of each instance, rebalances, threads, active and standby\n  tasks, restoration, known errors\n  \n  🎓 Tip: the same Kafka Streams view of a customer's log files is in\n  'playground analyze logs' (🌊 Kafka Streams section).\n\n"
+    printf "  🌊 Kafka Streams commands\n  \n  Look at the Kafka Streams applications of the running example (the\n  instances of other/kafka-streams, or the Streams containers of a\n  reproduction model), from what the Kafka Streams library logs and from\n  their consumer group: no JMX, no code in the application.\n  \n    status         state of each instance, rebalances, threads, active and\n  standby tasks, restoration, known errors\n    group          the streams group of an application (group.protocol=streams,\n  KIP-1071): state, members, tasks, lag\n    group-config   the configs of a streams group (standby replicas, session\n  timeout...), set on the broker\n  \n  🎓 Tip: the same Kafka Streams view of a customer's log files is in\n  'playground analyze logs' (🌊 Kafka Streams section).\n\n"
   else
     printf "playground streams - 🌊 Kafka Streams commands\n\n"
   fi
@@ -24810,7 +24812,9 @@ playground_streams_usage() {
   echo
   # :command.usage_commands
   printf "%s\n" "$(bold "Kafka Streams commands:")"
-  printf "  %s   🌊 Show the state of the Kafka Streams instances\n" "$(green "status")"
+  printf "  %s   🌊 Show the state of the Kafka Streams instances\n" "$(green "status")      "
+  printf "  %s   👥 Describe the streams group of a Kafka Streams application (KIP-1071)\n" "$(green "group")       "
+  printf "  %s   ⚙️ Show or change the configs of a streams group (KIP-1071)\n" "$(green "group-config")"
   echo
 
   # :command.long_usage
@@ -24902,6 +24906,122 @@ playground_streams_status_usage() {
     printf "  playground streams status --html\n"
     printf "  playground streams status --sample kafka_streams --html\n"
     printf "  playground streams status --application-id streams-count --json | jq\n  '.applications[0].instances[] | {instance, state, rebalances}'\n"
+    echo
+
+  fi
+}
+
+# :command.usage
+playground_streams_group_usage() {
+  if [[ -n $long_usage ]]; then
+    printf "playground streams group\n\n"
+    printf "  👥 Describe the streams group of a Kafka Streams application (KIP-1071)\n  \n  With group.protocol=streams (the streams rebalance protocol, Kafka\n  Streams 4.2 and CP 8.2 or later), the broker assigns the tasks: the\n  group of the application (group id = application.id) is a streams\n  group. kafka-consumer-groups does not list it (--list --type) and\n  refuses to describe it (\"Group ... is not a consumer group\"): this\n  command wraps kafka-streams-groups --describe instead.\n  \n  Prints the state of the group (coordinator, assignor, state, number\n  of members), the members with their process, client id and task\n  assignment (ACTIVE: <subtopology>:[<partitions>]; STANDBY: ...), and\n  the lag of each input and repartition topic partition.\n  \n  --verbose-members adds the member epoch, the target assignment and\n  the topology epoch of each member (a member whose assignment is not\n  its target yet is still reconciling).\n\n"
+  else
+    printf "playground streams group - 👥 Describe the streams group of a Kafka Streams application (KIP-1071)\n\n"
+  fi
+
+  printf "%s\n" "$(bold "== Usage ==")"
+  printf "  playground streams group [OPTIONS]\n"
+  printf "  playground streams group --help | -h\n"
+  echo
+
+  # :command.long_usage
+  if [[ -n "$long_usage" ]]; then
+    # :command.usage_options
+    printf "%s\n" "$(bold "== Options ==")"
+
+    # :command.usage_flags
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--application-id, -a APPLICATION_ID (required)")"
+    printf "    🆔 application.id of the Kafka Streams application (the group id)\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--verbose-members")"
+    printf "    🔬 Also show the member epoch, target assignment and topology epoch of each\n    member\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--wait-for-members NB")"
+    printf "    ⏳ Wait until the group has exactly this number of members, then describe it\n    (a member\n    killed leaves the group after streams.session.timeout.ms, 45 seconds by\n    default; exit 1\n    after --max-wait)\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--max-wait SECONDS")"
+    printf "    ⏱️ Max time in seconds to wait with --wait-for-members (default is 120)\n"
+    printf "    %s\n" "Default: 120"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--verbose, -v")"
+    printf "    🐞 Show command being ran.\n"
+    echo
+
+    # :command.usage_fixed_flags
+    printf "  %s\n" "$(magenta "--help, -h")"
+    printf "    Show this help\n"
+    echo
+
+    # :command.usage_examples
+    printf "%s\n" "$(bold "Examples")"
+    printf "  playground streams group --application-id streams-rebalance-protocol\n"
+    printf "  playground streams group --application-id streams-rebalance-protocol\n  --wait-for-members 2\n"
+    printf "  playground streams group --application-id streams-rebalance-protocol\n  --verbose-members\n"
+    echo
+
+  fi
+}
+
+# :command.usage
+playground_streams_group_config_usage() {
+  if [[ -n $long_usage ]]; then
+    printf "playground streams group-config\n\n"
+    printf "  ⚙️ Show or change the configs of a streams group (KIP-1071)\n  \n  With group.protocol=streams, settings that a classic Kafka Streams\n  application has in its StreamsConfig are group configs, set on the\n  broker (kafka-configs --entity-type groups --entity-name\n  <application.id>): streams.num.standby.replicas (the client logs\n  \"Standby replicas are configured broker-side in the streams group\n  protocol and will be ignored\"), streams.session.timeout.ms,\n  streams.heartbeat.interval.ms, streams.assignor.name...\n  \n  ⚠️ The group config names have no group. prefix:\n  group.streams.num.standby.replicas is the broker default they fall\n  back to, refused as a group config (\"Unknown group config name\").\n  The broker bounds some of them: streams.session.timeout.ms must be\n  between group.streams.min.session.timeout.ms and\n  group.streams.max.session.timeout.ms (45000 to 60000 by default).\n  \n  A change applies to the next assignment of the group, without a\n  restart of the members (standby tasks show up within seconds).\n  \n  Without --set or --delete, describes the configs of the group.\n\n"
+  else
+    printf "playground streams group-config - ⚙️ Show or change the configs of a streams group (KIP-1071)\n\n"
+  fi
+
+  printf "%s\n" "$(bold "== Usage ==")"
+  printf "  playground streams group-config [OPTIONS]\n"
+  printf "  playground streams group-config --help | -h\n"
+  echo
+
+  # :command.long_usage
+  if [[ -n "$long_usage" ]]; then
+    # :command.usage_options
+    printf "%s\n" "$(bold "== Options ==")"
+
+    # :command.usage_flags
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--application-id, -a APPLICATION_ID (required)")"
+    printf "    🆔 application.id of the Kafka Streams application (the group id)\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--set CONFIG (repeatable)")"
+    printf "    ✏️ A config to set, as key=value (can be set several times), e.g.\n    streams.num.standby.replicas=1\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--delete CONFIG (repeatable)")"
+    printf "    🗑️ A config to delete, back to the broker default (can be set several times)\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--verbose, -v")"
+    printf "    🐞 Show command being ran.\n"
+    echo
+
+    # :command.usage_fixed_flags
+    printf "  %s\n" "$(magenta "--help, -h")"
+    printf "    Show this help\n"
+    echo
+
+    # :command.usage_examples
+    printf "%s\n" "$(bold "Examples")"
+    printf "  playground streams group-config --application-id streams-rebalance-protocol\n"
+    printf "  playground streams group-config --application-id streams-rebalance-protocol\n  --set streams.num.standby.replicas=1\n"
+    printf "  playground streams group-config --application-id streams-rebalance-protocol\n  --delete streams.num.standby.replicas\n"
     echo
 
   fi
@@ -102685,7 +102805,21 @@ playground_consumer_group_list_command() {
   [[ -n "$state" ]] && list_args+=(--state)
   [[ -n "$type" ]] && list_args+=(--type)
   log "👥 Listing consumer groups"
-  run_kafka_admin_tool kafka-consumer-groups "${list_args[@]}"
+  output=$(run_kafka_admin_tool kafka-consumer-groups "${list_args[@]}")
+  echo "$output"
+
+  # kafka-consumer-groups does not list the streams groups (group.protocol=streams, KIP-1071): with --type, add them from
+  # kafka-streams-groups (CP 8.2 or later), with the same columns
+  if [[ -n "$type" ]]
+  then
+      width=$(echo "$output" | head -1 | awk '{print index($0, "TYPE") - 1}')
+      [[ "$width" -gt 0 ]] 2>/dev/null || width=51
+      run_kafka_admin_tool kafka-streams-groups --list --state 2>/dev/null < /dev/null | awk -v w="$width" -v with_state="$state" '
+          NR > 1 && NF >= 1 {
+              if (with_state != "") printf "%-" w "s%-21s%s\n", $1, "Streams", $2
+              else printf "%-" w "s%s\n", $1, "Streams"
+          }' || true
+  fi
 
 }
 
@@ -104788,19 +104922,31 @@ playground_streams_status_command() {
       [ -z "$app" ] && continue
       set +e
       # < /dev/null: the admin tool runs in docker exec, which would read the rest of the application ids of this loop
-      state_output=$(run_kafka_admin_tool kafka-consumer-groups --describe --group "$app" --state 2>/dev/null < /dev/null)
-      offsets_output=$(run_kafka_admin_tool kafka-consumer-groups --describe --group "$app" 2>/dev/null < /dev/null)
+      group_type="consumer"
+      lag_column=6
+      state_output=$(run_kafka_admin_tool kafka-consumer-groups --describe --group "$app" --state 2>&1 < /dev/null)
+      if echo "$state_output" | grep -q "is not a consumer group"
+      then
+          # group.protocol=streams (KIP-1071): a streams group, that kafka-consumer-groups refuses ("Group … is not a consumer
+          # group"). kafka-streams-groups: same --state columns, and GROUP TOPIC PARTITION OFFSET-LAG for the offsets
+          group_type="streams"
+          lag_column=4
+          state_output=$(run_kafka_admin_tool kafka-streams-groups --describe --group "$app" --state 2>/dev/null < /dev/null)
+          offsets_output=$(run_kafka_admin_tool kafka-streams-groups --describe --group "$app" 2>/dev/null < /dev/null)
+      else
+          offsets_output=$(run_kafka_admin_tool kafka-consumer-groups --describe --group "$app" 2>/dev/null < /dev/null)
+      fi
       set -e
-      # GROUP COORDINATOR (ID) ASSIGNMENT-STRATEGY STATE #MEMBERS
+      # GROUP COORDINATOR (ID) ASSIGNMENT-STRATEGY STATE #MEMBERS (ASSIGNOR for a streams group)
       group_state=$(echo "$state_output" | awk -v g="$app" '$1 == g {print $(NF-1); exit}')
       group_members=$(echo "$state_output" | awk -v g="$app" '$1 == g {print $NF; exit}')
-      # LAG is the 6th column, "-" without a committed offset
-      group_lag=$(echo "$offsets_output" | awk -v g="$app" '$1 == g && $6 ~ /^[0-9]+$/ {sum += $6; found = 1} END {if (found) print sum}')
+      # LAG is the 6th column of a consumer group, OFFSET-LAG the 4th of a streams group, "-" without a committed offset
+      group_lag=$(echo "$offsets_output" | awk -v g="$app" -v c="$lag_column" '$1 == g && $c ~ /^[0-9]+$/ {sum += $c; found = 1} END {if (found) print sum}')
       # the source topics of the application and their number of partitions (the internal topics, <application.id>-…,
       # aside): GROUP TOPIC PARTITION …
       source_topics=$(echo "$offsets_output" | awk -v g="$app" '$1 == g && $2 != "" && index($2, g "-") != 1 && $3 ~ /^[0-9]+$/ {seen[$2 " " $3] = 1} END {for (k in seen) {split(k, a, " "); n[a[1]]++} for (t in n) printf "%s=%d\n", t, n[t]}' | sort | jq -R -s 'split("\n") | map(select(length > 0) | split("=") | {(.[0]): (.[1] | tonumber)}) | add // {}')
-      groups_json=$(jq --arg app "$app" --arg state "$group_state" --arg members "$group_members" --arg lag "$group_lag" --argjson topics "$source_topics" \
-          '. + {($app): {state: (if $state == "" then null else $state end), members: (if $members == "" then null else ($members | tonumber? // $members) end), lag: (if $lag == "" then null else ($lag | tonumber) end), source_topics: $topics}}' <<< "$groups_json")
+      groups_json=$(jq --arg app "$app" --arg type "$group_type" --arg state "$group_state" --arg members "$group_members" --arg lag "$group_lag" --argjson topics "$source_topics" \
+          '. + {($app): {type: $type, state: (if $state == "" then null else $state end), members: (if $members == "" then null else ($members | tonumber? // $members) end), lag: (if $lag == "" then null else ($lag | tonumber) end), source_topics: $topics}}' <<< "$groups_json")
   done <<< "$apps_for_groups"
 
   jq --argjson groups "$groups_json" '.applications |= map(. + {consumer_group: ($groups[.application_id] // null)})' "$tmp_dir/report.json" > "$tmp_dir/report-groups.json"
@@ -104830,23 +104976,25 @@ playground_streams_status_command() {
   else
       # the text view: the JSON written above, printed by the same script
       python3 -I "$root_folder/tools/streams-analyzer/streams_report.py" "${report_args[@]}"
-      while IFS=$'\t' read -r app state members lag skipped topics
+      while IFS=$'\t' read -r app group_type state members lag skipped topics
       do
+          group_label="consumer group"
+          [ "$group_type" == "streams" ] && group_label="streams group (group.protocol=streams, KIP-1071: playground streams group --application-id $app)"
           if [ "$state" == "null" ]
           then
-              log "👥 consumer group $app: not found (the application has not joined the group yet, or it was deleted)"
+              log "👥 $group_label $app: not found (the application has not joined the group yet, or it was deleted)"
           else
               lag_text="lag $lag"
               [ "$lag" == "null" ] && lag_text="no committed offset yet"
               [ "$lag" == "0" ] && lag_text="lag 0 🏁"
-              log "👥 consumer group $app: $state, $members member(s), $lag_text"
+              log "👥 $group_label $app: $state, $members member(s), $lag_text"
           fi
           if [ "$skipped" == "true" ] && [ "$(jq -r '[.[]] | unique | length' <<< "$topics")" -gt 1 ]
           then
               counts=$(jq -r 'to_entries | map("\(.key): \(.value)") | join(", ")' <<< "$topics")
               logwarn "⚠️ $app reads topics with different partition counts ($counts), and Kafka Streams did not check co-partitioning ('Skipping the repartition topic validation since there are no repartition topics', since 3.2): if the topology joins two of them, only the keys that land in the same partition number in both meet, the other records are lost without any error. Give them the same number of partitions, or repartition() (selectKey) in front of the join"
           fi
-      done < <(jq -r '.applications[] | select(.consumer_group != null) | [.application_id, (.consumer_group.state // "null"), (.consumer_group.members // "null"), (.consumer_group.lag // "null"), (.copartition_check_skipped // false), (.consumer_group.source_topics // {} | tojson)] | @tsv' "$tmp_dir/report-groups.json")
+      done < <(jq -r '.applications[] | select(.consumer_group != null) | [.application_id, (.consumer_group.type // "consumer"), (.consumer_group.state // "null"), (.consumer_group.members // "null"), (.consumer_group.lag // "null"), (.copartition_check_skipped // false), (.consumer_group.source_topics // {} | tojson)] | @tsv' "$tmp_dir/report-groups.json")
       if [ "$not_running" != "0" ]
       then
           logwarn "⚠️ $not_running instance(s) not RUNNING"
@@ -104861,6 +105009,119 @@ playground_streams_status_command() {
   then
       exit 1
   fi
+
+}
+
+# :command.function
+playground_streams_group_command() {
+
+  # src/commands/streams/group.sh
+  application_id="${args[--application-id]}"
+  verbose_members="${args[--verbose-members]}"
+  wait_for_members="${args[--wait-for-members]}"
+  max_wait="${args[--max-wait]}"
+  verbose="${args[--verbose]}"
+
+  if [[ -n "$wait_for_members" ]]
+  then
+      log "⏳ Waiting until streams group $application_id has $wait_for_members member(s) (up to $max_wait seconds)"
+      start=$SECONDS
+      while true
+      do
+          # GROUP COORDINATOR (ID) ASSIGNOR STATE #MEMBERS
+          nb=$(run_kafka_admin_tool kafka-streams-groups --describe --group "$application_id" --state 2>/dev/null < /dev/null | awk -v g="$application_id" '$1 == g {print $NF; exit}')
+          if [ "$nb" == "$wait_for_members" ]
+          then
+              log "✅ streams group $application_id has $nb member(s), after $((SECONDS - start)) seconds"
+              break
+          fi
+          if [ $((SECONDS - start)) -ge "$max_wait" ]
+          then
+              logerror "❌ streams group $application_id has ${nb:-no} member(s) after $max_wait seconds, expected $wait_for_members"
+              exit 1
+          fi
+          sleep 3
+      done
+  fi
+
+  set +e
+  state_output=$(run_kafka_admin_tool kafka-streams-groups --describe --group "$application_id" --state 2>&1 < /dev/null)
+  rc=$?
+  set -e
+  if [ $rc -ne 0 ] || ! echo "$state_output" | grep -q "^$application_id "
+  then
+      if echo "$state_output" | grep -q -E "is not a streams group|GroupIdNotFound|does not exist"
+      then
+          logerror "❌ $application_id is not a streams group: the application uses group.protocol=classic (the default), see playground consumer-group describe --group $application_id, or it never joined"
+      elif echo "$state_output" | grep -q -E "not a recognized option|Could not find or load main class|command not found"
+      then
+          logerror "❌ kafka-streams-groups is not available in this version: the streams rebalance protocol (KIP-1071) needs CP 8.2 or later"
+      else
+          logerror "❌ kafka-streams-groups --describe failed:"
+          echo "$state_output" | grep -v -E "^WARNING|^[[:space:]]+at " | head -10
+      fi
+      exit 1
+  fi
+
+  log "👥 Streams group $application_id (group.protocol=streams, KIP-1071)"
+  echo "$state_output" | grep -v -E "^WARNING|^$"
+  echo ""
+
+  members_args=(--describe --group "$application_id" --members)
+  [[ -n "$verbose_members" ]] && members_args+=(--verbose)
+  log "🧑‍🤝‍🧑 Members and their tasks (ACTIVE / STANDBY / WARMUP: <subtopology>:[<partitions>])"
+  run_kafka_admin_tool kafka-streams-groups "${members_args[@]}" 2>&1 < /dev/null | grep -v -E "^WARNING|^$"
+  echo ""
+
+  log "📏 Lag of the input and repartition topics"
+  run_kafka_admin_tool kafka-streams-groups --describe --group "$application_id" 2>&1 < /dev/null | grep -v -E "^WARNING|^$" | { read -r header; echo "$header"; sort -k2,2 -k3,3n; }
+
+}
+
+# :command.function
+playground_streams_group_config_command() {
+
+  # src/commands/streams/group-config.sh
+  application_id="${args[--application-id]}"
+  verbose="${args[--verbose]}"
+  eval "set_configs=(${args[--set]:-})"
+  eval "delete_configs=(${args[--delete]:-})"
+
+  if [ ${#set_configs[@]} -gt 0 ] || [ ${#delete_configs[@]} -gt 0 ]
+  then
+      alter_args=(--entity-type groups --entity-name "$application_id" --alter)
+      if [ ${#set_configs[@]} -gt 0 ]
+      then
+          for config in "${set_configs[@]}"
+          do
+              if [[ "$config" != *=* ]]
+              then
+                  logerror "❌ --set $config: expected key=value"
+                  exit 1
+              fi
+          done
+          alter_args+=(--add-config "$(IFS=, ; echo "${set_configs[*]}")")
+      fi
+      if [ ${#delete_configs[@]} -gt 0 ]
+      then
+          alter_args+=(--delete-config "$(IFS=, ; echo "${delete_configs[*]}")")
+      fi
+      log "⚙️ Changing the configs of group $application_id: ${set_configs[*]} ${delete_configs[*]:+(deleted: ${delete_configs[*]})}"
+      set +e
+      output=$(run_kafka_admin_tool kafka-configs "${alter_args[@]}" 2>&1 < /dev/null)
+      rc=$?
+      set -e
+      if [ $rc -ne 0 ] || echo "$output" | grep -q -E "^Error|Exception"
+      then
+          logerror "❌ kafka-configs --alter failed:"
+          echo "$output" | grep -v -E "^WARNING|^[[:space:]]+at " | head -10
+          exit 1
+      fi
+      log "✅ configs of group $application_id changed: the next assignment of the group uses them"
+  fi
+
+  log "⚙️ Configs of group $application_id"
+  run_kafka_admin_tool kafka-configs --entity-type groups --entity-name "$application_id" --describe 2>&1 < /dev/null | grep -v -E "^WARNING|^$"
 
 }
 
@@ -181845,6 +182106,20 @@ playground_streams_parse_requirements() {
       shift $#
       ;;
 
+    group)
+      action="group"
+      shift
+      playground_streams_group_parse_requirements "$@"
+      shift $#
+      ;;
+
+    group-config)
+      action="group-config"
+      shift
+      playground_streams_group_config_parse_requirements "$@"
+      shift $#
+      ;;
+
     # :command.command_fallback
     "")
       playground_streams_usage >&2
@@ -182075,6 +182350,290 @@ playground_streams_status_parse_requirements() {
   # :command.whitelist_filter
   if [[ ${args['--sample']:-} ]] && [[ ! ${args['--sample']:-} =~ ^(kafka_streams)$ ]]; then
     printf "%s\n" "--sample must be one of: kafka_streams" >&2
+    exit 1
+  fi
+
+}
+
+# :command.parse_requirements
+playground_streams_group_parse_requirements() {
+  local key
+
+  # :command.fixed_flags_filter
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      --help | -h)
+        long_usage=yes
+        playground_streams_group_usage
+        exit
+        ;;
+
+      *)
+        break
+        ;;
+
+    esac
+  done
+
+  # :command.command_filter
+  action="streams group"
+
+  # :command.parse_requirements_while
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      # :flag.case
+      --application-id | -a)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--application-id']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--application-id requires an argument: --application-id, -a APPLICATION_ID" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --verbose-members)
+
+        # :flag.case_no_arg
+        args['--verbose-members']=1
+        shift
+        ;;
+
+      # :flag.case
+      --wait-for-members)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--wait-for-members']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--wait-for-members requires an argument: --wait-for-members NB" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --max-wait)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--max-wait']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--max-wait requires an argument: --max-wait SECONDS" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --verbose | -v)
+
+        # :flag.case_no_arg
+        args['--verbose']=1
+        shift
+        ;;
+
+      --)
+        shift
+        while [[ $# -gt 0 ]]; do
+          key="$1"
+          # :command.parse_requirements_case
+          # :command.parse_requirements_case_simple
+          printf "invalid argument: %s\n" "$key" >&2
+          exit 1
+
+        done
+        break
+        ;;
+
+      -?*)
+        printf "invalid option: %s\n" "$key" >&2
+        exit 1
+        ;;
+
+      *)
+        # :command.parse_requirements_case
+        # :command.parse_requirements_case_simple
+        printf "invalid argument: %s\n" "$key" >&2
+        exit 1
+
+        ;;
+
+    esac
+  done
+
+  # :command.required_flags_filter
+  if [[ -z ${args['--application-id']+x} ]]; then
+    printf "missing required flag: --application-id, -a APPLICATION_ID\n" >&2
+    exit 1
+  fi
+
+  # :command.default_assignments
+  [[ -n ${args['--max-wait']:-} ]] || args['--max-wait']="120"
+
+  # :command.validations
+  # :flag.validations
+  if [[ -v args['--wait-for-members'] ]]; then
+    validation_output="$(validate_integer "${args['--wait-for-members']:-}")"
+    if [[ -n "${validation_output}" ]]; then
+      printf "validation error in %s:\n%s\n" "--wait-for-members NB" "$validation_output" >&2
+      exit 1
+    fi
+  fi
+
+  # :flag.validations
+  if [[ -v args['--max-wait'] ]]; then
+    validation_output="$(validate_integer "${args['--max-wait']:-}")"
+    if [[ -n "${validation_output}" ]]; then
+      printf "validation error in %s:\n%s\n" "--max-wait SECONDS" "$validation_output" >&2
+      exit 1
+    fi
+  fi
+
+  # :command.user_filter
+  filter_error=$(filter_not_ccloud_environment)
+  if [[ -n $filter_error ]]; then
+    echo "$filter_error" >&2
+    exit 1
+  fi
+
+}
+
+# :command.parse_requirements
+playground_streams_group_config_parse_requirements() {
+  local key
+
+  # :command.fixed_flags_filter
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      --help | -h)
+        long_usage=yes
+        playground_streams_group_config_usage
+        exit
+        ;;
+
+      *)
+        break
+        ;;
+
+    esac
+  done
+
+  # :command.command_filter
+  action="streams group-config"
+
+  # :command.parse_requirements_while
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      # :flag.case
+      --application-id | -a)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--application-id']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--application-id requires an argument: --application-id, -a APPLICATION_ID" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --set)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          escaped="$(printf '%q' "$2")"
+          if [[ -z ${args['--set']+x} ]]; then
+            args['--set']="$escaped"
+          else
+            args['--set']="${args['--set']} $escaped"
+          fi
+          shift
+          shift
+        else
+          printf "%s\n" "--set requires an argument: --set CONFIG" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --delete)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          escaped="$(printf '%q' "$2")"
+          if [[ -z ${args['--delete']+x} ]]; then
+            args['--delete']="$escaped"
+          else
+            args['--delete']="${args['--delete']} $escaped"
+          fi
+          shift
+          shift
+        else
+          printf "%s\n" "--delete requires an argument: --delete CONFIG" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --verbose | -v)
+
+        # :flag.case_no_arg
+        args['--verbose']=1
+        shift
+        ;;
+
+      --)
+        shift
+        while [[ $# -gt 0 ]]; do
+          key="$1"
+          # :command.parse_requirements_case
+          # :command.parse_requirements_case_simple
+          printf "invalid argument: %s\n" "$key" >&2
+          exit 1
+
+        done
+        break
+        ;;
+
+      -?*)
+        printf "invalid option: %s\n" "$key" >&2
+        exit 1
+        ;;
+
+      *)
+        # :command.parse_requirements_case
+        # :command.parse_requirements_case_simple
+        printf "invalid argument: %s\n" "$key" >&2
+        exit 1
+
+        ;;
+
+    esac
+  done
+
+  # :command.required_flags_filter
+  if [[ -z ${args['--application-id']+x} ]]; then
+    printf "missing required flag: --application-id, -a APPLICATION_ID\n" >&2
+    exit 1
+  fi
+
+  # :command.user_filter
+  filter_error=$(filter_not_ccloud_environment)
+  if [[ -n $filter_error ]]; then
+    echo "$filter_error" >&2
     exit 1
   fi
 
@@ -229030,6 +229589,16 @@ playground_streams_completion() {
         playground_streams_status_completion "$completion_current" "$@"
         return
         ;;
+      group)
+        shift
+        playground_streams_group_completion "$completion_current" "$@"
+        return
+        ;;
+      group-config)
+        shift
+        playground_streams_group_config_completion "$completion_current" "$@"
+        return
+        ;;
       --help | -h)
         completion_blocked_flags["--help"]=1
         shift
@@ -229039,7 +229608,7 @@ playground_streams_completion() {
         ;;
     esac
   done
-  completion_candidates "$completion_current" status
+  completion_candidates "$completion_current" status group group-config
 
   if [[ $completion_current == -* ]]; then
     completion_flag_candidates --help "$completion_current" --help -h
@@ -229141,6 +229710,134 @@ playground_streams_status_completion() {
     completion_flag_candidates --html "$completion_current" --html
     completion_flag_candidates --output-dir "$completion_current" --output-dir -o
     completion_flag_candidates --no-open "$completion_current" --no-open
+    completion_flag_candidates --verbose "$completion_current" --verbose -v
+  fi
+
+}
+
+# :command.completion_function
+playground_streams_group_completion() {
+  local completion_current="$1"
+  shift
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --help | -h)
+        completion_blocked_flags["--help"]=1
+        shift
+        ;;
+      --application-id | -a)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--application-id"]=1
+
+        ;;
+      --verbose-members)
+        completion_blocked_flags["--verbose-members"]=1
+
+        shift
+        ;;
+      --wait-for-members)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--wait-for-members"]=1
+
+        ;;
+      --max-wait)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--max-wait"]=1
+
+        ;;
+      --verbose | -v)
+        completion_blocked_flags["--verbose"]=1
+
+        shift
+        ;;
+      *)
+        return
+        ;;
+    esac
+  done
+
+  if [[ $completion_current == -* ]]; then
+    completion_flag_candidates --help "$completion_current" --help -h
+    completion_flag_candidates --application-id "$completion_current" --application-id -a
+    completion_flag_candidates --verbose-members "$completion_current" --verbose-members
+    completion_flag_candidates --wait-for-members "$completion_current" --wait-for-members
+    completion_flag_candidates --max-wait "$completion_current" --max-wait
+    completion_flag_candidates --verbose "$completion_current" --verbose -v
+  fi
+
+}
+
+# :command.completion_function
+playground_streams_group_config_completion() {
+  local completion_current="$1"
+  shift
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --help | -h)
+        completion_blocked_flags["--help"]=1
+        shift
+        ;;
+      --application-id | -a)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--application-id"]=1
+
+        ;;
+      --set)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+
+        ;;
+      --delete)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+
+        ;;
+      --verbose | -v)
+        completion_blocked_flags["--verbose"]=1
+
+        shift
+        ;;
+      *)
+        return
+        ;;
+    esac
+  done
+
+  if [[ $completion_current == -* ]]; then
+    completion_flag_candidates --help "$completion_current" --help -h
+    completion_flag_candidates --application-id "$completion_current" --application-id -a
+    completion_flag_candidates --set "$completion_current" --set
+    completion_flag_candidates --delete "$completion_current" --delete
     completion_flag_candidates --verbose "$completion_current" --verbose -v
   fi
 
@@ -238869,6 +239566,8 @@ run() {
     "ksqldb metrics") playground_ksqldb_metrics_command ;;
     "streams") playground_streams_command ;;
     "streams status") playground_streams_status_command ;;
+    "streams group") playground_streams_group_command ;;
+    "streams group-config") playground_streams_group_config_command ;;
     "db") playground_db_command ;;
     "db sql") playground_db_sql_command ;;
     "db wait-for-rows") playground_db_wait_for_rows_command ;;

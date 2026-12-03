@@ -11174,7 +11174,7 @@
                 "--type"
               ],
               "argument": "",
-              "description": "🧬 Also display the type of each group: classic (classic rebalance protocol) or consumer (KIP-848 consumer rebalance protocol)"
+              "description": "🧬 Also display the type of each group: classic (classic rebalance protocol), consumer (KIP-848 consumer rebalance protocol) or streams (KIP-1071, Kafka Streams with group.protocol=streams, from kafka-streams-groups: kafka-consumer-groups does not list them)"
             },
             {
               "names": [
@@ -12924,7 +12924,7 @@
     },
     {
       "name": "streams",
-      "description": "🌊 Kafka Streams commands\n\nLook at the Kafka Streams applications of the running example (the\ninstances of other/kafka-streams, or the Streams containers of a\nreproduction model), from what the Kafka Streams library logs and from\ntheir consumer group: no JMX, no code in the application.\n\n  status     state of each instance, rebalances, threads, active and standby tasks, restoration, known errors\n\n🎓 Tip: the same Kafka Streams view of a customer's log files is in\n'playground analyze logs' (🌊 Kafka Streams section).",
+      "description": "🌊 Kafka Streams commands\n\nLook at the Kafka Streams applications of the running example (the\ninstances of other/kafka-streams, or the Streams containers of a\nreproduction model), from what the Kafka Streams library logs and from\ntheir consumer group: no JMX, no code in the application.\n\n  status         state of each instance, rebalances, threads, active and standby tasks, restoration, known errors\n  group          the streams group of an application (group.protocol=streams, KIP-1071): state, members, tasks, lag\n  group-config   the configs of a streams group (standby replicas, session timeout...), set on the broker\n\n🎓 Tip: the same Kafka Streams view of a customer's log files is in\n'playground analyze logs' (🌊 Kafka Streams section).",
       "usage": "playground streams COMMAND",
       "options": [],
       "subcommands": [
@@ -12985,6 +12985,87 @@
               ],
               "argument": "",
               "description": "🙈 Do not open the HTML report in the browser (it is still written, and its path printed)"
+            },
+            {
+              "names": [
+                "--verbose",
+                "-v"
+              ],
+              "argument": "",
+              "description": "🐞 Show command being ran."
+            }
+          ]
+        },
+        {
+          "name": "group",
+          "description": "👥 Describe the streams group of a Kafka Streams application (KIP-1071)\n\nWith group.protocol=streams (the streams rebalance protocol, Kafka\nStreams 4.2 and CP 8.2 or later), the broker assigns the tasks: the\ngroup of the application (group id = application.id) is a streams\ngroup. kafka-consumer-groups does not list it (--list --type) and\nrefuses to describe it (\"Group ... is not a consumer group\"): this\ncommand wraps kafka-streams-groups --describe instead.\n\nPrints the state of the group (coordinator, assignor, state, number\nof members), the members with their process, client id and task\nassignment (ACTIVE: <subtopology>:[<partitions>]; STANDBY: ...), and\nthe lag of each input and repartition topic partition.\n\n--verbose-members adds the member epoch, the target assignment and\nthe topology epoch of each member (a member whose assignment is not\nits target yet is still reconciling).",
+          "usage": "playground streams group [OPTIONS]",
+          "options": [
+            {
+              "names": [
+                "--application-id",
+                "-a"
+              ],
+              "argument": "APPLICATION_ID",
+              "description": "🆔 application.id of the Kafka Streams application (the group id)\n\nRequired: ✓ Yes"
+            },
+            {
+              "names": [
+                "--verbose-members"
+              ],
+              "argument": "",
+              "description": "🔬 Also show the member epoch, target assignment and topology epoch of each member"
+            },
+            {
+              "names": [
+                "--wait-for-members"
+              ],
+              "argument": "NB",
+              "description": "⏳ Wait until the group has exactly this number of members, then describe it (a member\nkilled leaves the group after streams.session.timeout.ms, 45 seconds by default; exit 1\nafter --max-wait)"
+            },
+            {
+              "names": [
+                "--max-wait"
+              ],
+              "argument": "SECONDS",
+              "description": "⏱️ Max time in seconds to wait with --wait-for-members (default is 120)\n\nDefault value: 120"
+            },
+            {
+              "names": [
+                "--verbose",
+                "-v"
+              ],
+              "argument": "",
+              "description": "🐞 Show command being ran."
+            }
+          ]
+        },
+        {
+          "name": "group-config",
+          "description": "⚙️ Show or change the configs of a streams group (KIP-1071)\n\nWith group.protocol=streams, settings that a classic Kafka Streams\napplication has in its StreamsConfig are group configs, set on the\nbroker (kafka-configs --entity-type groups --entity-name\n<application.id>): streams.num.standby.replicas (the client logs\n\"Standby replicas are configured broker-side in the streams group\nprotocol and will be ignored\"), streams.session.timeout.ms,\nstreams.heartbeat.interval.ms, streams.assignor.name...\n\n⚠️ The group config names have no group. prefix:\ngroup.streams.num.standby.replicas is the broker default they fall\nback to, refused as a group config (\"Unknown group config name\").\nThe broker bounds some of them: streams.session.timeout.ms must be\nbetween group.streams.min.session.timeout.ms and\ngroup.streams.max.session.timeout.ms (45000 to 60000 by default).\n\nA change applies to the next assignment of the group, without a\nrestart of the members (standby tasks show up within seconds).\n\nWithout --set or --delete, describes the configs of the group.",
+          "usage": "playground streams group-config [OPTIONS]",
+          "options": [
+            {
+              "names": [
+                "--application-id",
+                "-a"
+              ],
+              "argument": "APPLICATION_ID",
+              "description": "🆔 application.id of the Kafka Streams application (the group id)\n\nRequired: ✓ Yes"
+            },
+            {
+              "names": [
+                "--set"
+              ],
+              "argument": "CONFIG",
+              "description": "✏️ A config to set, as key=value (can be set several times), e.g. streams.num.standby.replicas=1\n\nRepeatable: ✓ Yes"
+            },
+            {
+              "names": [
+                "--delete"
+              ],
+              "argument": "CONFIG",
+              "description": "🗑️ A config to delete, back to the broker default (can be set several times)\n\nRepeatable: ✓ Yes"
             },
             {
               "names": [

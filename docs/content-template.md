@@ -502,7 +502,7 @@ All the examples below run their statements with `playground ksqldb sql`, and wa
 
 ### 🌊 Kafka Streams
 
-- 🌊 [other/kafka-streams](https://github.com/vdesabou/kafka-docker-playground/tree/master/other/kafka-streams), one stateful application (3 instances, the customer's `StreamsConfig` in a properties file, the customer's version with `--client-version`) and 5 scenarios: count (rebalance, warm-up tasks, restore), windowed (grace period, suppress, out-of-order and late records), join (stream-table and foreign-key joins, co-partitioning), eos (exactly_once_v2, zombie fencing, read_committed) and serde-errors (Avro poison pill, deserialization and production exception handlers, schema evolution) :other/kafka-streams:
+- 🌊 [other/kafka-streams](https://github.com/vdesabou/kafka-docker-playground/tree/master/other/kafka-streams), one stateful application (3 instances, the customer's `StreamsConfig` in a properties file, the customer's version with `--client-version`) and 6 scenarios: count (rebalance, warm-up tasks, restore), windowed (grace period, suppress, out-of-order and late records), join (stream-table and foreign-key joins, co-partitioning), eos (exactly_once_v2, zombie fencing, read_committed), serde-errors (Avro poison pill, deserialization and production exception handlers, schema evolution) and rebalance-protocol (KIP-1071 streams rebalance protocol: the broker assigns the tasks, standby replicas as a group config, `playground streams group`) :other/kafka-streams:
 
 ### 🧑‍💻 Clients
 
