@@ -19,7 +19,7 @@ run.
 | start it again, and wait for the cluster to be healthy | `playground broker start --broker 2` |
 | restart the brokers one by one, like a rolling upgrade | `playground broker rolling-restart` (`--brokers 3,2,1`, `--force`) |
 | records in a transaction that never ends | `playground topic produce -t <t> --transactional-id <id> --transaction open --transaction-timeout 900000` |
-| open and hanging transactions (a `read_committed` consumer stuck) | `playground broker transactions list\|describe\|describe-producers\|find-hanging\|abort` |
+| open and hanging transactions (a `read_committed` consumer stuck) | `playground broker transactions list\|describe\|describe-producers\|find-hanging\|abort\|force-terminate` |
 | the batches of a partition on disk: producers, COMMIT / ABORT markers, where a transaction is still open | `playground topic dump-log --topic <t> --partition <p> [--offset o]` |
 | is a broker the bottleneck? (idle threads, p99 latency, bytes in/out) | `playground broker metrics` (`--topic <t>`, `--json`) |
 | change a config of the live brokers | `playground broker config set --key <k> --value <v>` (see the [topic administration deep dive](/deep-dive-topic-administration.md)) |
@@ -173,6 +173,13 @@ playground topic consume --topic payments --isolation-level read_committed --cou
   offset of their open transaction (⚠️): that offset is where `read_committed` consumers are blocked.
 - **`describe --transactional-id <id>`**: state, producer id and epoch, timeout, start time, duration, and the
   partitions of the current transaction. **`list`** filters with `--state Ongoing` and `--pattern <regex>`.
+- **`force-terminate --transactional-id <id>`** (`kafka-transactions force-terminate`, KIP-939) aborts the ongoing
+  transaction of a transactional id and bumps its producer epoch, which fences the producer that opened it. No partition
+  or start offset needed, but the coordinator must still track the transaction: a hanging one needs `abort`. The raw tool
+  creates a transactional id it does not know; the playground command checks first. KIP-939 is meant for two-phase
+  commit transactions, which never time out: in CP 8.4.1 the Java producer accepts
+  `transaction.two.phase.commit.enable=true` but does not send it to the coordinator, so its transactions still expire
+  after `transaction.timeout.ms`.
 - **`find-hanging`** searches every broker (or `--broker`, or the partitions of `--topic`) for transactions open for
   longer than `--max-transaction-timeout` minutes (default: `transaction.max.timeout.ms` of the brokers, 15 minutes
   unless changed) that their coordinator doesn't know any more. It exits with 1
@@ -320,7 +327,7 @@ playground stop
 | "connector errors, duplicates or a rebalance when a broker goes down" | `playground run --enable-multiple-brokers`, `topic create -t <t> --replication-factor 3`, then while the connector runs: `broker stop --broker 2` (`--kill` for a crash), `broker health`, `broker start --broker 2`; `connector status` and `container logs -c connect --errors` in between |
 | "it only happens during a rolling upgrade / restart of the brokers" | `playground run --enable-multiple-brokers`, start the load, `broker rolling-restart` (one broker at a time, waits for a healthy cluster in between), then compare what the sink received. Example: `other/broker-health-and-transactions` |
 | "`NotEnoughReplicasException` with acks=all" | `topic create … --replication-factor 3 --config min.insync.replicas=3`, `broker stop --broker 3`, produce with `--producer-property acks=all`; `broker health` shows the partitions under min ISR, or the ⚠️ of a topic whose replication factor is lower than `min.insync.replicas` |
-| "the lag of a `read_committed` sink never drains / an exactly-once source is stuck" | `broker transactions describe-producers --topic <t>` (`OPEN_TRANSACTION_START_OFFSET` ⚠️ = where the consumer is blocked), `broker transactions find-hanging --topic <t>`, then `broker transactions abort --topic <t> --partition <p> --start-offset <o>`. Reproduce it with `topic produce --transactional-id <id> --transaction open`. Example: `other/broker-health-and-transactions` |
+| "the lag of a `read_committed` sink never drains / an exactly-once source is stuck" | `broker transactions describe-producers --topic <t>` (`OPEN_TRANSACTION_START_OFFSET` ⚠️ = where the consumer is blocked), `broker transactions find-hanging --topic <t>`, then `broker transactions abort --topic <t> --partition <p> --start-offset <o>`, or `broker transactions force-terminate --transactional-id <id>` while its coordinator still tracks it (`Ongoing`). Reproduce it with `topic produce --transactional-id <id> --transaction open`. Example: `other/broker-health-and-transactions` |
 | "an old client fails with `UnsupportedVersionException`" | `broker describe --api-versions --broker 1`: the versions of each API the broker supports, and the one the tools' client picks |
 | "is the broker the bottleneck of the connector?" | `broker metrics` (`--topic <t>`) during `connector benchmark`: request handler / network processor idle below 30% ⚠️, request queue size, produce p99 |
 | "it happens after an upgrade of the brokers" | `broker describe`: `metadata.version` and the feature levels; `playground update-version` to move the CP version of the running environment |
@@ -345,6 +352,7 @@ playground broker transactions describe --transactional-id <id>
 playground broker transactions describe-producers -t <t> [--partition N]
 playground broker transactions find-hanging [--broker <id> | -t <t> [--partition N]] [--max-transaction-timeout <minutes>]
 playground broker transactions abort -t <t> --partition N --start-offset <o>
+playground broker transactions force-terminate --transactional-id <id>
 playground broker metrics [--broker <id>] [--topic <t>] [--json]
 playground broker config get|set|delete …                              # see the topic administration deep dive
 ```

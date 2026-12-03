@@ -10412,7 +10412,7 @@
         },
         {
           "name": "transactions",
-          "description": "💱 Transaction commands\n\nInspect the transactions of the cluster and recover from hanging ones\n(wraps kafka-transactions). Works on plaintext, secured environments and\ncfk.\n\n  list                 transactional ids, coordinator and state\n  describe             one transactional id: partitions, duration\n  describe-producers   producers of a topic, open transactions\n  find-hanging         transactions forgotten by their coordinator\n  abort                abort a hanging transaction\n\nAn open transaction holds the last stable offset (LSO) of its partitions:\nread_committed consumers (sink connectors of a topic written by an\nexactly-once source, Kafka Streams with exactly_once_v2...) don't read\npast it, and their lag never drains. It ends when it commits, aborts, or\nafter transaction.timeout.ms. A hanging transaction never ends: find it\nwith find-hanging and abort it.",
+          "description": "💱 Transaction commands\n\nInspect the transactions of the cluster and recover from hanging ones\n(wraps kafka-transactions). Works on plaintext, secured environments and\ncfk.\n\n  list                 transactional ids, coordinator and state\n  describe             one transactional id: partitions, duration\n  describe-producers   producers of a topic, open transactions\n  find-hanging         transactions forgotten by their coordinator\n  abort                abort a hanging transaction\n  force-terminate      abort the ongoing transaction of a transactional id\n\nAn open transaction holds the last stable offset (LSO) of its partitions:\nread_committed consumers (sink connectors of a topic written by an\nexactly-once source, Kafka Streams with exactly_once_v2...) don't read\npast it, and their lag never drains. It ends when it commits, aborts, or\nafter transaction.timeout.ms. A hanging transaction never ends: find it\nwith find-hanging and abort it.",
           "usage": "playground broker transactions COMMAND",
           "options": [],
           "subcommands": [
@@ -10600,6 +10600,36 @@
                   ],
                   "argument": "OFFSET",
                   "description": "📍 Start offset of the transaction to abort\n\nRequired: ✓ Yes"
+                },
+                {
+                  "names": [
+                    "--verbose",
+                    "-v"
+                  ],
+                  "argument": "",
+                  "description": "🐞 Show command being ran."
+                },
+                {
+                  "names": [
+                    "--cluster"
+                  ],
+                  "argument": "CLUSTER",
+                  "description": "🌍 Cluster to use in an mdc-* environment (us or europe)\n\nDefault: the PLAYGROUND_CLUSTER environment variable, else the value set with 'playground state set run.cluster <cluster>'. Ignored in the other environments.\n\nAllowed values: us, europe"
+                }
+              ]
+            },
+            {
+              "name": "force-terminate",
+              "description": "💣 Force abort the ongoing transaction of a transactional id\n\nWraps kafka-transactions force-terminate (KIP-939, requires\nadministrative privileges): the coordinator aborts the ongoing\ntransaction of --transactional-id and bumps its producer epoch, so\nthe producer that opened it is fenced (ProducerFencedException on its\nnext call). Its records are discarded, and read_committed consumers\nmove on.\n\nUnlike abort, it needs the transactional id only, not the partitions\nand start offsets, and it works on a transaction its coordinator\nstill tracks (state Ongoing). A hanging transaction, forgotten by its\ncoordinator, needs abort (find-hanging).\n\nkafka-transactions force-terminate creates a transactional id it does\nnot know: this command checks first that it exists, and exits with 1\notherwise.\n\n🎓 Tip: KIP-939 is meant for two-phase commit transactions\n(transaction.two.phase.commit.enable=true), which never time out. In\nCP 8.4.1 the Java producer accepts that config but does not send it\nto the coordinator: its transactions still expire after\ntransaction.timeout.ms.",
+              "usage": "playground broker transactions force-terminate [OPTIONS]",
+              "options": [
+                {
+                  "names": [
+                    "--transactional-id",
+                    "-i"
+                  ],
+                  "argument": "TRANSACTIONAL-ID",
+                  "description": "🆔 Transactional id (playground broker transactions list --state Ongoing)\n\nRequired: ✓ Yes"
                 },
                 {
                   "names": [
