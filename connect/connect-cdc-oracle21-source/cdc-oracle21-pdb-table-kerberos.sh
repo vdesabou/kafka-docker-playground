@@ -11,12 +11,13 @@ then
      exit 111
 fi
 
-# Up to 2.15.3 at least, the connector always gives oracle.password (default "") to its UCP pool, and UCP with an empty
-# password fails the Kerberos login: ORA-12631, Username retrieval failed. CONNECTOR_TAG is the installed version here
-# (utils.sh sets it), so a fixed release runs the example again, and so does a --connector-zip build (no CONNECTOR_TAG)
-if [ -n "$CONNECTOR_TAG" ] && ! version_gt "$CONNECTOR_TAG" "2.15.3"
+# The connector always gives oracle.password (default "") to its UCP pool, and UCP with an empty password fails the
+# Kerberos login: ORA-12631, Username retrieval failed. Checked with 2.15.3, the latest release; no fix planned yet, so
+# every released version is skipped. A --connector-zip build (no CONNECTOR_TAG) still runs, to test a fix. When a
+# release fixes it, skip only the versions before it: ! version_gt "$CONNECTOR_TAG" "<last broken version>"
+if [ -n "$CONNECTOR_TAG" ]
 then
-     logwarn "Kerberos authentication fails with Oracle CDC Source $CONNECTOR_TAG (2.15.3 and earlier): ORA-12631, Username retrieval failed, see https://github.com/vdesabou/kafka-docker-playground/issues/10759"
+     logwarn "Kerberos authentication fails with Oracle CDC Source $CONNECTOR_TAG (connector bug, no fixed version yet): ORA-12631, Username retrieval failed, see https://github.com/vdesabou/kafka-docker-playground/issues/10759"
      exit 111
 fi
 
