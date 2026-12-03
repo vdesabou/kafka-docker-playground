@@ -10,13 +10,13 @@ reproduce and troubleshoot yourself).
 | --- | --- | --- |
 | 🔗 Connect | self-managed and fully managed connectors, Kafka Connect, offsets and lag, the dead letter queue, plugin versions, customer configs | [🔗 Connect](/area-connect.md), the 170+ self-managed and 100+ fully managed examples of [👾 Content](/content?id=🔗-connect) |
 | 🖥️ Brokers, clients and observability | Kafka brokers, KRaft, replication, transactions, Java clients, Control Center, metrics | [🖥️ Brokers, clients and observability](/area-core-observability.md), its examples in [👾 Content](/content?id=🖥️-brokers-clients-and-observability) |
-| 🌊 Streams, schemas and non-Java clients | Schema Registry, data contracts, ksqlDB, Flink, Kafka Streams, .NET / JavaScript / Python / Go / Rust / C clients | [🌊 Streams, schemas and non-Java clients](/area-streams-schema-registry.md), its examples in [👾 Content](/content?id=🌊-streams-schemas-and-non-java-clients) |
+| 🌊 Streams, schemas and non-Java clients | Schema Registry, data governance (data contracts, CSFLE and CSPE client-side encryption, Stream Catalog), ksqlDB, Flink, Kafka Streams, .NET / JavaScript / Python / Go / Rust / C clients | [🌊 Streams, schemas and non-Java clients](/area-streams-schema-registry.md), its examples in [👾 Content](/content?id=🌊-streams-schemas-and-non-java-clients) |
 | 🛡️ Platform, security and Cloud infra | CFK, SASL / SSL / Kerberos / LDAP / RBAC / OAuth, certificates, connectivity to Confluent Cloud | [🛡️ Platform, security and Cloud infra](/area-platform-security.md), its examples in [👾 Content](/content?id=🛡️-platform-security-and-cloud-infra) |
 
 > [!TIP]
 > Don't know the command? Describe the symptom in your words: `playground find-command "<symptom>"` prints the 5 best
 > commands with their deep dive, and `playground find-example "<words>"` the examples to start from. List the examples
-> of an area with `playground find-example --category security` (or `broker`, `cfk`, `client`). The full catalog
+> of an area with `playground find-example --category security` (or `broker`, `cfk`, `client`, `governance`). The full catalog
 > is in [🧭 Which command do I need?](/which-command.md).
 
 Every area uses the same workflow:

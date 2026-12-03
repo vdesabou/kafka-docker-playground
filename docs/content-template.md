@@ -94,7 +94,7 @@ Onprem (self-managed) connector examples support both Docker Compose and CFK (Co
 * <img src="https://github.com/vdesabou/kafka-docker-playground/raw/master/images/icons/hdfs_2.svg" width="15"> [HDFS 3 Source](https://github.com/vdesabou/kafka-docker-playground/tree/master/connect/connect-hdfs3-source) :connect/connect-hdfs3-source:
 * <img src="https://github.com/vdesabou/kafka-docker-playground/raw/master/images/icons/hdfs_2.svg" width="15"> [HDFS 2 Sink](https://github.com/vdesabou/kafka-docker-playground/tree/master/connect/connect-hdfs2-sink) :connect/connect-hdfs2-sink:
 * <img src="https://github.com/vdesabou/kafka-docker-playground/raw/master/images/icons/hdfs_2.svg" width="15"> [HDFS 3 Sink](https://github.com/vdesabou/kafka-docker-playground/tree/master/connect/connect-hdfs3-sink) :connect/connect-hdfs3-sink:
-* <img src="https://github.com/vdesabou/kafka-docker-playground/raw/master/images/icons/http.png" width="15"> [HTTP Sink](https://github.com/vdesabou/kafka-docker-playground/tree/master/connect/connect-http-sink) :connect/connect-http-sink:
+* <img src="https://github.com/vdesabou/kafka-docker-playground/raw/master/images/icons/http.png" width="15"> [HTTP Sink](https://github.com/vdesabou/kafka-docker-playground/tree/master/connect/connect-http-sink) (also with 🔏 [CSFLE and CSPE](/content?id=🔏-data-governance) client-side encryption) :connect/connect-http-sink:
 * <img src="https://github.com/vdesabou/kafka-docker-playground/raw/master/images/icons/ibm_mq.png" width="15"> [IBM MQ Sink](https://github.com/vdesabou/kafka-docker-playground/tree/master/connect/connect-ibm-mq-sink) (also with 🔑 SSL and mTLS) :connect/connect-ibm-mq-sink:
 * <img src="https://github.com/vdesabou/kafka-docker-playground/raw/master/images/icons/ibm_mq.png" width="15"> [IBM MQ Source](https://github.com/vdesabou/kafka-docker-playground/tree/master/connect/connect-ibm-mq-source) (also with 🔑 SSL and mTLS) :connect/connect-ibm-mq-source:
 * <img src="https://github.com/vdesabou/kafka-docker-playground/raw/master/images/icons/ibm_mq.png" width="15"> [IBM MQ Sink (IBM's own version)](https://github.com/vdesabou/kafka-docker-playground/tree/master/connect/connect-ibm-messaging-mq-sink) :connect/connect-ibm-messaging-mq-sink:
@@ -423,11 +423,30 @@ Monitoring: 📊 `--enable-jmx-grafana` works with the `mdc-plaintext` examples 
 
 📖 Questions, commands and deep dives of this area: [🌊 Streams, schemas and non-Java clients](/area-streams-schema-registry.md).
 
+### 🔏 Data governance
+
+Data contracts, client-side encryption (CSFLE and CSPE) and the Stream Catalog. Every example of this section: `playground find-example --category governance`.
+
+#### 🔐 Client-side encryption: CSFLE and CSPE
+
+Client-side field level encryption (CSFLE) encrypts the fields of a schema tagged `PII` (an `ENCRYPT` domain rule), client-side payload encryption (CSPE) the whole serialized record (an `ENCRYPT_PAYLOAD` encoding rule). The data encryption keys are in the DEK Registry of Schema Registry, the key encryption key (KEK) in a KMS: these examples use the `local-kms` type, so they run without cloud credentials (a Confluent Enterprise license with the CSFLE Add-On in `CSFLE_LICENSE`).
+
+| What | Producer / consumer | Connector |
+| --- | --- | --- |
+| 🔐 CSFLE (field level) | [csfle-local-kms.sh](https://github.com/vdesabou/kafka-docker-playground/blob/master/schema-registry/data-contracts/csfle-local-kms.sh): a consumer with the KMS secret sees the field in clear, without it the field stays encrypted | <img src="https://github.com/vdesabou/kafka-docker-playground/raw/master/images/icons/http.png" width="15"> [http_csfle.sh](https://github.com/vdesabou/kafka-docker-playground/blob/master/connect/connect-http-sink/http_csfle.sh): HTTP Sink with `csfle.enabled` and `value.converter.rule.executors._default_.param.secret` posts the field decrypted, without the secret encrypted (`onFailure` `ERROR,NONE`) |
+| 📦 CSPE (payload) | | <img src="https://github.com/vdesabou/kafka-docker-playground/raw/master/images/icons/http.png" width="15"> [http_cspe.sh](https://github.com/vdesabou/kafka-docker-playground/blob/master/connect/connect-http-sink/http_cspe.sh): HTTP Sink decrypts the whole payload, a consumer without the secret cannot deserialize it |
+
+- 🔐 [Client-side encryption with the HTTP Sink connector](https://github.com/vdesabou/kafka-docker-playground/tree/master/connect/connect-http-sink#client-side-encryption-csfle-and-cspe-http_csflesh-http_cspesh): CSFLE and CSPE, and why the connector without the KMS secret must run first on a shared worker :connect/connect-http-sink:
+
+#### 🏷️ Data contracts, catalog and validation
+
+- 📜 [How to use Data Contracts](https://github.com/vdesabou/kafka-docker-playground/tree/master/schema-registry/data-contracts): domain rules (CEL conditions and transforms), metadata, migration rules (`UPGRADE` / `DOWNGRADE` across `application.major.version` compatibility groups) and CSFLE with a local KMS :schema-registry/data-contracts:
+- 🏷️ [Stream Catalog on Confluent Cloud](https://github.com/vdesabou/kafka-docker-playground/tree/master/ccloud/stream-catalog): tags on a topic and on a schema field, business metadata values, search by tag and by attribute value with `playground topic tag` and `playground topic business-metadata` :ccloud/stream-catalog:
+- 🛂 [Schema Validation on Confluent Server](https://github.com/vdesabou/kafka-docker-playground/tree/master/other/broker-schema-validation): the broker refuses records without a valid schema id (`confluent.value.schema.validation`) :other/broker-schema-validation:
+
 ### 🔰 Schema Registry
 
 - [Explicit Topic-Subject Associations](https://github.com/vdesabou/kafka-docker-playground/tree/master/schema-registry/explicit-topic-subject-associations): native (STRONG) and shared (WEAK) schemas linked to topics with `confluent.value.association` (CP 8.4+) :schema-registry/explicit-topic-subject-associations:
-- [How to use Data Contracts](https://github.com/vdesabou/kafka-docker-playground/tree/master/schema-registry/data-contracts): CEL rules, metadata, migration rules (`UPGRADE` / `DOWNGRADE` across `application.major.version` compatibility groups) and client-side field level encryption with a local KMS :schema-registry/data-contracts:
-- [Stream Catalog on Confluent Cloud](https://github.com/vdesabou/kafka-docker-playground/tree/master/ccloud/stream-catalog): tags on a topic and on a schema field, business metadata values, search by tag and by attribute value with `playground topic tag` and `playground topic business-metadata` :ccloud/stream-catalog:
 - [kafka-avro-console-producer recipes](https://github.com/vdesabou/kafka-docker-playground/tree/master/schema-registry/kafka-avro-console-producer): an optional field (Avro union), a String key with an Avro value :schema-registry/kafka-avro-console-producer:
 - [Multiple Event Types in the Same Topic](https://github.com/vdesabou/kafka-docker-playground/tree/master/schema-registry/multiple-event-types-in-topic) ![not tested](https://img.shields.io/badge/CI-not%20tested!-violet)
 - 🕹 [AVRO examples](https://github.com/vdesabou/kafka-docker-playground/tree/master/other/schema-format-avro) including a JAVA producer :other/schema-format-avro:

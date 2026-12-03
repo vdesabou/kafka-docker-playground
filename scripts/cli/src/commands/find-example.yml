@@ -42,6 +42,7 @@ flags:
   - broker
   - cfk
   - client
+  - governance
   help: |-
     📂 Restrict the search to one top-level folder, or to one topic across all folders
 
@@ -63,6 +64,11 @@ flags:
 
     - client: producer / consumer and client examples (Java, .NET,
     JavaScript, Python, Go, Rust, C/librdkafka, JMS, kcat)
+
+    - governance: data governance, data contracts (CEL, migration and
+    encryption rules), client-side field level and payload encryption
+    (CSFLE, CSPE) with clients and connectors, Stream Catalog tags and
+    business metadata, broker-side schema validation
 - long: --limit
   arg: limit
   required: false
@@ -97,6 +103,8 @@ examples:
 - playground find-example "oracle cdc ssl" --category connect --limit 3
 - playground find-example --category security --limit 50
 - playground find-example oauth --category security
+- playground find-example --category governance
+- playground find-example csfle --category governance
 - playground find-example "http sink oauth" --json --limit 3 | jq -r '.[].script'
 x_example_outputs:
 - command: 'playground find-example "oracle cdc ssl" --limit 2'

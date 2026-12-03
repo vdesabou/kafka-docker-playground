@@ -573,7 +573,7 @@ DOCS_URL_RE = re.compile(r"Quickly test[^\n]*?\((https?://[^)\s]+)\)")
 
 
 def topics_of(rel, title, env, body):
-    """the topics of 'playground find-example --category security|broker|cfk|client' (find_examples in cli_function.sh)."""
+    """the topics of 'playground find-example --category security|broker|cfk|client|governance' (find_examples in cli_function.sh)."""
     path = (rel + "\n" + title).lower()
     body = body.lower()
     conn = re.match(r"^(connect/|academy/|ccloud/fm-)", rel) is not None
@@ -592,6 +592,9 @@ def topics_of(rel, title, env, body):
         topics.append("cfk")
     if re.search(r"(client|producer|consumer|kafkajs|dotnet|librdkafka|kcat|golang|python)", path):
         topics.append("client")
+    if (re.search(r"(data-contract|csfle|cspe|stream-catalog|schema-validation|data-quality)", path)
+            or re.search(r"(csfle\.enabled|encrypt_payload|--rule-set|playground topic tag |playground topic business-metadata |confluent\.value\.schema\.validation)", body)):
+        topics.append("governance")
     return topics
 
 
