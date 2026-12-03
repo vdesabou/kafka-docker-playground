@@ -269,7 +269,7 @@ const FLAG_INFO = {
   "--enable-multiple-controllers": ["🎛️", "3 controllers", "a KRaft quorum of three", "Topology"],
   "--enable-sql-datagen": ["🌪️", "SQL Datagen", "rows injected after the run", "Load"]};
 const FLAG_GROUPS = [["Components", "🧩 Components"], ["Observability", "📈 Observability"], ["Topology", "🏗️ Topology"], ["Load", "🌪️ Load"]];
-const TOPICS = [["security", "🛡️ Security"], ["broker", "🖥️ Brokers"], ["cfk", "☸️ CFK"], ["client", "💻 Clients"]];
+const TOPICS = [["security", "🛡️ Security"], ["broker", "🖥️ Brokers"], ["cfk", "☸️ CFK"], ["client", "💻 Clients"], ["governance", "🔏 Data governance"]];
 const CAT = Object.fromEntries(CATS.map(c => [c[0], c]));
 const DEEP = {source: "deep-dive-connector-troubleshooting", sink: "deep-dive-connector-troubleshooting", connect: "deep-dive-connector-troubleshooting", smt: "deep-dive-connector-smt-test",
   "fully-managed": "deep-dive-fully-managed", "custom-connector": "deep-dive-fully-managed", ksqldb: "deep-dive-ksqldb", flink: "deep-dive-flink",
@@ -394,7 +394,7 @@ function renderFilters() {
   const tcount = {};
   for (const e of current) for (const t of e.topics) tcount[t] = (tcount[t] || 0) + 1;
   const topics = TOPICS.filter(t => tcount[t[0]] || state.topics.includes(t[0]));
-  $("topics").innerHTML = topics.length ? `<span class="flabel" title="optional tags that narrow the list: security mechanisms, brokers and replication, CFK, clients (several can be combined)">🏷️ Topics</span>` +
+  $("topics").innerHTML = topics.length ? `<span class="flabel" title="optional tags that narrow the list: security mechanisms, brokers and replication, CFK, clients, data governance (several can be combined)">🏷️ Topics</span>` +
     topics.map(t => `<button class="fchip tchip" data-topic="${t[0]}" aria-pressed="${state.topics.includes(t[0])}" title="${state.topics.includes(t[0]) ? "remove this topic" : "only the examples about " + esc(t[1].replace(/^\S+\s/, "").toLowerCase())}">${esc(t[1])}<small>${tcount[t[0]] || 0}</small></button>`).join("") : "";
 }
 

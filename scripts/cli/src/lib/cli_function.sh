@@ -9320,7 +9320,7 @@ function write_log_records_report() {
 # Each query term must match somewhere; path and connector class matches weigh
 # more than the script body or README. An empty query matches every script of the category.
 # $1: query, $2: limit, $3: optional category: a top-level folder, or a topic
-# (security, broker, cfk, client) matched on the path, README title, default
+# (security, broker, cfk, client, governance) matched on the path, README title, default
 # environment and script body of the examples of every folder
 function find_examples() {
     local query="$1"
@@ -9330,7 +9330,7 @@ function find_examples() {
     local topic=""
 
     case "$category" in
-        security|broker|cfk|client)
+        security|broker|cfk|client|governance)
             topic="$category"
         ;;
         "")
@@ -9378,6 +9378,10 @@ function find_examples() {
                 return path ~ /(cfk|kubernetes|k8s|(^|[^a-z])operator)/ || env ~ /^cfk/
             if (t == "client")
                 return path ~ /(client|producer|consumer|kafkajs|dotnet|librdkafka|kcat|golang|python)/
+            # data governance: data contracts (rules), client-side encryption (CSFLE, CSPE), Stream Catalog, schema validation
+            if (t == "governance")
+                return path ~ /(data-contract|csfle|cspe|stream-catalog|schema-validation|data-quality)/ \
+                    || body ~ /(csfle\.enabled|encrypt_payload|--rule-set|playground topic tag |playground topic business-metadata |confluent\.value\.schema\.validation)/
             return 0
         }
         function readme_title(dir,    file, line, title) {
