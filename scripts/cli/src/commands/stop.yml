@@ -9,6 +9,11 @@ help: |-
   This also works when the example file no longer exists (deleted
   reproduction model, removed worktree).
 
+  Every checkout (main checkout, worktrees, clones) uses the same docker
+  compose project ("plaintext"): when containers of that project were started
+  by another checkout, 'docker compose down' is not run, and only the
+  containers of this checkout are removed.
+
   ❕ Data is not kept: topics, connectors and the content of the databases
      started by the example are gone.
 

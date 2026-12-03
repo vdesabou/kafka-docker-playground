@@ -2695,11 +2695,14 @@ subcommands:
     of the environment and of the example, and\nremoves their volumes, by replaying
     the docker compose command stored in\nplayground.ini. Nothing is left behind,
     so the next example starts clean.\nThis also works when the example file no longer
-    exists (deleted\nreproduction model, removed worktree).\n\n❕ Data is not kept:
-    topics, connectors and the content of the databases\n   started by the example
-    are gone.\n\nFor a Confluent Cloud example, the connectors and topics it created
-    are\nlisted and deleted too, after asking for confirmation. Change this with\n'playground
-    config cleanup-ccloud-resources-after-run ask|true|false'."
+    exists (deleted\nreproduction model, removed worktree).\n\nEvery checkout (main
+    checkout, worktrees, clones) uses the same docker\ncompose project (\"plaintext\"):
+    when containers of that project were started\nby another checkout, 'docker compose
+    down' is not run, and only the\ncontainers of this checkout are removed.\n\n❕
+    Data is not kept: topics, connectors and the content of the databases\n   started
+    by the example are gone.\n\nFor a Confluent Cloud example, the connectors and
+    topics it created are\nlisted and deleted too, after asking for confirmation.
+    Change this with\n'playground config cleanup-ccloud-resources-after-run ask|true|false'."
   usage: playground stop
   options: []
 - name: remove-all-docker-images
