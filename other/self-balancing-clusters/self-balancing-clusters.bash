@@ -42,20 +42,6 @@ function replicas_on_broker () {
 log "Step 1: 3 brokers, Self-Balancing enabled (trigger EMPTY_BROKER)"
 playground broker describe
 playground broker health --wait-healthy --max-wait 180
-if [ "$PLAYGROUND_ENVIRONMENT" == "sasl-scram" ]
-then
-    # race of sasl-scram: start.sh creates the SCRAM user broker (the inter-broker credential) after the startup, so the
-    # balancer of the controller can initialize before any broker is in the metadata. It then fails once and never retries:
-    # "Bootstrap server endpoint was not provided in engine initialization context and could not be found with a listener
-    # name ListenerName(SASL_PLAINTEXT) from the broker metadata", and stays STARTING. The brokers are registered now:
-    # restart the controller so that the balancer initializes again
-    if ! playground broker balancer status --wait-for-status ENABLED --max-wait 60
-    then
-        logwarn "the balancer started before the brokers were registered (sasl-scram: the SCRAM user broker is created after the startup): restarting the controller"
-        playground container restart -c controller
-        playground broker health --wait-healthy --max-wait 180
-    fi
-fi
 playground broker balancer status --wait-for-status ENABLED --max-wait 900
 
 log "Step 2: topic orders, 6 partitions with 2 replicas over the 3 brokers, 3000 records of 1 KB"

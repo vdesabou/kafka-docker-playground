@@ -2,7 +2,8 @@
 # KRaft only (start.sh adds this file when KRAFT_DOCKER_COMPOSE_FILE_OVERRIDE is set): the controllers do not listen on the
 # inter-broker listener of the brokers (SASL_PLAINTEXT with SCRAM-SHA-256), but the Confluent features that run on them
 # (the balancer of Self-Balancing Clusters) connect to the brokers through it: they need its protocol and credentials.
-# The SCRAM user broker is created by start.sh once the brokers are up: until then, these connections fail and retry.
+# The SCRAM users are written in the metadata log when the storage of the controllers is formatted
+# (kraft/format-with-scram-users.sh, kafka-storage format --add-scram): they exist before the brokers start.
 # In the variable names, SASL_PLAINTEXT is written SASL__PLAINTEXT and SCRAM-SHA-256 SCRAM___SHA___256 (the image turns _ into ., __ into _ and ___ into -)
 x-controller-to-brokers: &controller-to-brokers
   KAFKA_INTER_BROKER_LISTENER_NAME: 'SASL_PLAINTEXT'
@@ -14,15 +15,24 @@ x-controller-to-brokers: &controller-to-brokers
   KAFKA_SASL_ENABLED_MECHANISMS: SCRAM-SHA-256
   KAFKA_LISTENER_NAME_SASL__PLAINTEXT_SCRAM___SHA___256_SASL_JAAS_CONFIG: org.apache.kafka.common.security.scram.ScramLoginModule required username="broker" password="broker";
 
+x-format-with-scram-users: &format-with-scram-users
+  - ../../environment/sasl-scram/kraft/format-with-scram-users.sh:/tmp/format-with-scram-users.sh:ro
+
 services:
   controller:
     environment:
       <<: *controller-to-brokers
+    volumes: *format-with-scram-users
+    command: ["bash", "/tmp/format-with-scram-users.sh"]
 
   controller2:
     environment:
       <<: *controller-to-brokers
+    volumes: *format-with-scram-users
+    command: ["bash", "/tmp/format-with-scram-users.sh"]
 
   controller3:
     environment:
       <<: *controller-to-brokers
+    volumes: *format-with-scram-users
+    command: ["bash", "/tmp/format-with-scram-users.sh"]

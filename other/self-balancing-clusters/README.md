@@ -18,21 +18,16 @@ brokers create, and controllers must specify in their security protocol and conf
 the brokers". The other environments (kerberos, ldap, rbac, ssl_kerberos, sasl-oauthbearer…) are not covered: the
 script exits with code 111 there.
 
-⚠️ A race on `sasl-scram`: `start.sh` creates the SCRAM user `broker` (the inter-broker credential) after the startup,
-so the balancer of the controller can initialize before any broker is in the metadata. It then fails once, never
-retries, and stays `STARTING`:
+On `sasl-scram`, the controllers format their storage with the SCRAM users (`kafka-storage format --add-scram`,
+`environment/sasl-scram/kraft/format-with-scram-users.sh`), and the cluster starts with SASL/SCRAM right away. Before
+that, `start.sh` started the brokers without SASL first, created the users, then recreated the brokers: the balancer of
+the controller initialized while no broker had the `SASL_PLAINTEXT` listener, failed once, never retried, and stayed
+`STARTING`:
 
 ```text
 ERROR Uncaught exception in SBK_DataBalanceEngine-0:  (io.confluent.databalancer.ConfluentDataBalanceEngine)
 java.lang.IllegalArgumentException: Bootstrap server endpoint was not provided in engine initialization context and could not be found with a listener name ListenerName(SASL_PLAINTEXT) from the broker metadata
 ```
-
-On `sasl-scram`, when the balancer is not `ENABLED` 60 seconds after the brokers are healthy, the script restarts the
-controller (`playground container restart -c controller`) and waits again. A real fix would create the SCRAM
-credentials when the storage is formatted, before the brokers start (out of scope here).
-
-Note: `connect/connect-datagen-source` also fails on `2way-ssl` on master (pre-existing, unrelated to the controller
-settings of this environment).
 
 | What | Documented minimum | Source |
 | --- | --- | --- |
