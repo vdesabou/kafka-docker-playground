@@ -737,6 +737,7 @@ The gotchas of `fm-versions` are in [section 4](/deep-dive-connector-plugin?id=f
 | "fully managed connector behaves differently" | `sourcecode -c confluentinc/<Type> --connector-tag <cc-connect version of the cluster>` (`GH_TOKEN` + VPN) |
 | "is our bug fixed in a later version? which one?" / "which CVEs are fixed after our version?" | `changelog --from <theirs> --grep "<symptom>\|CVE"`, then the `CC-xxxxx` Jira and the code at that tag |
 | "something changed overnight" | `display-last-updated --days 2 --vendor <vendor>` |
+| "can we upgrade one connector at a time, or run two versions of a plugin side by side?" | CP 8.1+ (KIP-891): yes, `connector.plugin.version` per connector, every worker with both versions installed. Repro: [`connect/connect-http-sink/http_plugin_versions.sh`](https://github.com/vdesabou/kafka-docker-playground/blob/master/connect/connect-http-sink/http_plugin_versions.sh); `playground connector status` shows the version each connector and task runs |
 
 ---
 

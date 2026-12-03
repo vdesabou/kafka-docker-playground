@@ -15141,7 +15141,7 @@
       "subcommands": [
         {
           "name": "status",
-          "description": "🧩 Show status of all connectors\n\nThe connector state, the state of each task, and for a failed task the\nfull stack trace, which is the thing you actually need. Add --verbose to\nsee the underlying REST call.\n\n☁️ Fully managed: supported (custom connectors too)",
+          "description": "🧩 Show status of all connectors\n\nThe connector state, the state of each task, and for a failed task the\nfull stack trace, which is the thing you actually need. Add --verbose to\nsee the underlying REST call.\n\nWith CP 8.1+ (KIP-891), the plugin version the connector and its tasks\nrun ('🔢 plugin version: 1.7.15', 'version' in --json), with a warning\nwhen they differ: a version change in progress (connector.plugin.version),\nor workers with different plugins installed.\n\n☁️ Fully managed: supported (custom connectors too)",
           "usage": "playground connector status [OPTIONS]",
           "options": [
             {
