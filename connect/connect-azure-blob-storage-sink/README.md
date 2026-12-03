@@ -28,7 +28,7 @@ playground run -f azure-blob-storage-sink.sh
 | --- | --- |
 | `azure-blob-storage-sink.sh` | Basic example |
 | `azure-blob-storage-sink-proxy.sh` | Same, going through an nginx forward proxy (`azblob.proxy.url=https://nginx-proxy:8888`) |
-| `azure-blob-storage-sink-azurite.sh` | Same flow, writing to Azurite (`store.url=http://azurite:10000/devstoreaccount1`, the public development account `devstoreaccount1`): no Azure account, no prerequisite |
+| `azure-blob-storage-sink-azurite.sh` | Same flow, writing to Azurite (`store.url=http://azurite:10000/devstoreaccount1`, the public development account `devstoreaccount1`): no Azure account, no prerequisite. Not supported with the `cfk` environment (exits with code 111) |
 
 ## What the script does
 

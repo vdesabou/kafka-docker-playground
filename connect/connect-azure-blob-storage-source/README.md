@@ -32,7 +32,7 @@ playground run -f azure-blob-storage-source-backup-and-restore.sh
 | `azure-blob-storage-source-backup-and-restore.sh` | Backup and Restore mode |
 | `azure-blob-storage-source-proxy-backup-and-restore.sh` | Same, with the sink and source connectors going through an nginx forward proxy (`azblob.proxy.url=https://nginx-proxy:8888`); direct traffic to the storage account is blocked with `playground debug block-traffic` to make sure the proxy is used |
 | `azure-blob-storage-source-generalized.sh` | Generalized mode reading `generalized.quickstart.json` |
-| `azure-blob-storage-source-azurite-backup-and-restore.sh` | Backup and Restore mode on Azurite (`store.url=http://azurite:10000/devstoreaccount1` on both connectors, the public development account `devstoreaccount1`): no Azure account, no prerequisite |
+| `azure-blob-storage-source-azurite-backup-and-restore.sh` | Backup and Restore mode on Azurite (`store.url=http://azurite:10000/devstoreaccount1` on both connectors, the public development account `devstoreaccount1`): no Azure account, no prerequisite. Not supported with the `cfk` environment (exits with code 111) |
 
 ## What the script does
 
