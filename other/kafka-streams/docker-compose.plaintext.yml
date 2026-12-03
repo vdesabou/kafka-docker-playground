@@ -1,6 +1,7 @@
 ---
 # 3 instances of the Kafka Streams application: TOPOLOGY (exported by each script: count, windowed, join, eos,
-# serde-errors) selects the scenario and its StreamsConfig, config/<TOPOLOGY>.properties
+# serde-errors) selects the scenario and its StreamsConfig, config/<TOPOLOGY>.properties, or config/<STREAMS_CONFIG>.properties
+# when STREAMS_CONFIG is set (the same topology with another StreamsConfig: rebalance-protocol.sh)
 services:
 
   streams: &streams
@@ -15,7 +16,7 @@ services:
       TOPOLOGY: ${TOPOLOGY:-count}
     volumes:
       - ../../other/kafka-streams/streams/target:/app
-      - ../../other/kafka-streams/config/${TOPOLOGY:-count}.properties:/etc/kafka-streams/streams.properties
+      - ../../other/kafka-streams/config/${STREAMS_CONFIG:-count}.properties:/etc/kafka-streams/streams.properties
     command: ["bash", "-c", "exec java -Xmx256m -jar /app/kafka-streams-app-$${KAFKA_CLIENT_TAG}-jar-with-dependencies.jar"]
 
   streams2:

@@ -14,6 +14,7 @@ support topic:
 | `join.sh` | stream-table join + foreign-key join | repartition for co-partitioning, inner join dropping unknown keys, a table update re-emitting through the foreign-key join (subscription topics), joins not being retroactive, and two topics that are not co-partitioned: refused up to Kafka Streams 3.1, silently losing join results since 3.2 |
 | `eos.sh` | `count` with `processing.guarantee=exactly_once_v2` | an instance paused in the middle of a transaction (zombie), its tasks moved, fenced when it comes back, exact counts for `read_committed` consumers, the aborted records only visible to `read_uncommitted` ones |
 | `serde-errors.sh` | Avro (Schema Registry) → JSON | a poison pill (deserialization exception handler), a record too large for the producer (production exception handler), schema evolution, and the default `LogAndFailExceptionHandler` stopping an application |
+| `rebalance-protocol.sh` | the count topology with `group.protocol=streams` | the streams rebalance protocol (KIP-1071): the broker assigns the tasks of a streams group, `kafka-consumer-groups` blind to it, standby replicas as a group config, an instance killed then restarted |
 
 The application logs what matters in a Streams case: its state transitions (`CREATED`, `REBALANCING`, `RUNNING`,
 `ERROR`…), the active and standby tasks of each thread when it becomes `RUNNING`, the restoration of its state stores
@@ -24,7 +25,7 @@ changes (`🗑️`).
 ## How to run
 
 ```bash
-playground run -f count<tab>          # or windowed, join, eos, serde-errors
+playground run -f count<tab>          # or windowed, join, eos, serde-errors, rebalance-protocol
 ```
 
 With the Kafka Streams version of the customer (any Apache Kafka version since 3.0.0, patch included), which does not
@@ -43,7 +44,8 @@ supported for now (`exit 111` on the others).
 
 - `streams/`: the Java application. `TOPOLOGY` (exported by each script) selects the scenario
   (`StreamsApp`, `Scenario`, `<Name>Scenario.java`).
-- `config/<scenario>.properties`: the `StreamsConfig` of each scenario, mounted in the 3 instances. `bootstrap.servers`
+- `config/<scenario>.properties`: the `StreamsConfig` of each scenario, mounted in the 3 instances (or
+  `config/$STREAMS_CONFIG.properties` when a script sets `STREAMS_CONFIG`: same topology, another StreamsConfig). `bootstrap.servers`
   comes from `STREAMS_BOOTSTRAP_SERVERS` in `docker-compose.plaintext.yml`. The keys starting with `app.` configure the
   scenario (window size, grace period, suppression buffer…) and are not passed to Kafka Streams. Client security
   settings can go in an `/etc/kafka-streams/extra.properties` file (read when it exists).
@@ -165,6 +167,64 @@ Payments in Avro (Schema Registry), written as JSON to `payments-processed`:
 `streams-serde-errors-fail-on-poison-pill` runs the same topology with the default `LogAndFailExceptionHandler`: it stops
 on the poison pill (`state transition from PENDING_ERROR to ERROR`).
 
+### rebalance-protocol.sh
+
+The count topology with `config/rebalance-protocol.properties` (`group.protocol=streams`, `application.id`
+`streams-rebalance-protocol`): the streams rebalance protocol of KIP-1071, where the group coordinator (the broker)
+computes the task assignment instead of the group leader of the classic protocol. It needs CP 8.2 or later and Kafka
+Streams 4.2 or later (`exit 111` otherwise); CP 8.4.1 has the `streams.version` feature finalized at level 1, nothing
+to enable. The script sets `STREAMS_CONFIG=rebalance-protocol` so that `start_streams_scenario count` mounts that
+properties file.
+
+1. 1000 records: the counts add up to 1000. The instances log `Streams rebalance protocol enabled`, and the
+   `num.standby.replicas=1` of the StreamsConfig is ignored:
+
+   ```text
+   WARN Standby replicas are configured broker-side in the streams group protocol and will be ignored. Please use the admin client or kafka-configs.sh to set the streams groups's standby replicas. (org.apache.kafka.streams.StreamsConfig)
+   ```
+
+2. the group is a streams group: `kafka-consumer-groups` does not list it, and refuses to describe it
+   (`GroupIdNotFoundException: Group streams-rebalance-protocol is not a consumer group.`).
+   `playground consumer-group list --type` adds the streams groups (`Streams`), and `playground streams group` describes
+   it with `kafka-streams-groups` (assignor `sticky`, tasks as `<subtopology>:[<partitions>]`):
+
+   ```text
+   GROUP                      COORDINATOR (ID)          ASSIGNOR        STATE                     #MEMBERS
+   streams-rebalance-protocol broker:9092 (1)           sticky          Stable                    3
+   ```
+
+3. standby replicas are a group config, set on the broker: `playground streams group-config --set
+   streams.num.standby.replicas=1`. The name has no `group.` prefix: `group.streams.num.standby.replicas` is the broker
+   default, refused as a group config (`Unknown group config name: group.streams.num.standby.replicas`). The next
+   assignment gives standby tasks within seconds, without a restart:
+
+   ```text
+   ... ACTIVE: 0:[1,3]; 1:[2,4]; STANDBY: 1:[0,1,3];
+   ```
+
+4. kills `streams2`: it leaves the group after `streams.session.timeout.ms`, 45 seconds (`playground streams group
+   --wait-for-members 2`; the broker refuses less: `streams.session.timeout.ms must be in the range 45000 to 60000
+   inclusive`, `group.streams.min.session.timeout.ms`), then its active tasks move to `streams` and `streams3`:
+
+   ```text
+   ✅ streams group streams-rebalance-protocol has 2 member(s), after 44 seconds
+   📋 Assignment of …-StreamThread-1: active tasks [0_1, 0_3, 0_4, 1_0, 1_2, 1_4], standby tasks [1_1, 1_3, 1_5]
+   ```
+
+   1000 more records: 2000
+5. restarts `streams2`: it joins again with standby tasks only, then gets its active tasks a few seconds later (warm-up
+   tasks are not supported yet with the streams protocol: `Warmup replicas are not supported yet with the streams
+   protocol and will be ignored`):
+
+   ```text
+   11:21:24 📋 Assignment of …-StreamThread-1: active tasks [], standby tasks [1_0, 1_1]
+   11:21:30 📋 Assignment of …-StreamThread-1: active tasks [0_4, 0_5, 1_4, 1_5], standby tasks [1_0, 1_1]
+   ```
+
+   1000 more records: 3000
+6. `playground streams status` reads the streams group too:
+   `👥 streams group (group.protocol=streams, KIP-1071: …) streams-rebalance-protocol: Stable, 3 member(s), lag 0 🏁`
+
 ## Use it in a repro
 
 ```bash
@@ -182,6 +242,10 @@ playground container kill --container streams3
 playground container pause --container streams3
 playground broker rolling-restart
 playground debug degrade-traffic --container streams --latency 500ms --action start
+
+# group.protocol=streams (KIP-1071): the streams group, its members and tasks, its configs
+playground streams group --application-id streams-rebalance-protocol
+playground streams group-config --application-id streams-rebalance-protocol --set streams.num.standby.replicas=1
 
 # committed offsets and lag, open transactions
 playground consumer-group describe --group streams-count

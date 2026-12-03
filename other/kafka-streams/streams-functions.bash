@@ -3,9 +3,11 @@
 # runs every .sh of the folder as an example.
 
 # Builds the application with kafka-streams $KAFKA_CLIENT_TAG (--client-version), skips the example (exit 111) below
-# 3.0.0, starts the plaintext environment with the 3 instances running scenario $1, and waits for them to be RUNNING
+# 3.0.0, starts the plaintext environment with the 3 instances running scenario $1, and waits for them to be RUNNING.
+# The StreamsConfig is config/$1.properties, or config/$STREAMS_CONFIG.properties when the script sets STREAMS_CONFIG
 function start_streams_scenario () {
     export TOPOLOGY="$1"
+    export STREAMS_CONFIG="${STREAMS_CONFIG:-$1}"
 
     # the application uses KafkaStreams#metadataForLocalThreads() (Kafka Streams 3.0.0)
     if ! version_gt $KAFKA_CLIENT_TAG "2.99.99"
@@ -41,7 +43,7 @@ function start_streams_scenario () {
         build_java_component_with_retry "kafka-streams-app" docker run -i --rm -v "${DIR}/streams":/usr/src/mymaven -v "$HOME/.m2":/root/.m2 -v "${DIR}/../../scripts/settings.xml:/tmp/settings.xml" -w /usr/src/mymaven maven:3.9.11-eclipse-temurin-17 mvn -s /tmp/settings.xml -Dkafka.client.tag=$KAFKA_CLIENT_TAG -Dconfluent.version=$confluent_version clean package
     fi
 
-    log "🌊 Starting 3 instances of the Kafka Streams application, scenario ${TOPOLOGY} (config/${TOPOLOGY}.properties)"
+    log "🌊 Starting 3 instances of the Kafka Streams application, scenario ${TOPOLOGY} (config/${STREAMS_CONFIG}.properties)"
     playground start-environment --environment "${PLAYGROUND_ENVIRONMENT}" --docker-compose-override-file "${PWD}/docker-compose.plaintext.yml"
 
     log "⏳ Waiting for the 3 instances of application streams-${TOPOLOGY} to be RUNNING"
