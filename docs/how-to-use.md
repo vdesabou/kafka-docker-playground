@@ -649,6 +649,25 @@ ls: cannot access '/home/me/kafka-docker-playground/scripts/../confluent-hub/deb
 > [!NOTE]
 > You can use both `--connector-tag` and `--connector-jar` at the same time (along with `--tag`), but `--connector-tag` and `--connector-zip` are mutually exclusive.
 
+To install **other versions of the connector next to it** (CP 8.1+, [KIP-891](https://cwiki.apache.org/confluence/display/KAFKA/KIP-891%3A+Running+multiple+versions+of+Connector+plugins)), use `--connector-extra-version` (comma-separated). A connector picks one with `"connector.plugin.version": "1.7.12"`, and runs the latest version installed without it:
+
+```bash
+playground run -f connect/connect-http-sink/http_no_auth.sh --connector-extra-version 1.7.12
+```
+
+```text
+🔢 Installing confluentinc/kafka-connect-http:1.7.12 next to 1.7.15 (KIP-891): a connector with "connector.plugin.version": "1.7.12" runs it
+```
+
+`playground connector plugins` then lists both versions. Move a connector to a version (it validates, updates the config and waits for the tasks), and back to the latest one. A version that is not installed yet is installed next to the others, then connect restarts (every connector restarts once; `--no-install` refuses instead):
+
+```bash
+playground connector set-plugin-version --connector http-sink --version 1.7.12
+playground connector set-plugin-version --connector http-sink --version latest
+```
+
+`playground connector status` shows the version each connector runs (`🔢 plugin version: 1.7.12`), and `playground update-version` installs the extra versions again. In an example with several connector plugins, a bare version is for the first one of `CONNECT_PLUGIN_PATH`: use `owner/name:version` for the others (`--connector-extra-version 1.6.3,confluentinc/kafka-connect-http:1.7.12`).
+
 > [!NOTE]
 > For more information about the Connect image used, check [here](/how-it-works?id=🔗-connect-image-used).
 

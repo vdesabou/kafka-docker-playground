@@ -481,6 +481,14 @@ then
   export DOCKER_COMPOSE_FILE_UPDATE_VERSION="$docker_compose_file"
 fi
 
+# the connector folder is installed again: the other versions of playground run --connector-extra-version too (KIP-891)
+connector_extra_version=$(playground state get run.connector_extra_version 2>/dev/null)
+if [ -n "$connector_extra_version" ] && [ $docker_compose_file_available == 1 ]
+then
+  log "🔢 the other connector version(s) of the run are installed again: $connector_extra_version"
+  export CONNECTOR_EXTRA_VERSION="$connector_extra_version"
+fi
+
 IFS=' ' flag_list="${array_flag_list[*]}"
 if [ "$flag_list" != "" ]
 then

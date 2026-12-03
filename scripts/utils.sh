@@ -10,40 +10,6 @@ then
     fi
 fi
 
-function install_connector_with_retry {
-  local install_command="$1"
-  local max_retries=${CONNECTOR_INSTALL_MAX_RETRIES:-5}
-  local retry_delay_seconds=${CONNECTOR_INSTALL_RETRY_DELAY_SECONDS:-10}
-  local attempt=1
-
-  while [ "$attempt" -le "$max_retries" ]
-  do
-    set +e
-    eval "$install_command" > /tmp/result.log 2>&1
-    local status=$?
-    set -e
-
-    if [ "$status" -eq 0 ]
-    then
-      return 0
-    fi
-
-    if grep -Eiq "java\.net\.ConnectException|Connection refused" /tmp/result.log
-    then
-      if [ "$attempt" -lt "$max_retries" ]
-      then
-        logwarn "Transient connection error while installing connector (attempt $attempt/$max_retries), retrying in ${retry_delay_seconds}s"
-        sleep "$retry_delay_seconds"
-      fi
-    else
-      return "$status"
-    fi
-
-    attempt=$((attempt+1))
-  done
-
-  return 1
-}
 
 function run_solace_cli_script_with_retry {
   local script_name="$1"
@@ -1706,6 +1672,22 @@ else
   then
     export CP_CONNECT_TAG="$TAG"
   fi
+fi
+
+# playground run --connector-extra-version (KIP-891): other versions of the connector plugin, next to the one installed
+# above (also when update-version installs it again). Comma-separated: a version is for the first Confluent Hub plugin
+# of CONNECT_PLUGIN_PATH, owner/name:version for another plugin of the example
+if [ ! -z "$CONNECTOR_EXTRA_VERSION" ] && [ -n "${connector_paths:-}" ] && [[ $0 != *"environment"* ]] && [[ $0 != *"stop.sh"* ]] && [[ $0 != *"run-tests"* ]]
+then
+  for extra_version_item in ${CONNECTOR_EXTRA_VERSION//,/ }
+  do
+    if [[ "$extra_version_item" == *"/"*":"* ]]
+    then
+      install_additional_connector_version "${extra_version_item##*:}" "${extra_version_item%:*}" || exit 1
+    else
+      install_additional_connector_version "$extra_version_item" || exit 1
+    fi
+  done
 fi
 
 determine_kraft_mode

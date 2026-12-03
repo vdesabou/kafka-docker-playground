@@ -92,6 +92,15 @@ else
             continue
         fi
 
+        # playground run --connector-extra-version (KIP-891): the other versions installed next to it
+        for extra_manifest in "$root_folder/confluent-hub/$full_connector_name"/version-*/*/manifest.json
+        do
+            if [ -f "$extra_manifest" ]
+            then
+                log "🔢 also installed next to it (--connector-extra-version, picked with connector.plugin.version): v$(jq -r '.version' "$extra_manifest") - 📅 release date: $(jq -r '.release_date' "$extra_manifest")"
+            fi
+        done
+
         current="🔢 v$version - 📅 release date: $release_date"
         if [ "$current" == "$latest_to_compare" ]
         then
