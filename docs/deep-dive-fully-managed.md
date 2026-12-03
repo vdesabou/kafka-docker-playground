@@ -48,7 +48,11 @@ cleanup. Takes about 15 minutes to read, and the lab costs a few cents.
      `SCHEMA_REGISTRY_CREDS`, the Schema Registry key of another cached cluster of the same environment is reused
      (`🔑 SCHEMA_REGISTRY_CREDS is not set: reusing the Schema Registry API key …`), else one key **owned by you** is
      created (`kafka-docker-playground SCHEMA_REGISTRY_CREDS (<user>)`, no service account): store it with
-     `playground secrets set SCHEMA_REGISTRY_CREDS` to reuse it everywhere;
+     `playground secrets set SCHEMA_REGISTRY_CREDS` to reuse it everywhere. A `SCHEMA_REGISTRY_CREDS` the Schema
+     Registry of `ENVIRONMENT` refuses (401, typically the key of your usual environment loaded from the secrets profile
+     while `ENVIRONMENT` is exported for another one) is ignored with
+     `🔑 SCHEMA_REGISTRY_CREDS (API key …) is refused by the Schema Registry of environment …`, and a key of that
+     environment is reused or created;
    - **otherwise a new stack**: a service account, an environment `pg-${USER}-<service account>-<example>`, a **basic**
      cluster `pg-${USER}-cluster-<service account>` on **AWS `eu-west-2`** unless `CLUSTER_CLOUD` / `CLUSTER_REGION`
      are set, its API keys with full ACLs, and Schema Registry;
