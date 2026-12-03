@@ -14,6 +14,13 @@ fi
 # Azurite, the Azure Storage emulator: no Azure account, no az login. devstoreaccount1 and its key are the public
 # development account of Azurite (documented by Microsoft), not a secret
 PLAYGROUND_ENVIRONMENT=${PLAYGROUND_ENVIRONMENT:-"plaintext"}
+# like minio-sink.sh: on CFK the azurite command is not split into arguments, and playground storage (rclone in a docker
+# container) cannot reach a store that runs in the cluster
+if [[ "$PLAYGROUND_ENVIRONMENT" == cfk* ]]
+then
+     logwarn "this test is not supported with cfk"
+     exit 111
+fi
 playground start-environment --environment "${PLAYGROUND_ENVIRONMENT}" --docker-compose-override-file "${PWD}/docker-compose.plaintext.azurite.yml"
 
 log "Creating Azure Blob Storage Sink connector, writing to Azurite (store.url)"
