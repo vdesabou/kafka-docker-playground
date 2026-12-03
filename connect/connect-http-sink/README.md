@@ -78,6 +78,18 @@ Since CP 8.1 (Apache Kafka 4.1, [KIP-891](https://cwiki.apache.org/confluence/di
 5. A Maven version range, `[1.7.0,1.7.13)`, picks the highest installed version inside it (1.7.12).
 6. `http-sink-pinned` is upgraded to the latest version with `playground connector set-plugin-version --connector http-sink-pinned --version 1.7.15` (with `--no-install`, it refuses 1.7.11, not installed): its tasks restart with the new version, `http-sink-default` is not touched, and the connector resumes from its committed offsets (15 responses for 15 records).
 
+Layout of the versions on the worker (KIP-891, "Best Practices for Operators": each version of a plugin in its own
+subfolder of a `plugin.path` entry, never two versions in one plugin folder):
+
+| | `plugin.path` | Versions |
+| --- | --- | --- |
+| the playground | `/usr/share/confluent-hub-components/confluentinc-kafka-connect-http` (one entry per plugin of the example, the `CONNECT_PLUGIN_PATH` of its compose file) | `lib/` (the version of the example) and `version-1.7.12/`: two subfolders of the entry, so two plugin locations |
+| a customer worker (usual layout) | `/usr/share/confluent-hub-components` | one folder per version at that level: `confluentinc-kafka-connect-http-1.7.12/`, `confluentinc-kafka-connect-http-1.7.15/` |
+
+Don't copy the playground layout into a worker whose `plugin.path` is the parent folder: a `version-1.7.12/` folder
+inside `confluentinc-kafka-connect-http/` is then part of the same plugin location as the other version (one class
+loader with both versions: undefined behaviour).
+
 Good to know:
 
 - Any connector example can get other versions of its plugin the same way: `playground run -f http_no_auth.sh --connector-extra-version 1.7.12` (comma-separated, `owner/name:version` for another plugin of the example), then `playground connector set-plugin-version --connector http-sink --version 1.7.12` (`--version latest` to go back). `set-plugin-version` also installs a version that is not there yet, then restarts connect (`--no-install` refuses instead). `playground connector versions` lists them.
