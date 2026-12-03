@@ -20,6 +20,13 @@ DB_USER="CONNECTUSER@${REALM}"
 create_or_get_oracle_image "LINUX.X64_193000_db_home.zip" "../../connect/connect-jdbc-oracle19-sink/ora-setup-scripts"
 
 PLAYGROUND_ENVIRONMENT=${PLAYGROUND_ENVIRONMENT:-"plaintext"}
+# The database accepts only tickets for oracle/<its own hostname>: oracle.kerberos-demo.local with docker, while a
+# Kubernetes pod hostname cannot have dots (the pod is just oracle, and the clients ask for oracle/oracle.kerberos-demo.local)
+if [[ "$PLAYGROUND_ENVIRONMENT" == cfk* ]]
+then
+     logwarn "this test is not supported with cfk: the Oracle database accepts only Kerberos tickets for oracle/<its hostname>, and a pod hostname cannot be oracle.kerberos-demo.local"
+     exit 111
+fi
 playground start-environment --environment "${PLAYGROUND_ENVIRONMENT}" --docker-compose-override-file "${PWD}/docker-compose.plaintext.kerberos.yml"
 
 # The Oracle thin driver authenticates with Kerberos through Subject.getSubject(), which JDK 24 made

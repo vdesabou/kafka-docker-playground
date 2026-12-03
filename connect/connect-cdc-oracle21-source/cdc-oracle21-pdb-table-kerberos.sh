@@ -27,6 +27,13 @@ fi
 create_or_get_oracle_image "LINUX.X64_213000_db_home.zip" "../../connect/connect-cdc-oracle21-source/ora-setup-scripts-pdb-table"
 
 PLAYGROUND_ENVIRONMENT=${PLAYGROUND_ENVIRONMENT:-"plaintext"}
+# The database accepts only tickets for oracle/<its own hostname>: oracle.kerberos-demo.local with docker, while a
+# Kubernetes pod hostname cannot have dots (the pod is just oracle, and the clients ask for oracle/oracle.kerberos-demo.local)
+if [[ "$PLAYGROUND_ENVIRONMENT" == cfk* ]]
+then
+     logwarn "this test is not supported with cfk: the Oracle database accepts only Kerberos tickets for oracle/<its hostname>, and a pod hostname cannot be oracle.kerberos-demo.local"
+     exit 111
+fi
 playground start-environment --environment "${PLAYGROUND_ENVIRONMENT}" --docker-compose-override-file "${PWD}/docker-compose.plaintext.pdb-table-kerberos.yml"
 
 # The Oracle thin driver authenticates with Kerberos through Subject.getSubject(), which throws

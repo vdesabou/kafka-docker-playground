@@ -206,6 +206,12 @@ The connector does not set `connection.user` / `connection.password`, and sets `
 
 ## Kerberos setup details
 
+> [!NOTE]
+> Not supported with `--environment cfk` (the example exits 111): the database accepts only Kerberos tickets for
+> `oracle/<its own hostname>`. With docker the container hostname is `oracle.kerberos-demo.local`; a Kubernetes pod
+> hostname cannot have dots, so the pod is `oracle` while the clients ask for `oracle/oracle.kerberos-demo.local`, and the
+> database closes the connection (`IO Error: Got minus one from a read call`).
+
 `oracle19-kerberos.sh` authenticates the connector with Kerberos instead of a database password:
 
 ```json

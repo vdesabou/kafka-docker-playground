@@ -12,6 +12,13 @@ then
 fi
 
 PLAYGROUND_ENVIRONMENT=${PLAYGROUND_ENVIRONMENT:-"plaintext"}
+# The Kerberos realm is a Samba Active Directory domain: SQL Server resolves the domain and its controller with the
+# DNS of samba-ad-dc (dns: of the compose override), which Kubernetes pods do not get
+if [[ "$PLAYGROUND_ENVIRONMENT" == cfk* ]]
+then
+     logwarn "this test is not supported with cfk: SQL Server must use the Samba AD domain controller as its DNS server"
+     exit 111
+fi
 playground start-environment --environment "${PLAYGROUND_ENVIRONMENT}" --docker-compose-override-file "${PWD}/docker-compose.plaintext.microsoft-kerberos.yml"
 
 # The Microsoft JDBC driver authenticates with Kerberos through Subject.getSubject(), which JDK 24 made
