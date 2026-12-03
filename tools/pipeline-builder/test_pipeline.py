@@ -713,7 +713,7 @@ class ExplorerTest(unittest.TestCase):
         self.assertEqual(catalog.topics_of("connect/connect-aws-s3-sink/s3-sink-ssl.sh", "S3", "plaintext", ""), [],
                          "a keyword in the path of a connector example is about the external system")
         self.assertIn("client", catalog.topics_of("other/client-dotnet/start.sh", "", "plaintext", ""))
-        self.assertIn("governance", catalog.topics_of("connect/connect-http-sink/http_cspe.sh", "HTTP Sink", "plaintext", ""),
+        self.assertIn("governance", catalog.topics_of("connect/connect-csfle/http_cspe.sh", "HTTP Sink", "plaintext", ""),
                       "client-side encryption with a connector is data governance, even in connect/")
         self.assertIn("governance", catalog.topics_of("other/x/y.sh", "", "plaintext", 'playground schema register --rule-set "@r.json"'))
         self.assertNotIn("governance", catalog.topics_of("environment/2way-ssl/start.sh", "SSL encryption and SSL authentication", "2way-ssl", ""),

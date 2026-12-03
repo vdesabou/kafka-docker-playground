@@ -175,24 +175,24 @@ playground topic create --topic "$CSPE_TOPIC" --nb-partitions 1
 
 # the rule sets of the HTTP Sink self-managed examples, with the shared KEK in AWS KMS instead of the local KMS
 jq --arg kek "$KEK_NAME" --arg key "$KMS_KEY_ARN" '.domainRules[0].params = {"encrypt.kek.name": $kek, "encrypt.kms.key.id": $key, "encrypt.kms.type": "aws-kms"}' \
-    "${DIR}/../../connect/connect-http-sink/csfle/payment_encrypt_ruleset.json" > "$TMP_DIR/csfle-ruleset.json"
+    "${DIR}/../../connect/connect-csfle/csfle/payment_encrypt_ruleset.json" > "$TMP_DIR/csfle-ruleset.json"
 jq --arg kek "$KEK_NAME" --arg key "$KMS_KEY_ARN" '.encodingRules[0].params = {"encrypt.kek.name": $kek, "encrypt.kms.key.id": $key, "encrypt.kms.type": "aws-kms"}' \
-    "${DIR}/../../connect/connect-http-sink/csfle/payment_encrypt_payload_ruleset.json" > "$TMP_DIR/cspe-ruleset.json"
+    "${DIR}/../../connect/connect-csfle/csfle/payment_encrypt_payload_ruleset.json" > "$TMP_DIR/cspe-ruleset.json"
 
 log "📜 CSFLE: subject $CSFLE_TOPIC-value, field creditCard tagged PII and an ENCRYPT rule with the shared KEK $KEK_NAME"
 cat "$TMP_DIR/csfle-ruleset.json"
-playground schema register --subject "$CSFLE_TOPIC-value" --schema "@${DIR}/../../connect/connect-http-sink/csfle/payment_pii.avsc" --rule-set "@$TMP_DIR/csfle-ruleset.json"
+playground schema register --subject "$CSFLE_TOPIC-value" --schema "@${DIR}/../../connect/connect-csfle/csfle/payment_pii.avsc" --rule-set "@$TMP_DIR/csfle-ruleset.json"
 csfle_schema_id=$(playground schema get --subject "$CSFLE_TOPIC-value" --version latest --json | jq -r '.[0].id')
 
 log "📦 CSPE: subject $CSPE_TOPIC-value, an ENCRYPT_PAYLOAD encoding rule with the shared KEK $KEK_NAME"
 cat "$TMP_DIR/cspe-ruleset.json"
-playground schema register --subject "$CSPE_TOPIC-value" --schema "@${DIR}/../../connect/connect-http-sink/csfle/payment.avsc" --rule-set "@$TMP_DIR/cspe-ruleset.json"
+playground schema register --subject "$CSPE_TOPIC-value" --schema "@${DIR}/../../connect/connect-csfle/csfle/payment.avsc" --rule-set "@$TMP_DIR/cspe-ruleset.json"
 cspe_schema_id=$(playground schema get --subject "$CSPE_TOPIC-value" --version latest --json | jq -r '.[0].id')
 
 log "📤 The producer encrypts creditCard (CSFLE) and the whole payload (CSPE): the DEK Registry creates the data encryption keys with the shared KEK"
-playground topic produce -t "$CSFLE_TOPIC" --nb-messages 1 --value "${DIR}/../../connect/connect-http-sink/csfle/payment_pii.avsc" --value-schema-id "$csfle_schema_id" \
+playground topic produce -t "$CSFLE_TOPIC" --nb-messages 1 --value "${DIR}/../../connect/connect-csfle/csfle/payment_pii.avsc" --value-schema-id "$csfle_schema_id" \
     --forced-value "{\"id\": 1, \"amount\": 42.5, \"creditCard\": \"$CREDIT_CARD_CSFLE\"}"
-playground topic produce -t "$CSPE_TOPIC" --nb-messages 1 --value "${DIR}/../../connect/connect-http-sink/csfle/payment.avsc" --value-schema-id "$cspe_schema_id" \
+playground topic produce -t "$CSPE_TOPIC" --nb-messages 1 --value "${DIR}/../../connect/connect-csfle/csfle/payment.avsc" --value-schema-id "$cspe_schema_id" \
     --forced-value "{\"id\": 2, \"amount\": 12.5, \"creditCard\": \"$CREDIT_CARD_CSPE\"}"
 
 # HttpSinkV2, not HttpSink: the fully managed HttpSink (v1) does not support CSFLE / CSPE. With the csfle.* settings, it reads
