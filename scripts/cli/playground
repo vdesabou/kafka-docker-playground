@@ -464,6 +464,7 @@ playground_usage() {
   printf "  %s   🎨 Show all connector plugins installed. You can also display transforms, converters and predicates using --all flag\n" "$(green "connector plugins")                         "
   printf "  %s   ⏸️ Pause connector\n" "$(green "connector pause")                           "
   printf "  %s   🧞 Get current and latest versions available on Confluent Hub for connector(s) used in example\n" "$(green "connector versions")                        "
+  printf "  %s   🔢 Run a connector on another version of its plugin installed on the worker (connector.plugin.version, KIP-891, CP 8.1+)\n" "$(green "connector set-plugin-version")              "
   printf "  %s   🧑‍💻 open source code url for connector(s) used in example\n" "$(green "connector sourcecode")                      "
   printf "  %s   ✨ Enable java remote debugging for the connector.\n" "$(green "connector enable-remote-debugging")         "
   printf "  %s   🛑 Disable java remote debugging for the connector.\n" "$(green "connector disable-remote-debugging")        "
@@ -6992,7 +6993,7 @@ playground_ccloud_costs_history_usage() {
 playground_run_usage() {
   if [[ -n $long_usage ]]; then
     printf "playground run\n\n"
-    printf "  🕹️ Run any example !\n  \n  🔥 It start an interactive mode where you'll be fully guided !\n  \n    playground run                       🔍 pick an example, guided\n    playground run -f <example.sh>       🚀 run that one directly\n    playground re-run                    ⚡ same example, same flags\n  \n  Each run stops what was running, starts the environment the example asks\n  for, brings up its containers, creates the connector and produces data.\n  Credentials the example needs are loaded from 'playground secrets'.\n  \n  🔢 Choosing versions\n    --tag             Confluent Platform version for every component\n    --connect-tag     Confluent Platform version for connect only\n    --schema-registry-tag, --ksqldb-tag, --control-center-tag\n                      version for that component only\n    --connector-tag   connector version from Confluent Hub\n    --connector-zip   connector from a local zip\n    --connector-jar   a single jar, dropped into the existing plugin\n  \n  🧰 Adding to the example\n    --environment     run a connector example under another security setup\n    --enable-<x>      add control-center, ksqldb, flink, grafana, kcat...\n    --enable-sql-datagen\n                      continuous realistic data for CDC source examples\n    --benchmark       benchmark the connector once the example succeeded\n    --connect-community-image, --kafka-community-image\n                      use community images instead of enterprise ones\n    --enable-kraft    KRaft instead of Zookeeper for CP 7.4 to 7.9\n    --connect-log-level\n                      log levels set on connect before the connector is created\n  \n  \n  ⛅ When running Confluent Cloud (ccloud) example:\n  \n    All you have to do is to be already logged in with confluent CLI.\n  \n    By default, a new Confluent Cloud environment with a Cluster will be\n  created.\n  \n    You can configure the new cluster by setting:\n  \n    --cluster-type (or CLUSTER_TYPE environment variable): The type of cluster\n  (possible values: basic, standard and dedicated, default basic)\n    --cluster-cloud (or CLUSTER_CLOUD environment variable): The Cloud provider\n  (possible values: aws, gcp and azure, default aws)\n    --cluster-region (or CLUSTER_REGION environment variable): The Cloud region\n  (use confluent kafka region list to get the list, default eu-west-2 for aws,\n  westeurope for azure and europe-west2 for gcp)\n    --cluster-environment (or ENVIRONMENT environment variable) (optional): The\n  environment id where want your new cluster (example: txxxxx)\n  \n    In case you want to use your own existing cluster, you need to setup, in\n  addition to previous ones:\n  \n    --cluster-name (or CLUSTER_NAME environment variable): The cluster name\n    --cluster-creds (or CLUSTER_CREDS environment variable): The Kafka api key\n  and secret to use, it should be separated with colon (example:\n  <API_KEY>:<API_KEY_SECRET>)\n    --cluster-schema-registry-creds (or SCHEMA_REGISTRY_CREDS environment\n  variable) (optional, if not set, the key of another cluster of the same\n  environment is reused, else a new one owned by you is created): The Schema\n  Registry api key and secret to use, it should be separated with colon\n  (example: <SR_API_KEY>:<SR_API_KEY_SECRET>)\n  \n  📄 Run log\n    The output is also written to a text file, passwords, api keys and\n    tokens masked, ready to share with a colleague: the\n    command to re-run, the versions, the host, the result and, for a\n    failure, the errors of the connect container. Its path is printed at\n    the end of the run. The last 50 are kept in\n    /tmp/playground-run-logs.\n  \n    --run-log-file    write it to that file\n    --no-run-log      don't write it\n    playground config run-log false | run-log-folder <folder>\n  \n    The masking is best-effort: review the file before sharing it\n    outside Confluent.\n  \n  ❗ the containers of the previous example are stopped first (\"playground\n  stop\"). To kill every container instead (\"playground container kill-all\"), run\n  \"playground config container-kill-all-before-run true\"\n  \n  🍪 Deep dive: https://kafka-docker-playground.io/#/deep-dive-run-and-versions\n  🎬 Bite size session:\n  https://kafka-docker-playground.io/#/sessions?id=%%F0%%9F%%95%%B9%%EF%%B8%%8F-run-an-example-with-the-menu-or-with-flags\n\n"
+    printf "  🕹️ Run any example !\n  \n  🔥 It start an interactive mode where you'll be fully guided !\n  \n    playground run                       🔍 pick an example, guided\n    playground run -f <example.sh>       🚀 run that one directly\n    playground re-run                    ⚡ same example, same flags\n  \n  Each run stops what was running, starts the environment the example asks\n  for, brings up its containers, creates the connector and produces data.\n  Credentials the example needs are loaded from 'playground secrets'.\n  \n  🔢 Choosing versions\n    --tag             Confluent Platform version for every component\n    --connect-tag     Confluent Platform version for connect only\n    --schema-registry-tag, --ksqldb-tag, --control-center-tag\n                      version for that component only\n    --connector-tag   connector version from Confluent Hub\n    --connector-zip   connector from a local zip\n    --connector-jar   a single jar, dropped into the existing plugin\n    --connector-extra-version\n                      other connector version(s) next to it (KIP-891)\n  \n  🧰 Adding to the example\n    --environment     run a connector example under another security setup\n    --enable-<x>      add control-center, ksqldb, flink, grafana, kcat...\n    --enable-sql-datagen\n                      continuous realistic data for CDC source examples\n    --benchmark       benchmark the connector once the example succeeded\n    --connect-community-image, --kafka-community-image\n                      use community images instead of enterprise ones\n    --enable-kraft    KRaft instead of Zookeeper for CP 7.4 to 7.9\n    --connect-log-level\n                      log levels set on connect before the connector is created\n  \n  \n  ⛅ When running Confluent Cloud (ccloud) example:\n  \n    All you have to do is to be already logged in with confluent CLI.\n  \n    By default, a new Confluent Cloud environment with a Cluster will be\n  created.\n  \n    You can configure the new cluster by setting:\n  \n    --cluster-type (or CLUSTER_TYPE environment variable): The type of cluster\n  (possible values: basic, standard and dedicated, default basic)\n    --cluster-cloud (or CLUSTER_CLOUD environment variable): The Cloud provider\n  (possible values: aws, gcp and azure, default aws)\n    --cluster-region (or CLUSTER_REGION environment variable): The Cloud region\n  (use confluent kafka region list to get the list, default eu-west-2 for aws,\n  westeurope for azure and europe-west2 for gcp)\n    --cluster-environment (or ENVIRONMENT environment variable) (optional): The\n  environment id where want your new cluster (example: txxxxx)\n  \n    In case you want to use your own existing cluster, you need to setup, in\n  addition to previous ones:\n  \n    --cluster-name (or CLUSTER_NAME environment variable): The cluster name\n    --cluster-creds (or CLUSTER_CREDS environment variable): The Kafka api key\n  and secret to use, it should be separated with colon (example:\n  <API_KEY>:<API_KEY_SECRET>)\n    --cluster-schema-registry-creds (or SCHEMA_REGISTRY_CREDS environment\n  variable) (optional, if not set, the key of another cluster of the same\n  environment is reused, else a new one owned by you is created): The Schema\n  Registry api key and secret to use, it should be separated with colon\n  (example: <SR_API_KEY>:<SR_API_KEY_SECRET>)\n  \n  📄 Run log\n    The output is also written to a text file, passwords, api keys and\n    tokens masked, ready to share with a colleague: the\n    command to re-run, the versions, the host, the result and, for a\n    failure, the errors of the connect container. Its path is printed at\n    the end of the run. The last 50 are kept in\n    /tmp/playground-run-logs.\n  \n    --run-log-file    write it to that file\n    --no-run-log      don't write it\n    playground config run-log false | run-log-folder <folder>\n  \n    The masking is best-effort: review the file before sharing it\n    outside Confluent.\n  \n  ❗ the containers of the previous example are stopped first (\"playground\n  stop\"). To kill every container instead (\"playground container kill-all\"), run\n  \"playground config container-kill-all-before-run true\"\n  \n  🍪 Deep dive: https://kafka-docker-playground.io/#/deep-dive-run-and-versions\n  🎬 Bite size session:\n  https://kafka-docker-playground.io/#/sessions?id=%%F0%%9F%%95%%B9%%EF%%B8%%8F-run-an-example-with-the-menu-or-with-flags\n\n"
   else
     printf "playground run - 🕹️ Run any example !\n\n"
   fi
@@ -7074,6 +7075,11 @@ playground_run_usage() {
     # :flag.usage
     printf "  %s\n" "$(magenta "--connector-jar CONNECTOR_JAR")"
     printf "    🤎 Connector jar to use\n    \n    ❕ It must be absolute full path\n    \n    🎓 Tip: use <tab> completion to trigger fzf completion \n            use playground config folder_zip_or_jar <folder1> <folder2>...\n    (default is home folder and current folder is always included) to configure\n    where to search the files\n            use <option+enter> to use the value you typed manually\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--connector-extra-version VERSION")"
+    printf "    🔢 Other version(s) of the connector plugin, installed next to the version of\n    the example (comma-separated, for example 1.7.12,1.7.13)\n    \n    CP 8.1+ (KIP-891): a connector picks a version with\n    \"connector.plugin.version\": \"1.7.12\", and runs the latest version installed\n    without it. Then 'playground connector plugins' lists the versions\n    installed, and 'playground connector status' the version each connector and\n    task runs.\n    \n    Then 'playground connector set-plugin-version --connector <name> --version\n    <version>' moves a connector to one of them (latest: back to the default).\n    \n    Each version goes in a version-<version> subfolder of the plugin folder (a\n    separate plugin location, with its own class loader). A bare version is for\n    the first Confluent Hub plugin of the example (the order of\n    CONNECT_PLUGIN_PATH); owner/name:version for another one, for example\n    1.6.3,confluentinc/kafka-connect-http:1.7.12.\n    \n    Only a plugin that reports its version can be picked: datagen before 0.7.4\n    and the SMTs of confluentinc/connect-transforms report none ('null' or\n    'undefined' in 'playground connector plugins --all').\n    \n    🎓 Tip: set to \" \" in order to select the version dynamically\n"
     echo
 
     # :flag.usage
@@ -27827,6 +27833,7 @@ playground_connector_usage() {
   printf "  %s   🎨 Show all connector plugins installed. You can also display transforms, converters and predicates using --all flag\n" "$(green "plugins")                         "
   printf "  %s   ⏸️ Pause connector\n" "$(green "pause")                           "
   printf "  %s   🧞 Get current and latest versions available on Confluent Hub for connector(s) used in example\n" "$(green "versions")                        "
+  printf "  %s   🔢 Run a connector on another version of its plugin installed on the worker (connector.plugin.version, KIP-891, CP 8.1+)\n" "$(green "set-plugin-version")              "
   printf "  %s   🧑‍💻 open source code url for connector(s) used in example\n" "$(green "sourcecode")                      "
   printf "  %s   ✨ Enable java remote debugging for the connector.\n" "$(green "enable-remote-debugging")         "
   printf "  %s   🛑 Disable java remote debugging for the connector.\n" "$(green "disable-remote-debugging")        "
@@ -29198,6 +29205,60 @@ playground_connector_versions_usage() {
     # :command.usage_examples
     printf "%s\n" "$(bold "Examples")"
     printf "  playground connector versions\n"
+    echo
+
+  fi
+}
+
+# :command.usage
+playground_connector_set_plugin_version_usage() {
+  if [[ -n $long_usage ]]; then
+    printf "playground connector set-plugin-version\n\n"
+    printf "  🔢 Run a connector on another version of its plugin installed on the worker\n  (connector.plugin.version, KIP-891, CP 8.1+)\n  \n  Sets \"connector.plugin.version\" in the config of the connector (or removes\n  it with --version latest: the connector then runs the latest version\n  installed), then waits for the connector and its tasks to be RUNNING and\n  shows the version they run. Only one connector changes: the others, and\n  the worker, are not restarted. Sink offsets and source offsets are kept.\n  \n  A version that is not installed on the worker ('playground connector\n  plugins' lists them) is installed from Confluent Hub next to the one of\n  the example, then the connect worker(s) restart, since a worker scans its\n  plugin path only at startup: every connector restarts once (--no-install\n  to refuse instead; cfk and ansible: refused). 'playground update-version'\n  installs it again. To have it from the start: 'playground run\n  --connector-extra-version <version>'. A Maven range ([1.7.0,1.7.13), the\n  highest version installed in it) is checked by the worker.\n  \n  ☁️ Fully managed: not supported (Confluent Cloud picks the version)\n\n"
+  else
+    printf "playground connector set-plugin-version - 🔢 Run a connector on another version of its plugin installed on the worker (connector.plugin.version, KIP-891, CP 8.1+)\n\n"
+  fi
+
+  printf "%s\n" "$(bold "== Usage ==")"
+  printf "  playground connector set-plugin-version [OPTIONS]\n"
+  printf "  playground connector set-plugin-version --help | -h\n"
+  echo
+
+  # :command.long_usage
+  if [[ -n "$long_usage" ]]; then
+    # :command.usage_options
+    printf "%s\n" "$(bold "== Options ==")"
+
+    # :command.usage_flags
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--verbose, -v")"
+    printf "    🐞 Show command being ran.\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--connector, -c CONNECTOR")"
+    printf "    🔗 Connector name\n    \n    🎓 Tip: If not specified, the command will apply to all connectors\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--version VERSION (required)")"
+    printf "    🔢 Plugin version (for example 1.7.12), a Maven range, or latest to remove\n    connector.plugin.version\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--no-install")"
+    printf "    🚫 Refuse a version that is not installed on the worker, instead of\n    installing it (and restarting connect)\n"
+    echo
+
+    # :command.usage_fixed_flags
+    printf "  %s\n" "$(magenta "--help, -h")"
+    printf "    Show this help\n"
+    echo
+
+    # :command.usage_examples
+    printf "%s\n" "$(bold "Examples")"
+    printf "  playground connector set-plugin-version --connector http-sink --version 1.7.12\n"
+    printf "  playground connector set-plugin-version --connector http-sink --version latest\n"
     echo
 
   fi
@@ -56872,6 +56933,115 @@ function get_connector_paths () {
     fi
 }
 
+# runs a 'confluent-hub install' docker command (output in /tmp/result.log), retried on transient connection errors
+function install_connector_with_retry {
+  local install_command="$1"
+  local max_retries=${CONNECTOR_INSTALL_MAX_RETRIES:-5}
+  local retry_delay_seconds=${CONNECTOR_INSTALL_RETRY_DELAY_SECONDS:-10}
+  local attempt=1
+
+  while [ "$attempt" -le "$max_retries" ]
+  do
+    set +e
+    eval "$install_command" > /tmp/result.log 2>&1
+    local status=$?
+    set -e
+
+    if [ "$status" -eq 0 ]
+    then
+      return 0
+    fi
+
+    if grep -Eiq "java\.net\.ConnectException|Connection refused" /tmp/result.log
+    then
+      if [ "$attempt" -lt "$max_retries" ]
+      then
+        logwarn "Transient connection error while installing connector (attempt $attempt/$max_retries), retrying in ${retry_delay_seconds}s"
+        sleep "$retry_delay_seconds"
+      fi
+    else
+      return "$status"
+    fi
+
+    attempt=$((attempt+1))
+  done
+
+  return 1
+}
+
+# owner/name of the first Confluent Hub plugin of the CONNECT_PLUGIN_PATH of the example (connector_paths), empty if none
+function get_first_hub_connector_plugin () {
+  if [ -z "${connector_paths:-}" ]; then get_connector_paths > /dev/null; fi
+  local connector_path full_connector_name owner name
+  for connector_path in ${connector_paths//,/ }
+  do
+    full_connector_name=$(basename "$connector_path")
+    owner=$(echo "$full_connector_name" | cut -d'-' -f1)
+    name=$(echo "$full_connector_name" | cut -d'-' -f2-)
+    if [ "$owner" == "java" ] || [ "$name" == "hub-components" ] || [ "$owner" == "filestream" ] || [ "$name" == "$full_connector_name" ]
+    then
+      continue
+    fi
+    echo "$owner/$name"
+    return
+  done
+}
+
+# KIP-891 (CP 8.1+): installs other versions of the connector plugin of the example next to the one utils.sh installed,
+# each in a version-<version> subfolder of the plugin folder. A subfolder of a plugin path entry is a separate plugin
+# location with its own class loader, so the compose files are unchanged. A connector picks a version with
+# "connector.plugin.version", and runs the latest version installed without it.
+# Called by utils.sh for 'playground run --connector-extra-version', or by an example right after 'source utils.sh'.
+# $1: version(s), comma-separated
+# $2: owner/name of the plugin (default: the first Confluent Hub plugin of CONNECT_PLUGIN_PATH, connector_paths)
+function install_additional_connector_version () {
+  local versions="$1"
+  local plugin="$2"
+  local hub_dir="${DIR_UTILS:-$root_folder/scripts}/../confluent-hub"
+  local connect_tag_base
+  connect_tag_base=$(echo "${CP_CONNECT_TAG:-$TAG}" | cut -d "-" -f1)
+  if ! version_gt "$connect_tag_base" "8.0.99"
+  then
+    logerror "❌ several versions of a connector plugin on one worker (KIP-891) need CP 8.1 or later, connect runs $connect_tag_base"
+    return 1
+  fi
+  if [ -z "$plugin" ]
+  then
+    plugin=$(get_first_hub_connector_plugin)
+  fi
+  if [ -z "$plugin" ]
+  then
+    logerror "❌ no Confluent Hub connector plugin in the CONNECT_PLUGIN_PATH of the example, other versions can't be installed"
+    return 1
+  fi
+  local plugin_folder="${hub_dir}/${plugin/\//-}"
+  if [ ! -f "$plugin_folder/manifest.json" ]
+  then
+    logerror "❌ $plugin_folder/manifest.json does not exist: $plugin is not installed by the example"
+    return 1
+  fi
+  local current_version
+  current_version=$(jq -r '.version' "$plugin_folder/manifest.json")
+  local version
+  for version in ${versions//,/ }
+  do
+    version=${version#v}
+    if [ "$version" == "$current_version" ]
+    then
+      logwarn "🔢 $plugin:$version is already the version of the example, skipping"
+      continue
+    fi
+    log "🔢 Installing $plugin:$version next to $current_version (KIP-891): a connector with \"connector.plugin.version\": \"$version\" runs it (playground connector set-plugin-version --connector <name> --version $version)"
+    local install_command="docker run -u0 -i --rm -v ${plugin_folder}:/plugin ${CP_CONNECT_IMAGE}:${CP_CONNECT_TAG} bash -c \"rm -rf /plugin/version-$version && mkdir -p /plugin/version-$version && confluent-hub install --no-prompt --component-dir /plugin/version-$version $plugin:$version && chown -R $(id -u $USER):$(id -g $USER) /plugin/version-$version\""
+    if ! install_connector_with_retry "$install_command"
+    then
+      logerror "❌ failed to install $plugin:$version"
+      tail -100 /tmp/result.log
+      return 1
+    fi
+  done
+}
+
 function generate_connector_versions () {
   get_connector_paths
   if [ "$connector_paths" == "" ]
@@ -68233,6 +68403,7 @@ playground_run_command() {
   connector_tag="${args[--connector-tag]}"
   connector_zip="${args[--connector-zip]}"
   connector_jar="${args[--connector-jar]}"
+  connector_extra_version="${args[--connector-extra-version]}"
 
   # 🧩 the boolean flags of playground run, one line each: read by apply_boolean_flags (flags, ENABLE_* from the shell,
   # checks), by the menu (labels, visibility, toggles) and by force_enable_boolean_flags (reproduction models). Adding a
@@ -68490,6 +68661,7 @@ playground_run_command() {
       --connector-tag) help="version of the connector plugin(s) from Confluent Hub (default: latest). The picker shows the changelog of each version" ;;
       --connector-zip) help="installs the connector from a zip (a customer build, a snapshot) instead of Confluent Hub: replaces the connector version" ;;
       --connector-jar) help="replaces a jar of the installed connector (a patched build), on top of the connector version or zip" ;;
+      --connector-extra-version) help="other version(s) of the connector, installed next to the version of the example (CP 8.1+, KIP-891): a connector picks one with connector.plugin.version" ;;
       --environment) help="the environment the example starts (default: plaintext): security (sasl-ssl, kerberos, rbac-sasl-plain...), cfk (Kubernetes), ccloud..." ;;
       --connect-log-level) help="log level of packages of connect, set once it is started (playground debug log-level set), for example io.confluent.connect.s3=TRACE" ;;
       --ccloud-service-account) help="the fully managed connectors use a service account (kafka.auth.mode=SERVICE_ACCOUNT) with the ACLs of the docs instead of an API key. Then: playground rbac acl --connector <connector>" ;;
@@ -68545,6 +68717,7 @@ playground_run_command() {
         --connector-tag) unset CONNECTOR_TAG; connector_tag="" ;;
         --connector-zip) unset CONNECTOR_ZIP; connector_zip="" ;;
         --connector-jar) unset CONNECTOR_JAR; connector_jar="" ;;
+        --connector-extra-version) unset CONNECTOR_EXTRA_VERSION; connector_extra_version="" ;;
         --environment) unset PLAYGROUND_ENVIRONMENT; environment="" ;;
         --connect-log-level) unset PLAYGROUND_CONNECT_LOG_LEVELS; connect_log_level="" ;;
         --cluster-type) unset CLUSTER_TYPE; cluster_type="" ;;
@@ -68900,6 +69073,33 @@ playground_run_command() {
     export CONNECTOR_JAR=$connector_jar
   fi
 
+  if [[ -n "$connector_extra_version" ]]
+  then
+    if [ -z "${connector_paths:-}" ]; then get_connector_paths; fi
+    if [ "$connector_paths" == "" ]
+    then
+      logwarn "❌ skipping as it is not an example with connector, but --connector-extra-version is set"
+      exit 1
+    fi
+    if [ "$connector_extra_version" == " " ]
+    then
+      connector_extra_version=""
+      first_hub_plugin=$(get_first_hub_connector_plugin)
+      if [ -n "$first_hub_plugin" ]
+      then
+        ret=$(choose_connector_tag "$first_hub_plugin")
+        connector_extra_version=$(echo "$ret" | cut -d ' ' -f 2 | sed 's/^v//')
+      fi
+      if [ -z "$connector_extra_version" ]
+      then
+        logerror "❌ no version selected for --connector-extra-version"
+        exit 1
+      fi
+    fi
+    array_flag_list+=("--connector-extra-version=$connector_extra_version")
+    export CONNECTOR_EXTRA_VERSION="$connector_extra_version"
+  fi
+
   apply_boolean_flags
 
   if [[ -n "$connect_log_level" ]]
@@ -69174,6 +69374,7 @@ playground_run_command() {
     MENU_CONNECTOR_TAG="$(menu_label "🔌" "Connector version" "--connector-tag")"
     MENU_CONNECTOR_ZIP="$(menu_label "🤐" "Connector zip" "--connector-zip")"
     MENU_CONNECTOR_JAR="$(menu_label "🤎" "Connector jar" "--connector-jar")"
+    MENU_CONNECTOR_EXTRA_VERSION="$(menu_label "🔢" "Other connector version(s) next to it (KIP-891)" "--connector-extra-version")"
     MENU_ENVIRONMENT="$(menu_label "🔐" "Environment" "--environment")"
 
     readonly MENU_SEPARATOR="$(menu_separator)"
@@ -69568,6 +69769,7 @@ playground_run_command() {
           group+=("$(menu_value_label "$MENU_CONNECTOR_ZIP" "${menu_connector_zip##*/}")")
           menu_connector_jar=$(get_menu_flag_value --connector-jar)
           group+=("$(menu_value_label "$MENU_CONNECTOR_JAR" "${menu_connector_jar##*/}")")
+          group+=("$(menu_value_label "$MENU_CONNECTOR_EXTRA_VERSION" "$(get_menu_flag_value --connector-extra-version)")")
         fi
         # same rule as the --environment flag, and only if the example lets you choose
         if [ "$connector_paths" != "" ] && [ -n "$supported_environments" ]; then group+=("$(menu_value_label "$MENU_ENVIRONMENT" "$(get_menu_flag_value --environment)")"); fi
@@ -70176,6 +70378,32 @@ playground_run_command() {
         fi
       fi
 
+      if [[ $res == *"$MENU_CONNECTOR_EXTRA_VERSION"* ]]
+      then
+        first_hub_plugin=$(get_first_hub_connector_plugin)
+        if [ -n "$first_hub_plugin" ]
+        then
+          # esc: fzf exits with 130, which would end playground run with set -e
+          set +e
+          ret=$(choose_connector_tag "$first_hub_plugin")
+          set -e
+          picked_extra_version=$(echo "$ret" | cut -d ' ' -f 2 | sed 's/^v//')
+          if [ -n "$picked_extra_version" ]
+          then
+            # one more version, next to the ones already picked
+            previous_extra_version=$(get_menu_flag_value --connector-extra-version)
+            maybe_remove_flag "--connector-extra-version"
+            if [ -n "$previous_extra_version" ] && [[ ",$previous_extra_version," != *",$picked_extra_version,"* ]]
+            then
+              picked_extra_version="$previous_extra_version,$picked_extra_version"
+            fi
+            connector_extra_version="$picked_extra_version"
+            array_flag_list+=("--connector-extra-version=$connector_extra_version")
+            export CONNECTOR_EXTRA_VERSION="$connector_extra_version"
+          fi
+        fi
+      fi
+
       if [[ $res == *"$MENU_CLUSTER_TYPE"* ]]
       then
         set +e
@@ -70499,6 +70727,8 @@ playground_run_command() {
   array_declaration=$(declare -p array_flag_list)
   encoded_array=$(echo "$array_declaration" | base64)
   playground state set run.array_flag_list_base64 "$encoded_array"
+  # read by update-version, which installs the connector again
+  playground state set run.connector_extra_version "${connector_extra_version:-}"
 
   if [ $is_ccloud == 1 ] && [[ $test_file_rel == *"ccloud"* ]]
   then
@@ -72886,6 +73116,14 @@ playground_update_version_command() {
   if [ $docker_compose_file_available == 1 ]
   then
     export DOCKER_COMPOSE_FILE_UPDATE_VERSION="$docker_compose_file"
+  fi
+
+  # the connector folder is installed again: the other versions of playground run --connector-extra-version too (KIP-891)
+  connector_extra_version=$(playground state get run.connector_extra_version 2>/dev/null)
+  if [ -n "$connector_extra_version" ] && [ $docker_compose_file_available == 1 ]
+  then
+    log "🔢 the other connector version(s) of the run are installed again: $connector_extra_version"
+    export CONNECTOR_EXTRA_VERSION="$connector_extra_version"
   fi
 
   IFS=' ' flag_list="${array_flag_list[*]}"
@@ -113673,6 +113911,15 @@ playground_connector_versions_command() {
               continue
           fi
 
+          # playground run --connector-extra-version (KIP-891): the other versions installed next to it
+          for extra_manifest in "$root_folder/confluent-hub/$full_connector_name"/version-*/*/manifest.json
+          do
+              if [ -f "$extra_manifest" ]
+              then
+                  log "🔢 also installed next to it (--connector-extra-version, picked with connector.plugin.version): v$(jq -r '.version' "$extra_manifest") - 📅 release date: $(jq -r '.release_date' "$extra_manifest")"
+              fi
+          done
+
           current="🔢 v$version - 📅 release date: $release_date"
           if [ "$current" == "$latest_to_compare" ]
           then
@@ -113692,6 +113939,146 @@ playground_connector_versions_command() {
 
       done
   fi
+}
+
+# :command.function
+playground_connector_set_plugin_version_command() {
+
+  # src/commands/connector/set-plugin-version.sh
+  connector="${args[--connector]}"
+  version="${args[--version]}"
+  no_install="${args[--no-install]}"
+  verbose="${args[--verbose]}"
+
+  connector_type=$(playground state get run.connector_type)
+  if [ "$connector_type" == "$CONNECTOR_TYPE_FULLY_MANAGED" ] || [ "$connector_type" == "$CONNECTOR_TYPE_CUSTOM" ]
+  then
+      logerror "❌ set-plugin-version is for self-managed connectors: Confluent Cloud picks the version of $connector_type connectors"
+      exit 1
+  fi
+
+  if [[ ! -n "$connector" ]]
+  then
+      connector=$(playground get-connector-list)
+      if [ "$connector" == "" ]
+      then
+          log "💤 No $connector_type connector is running !"
+          exit 1
+      fi
+      items=($connector)
+      if [ ${#items[@]} -gt 1 ]
+      then
+          logerror "❌ several connectors are running ($connector): pick one with --connector"
+          exit 1
+      fi
+  fi
+
+  if ! get_connector_config_json "$connector"
+  then
+      logerror "❌ could not get the config of connector $connector"
+      exit 1
+  fi
+  config="$curl_output"
+  connector_class=$(echo "$config" | jq -r '."connector.class" // empty')
+  current_setting=$(echo "$config" | jq -r '."connector.plugin.version" // empty')
+  running_version=$(playground connector status --connector "$connector" --json 2>/dev/null | jq -r '.[0].version // empty' 2>/dev/null)
+  if [ -z "$running_version" ]
+  then
+      logerror "❌ the status of $connector has no plugin version: several versions of a plugin on one worker (KIP-891) need CP 8.1 or later"
+      exit 1
+  fi
+
+  # the versions of the class installed on the worker, from playground connector plugins (class, version, type)
+  installed_versions=$(playground connector plugins 2>/dev/null | awk -v c="$connector_class" '$1 == c {print $2}' | sort -V | tr '\n' ' ' | sed 's/ $//')
+  log "🔢 $connector ($connector_class) runs $running_version (connector.plugin.version: ${current_setting:-not set}), installed on the worker: ${installed_versions:-?}"
+
+  if [ "$version" == "latest" ]
+  then
+      if [ -z "$current_setting" ]
+      then
+          log "👻 connector.plugin.version is not set: $connector already runs the latest version installed"
+          exit 0
+      fi
+      log "🔢 removing connector.plugin.version: $connector runs the latest version installed"
+      new_config=$(echo "$config" | jq 'del(."connector.plugin.version")')
+  else
+      # a single version must be installed; a range ([1.7.0,1.7.13), (,1.7.14]…) is checked by the worker
+      if [[ "$version" != \[* ]] && [[ "$version" != \(* ]] && [ -n "$installed_versions" ] && [[ " $installed_versions " != *" $version "* ]]
+      then
+          environment=$(playground state get run.environment)
+          if [[ -n "$no_install" ]] || [[ "$environment" == cfk* ]] || [[ "$environment" == ansible* ]]
+          then
+              logerror "❌ $connector_class $version is not installed on the worker (installed: $installed_versions)"
+              log "🎓 install it next to the version of the example: playground run -f <example> --connector-extra-version $version"
+              exit 1
+          fi
+
+          # the Confluent Hub plugin of the example (confluent-hub/<owner>-<name>, mounted in the worker) with the class
+          class_path="${connector_class//.//}.class"
+          plugin=""
+          for plugin_folder in "$root_folder"/confluent-hub/*/
+          do
+              for jar in "$plugin_folder"lib/*.jar
+              do
+                  if [ -f "$jar" ] && unzip -l "$jar" 2>/dev/null | grep -q " $class_path$"
+                  then
+                      full_connector_name=$(basename "$plugin_folder")
+                      plugin="$(echo "$full_connector_name" | cut -d'-' -f1)/$(echo "$full_connector_name" | cut -d'-' -f2-)"
+                      break 2
+                  fi
+              done
+          done
+          if [ -z "$plugin" ]
+          then
+              logerror "❌ $connector_class $version is not installed on the worker (installed: $installed_versions), and the Confluent Hub plugin of the example with this class was not found in confluent-hub/"
+              exit 1
+          fi
+
+          log "📥 $connector_class $version is not installed on the worker (installed: $installed_versions): installing $plugin:$version"
+          connect_image=$(docker inspect -f '{{.Config.Image}}' connect 2>/dev/null)
+          export CP_CONNECT_IMAGE="${connect_image%:*}"
+          export CP_CONNECT_TAG="${connect_image##*:}"
+          if ! install_additional_connector_version "$version" "$plugin"
+          then
+              exit 1
+          fi
+          # update-version installs the connector again: with this version too
+          extra_versions=$(playground state get run.connector_extra_version 2>/dev/null)
+          if [[ ",$extra_versions," != *",$plugin:$version,"* ]]
+          then
+              playground state set run.connector_extra_version "${extra_versions:+$extra_versions,}$plugin:$version"
+          fi
+
+          log "🔄 restarting the connect worker(s): a worker scans its plugin path only at startup (every connector restarts)"
+          for connect_container in connect connect2 connect3
+          do
+              if [ "$(docker inspect -f '{{.State.Running}}' "$connect_container" 2>/dev/null)" == "true" ]
+              then
+                  playground container restart --container "$connect_container"
+              fi
+          done
+          wait_container_ready
+          installed_versions=$(playground connector plugins 2>/dev/null | awk -v c="$connector_class" '$1 == c {print $2}' | sort -V | tr '\n' ' ' | sed 's/ $//')
+          if [[ " $installed_versions " != *" $version "* ]]
+          then
+              logerror "❌ $connector_class $version is still not listed by the worker after the restart (installed: $installed_versions)"
+              exit 1
+          fi
+          log "✅ installed on the worker: $installed_versions"
+      fi
+      if [ "$current_setting" == "$version" ]
+      then
+          log "👻 connector.plugin.version is already $version"
+          exit 0
+      fi
+      log "🔢 setting connector.plugin.version=$version"
+      new_config=$(echo "$config" | jq --arg v "$version" '. + {"connector.plugin.version": $v}')
+  fi
+
+  # create-or-update validates, updates and waits for the connector and its tasks to be RUNNING
+  echo "$new_config" | jq 'del(.name)' | playground connector create-or-update --connector "$connector" --no-clipboard
+  playground connector status --connector "$connector"
+
 }
 
 # :command.function
@@ -138483,6 +138870,20 @@ playground_run_parse_requirements() {
           shift
         else
           printf "%s\n" "--connector-jar requires an argument: --connector-jar CONNECTOR_JAR" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --connector-extra-version)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--connector-extra-version']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--connector-extra-version requires an argument: --connector-extra-version VERSION" >&2
           exit 1
         fi
         ;;
@@ -189790,6 +190191,13 @@ playground_connector_parse_requirements() {
       shift $#
       ;;
 
+    set-plugin-version)
+      action="set-plugin-version"
+      shift
+      playground_connector_set_plugin_version_parse_requirements "$@"
+      shift $#
+      ;;
+
     sourcecode)
       action="sourcecode"
       shift
@@ -192896,6 +193304,115 @@ playground_connector_versions_parse_requirements() {
 
     esac
   done
+
+}
+
+# :command.parse_requirements
+playground_connector_set_plugin_version_parse_requirements() {
+  local key
+
+  # :command.fixed_flags_filter
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      --help | -h)
+        long_usage=yes
+        playground_connector_set_plugin_version_usage
+        exit
+        ;;
+
+      *)
+        break
+        ;;
+
+    esac
+  done
+
+  # :command.command_filter
+  action="connector set-plugin-version"
+
+  # :command.parse_requirements_while
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      # :flag.case
+      --verbose | -v)
+
+        # :flag.case_no_arg
+        args['--verbose']=1
+        shift
+        ;;
+
+      # :flag.case
+      --connector | -c)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--connector']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--connector requires an argument: --connector, -c CONNECTOR" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --version)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--version']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--version requires an argument: --version VERSION" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --no-install)
+
+        # :flag.case_no_arg
+        args['--no-install']=1
+        shift
+        ;;
+
+      --)
+        shift
+        while [[ $# -gt 0 ]]; do
+          key="$1"
+          # :command.parse_requirements_case
+          # :command.parse_requirements_case_simple
+          printf "invalid argument: %s\n" "$key" >&2
+          exit 1
+
+        done
+        break
+        ;;
+
+      -?*)
+        printf "invalid option: %s\n" "$key" >&2
+        exit 1
+        ;;
+
+      *)
+        # :command.parse_requirements_case
+        # :command.parse_requirements_case_simple
+        printf "invalid argument: %s\n" "$key" >&2
+        exit 1
+
+        ;;
+
+    esac
+  done
+
+  # :command.required_flags_filter
+  if [[ -z ${args['--version']+x} ]]; then
+    printf "missing required flag: --version VERSION\n" >&2
+    exit 1
+  fi
 
 }
 
@@ -207285,6 +207802,16 @@ playground_run_completion() {
         completion_blocked_flags["--connector-jar"]=1
 
         ;;
+      --connector-extra-version)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--connector-extra-version"]=1
+
+        ;;
       --enable-ksqldb)
         completion_blocked_flags["--enable-ksqldb"]=1
 
@@ -207535,6 +208062,7 @@ playground_run_completion() {
     completion_flag_candidates --connector-tag "$completion_current" --connector-tag
     completion_flag_candidates --connector-zip "$completion_current" --connector-zip
     completion_flag_candidates --connector-jar "$completion_current" --connector-jar
+    completion_flag_candidates --connector-extra-version "$completion_current" --connector-extra-version
     completion_flag_candidates --enable-ksqldb "$completion_current" --enable-ksqldb
     completion_flag_candidates --enable-rest-proxy "$completion_current" --enable-rest-proxy
     completion_flag_candidates --enable-control-center "$completion_current" --enable-control-center
@@ -233901,6 +234429,11 @@ playground_connector_completion() {
         playground_connector_versions_completion "$completion_current" "$@"
         return
         ;;
+      set-plugin-version)
+        shift
+        playground_connector_set_plugin_version_completion "$completion_current" "$@"
+        return
+        ;;
       sourcecode)
         shift
         playground_connector_sourcecode_completion "$completion_current" "$@"
@@ -234060,7 +234593,7 @@ playground_connector_completion() {
         ;;
     esac
   done
-  completion_candidates "$completion_current" status wait validate lint diff upgrade-check reconcile convert error-recommendations oracle-cdc-xstream smt offsets plugins pause versions sourcecode enable-remote-debugging disable-remote-debugging restart tasks topics flow stop resume unpause delete diagnose history show-lag benchmark show-config show-config-parameters metrics display-metrics-api display-metrics-api-with-grafana select-config snippets open-docs log-level logs open-ccloud-connector-in-browser display-leader-name translate connect-migration-utility create-or-update update edit alter
+  completion_candidates "$completion_current" status wait validate lint diff upgrade-check reconcile convert error-recommendations oracle-cdc-xstream smt offsets plugins pause versions set-plugin-version sourcecode enable-remote-debugging disable-remote-debugging restart tasks topics flow stop resume unpause delete diagnose history show-lag benchmark show-config show-config-parameters metrics display-metrics-api display-metrics-api-with-grafana select-config snippets open-docs log-level logs open-ccloud-connector-in-browser display-leader-name translate connect-migration-utility create-or-update update edit alter
 
   if [[ $completion_current == -* ]]; then
     completion_flag_candidates --help "$completion_current" --help -h
@@ -235662,6 +236195,66 @@ playground_connector_versions_completion() {
 
   if [[ $completion_current == -* ]]; then
     completion_flag_candidates --help "$completion_current" --help -h
+  fi
+
+}
+
+# :command.completion_function
+playground_connector_set_plugin_version_completion() {
+  local completion_current="$1"
+  shift
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --help | -h)
+        completion_blocked_flags["--help"]=1
+        shift
+        ;;
+      --verbose | -v)
+        completion_blocked_flags["--verbose"]=1
+
+        shift
+        ;;
+      --connector | -c)
+        shift
+        if [[ $# -eq 0 ]]; then
+          if completion_output="$({ playground get-connector-list; } 2>/dev/null)"; then
+            completion_dynamic_candidates "$completion_current" "$completion_output"
+          fi
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--connector"]=1
+
+        ;;
+      --version)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--version"]=1
+
+        ;;
+      --no-install)
+        completion_blocked_flags["--no-install"]=1
+
+        shift
+        ;;
+      *)
+        return
+        ;;
+    esac
+  done
+
+  if [[ $completion_current == -* ]]; then
+    completion_flag_candidates --help "$completion_current" --help -h
+    completion_flag_candidates --verbose "$completion_current" --verbose -v
+    completion_flag_candidates --connector "$completion_current" --connector -c
+    completion_flag_candidates --version "$completion_current" --version
+    completion_flag_candidates --no-install "$completion_current" --no-install
   fi
 
 }
@@ -239930,6 +240523,7 @@ run() {
     "connector plugins") playground_connector_plugins_command ;;
     "connector pause") playground_connector_pause_command ;;
     "connector versions") playground_connector_versions_command ;;
+    "connector set-plugin-version") playground_connector_set_plugin_version_command ;;
     "connector sourcecode") playground_connector_sourcecode_command ;;
     "connector enable-remote-debugging") playground_connector_enable_remote_debugging_command ;;
     "connector disable-remote-debugging") playground_connector_disable_remote_debugging_command ;;

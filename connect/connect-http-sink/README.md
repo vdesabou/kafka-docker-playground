@@ -66,7 +66,7 @@ With an external KMS, the `value.converter.rule.executors._default_.param.*` key
 
 Since CP 8.1 (Apache Kafka 4.1, [KIP-891](https://cwiki.apache.org/confluence/display/KAFKA/KIP-891%3A+Running+multiple+versions+of+Connector+plugins)), a worker can load several versions of the same plugin, and each connector picks its version with `connector.plugin.version` (`key.converter.plugin.version`, `value.converter.plugin.version` and `header.converter.plugin.version` do the same for the converters). One connector can be upgraded, or rolled back, without touching the others and without restarting the worker. The script exits with code 111 on CP 8.0 and older, or with a `--connector-tag` that is not higher than 1.7.12.
 
-1. Installs HTTP Sink 1.7.12 in `confluent-hub/confluentinc-kafka-connect-http/older-1.7.12`, next to the version of the example (latest, or `--connector-tag`). The plugin path entry is `/usr/share/confluent-hub-components/confluentinc-kafka-connect-http`, and each subfolder of a plugin path entry is a separate plugin location with its own class loader (`Loading plugin from: …/older-1.7.12` in the worker log). Two folders side by side under a `plugin.path` folder, the usual customer layout, work the same way.
+1. Installs HTTP Sink 1.7.12 in `confluent-hub/confluentinc-kafka-connect-http/version-1.7.12` with `install_additional_connector_version`, next to the version of the example (latest, or `--connector-tag`). The plugin path entry is `/usr/share/confluent-hub-components/confluentinc-kafka-connect-http`, and each subfolder of a plugin path entry is a separate plugin location with its own class loader (`Loading plugin from: …/version-1.7.12` in the worker log). Two folders side by side under a `plugin.path` folder, the usual customer layout, work the same way.
 2. `playground connector plugins` lists `io.confluent.connect.http.HttpSinkConnector` twice, `1.7.12` and `1.7.15`.
 3. `http-sink-default` has no `connector.plugin.version`: it runs the latest version installed. `http-sink-pinned` has `"connector.plugin.version": "1.7.12"`. The status of a connector has the version of the connector and of each task (`"version":"1.7.12"`), shown by `playground connector status` as `🔢 plugin version: 1.7.12` (and `version` in `--json`).
 4. A version that is not installed is refused by `playground connector validate` (and by a create or an update):
@@ -76,13 +76,14 @@ Since CP 8.1 (Apache Kafka 4.1, [KIP-891](https://cwiki.apache.org/confluence/di
    ```
 
 5. A Maven version range, `[1.7.0,1.7.13)`, picks the highest installed version inside it (1.7.12).
-6. `http-sink-pinned` is upgraded to the latest version with a config update: its tasks restart with the new version, `http-sink-default` is not touched, and the connector resumes from its committed offsets (15 responses for 15 records).
+6. `http-sink-pinned` is upgraded to the latest version with `playground connector set-plugin-version --connector http-sink-pinned --version 1.7.15` (with `--no-install`, it refuses 1.7.11, not installed): its tasks restart with the new version, `http-sink-default` is not touched, and the connector resumes from its committed offsets (15 responses for 15 records).
 
 Good to know:
 
+- Any connector example can get other versions of its plugin the same way: `playground run -f http_no_auth.sh --connector-extra-version 1.7.12` (comma-separated, `owner/name:version` for another plugin of the example), then `playground connector set-plugin-version --connector http-sink --version 1.7.12` (`--version latest` to go back). `set-plugin-version` also installs a version that is not there yet, then restarts connect (`--no-install` refuses instead). `playground connector versions` lists them.
 - Every worker of the cluster must have the version installed: a task assigned to a worker that does not have it fails.
 - `playground connector status` warns when the connector and its tasks run different versions (`🔢 plugin version: connector 1.7.15, but task(s) 0:1.7.12`), which happens while a version change is in progress, or when workers have different plugins installed.
-- A plugin must report its version: datagen before 0.7.4 returns `null` from `version()`, so its versions cannot be told apart.
+- A plugin must report its version: datagen before 0.7.4 returns `null` from `version()`, and the SMTs of `confluentinc/connect-transforms` report none (`available versions: [undefined, undefined]` for `transforms.<alias>.plugin.version`), so their versions cannot be told apart.
 
 ## Controlling the simple HTTP server
 

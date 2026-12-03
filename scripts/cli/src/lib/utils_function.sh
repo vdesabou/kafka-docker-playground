@@ -6256,6 +6256,115 @@ function get_connector_paths () {
     fi
 }
 
+# runs a 'confluent-hub install' docker command (output in /tmp/result.log), retried on transient connection errors
+function install_connector_with_retry {
+  local install_command="$1"
+  local max_retries=${CONNECTOR_INSTALL_MAX_RETRIES:-5}
+  local retry_delay_seconds=${CONNECTOR_INSTALL_RETRY_DELAY_SECONDS:-10}
+  local attempt=1
+
+  while [ "$attempt" -le "$max_retries" ]
+  do
+    set +e
+    eval "$install_command" > /tmp/result.log 2>&1
+    local status=$?
+    set -e
+
+    if [ "$status" -eq 0 ]
+    then
+      return 0
+    fi
+
+    if grep -Eiq "java\.net\.ConnectException|Connection refused" /tmp/result.log
+    then
+      if [ "$attempt" -lt "$max_retries" ]
+      then
+        logwarn "Transient connection error while installing connector (attempt $attempt/$max_retries), retrying in ${retry_delay_seconds}s"
+        sleep "$retry_delay_seconds"
+      fi
+    else
+      return "$status"
+    fi
+
+    attempt=$((attempt+1))
+  done
+
+  return 1
+}
+
+# owner/name of the first Confluent Hub plugin of the CONNECT_PLUGIN_PATH of the example (connector_paths), empty if none
+function get_first_hub_connector_plugin () {
+  if [ -z "${connector_paths:-}" ]; then get_connector_paths > /dev/null; fi
+  local connector_path full_connector_name owner name
+  for connector_path in ${connector_paths//,/ }
+  do
+    full_connector_name=$(basename "$connector_path")
+    owner=$(echo "$full_connector_name" | cut -d'-' -f1)
+    name=$(echo "$full_connector_name" | cut -d'-' -f2-)
+    if [ "$owner" == "java" ] || [ "$name" == "hub-components" ] || [ "$owner" == "filestream" ] || [ "$name" == "$full_connector_name" ]
+    then
+      continue
+    fi
+    echo "$owner/$name"
+    return
+  done
+}
+
+# KIP-891 (CP 8.1+): installs other versions of the connector plugin of the example next to the one utils.sh installed,
+# each in a version-<version> subfolder of the plugin folder. A subfolder of a plugin path entry is a separate plugin
+# location with its own class loader, so the compose files are unchanged. A connector picks a version with
+# "connector.plugin.version", and runs the latest version installed without it.
+# Called by utils.sh for 'playground run --connector-extra-version', or by an example right after 'source utils.sh'.
+# $1: version(s), comma-separated
+# $2: owner/name of the plugin (default: the first Confluent Hub plugin of CONNECT_PLUGIN_PATH, connector_paths)
+function install_additional_connector_version () {
+  local versions="$1"
+  local plugin="$2"
+  local hub_dir="${DIR_UTILS:-$root_folder/scripts}/../confluent-hub"
+  local connect_tag_base
+  connect_tag_base=$(echo "${CP_CONNECT_TAG:-$TAG}" | cut -d "-" -f1)
+  if ! version_gt "$connect_tag_base" "8.0.99"
+  then
+    logerror "❌ several versions of a connector plugin on one worker (KIP-891) need CP 8.1 or later, connect runs $connect_tag_base"
+    return 1
+  fi
+  if [ -z "$plugin" ]
+  then
+    plugin=$(get_first_hub_connector_plugin)
+  fi
+  if [ -z "$plugin" ]
+  then
+    logerror "❌ no Confluent Hub connector plugin in the CONNECT_PLUGIN_PATH of the example, other versions can't be installed"
+    return 1
+  fi
+  local plugin_folder="${hub_dir}/${plugin/\//-}"
+  if [ ! -f "$plugin_folder/manifest.json" ]
+  then
+    logerror "❌ $plugin_folder/manifest.json does not exist: $plugin is not installed by the example"
+    return 1
+  fi
+  local current_version
+  current_version=$(jq -r '.version' "$plugin_folder/manifest.json")
+  local version
+  for version in ${versions//,/ }
+  do
+    version=${version#v}
+    if [ "$version" == "$current_version" ]
+    then
+      logwarn "🔢 $plugin:$version is already the version of the example, skipping"
+      continue
+    fi
+    log "🔢 Installing $plugin:$version next to $current_version (KIP-891): a connector with \"connector.plugin.version\": \"$version\" runs it (playground connector set-plugin-version --connector <name> --version $version)"
+    local install_command="docker run -u0 -i --rm -v ${plugin_folder}:/plugin ${CP_CONNECT_IMAGE}:${CP_CONNECT_TAG} bash -c \"rm -rf /plugin/version-$version && mkdir -p /plugin/version-$version && confluent-hub install --no-prompt --component-dir /plugin/version-$version $plugin:$version && chown -R $(id -u $USER):$(id -g $USER) /plugin/version-$version\""
+    if ! install_connector_with_retry "$install_command"
+    then
+      logerror "❌ failed to install $plugin:$version"
+      tail -100 /tmp/result.log
+      return 1
+    fi
+  done
+}
+
 function generate_connector_versions () {
   get_connector_paths
   if [ "$connector_paths" == "" ]

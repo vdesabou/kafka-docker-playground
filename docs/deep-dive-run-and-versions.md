@@ -20,6 +20,7 @@ version where a behaviour changed. Takes about 15 minutes to read and run.
 | the customer's Confluent Platform version | `--tag 7.9.1` (every component), `--connect-tag 7.9.1` (connect only) |
 | the customer's connector version | `--connector-tag 10.8.4` (from Confluent Hub; `a,b` for an example with two connectors) |
 | a connector build from engineering | `--connector-zip /path/to/connector.zip`, or `--connector-jar /path/to/one.jar` |
+| two versions of the connector side by side (CP 8.1+, KIP-891) | `--connector-extra-version 1.7.12` (comma-separated), then `"connector.plugin.version": "1.7.12"` in the config of a connector |
 | the customer's client version (Kafka Streams, java clients, librdkafka-based clients…) | `--client-version 3.7.1` (examples that build a client: `other/kafka-streams`, `other/client-*`…) |
 | the same example on SASL, SSL, Kerberos, RBAC, CFK, Confluent Cloud | `--environment sasl-ssl` (connector examples only) |
 | Control Center, ksqlDB, Grafana, kcat… next to it | `--enable-control-center`, `--enable-ksqldb`, `--enable-jmx-grafana`, `--enable-kcat`… |
@@ -44,6 +45,7 @@ version where a behaviour changed. Takes about 15 minutes to read and run.
    | `--tag` | `TAG` (default: the `# default tag` line of `scripts/utils.sh`) |
    | `--connect-tag`, `--schema-registry-tag`, `--ksqldb-tag`, `--control-center-tag` | `CP_CONNECT_TAG`, `CP_SCHEMA_REGISTRY_TAG`, `CP_KSQL_TAG`, `CP_CONTROL_CENTER_TAG` |
    | `--connector-tag`, `--connector-zip`, `--connector-jar` | `CONNECTOR_TAG`, `CONNECTOR_ZIP`, `CONNECTOR_JAR` |
+   | `--connector-extra-version` | `CONNECTOR_EXTRA_VERSION`: `scripts/utils.sh` calls `install_additional_connector_version` right after installing the plugin |
    | `--client-version` | `CLIENT_VERSION`: read by the client examples, and used by `scripts/utils.sh` as `KAFKA_CLIENT_TAG` for the java builds (`mvn -Dkafka.client.tag`). Without it, `KAFKA_CLIENT_TAG` is the `X.Y.0` matching the CP version (CP 8.2 → 4.2.0) |
    | `--enable-<x>` | `ENABLE_<X>` (docker compose profiles of the environment) |
    | `--environment` | `PLAYGROUND_ENVIRONMENT` |
@@ -147,6 +149,18 @@ Gotchas:
   (exit 111).
 - `--connector-tag` and `--connector-zip` are exclusive. `--connector-jar` combines with either: it replaces the jar of
   the installed plugin whose name contains the connector version, and warns when it can't find it.
+- `--connector-extra-version 1.7.12` (CP 8.1+) installs that version in `confluent-hub/<plugin>/version-1.7.12`, a
+  subfolder of the plugin folder: a separate plugin location with its own class loader, so the compose file is
+  unchanged. Without `connector.plugin.version`, a connector runs the latest version installed (`--connector-tag 1.7.10
+  --connector-extra-version 1.7.12` makes 1.7.12 the default one). `update-version` installs the extra versions again,
+  and an example can call `install_additional_connector_version <versions> [owner/name]` itself after `source utils.sh`.
+  A bare version is for the first Confluent Hub plugin of `CONNECT_PLUGIN_PATH`; `owner/name:version` for another one
+  (`--connector-extra-version 1.6.3,confluentinc/kafka-connect-http:1.7.12`). `playground connector set-plugin-version
+  --connector <c> --version <v>` moves one connector to a version (`latest`: removes `connector.plugin.version`); a
+  version that is not installed is installed first, then connect restarts (a worker scans its plugin path only at
+  startup), and `update-version` installs it again (`--no-install` refuses instead). Only a plugin that reports its version can be picked: datagen before 0.7.4
+  and the SMTs of `confluentinc/connect-transforms` report none (`available versions: [undefined, undefined]` for
+  `transforms.<alias>.plugin.version`).
 - The 🏰 lines come from `playground-run-history`, read before this run is added to it: every earlier run of the
   script whatever its flags (results counted, ▫️ for runs recorded before results were kept), the last one, the runs
   of this exact command when the flags differ, and how long the last successful run took. A first run prints
@@ -317,6 +331,7 @@ playground stop
 | "is it fixed in the latest connector?" | run with their version, reproduce, then `playground update-version --connector-tag <newer>` and check again |
 | "is this Schema Registry / ksqlDB / Kafka bug fixed after our CP version? which patch bumped Netty?" | `playground cp-changelog --from <their version> --component schema-registry --grep <symptom>` (or `--security`), then `update-version --tag <the version with the fix>` to check. The feeds only cover the community components (no Confluent Server, Control Center) and list commit titles, without CVE ids |
 | "which version broke it?" | keep the example running, `update-version --connector-tag` (or `--tag`) on each candidate: a bisect without re-running the scenario |
+| "can we run two versions of the connector and upgrade one connector at a time?" | `--connector-extra-version <the other version>` (CP 8.1+), then `playground connector set-plugin-version --connector <c> --version <v>` per connector; `playground connector status` shows the version each connector and task runs. Example: `connect/connect-http-sink/http_plugin_versions.sh` |
 | "engineering sent a SNAPSHOT build" | `--connector-zip <zip>` (whole plugin) or `--connector-jar <jar>` (one jar of the installed plugin) |
 | "it only fails with SASL_SSL / mTLS / Kerberos" | `--environment sasl-ssl` / `2way-ssl` / `kerberos` on the same example |
 | "logs from the very start of the connector" | `--connect-log-level "<package>=TRACE"` (set before the example creates its connector) |
@@ -332,7 +347,7 @@ In a repro model, write the versions in the run line you share (`playground repr
 ## 7. Cheat sheet
 
 ```bash
-playground run -f <example.sh> [--tag X] [--connect-tag X] [--connector-tag A[,B]] [--connector-zip zip] [--connector-jar jar] [--client-version X] \
+playground run -f <example.sh> [--tag X] [--connect-tag X] [--connector-tag A[,B]] [--connector-zip zip] [--connector-jar jar] [--connector-extra-version A[,B]] [--client-version X] \
   [--environment sasl-ssl|2way-ssl|kerberos|rbac-sasl-plain|cfk|ccloud|…] [--enable-control-center] [--enable-jmx-grafana] [--enable-kcat] \
   [--connect-log-level "<pkg>=TRACE,…"] [-o]
 playground re-run                    # menu, last example and flags

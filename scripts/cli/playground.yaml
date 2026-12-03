@@ -1952,9 +1952,10 @@ subcommands:
     --ksqldb-tag, --control-center-tag\n                    version for that component
     only\n  --connector-tag   connector version from Confluent Hub\n  --connector-zip
     \  connector from a local zip\n  --connector-jar   a single jar, dropped into
-    the existing plugin\n\n\U0001F9F0 Adding to the example\n  --environment     run
-    a connector example under another security setup\n  --enable-<x>      add control-center,
-    ksqldb, flink, grafana, kcat...\n  --enable-sql-datagen\n                    continuous
+    the existing plugin\n  --connector-extra-version\n                    other connector
+    version(s) next to it (KIP-891)\n\n\U0001F9F0 Adding to the example\n  --environment
+    \    run a connector example under another security setup\n  --enable-<x>      add
+    control-center, ksqldb, flink, grafana, kcat...\n  --enable-sql-datagen\n                    continuous
     realistic data for CDC source examples\n  --benchmark       benchmark the connector
     once the example succeeded\n  --connect-community-image, --kafka-community-image\n
     \                   use community images instead of enterprise ones\n  --enable-kraft
@@ -2106,6 +2107,24 @@ subcommands:
       config folder_zip_or_jar <folder1> <folder2>... (default is home folder and
       current folder is always included) to configure where to search the files\n
       \       use <option+enter> to use the value you typed manually"
+  - names:
+    - "--connector-extra-version"
+    argument: VERSION
+    description: "\U0001F522 Other version(s) of the connector plugin, installed next
+      to the version of the example (comma-separated, for example 1.7.12,1.7.13)\n\nCP
+      8.1+ (KIP-891): a connector picks a version with \"connector.plugin.version\":
+      \"1.7.12\", and runs the latest version installed without it. Then 'playground
+      connector plugins' lists the versions installed, and 'playground connector status'
+      the version each connector and task runs.\n\nThen 'playground connector set-plugin-version
+      --connector <name> --version <version>' moves a connector to one of them (latest:
+      back to the default).\n\nEach version goes in a version-<version> subfolder
+      of the plugin folder (a separate plugin location, with its own class loader).
+      A bare version is for the first Confluent Hub plugin of the example (the order
+      of CONNECT_PLUGIN_PATH); owner/name:version for another one, for example 1.6.3,confluentinc/kafka-connect-http:1.7.12.\n\nOnly
+      a plugin that reports its version can be picked: datagen before 0.7.4 and the
+      SMTs of confluentinc/connect-transforms report none ('null' or 'undefined' in
+      'playground connector plugins --all').\n\n\U0001F393 Tip: set to \" \" in order
+      to select the version dynamically"
   - names:
     - "--enable-ksqldb"
     argument: ''
@@ -16190,6 +16209,45 @@ subcommands:
       Bite size session: https://kafka-docker-playground.io/#/sessions?id=%F0%9F%8E%AF-is-it-fixed-in-a-newer-version"
     usage: playground connector versions
     options: []
+  - name: set-plugin-version
+    description: "\U0001F522 Run a connector on another version of its plugin installed
+      on the worker (connector.plugin.version, KIP-891, CP 8.1+)\n\nSets \"connector.plugin.version\"
+      in the config of the connector (or removes\nit with --version latest: the connector
+      then runs the latest version\ninstalled), then waits for the connector and its
+      tasks to be RUNNING and\nshows the version they run. Only one connector changes:
+      the others, and\nthe worker, are not restarted. Sink offsets and source offsets
+      are kept.\n\nA version that is not installed on the worker ('playground connector\nplugins'
+      lists them) is installed from Confluent Hub next to the one of\nthe example,
+      then the connect worker(s) restart, since a worker scans its\nplugin path only
+      at startup: every connector restarts once (--no-install\nto refuse instead;
+      cfk and ansible: refused). 'playground update-version'\ninstalls it again. To
+      have it from the start: 'playground run\n--connector-extra-version <version>'.
+      A Maven range ([1.7.0,1.7.13), the\nhighest version installed in it) is checked
+      by the worker.\n\n☁️ Fully managed: not supported (Confluent Cloud picks the
+      version)"
+    usage: playground connector set-plugin-version [OPTIONS]
+    options:
+    - names:
+      - "--verbose"
+      - "-v"
+      argument: ''
+      description: "\U0001F41E Show command being ran."
+    - names:
+      - "--connector"
+      - "-c"
+      argument: CONNECTOR
+      description: "\U0001F517 Connector name\n\n\U0001F393 Tip: If not specified,
+        the command will apply to all connectors"
+    - names:
+      - "--version"
+      argument: VERSION
+      description: "\U0001F522 Plugin version (for example 1.7.12), a Maven range,
+        or latest to remove connector.plugin.version\n\nRequired: ✓ Yes"
+    - names:
+      - "--no-install"
+      argument: ''
+      description: "\U0001F6AB Refuse a version that is not installed on the worker,
+        instead of installing it (and restarting connect)"
   - name: sourcecode
     description: "\U0001F9D1‍\U0001F4BB open source code url for connector(s) used
       in example\n\nYou can compare different sourcecode versions by specifying --connector-tag

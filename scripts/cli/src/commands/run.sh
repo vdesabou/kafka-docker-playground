@@ -15,6 +15,7 @@ ansible_inventory="${args[--ansible-inventory]}"
 connector_tag="${args[--connector-tag]}"
 connector_zip="${args[--connector-zip]}"
 connector_jar="${args[--connector-jar]}"
+connector_extra_version="${args[--connector-extra-version]}"
 
 # 🧩 the boolean flags of playground run, one line each: read by apply_boolean_flags (flags, ENABLE_* from the shell,
 # checks), by the menu (labels, visibility, toggles) and by force_enable_boolean_flags (reproduction models). Adding a
@@ -272,6 +273,7 @@ function run_menu_entry_help () {
     --connector-tag) help="version of the connector plugin(s) from Confluent Hub (default: latest). The picker shows the changelog of each version" ;;
     --connector-zip) help="installs the connector from a zip (a customer build, a snapshot) instead of Confluent Hub: replaces the connector version" ;;
     --connector-jar) help="replaces a jar of the installed connector (a patched build), on top of the connector version or zip" ;;
+    --connector-extra-version) help="other version(s) of the connector, installed next to the version of the example (CP 8.1+, KIP-891): a connector picks one with connector.plugin.version" ;;
     --environment) help="the environment the example starts (default: plaintext): security (sasl-ssl, kerberos, rbac-sasl-plain...), cfk (Kubernetes), ccloud..." ;;
     --connect-log-level) help="log level of packages of connect, set once it is started (playground debug log-level set), for example io.confluent.connect.s3=TRACE" ;;
     --ccloud-service-account) help="the fully managed connectors use a service account (kafka.auth.mode=SERVICE_ACCOUNT) with the ACLs of the docs instead of an API key. Then: playground rbac acl --connector <connector>" ;;
@@ -327,6 +329,7 @@ function run_menu_reset_entries () {
       --connector-tag) unset CONNECTOR_TAG; connector_tag="" ;;
       --connector-zip) unset CONNECTOR_ZIP; connector_zip="" ;;
       --connector-jar) unset CONNECTOR_JAR; connector_jar="" ;;
+      --connector-extra-version) unset CONNECTOR_EXTRA_VERSION; connector_extra_version="" ;;
       --environment) unset PLAYGROUND_ENVIRONMENT; environment="" ;;
       --connect-log-level) unset PLAYGROUND_CONNECT_LOG_LEVELS; connect_log_level="" ;;
       --cluster-type) unset CLUSTER_TYPE; cluster_type="" ;;
@@ -682,6 +685,33 @@ then
   export CONNECTOR_JAR=$connector_jar
 fi
 
+if [[ -n "$connector_extra_version" ]]
+then
+  if [ -z "${connector_paths:-}" ]; then get_connector_paths; fi
+  if [ "$connector_paths" == "" ]
+  then
+    logwarn "❌ skipping as it is not an example with connector, but --connector-extra-version is set"
+    exit 1
+  fi
+  if [ "$connector_extra_version" == " " ]
+  then
+    connector_extra_version=""
+    first_hub_plugin=$(get_first_hub_connector_plugin)
+    if [ -n "$first_hub_plugin" ]
+    then
+      ret=$(choose_connector_tag "$first_hub_plugin")
+      connector_extra_version=$(echo "$ret" | cut -d ' ' -f 2 | sed 's/^v//')
+    fi
+    if [ -z "$connector_extra_version" ]
+    then
+      logerror "❌ no version selected for --connector-extra-version"
+      exit 1
+    fi
+  fi
+  array_flag_list+=("--connector-extra-version=$connector_extra_version")
+  export CONNECTOR_EXTRA_VERSION="$connector_extra_version"
+fi
+
 apply_boolean_flags
 
 if [[ -n "$connect_log_level" ]]
@@ -955,6 +985,7 @@ then
   MENU_CONNECTOR_TAG="$(menu_label "🔌" "Connector version" "--connector-tag")"
   MENU_CONNECTOR_ZIP="$(menu_label "🤐" "Connector zip" "--connector-zip")"
   MENU_CONNECTOR_JAR="$(menu_label "🤎" "Connector jar" "--connector-jar")"
+  MENU_CONNECTOR_EXTRA_VERSION="$(menu_label "🔢" "Other connector version(s) next to it (KIP-891)" "--connector-extra-version")"
   MENU_ENVIRONMENT="$(menu_label "🔐" "Environment" "--environment")"
 
   readonly MENU_SEPARATOR="$(menu_separator)"
@@ -1347,6 +1378,7 @@ then
         group+=("$(menu_value_label "$MENU_CONNECTOR_ZIP" "${menu_connector_zip##*/}")")
         menu_connector_jar=$(get_menu_flag_value --connector-jar)
         group+=("$(menu_value_label "$MENU_CONNECTOR_JAR" "${menu_connector_jar##*/}")")
+        group+=("$(menu_value_label "$MENU_CONNECTOR_EXTRA_VERSION" "$(get_menu_flag_value --connector-extra-version)")")
       fi
       # same rule as the --environment flag, and only if the example lets you choose
       if [ "$connector_paths" != "" ] && [ -n "$supported_environments" ]; then group+=("$(menu_value_label "$MENU_ENVIRONMENT" "$(get_menu_flag_value --environment)")"); fi
@@ -1955,6 +1987,32 @@ then
       fi
     fi
 
+    if [[ $res == *"$MENU_CONNECTOR_EXTRA_VERSION"* ]]
+    then
+      first_hub_plugin=$(get_first_hub_connector_plugin)
+      if [ -n "$first_hub_plugin" ]
+      then
+        # esc: fzf exits with 130, which would end playground run with set -e
+        set +e
+        ret=$(choose_connector_tag "$first_hub_plugin")
+        set -e
+        picked_extra_version=$(echo "$ret" | cut -d ' ' -f 2 | sed 's/^v//')
+        if [ -n "$picked_extra_version" ]
+        then
+          # one more version, next to the ones already picked
+          previous_extra_version=$(get_menu_flag_value --connector-extra-version)
+          maybe_remove_flag "--connector-extra-version"
+          if [ -n "$previous_extra_version" ] && [[ ",$previous_extra_version," != *",$picked_extra_version,"* ]]
+          then
+            picked_extra_version="$previous_extra_version,$picked_extra_version"
+          fi
+          connector_extra_version="$picked_extra_version"
+          array_flag_list+=("--connector-extra-version=$connector_extra_version")
+          export CONNECTOR_EXTRA_VERSION="$connector_extra_version"
+        fi
+      fi
+    fi
+
     if [[ $res == *"$MENU_CLUSTER_TYPE"* ]]
     then
       set +e
@@ -2278,6 +2336,8 @@ flag_list=$(IFS=' '; echo "${array_flag_list[*]}")
 array_declaration=$(declare -p array_flag_list)
 encoded_array=$(echo "$array_declaration" | base64)
 playground state set run.array_flag_list_base64 "$encoded_array"
+# read by update-version, which installs the connector again
+playground state set run.connector_extra_version "${connector_extra_version:-}"
 
 if [ $is_ccloud == 1 ] && [[ $test_file_rel == *"ccloud"* ]]
 then

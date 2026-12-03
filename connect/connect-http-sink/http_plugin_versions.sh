@@ -21,24 +21,11 @@ then
 fi
 
 # utils.sh installed the HTTP sink of the example in confluent-hub/confluentinc-kafka-connect-http, the
-# CONNECT_PLUGIN_PATH entry of docker-compose.plaintext.yml. Each subfolder of a plugin path entry is a separate plugin
-# location with its own class loader: the older version goes in a subfolder, next to lib/
-plugin_folder="${DIR}/../../confluent-hub/confluentinc-kafka-connect-http"
-if [ ! -f "$plugin_folder/manifest.json" ]
-then
-     logerror "❌ $plugin_folder/manifest.json does not exist"
-     exit 1
-fi
-LATEST_VERSION=$(jq -r '.version' "$plugin_folder/manifest.json")
-
-log "🎱 Installing confluentinc/kafka-connect-http:$OLDER_VERSION in a second plugin location ($plugin_folder/older-$OLDER_VERSION)"
-install_command="docker run -u0 -i --rm -v ${plugin_folder}:/plugin ${CP_CONNECT_IMAGE}:${CP_CONNECT_TAG} bash -c \"mkdir -p /plugin/older-$OLDER_VERSION && confluent-hub install --no-prompt --component-dir /plugin/older-$OLDER_VERSION confluentinc/kafka-connect-http:$OLDER_VERSION && chown -R $(id -u $USER):$(id -g $USER) /plugin/older-$OLDER_VERSION\""
-if ! install_connector_with_retry "$install_command"
-then
-     logerror "❌ failed to install confluentinc/kafka-connect-http:$OLDER_VERSION"
-     tail -100 /tmp/result.log
-     exit 1
-fi
+# CONNECT_PLUGIN_PATH entry of docker-compose.plaintext.yml. The older version goes in its version-1.7.12 subfolder: a
+# subfolder of a plugin path entry is a separate plugin location with its own class loader.
+# Any connector example can do the same with: playground run -f <example> --connector-extra-version 1.7.12
+LATEST_VERSION=$(jq -r '.version' "${DIR}/../../confluent-hub/confluentinc-kafka-connect-http/manifest.json")
+install_additional_connector_version "$OLDER_VERSION" confluentinc/kafka-connect-http
 
 PLAYGROUND_ENVIRONMENT=${PLAYGROUND_ENVIRONMENT:-"plaintext"}
 playground start-environment --environment "${PLAYGROUND_ENVIRONMENT}" --docker-compose-override-file "${PWD}/docker-compose.plaintext.yml"
@@ -122,7 +109,12 @@ log "Both connectors send the 10 records"
 playground topic consume --topic success-responses-http-sink-default --min-expected-messages 10 --timeout 60
 playground topic consume --topic success-responses-http-sink-pinned --min-expected-messages 10 --timeout 60
 
-log "🧪 A version that is not installed is refused before anything is created"
+log "🧪 A version that is not installed is refused: by set-plugin-version --no-install (without it, the version is installed and connect restarted), and by the worker (validate, create, update)"
+if playground connector set-plugin-version --connector http-sink-pinned --version 1.7.11 --no-install
+then
+     logerror "❌ set-plugin-version --version 1.7.11 --no-install should fail (not installed)"
+     exit 1
+fi
 set +e
 http_sink_config http-sink-missing "\"connector.plugin.version\": \"1.7.11\"," | playground connector validate > /tmp/http-plugin-versions-validate.log 2>&1
 validate_exit=$?
@@ -138,8 +130,8 @@ log "📐 A version range (Maven syntax): [1.7.0,1.7.13) picks the highest insta
 http_sink_config http-sink-pinned "\"connector.plugin.version\": \"[1.7.0,1.7.13)\"," | playground connector create-or-update --connector http-sink-pinned
 check_running_version http-sink-pinned "$OLDER_VERSION"
 
-log "⬆️ Upgrading http-sink-pinned to $LATEST_VERSION with a config update: http-sink-default is not touched, no worker restart"
-http_sink_config http-sink-pinned "\"connector.plugin.version\": \"$LATEST_VERSION\"," | playground connector create-or-update --connector http-sink-pinned
+log "⬆️ Upgrading http-sink-pinned to $LATEST_VERSION (a config update of connector.plugin.version): http-sink-default is not touched, no worker restart"
+playground connector set-plugin-version --connector http-sink-pinned --version "$LATEST_VERSION"
 check_running_version http-sink-pinned "$LATEST_VERSION"
 
 log "The upgraded connector resumes from its committed offsets: 5 new records, 15 responses in total (no duplicates)"
