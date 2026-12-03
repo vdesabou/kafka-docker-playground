@@ -1,0 +1,15 @@
+{
+  "domainRules": [
+    {
+      "name": "encryptPII",
+      "type": "ENCRYPT",
+      "tags": [ "PII" ],
+      "params": {
+        "encrypt.kek.name": "local-kek1",
+        "encrypt.kms.key.id": "local-kek1-key",
+        "encrypt.kms.type": "local-kms"
+      },
+      "onFailure": "ERROR,NONE"
+    }
+  ]
+}

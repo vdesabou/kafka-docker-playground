@@ -1,0 +1,16 @@
+{
+  "encodingRules": [
+    {
+      "name": "encryptPayload",
+      "kind": "TRANSFORM",
+      "type": "ENCRYPT_PAYLOAD",
+      "mode": "WRITEREAD",
+      "params": {
+        "encrypt.kek.name": "local-kek2",
+        "encrypt.kms.key.id": "local-kek2-key",
+        "encrypt.kms.type": "local-kms"
+      },
+      "onFailure": "ERROR,NONE"
+    }
+  ]
+}
