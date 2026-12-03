@@ -195,8 +195,8 @@ playground topic produce -t "$CSFLE_TOPIC" --nb-messages 1 --value "${DIR}/../..
 playground topic produce -t "$CSPE_TOPIC" --nb-messages 1 --value "${DIR}/../../connect/connect-http-sink/csfle/payment.avsc" --value-schema-id "$cspe_schema_id" \
     --forced-value "{\"id\": 2, \"amount\": 12.5, \"creditCard\": \"$CREDIT_CARD_CSPE\"}"
 
-# HttpSinkV2, not HttpSink: the fully managed HttpSink (v1) ignores sr.service.account.id. It reads the KEK with the internal
-# service account _ConnectSR.SINK.<lsrc id> and fails with "User is denied operation Read on Kek: <name>; error code: 40301"
+# HttpSinkV2, not HttpSink: the fully managed HttpSink (v1) does not support CSFLE / CSPE. With the csfle.* settings, it reads
+# the KEK with the internal service account _ConnectSR.SINK.<lsrc id> and fails with "User is denied operation Read on Kek: <name>; error code: 40301"
 log "Creating fully managed connector $CONNECTOR_DECRYPT: csfle.enabled=true and sr.service.account.id, it decrypts both topics and posts to /decrypted"
 playground connector create-or-update --connector "$CONNECTOR_DECRYPT" << EOF
 {

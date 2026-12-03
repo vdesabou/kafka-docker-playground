@@ -47,7 +47,7 @@ playground run -f fully-managed-http-v2-sink.sh
 [CSFLE and CSPE with fully managed connectors](https://docs.confluent.io/cloud/current/connectors/csfle.html). A fully managed connector can only decrypt with a key encryption key (KEK) **shared with Confluent**, in a cloud KMS. `local-kms` is a secret given to the client, and a fully managed connector has no setting for it: its only encryption settings are `csfle.enabled`, `sr.service.account.id` and `csfle.onFailure`. HashiCorp Vault is only supported when the KEK is not shared. The self-managed equivalent, without any cloud KMS, is in [connect/connect-http-sink](../../connect/connect-http-sink#client-side-encryption-csfle-and-cspe-http_csflesh-http_cspesh).
 
 > [!WARNING]
-> The example uses `HttpSinkV2`. The fully managed `HttpSink` (v1) ignores `sr.service.account.id`: it reads the KEK with the internal service account `_ConnectSR.SINK.<lsrc id>` of the Schema Registry cluster, whatever `kafka.auth.mode`, and fails with `RestClientException: User is denied operation Read on Kek: <name>; error code: 40301`, then `Rule failed: encryptPII` (CSFLE) or `Malformed data. Length is negative` (CSPE).
+> The example uses `HttpSinkV2`: the fully managed `HttpSink` (v1) is not in the [connectors that support CSFLE and CSPE](https://docs.confluent.io/cloud/current/connectors/csfle.html), even though it accepts the `csfle.*` settings. With them, it reads the KEK with the internal service account `_ConnectSR.SINK.<lsrc id>` instead of `sr.service.account.id`, and fails with `RestClientException: User is denied operation Read on Kek: <name>; error code: 40301`, then `Rule failed: encryptPII` (CSFLE) or `Malformed data. Length is negative` (CSPE).
 
 Prerequisites, on top of the ones above:
 
