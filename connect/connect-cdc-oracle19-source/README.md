@@ -155,6 +155,14 @@ ALTER USER C##MYUSER IDENTIFIED EXTERNALLY AS 'CN=connect,C=US';
 
 ## Kerberos setup details
 
+> [!WARNING]
+> Oracle CDC Source 2.15.3 and earlier cannot log in with Kerberos: the connector always gives `oracle.password`
+> (default `""`) to its UCP connection pool, and UCP with an empty password fails the login with
+> `ORA-12631, Username retrieval failed`, whatever the Kerberos setup (the same ticket cache logs in with the same
+> Oracle driver outside UCP). There is no workaround from the connector config. The example exits 111 with those
+> versions ([#10759](https://github.com/vdesabou/kafka-docker-playground/issues/10759)) and runs again with a later
+> release or a `--connector-zip` build.
+
 > [!NOTE]
 > Not supported with `--environment cfk` (the example exits 111): the database accepts only Kerberos tickets for
 > `oracle/<its own hostname>`. With docker the container hostname is `oracle.kerberos-demo.local`; a Kubernetes pod
