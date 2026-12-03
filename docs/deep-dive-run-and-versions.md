@@ -160,7 +160,11 @@ Gotchas:
   version that is not installed is installed first, then connect restarts (a worker scans its plugin path only at
   startup), and `update-version` installs it again (`--no-install` refuses instead). Only a plugin that reports its version can be picked: datagen before 0.7.4
   and the SMTs of `confluentinc/connect-transforms` report none (`available versions: [undefined, undefined]` for
-  `transforms.<alias>.plugin.version`).
+  `transforms.<alias>.plugin.version`). The playground layout is valid only because its `plugin.path` entry is the plugin
+  folder itself (`lib/` and `version-1.7.12/` are two plugin locations); on a customer worker with
+  `plugin.path=/usr/share/confluent-hub-components`, each version goes in its own folder at that level
+  (`confluentinc-kafka-connect-http-1.7.12/`), never inside the folder of another version (one class loader for both).
+  Without `--connector`, `set-plugin-version` applies to every connector.
 - The 🏰 lines come from `playground-run-history`, read before this run is added to it: every earlier run of the
   script whatever its flags (results counted, ▫️ for runs recorded before results were kept), the last one, the runs
   of this exact command when the flags differ, and how long the last successful run took. A first run prints
