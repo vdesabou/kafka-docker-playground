@@ -283,6 +283,19 @@ do
 
         printf "%-30s %-12s %-30s %-50s\n" "$connector" "$status_display" "$tasks" "$stacktrace"
         echo "-------------------------------------------------------------------------------------------------------------"
+
+        # CP 8.1+ (KIP-891): the status has the plugin version of the connector and of each task
+        connector_version=$(echo "$curl_output" | jq -r '.connector.version? // empty' 2>/dev/null)
+        if [ -n "$connector_version" ]
+        then
+            task_versions=$(echo "$curl_output" | jq -r --arg v "$connector_version" '[.tasks[]? | select(.version != null and .version != $v) | "\(.id):\(.version)"] | join(", ")' 2>/dev/null)
+            if [ -n "$task_versions" ]
+            then
+                logwarn "🔢 plugin version: connector $connector_version, but task(s) $task_versions (a version change in progress, or workers with different plugins installed)"
+            else
+                log "🔢 plugin version: $connector_version"
+            fi
+        fi
     fi
 
     # one JSON object per connector, for --json and --fail-on-error
@@ -301,8 +314,9 @@ do
             state: (if $not_found then "NOT_FOUND" else (.connector.state // "UNKNOWN") end),
             worker_id: (.connector.worker_id // null),
             trace: (.connector.trace // null),
-            tasks: [.tasks[]? | {id: (.id | if type == "object" then .task else . end), state, worker_id: (.worker_id // null), trace: (.trace // null)}]
+            tasks: [.tasks[]? | {id: (.id | if type == "object" then .task else . end), state, worker_id: (.worker_id // null), trace: (.trace // null)} + (if .version then {version} else {} end)]
         }
+        + (if .connector.version? then {version: .connector.version} else {} end)
         + (if .errors_from_trace then {errors_from_trace: .errors_from_trace} else {} end)
         + (if .validation_errors then {validation_errors: .validation_errors} else {} end)
         | .healthy = ((.state | IN("FAILED", "NOT_FOUND", "UNKNOWN") | not) and ([.tasks[].state] | index("FAILED") | not))')

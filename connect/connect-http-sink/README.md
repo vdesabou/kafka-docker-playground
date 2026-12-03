@@ -26,6 +26,7 @@ playground run -f http_no_auth.sh
 | `http_mtls_auth.sh` | HTTPS with mutual TLS (keystore + truststore, `auth.type=NONE`) |
 | `http_csfle.sh` | Client-side field level encryption (CSFLE): the connector decrypts a `PII` field, or posts it encrypted without the KMS secret (see below) |
 | `http_cspe.sh` | Client-side payload encryption (CSPE): the connector decrypts the whole payload (see below) |
+| `http_plugin_versions.sh` | Two versions of the connector on one worker (KIP-891, CP 8.1+): `connector.plugin.version`, a version range, an upgrade with a config update (see below) |
 
 ## What the script does
 
@@ -60,6 +61,28 @@ With an external KMS, the `value.converter.rule.executors._default_.param.*` key
 `http_csfle.sh` also creates `http-sink-no-kms-secret` without the secret. The rule cannot decrypt and, because of `"onFailure": "ERROR,NONE"` (`NONE` when reading), the record is posted with `creditCard` still encrypted. `http_cspe.sh` checks that a consumer without the secret cannot read the record: the payload is ciphertext, so the Avro deserializer fails (`SerializationException: Error deserializing Avro message ... java.io.EOFException`). With CSPE, `onFailure` `NONE` does not let a reader without the key get the record, unlike CSFLE where only the tagged fields stay encrypted.
 
 ⚠️ The KMS client is cached in the worker JVM, one per KEK url (Tink `KmsClients` registry, used by `KmsDriver.getKmsClient()` of the Schema Registry client). Once a connector holding the secret or the KMS credentials has decrypted a record, every other connector of the same worker decrypts records of that KEK too, even without credentials. That is why `http_csfle.sh` runs the connector without the secret first.
+
+## Several versions of the connector on one worker (`http_plugin_versions.sh`)
+
+Since CP 8.1 (Apache Kafka 4.1, [KIP-891](https://cwiki.apache.org/confluence/display/KAFKA/KIP-891%3A+Running+multiple+versions+of+Connector+plugins)), a worker can load several versions of the same plugin, and each connector picks its version with `connector.plugin.version` (`key.converter.plugin.version`, `value.converter.plugin.version` and `header.converter.plugin.version` do the same for the converters). One connector can be upgraded, or rolled back, without touching the others and without restarting the worker. The script exits with code 111 on CP 8.0 and older, or with a `--connector-tag` that is not higher than 1.7.12.
+
+1. Installs HTTP Sink 1.7.12 in `confluent-hub/confluentinc-kafka-connect-http/older-1.7.12`, next to the version of the example (latest, or `--connector-tag`). The plugin path entry is `/usr/share/confluent-hub-components/confluentinc-kafka-connect-http`, and each subfolder of a plugin path entry is a separate plugin location with its own class loader (`Loading plugin from: …/older-1.7.12` in the worker log). Two folders side by side under a `plugin.path` folder, the usual customer layout, work the same way.
+2. `playground connector plugins` lists `io.confluent.connect.http.HttpSinkConnector` twice, `1.7.12` and `1.7.15`.
+3. `http-sink-default` has no `connector.plugin.version`: it runs the latest version installed. `http-sink-pinned` has `"connector.plugin.version": "1.7.12"`. The status of a connector has the version of the connector and of each task (`"version":"1.7.12"`), shown by `playground connector status` as `🔢 plugin version: 1.7.12` (and `version` in `--json`).
+4. A version that is not installed is refused by `playground connector validate` (and by a create or an update):
+
+   ```text
+   connector.plugin.version ->> Plugin io.confluent.connect.http.HttpSinkConnector not found that matches the version range [1.7.11,1.7.11], available versions: [1.7.12, 1.7.15]
+   ```
+
+5. A Maven version range, `[1.7.0,1.7.13)`, picks the highest installed version inside it (1.7.12).
+6. `http-sink-pinned` is upgraded to the latest version with a config update: its tasks restart with the new version, `http-sink-default` is not touched, and the connector resumes from its committed offsets (15 responses for 15 records).
+
+Good to know:
+
+- Every worker of the cluster must have the version installed: a task assigned to a worker that does not have it fails.
+- `playground connector status` warns when the connector and its tasks run different versions (`🔢 plugin version: connector 1.7.15, but task(s) 0:1.7.12`), which happens while a version change is in progress, or when workers have different plugins installed.
+- A plugin must report its version: datagen before 0.7.4 returns `null` from `version()`, so its versions cannot be told apart.
 
 ## Controlling the simple HTTP server
 
