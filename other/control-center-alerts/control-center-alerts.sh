@@ -17,11 +17,6 @@ then
     exit 111
 fi
 
-# the config folder shared by Control Center, Prometheus and Alertmanager: a fresh copy at each run (Control Center
-# writes the triggers and actions of its UI in it)
-rm -rf "${DIR}/c3-config"
-cp -R "${DIR}/c3-config-template" "${DIR}/c3-config"
-
 export ENABLE_KAFKA_NODES=true
 export ENABLE_CONTROL_CENTER=true
 playground start-environment --environment "${PLAYGROUND_ENVIRONMENT}" --docker-compose-override-file "${PWD}/docker-compose.plaintext.yml"
@@ -43,7 +38,7 @@ do
     CUR_WAIT=$(( CUR_WAIT+5 ))
     if [ $CUR_WAIT -ge $MAX_WAIT ]
     then
-        logerror "❌ Prometheus did not load the rule $ALERT (is CONFIG_PATH=/mnt/config set on prometheus-c3-v2?)"
+        logerror "❌ Prometheus did not load the rule $ALERT (is CONFIG_PATH=/mnt/config set on prometheus-c3-v2, environment/plaintext/docker-compose.yml?)"
         api_get "http://prometheus-c3-v2:9090/api/v1/status/config" | jq -r '.data.yaml' 2>/dev/null | head -30
         exit 1
     fi

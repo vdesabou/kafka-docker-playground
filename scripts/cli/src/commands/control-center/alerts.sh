@@ -79,7 +79,7 @@ do
     then
         logerror "❌ alert $name is not $wait_for after $max_wait seconds"
         print_alerts "$alerts_json"
-        logerror "   is the rule loaded by Prometheus, and does Prometheus send its alerts to Alertmanager? (see other/control-center-alerts: CONFIG_PATH=/mnt/config)"
+        logerror "   is the rule loaded by Prometheus, and does Prometheus send its alerts to Alertmanager? (CONFIG_PATH=/mnt/config on prometheus-c3-v2 and alertmanager-c3-v2, environment/plaintext/docker-compose.yml)"
         exit 1
     fi
     sleep 5

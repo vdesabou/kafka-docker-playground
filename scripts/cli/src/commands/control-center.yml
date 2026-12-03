@@ -25,10 +25,12 @@ commands:
       --wait-for resolved until it is not active anymore, up to --max-wait
       seconds (exit 1 on timeout).
 
-      ⚠️ In the environments of the playground, Prometheus sends its alerts
-      to localhost:9093 unless CONFIG_PATH=/mnt/config is set on
-      prometheus-c3-v2 and alertmanager-c3-v2 with a prometheus-generated.yml
-      that targets alertmanager-c3-v2:9093: see the example.
+      The environments set CONFIG_PATH=/mnt/config on prometheus-c3-v2 and
+      alertmanager-c3-v2, with a prometheus-generated.yml that sends the
+      alerts to alertmanager-c3-v2:9093 (environment/plaintext/
+      control-center-v2-config): the triggers created in the Control Center
+      UI fire. An example can add Prometheus alerting rules as
+      /mnt/config/playground-<name>-rules.yml (other/control-center-alerts).
     flags:
     - long: --name
       short: -n
