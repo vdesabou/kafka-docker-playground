@@ -1,0 +1,20 @@
+---
+services:
+  cassandra:
+    image: cassandra:3.0
+    hostname: cassandra
+    container_name: cassandra
+    # turns on password authentication, authorization and client to node TLS in cassandra.yaml before starting Cassandra
+    entrypoint: ["bash", "/tmp/cassandra-ssl-entrypoint.bash"]
+    volumes:
+      - ../../connect/connect-cassandra-sink/cassandra-ssl-entrypoint.bash:/tmp/cassandra-ssl-entrypoint.bash
+      # keystore (server certificate) and CA certificate created by cassandra-sink-ssl.sh with playground tools cert create
+      - ../../connect/connect-cassandra-sink/security:/etc/cassandra/secrets
+    ports:
+      - "9042:9042"
+
+  connect:
+    volumes:
+      - ../../connect/connect-cassandra-sink/security/kafka.connect.truststore.jks:/tmp/truststore.jks
+    environment:
+      CONNECT_PLUGIN_PATH: /usr/share/confluent-hub-components/confluentinc-kafka-connect-cassandra
