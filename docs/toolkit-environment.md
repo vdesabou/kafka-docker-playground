@@ -194,15 +194,18 @@ OpenJDK 64-Bit Server VM Zulu21.34+19-CA (build 21.0.3+9-LTS, mixed mode, sharin
 
 Here are the steps to follow:
 
-1. Get the Oracle JDK `.rpm` version link you want to install from the [website](https://www.oracle.com/java/technologies/downloads/). In our example, that will be `jdk-21_linux-x64_bin.rpm`
+1. Download the Oracle JDK `.rpm` you want to install from the [website](https://www.oracle.com/java/technologies/downloads/), for the architecture of your Docker host: `x64` on Intel/AMD, `aarch64` on Apple Silicon. In our example, that will be `jdk-25_linux-x64_bin.rpm` (`https://download.oracle.com/java/25/latest/jdk-25_linux-x64_bin.rpm`).
 
 > [!NOTE]
-> CP 8.x requires Java 17 or later, so pick a JDK 17+ build. CP images are based on UBI minimal, which ships `microdnf` and not `yum`: the `Dockerfile` below installs `yum` first.
+> CP 8.x requires Java 17 or later, and CP 8.4 images already run Temurin 25: you are replacing the vendor, or going back to the older LTS a customer uses. Oracle JDK 17 and 21 are no longer on the `latest` download links: take them from the [archive](https://www.oracle.com/java/technologies/downloads/archive/) (for example `https://download.oracle.com/java/21/archive/jdk-21.0.8_linux-x64_bin.rpm`).
+>
+> CP images are based on UBI minimal, which ships `microdnf` and not `yum`: the `Dockerfile` below installs `yum` first.
 
 2. Add this in your `docker-compose` file:
 
 ```yml
   connect:
+    image: kdp-connect-oracle-jdk:${CP_CONNECT_TAG}
     build:
       context: ../../connect/connect-filestream-sink/
       args:
@@ -210,25 +213,25 @@ Here are the steps to follow:
         CP_CONNECT_TAG: ${CP_CONNECT_TAG}
 ```
 > [!WARNING]
-> Make sure to update `context` above with the right path.
+> Make sure to update `context` above with the right path. Keep the `image:` line: without it, docker compose tags the image it builds with the `image:` of the environment (`${CP_CONNECT_IMAGE}:${CP_CONNECT_TAG}`), and every later example would run your Oracle JDK image instead of the stock CP one.
 
-3. Create a `Dockerfile` file in `context` directory above (`../../connect/connect-filestream-sink/`).
+3. Create a `Dockerfile` file in `context` directory above (`../../connect/connect-filestream-sink/`), next to the `.rpm` file.
 
 ```dockerfile
 ARG CP_CONNECT_IMAGE
 ARG CP_CONNECT_TAG
 FROM ${CP_CONNECT_IMAGE}:${CP_CONNECT_TAG}
-COPY jdk-21_linux-x64_bin.rpm /tmp/
+COPY jdk-25_linux-x64_bin.rpm /tmp/
 USER root
 RUN if command -v microdnf >/dev/null 2>&1; then microdnf -y install yum; fi \
- && yum -y install /tmp/jdk-21_linux-x64_bin.rpm \
- && alternatives --set java /usr/lib/jvm/jdk-21-oracle-x64/bin/java \
- && rm /tmp/jdk-21_linux-x64_bin.rpm
+ && yum -y install /tmp/jdk-25_linux-x64_bin.rpm \
+ && alternatives --set java "$(ls -d /usr/lib/jvm/jdk-*-oracle-*)/bin/java" \
+ && rm /tmp/jdk-25_linux-x64_bin.rpm
 USER appuser
 ```
 
 > [!WARNING]
-> Make sure to update `alternatives --set java` above with the right path.
+> Make sure to update the `.rpm` file name above. The `alternatives --set java` line works for any version and architecture: the RPM installs into a versioned folder such as `/usr/lib/jvm/jdk-25.0.5.1-oracle-x64`.
 
 4. Verify the correct JDK version is installed once your test is started:
 
