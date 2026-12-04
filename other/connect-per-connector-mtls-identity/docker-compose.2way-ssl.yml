@@ -1,0 +1,31 @@
+services:
+
+  # ACLs stored in the KRaft metadata log (StandardAuthorizer), on the broker and on the controller.
+  # The controller listener is PLAINTEXT: the broker connects to it as User:ANONYMOUS
+  controller:
+    environment:
+      KAFKA_AUTHORIZER_CLASS_NAME: org.apache.kafka.metadata.authorizer.StandardAuthorizer
+      KAFKA_SUPER_USERS: User:broker;User:controller;User:ANONYMOUS;User:client;User:connect;User:schema-registry;User:control-center
+      KAFKA_ALLOW_EVERYONE_IF_NO_ACL_FOUND: "false"
+
+  broker:
+    environment:
+      KAFKA_AUTHORIZER_CLASS_NAME: org.apache.kafka.metadata.authorizer.StandardAuthorizer
+      # the components of the environment (CN=<container>,OU=TEST,… mapped to <container> by the rule of the
+      # 2way-ssl environment) and client, the identity the playground CLI uses. Not orders-sink: its ACLs must apply.
+      # User:connect (the worker) is a super user here, so a connector that silently used the certificate of the
+      # worker would work without any ACL: the denied requests of step 2 show that the connector uses its own
+      KAFKA_SUPER_USERS: User:broker;User:controller;User:ANONYMOUS;User:client;User:connect;User:schema-registry;User:control-center
+      KAFKA_ALLOW_EVERYONE_IF_NO_ACL_FOUND: "false"
+      # denied requests are logged at INFO by the authorizer, with the principal the broker computed
+      KAFKA_LOG4J_LOGGERS: kafka.authorizer.logger=INFO
+
+  connect:
+    volumes:
+      # the certificate of the connector, created by the example
+      - ../../other/connect-per-connector-mtls-identity/security:/etc/kafka/app-secrets
+    environment:
+      CONNECT_PLUGIN_PATH: /usr/share/filestream-connectors
+      # only sasl.jaas.config, sasl.mechanism and security.protocol may be overridden by a connector: step 1 shows
+      # that ssl.keystore.* is refused. The Kafka default (since 3.0) is All
+      CONNECT_CONNECTOR_CLIENT_CONFIG_OVERRIDE_POLICY: Principal
