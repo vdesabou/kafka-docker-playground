@@ -43,6 +43,8 @@ ENV DOMAIN_NAME="base_domain" \
 
 # Add files required to build this image
 COPY container-scripts/* /u01/oracle/
+# jaxrs2-template.jar is downloaded from the Oracle docker-images project (UPL 1.0) rather than committed here
+ADD https://raw.githubusercontent.com/oracle/docker-images/142f6ea04175ffece55c39c04891b7dadf128024/OracleWebLogic/samples/1213-domain/container-scripts/jaxrs2-template.jar /u01/oracle/jaxrs2-template.jar
 
 # Configuration of WLS Domain
 USER root
