@@ -83,8 +83,8 @@ Confluent Platform 8.2 or later (exits with 111 otherwise), 2way-ssl environment
 
 1. the FIPS configuration of the broker (`playground container get-properties`), and `FIPS mode enabled: true` in the
    logs of the controller and the broker
-2. TLS handshakes with the broker (`openssl s_client` from the connect container, with the client certificate:
-   `ssl.client.auth=required`):
+2. TLS handshakes with the broker (`openssl s_client` from the connect container, as root because `client.key` is readable
+   by its owner only, with the client certificate: `ssl.client.auth=required`):
 
    | Client offers | Result |
    | --- | --- |

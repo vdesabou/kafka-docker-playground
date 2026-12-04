@@ -47,9 +47,11 @@ done
 log "✅ the broker and the controller started in FIPS 140-3 mode (the docs: with a non-compliant configuration, Confluent Platform will not start)"
 
 # a TLS handshake with the broker from the connect container (openssl, with the client certificate of the
-# environment: ssl.client.auth=required). No playground command opens a raw TLS session with a given suite / version
+# environment: ssl.client.auth=required). No playground command opens a raw TLS session with a given suite / version.
+# --root: client.key is mode 600 and owned by the host user (playground tools cert create), so appuser can't read it on
+# Linux (docker or podman); Docker Desktop on a Mac hides the ownership
 function tls_handshake () {
-  playground container exec -c connect --command "openssl s_client -connect broker:9092 -brief -CAfile /etc/kafka/secrets/snakeoil-ca-1.crt -cert /etc/kafka/secrets/client.certificate.pem -key /etc/kafka/secrets/client.key $* < /dev/null 2>&1" 2>&1
+  playground container exec -c connect --root --command "openssl s_client -connect broker:9092 -brief -CAfile /etc/kafka/secrets/snakeoil-ca-1.crt -cert /etc/kafka/secrets/client.certificate.pem -key /etc/kafka/secrets/client.key $* < /dev/null 2>&1" 2>&1
 }
 
 function expect_handshake_accepted () {
