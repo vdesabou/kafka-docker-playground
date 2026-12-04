@@ -18,6 +18,8 @@ playground run -f mariadb-jdbc-source.sh
 | --- | --- |
 | `mariadb-jdbc-source.sh` | JDBC source in `timestamp+incrementing` mode on a MariaDB table |
 | `mariadb-jdbc-source-kerberos.sh` | Kerberos (GSSAPI) authentication against an MIT KDC, no database password ([details](#kerberos-setup-details)) |
+| `mariadb-jdbc-source-ssl.sh` | TLS required by the server and by user `user` (`REQUIRE SSL`), server certificate and host name validated ([details](#tls-and-mtls-setup-details)) |
+| `mariadb-jdbc-source-mtls.sh` | Same, and the user is authenticated by its client certificate (`REQUIRE SUBJECT ... AND ISSUER ...`) ([details](#tls-and-mtls-setup-details)) |
 
 ## What the script does
 
@@ -28,6 +30,44 @@ playground run -f mariadb-jdbc-source.sh
 5. Verifies that 2 records land in topic `mariadb-CUSTOMERS` with `playground topic consume`.
 
 With `--enable-sql-datagen` (`playground run -f mariadb-jdbc-source.sh --enable-sql-datagen`), once the example succeeded, `playground run` injects rows in the `CUSTOMERS` table with [`benchmark-load.bash`](benchmark-load.bash) (the same load as `playground connector benchmark`) for 10 minutes: one row per transaction, from 5 parallel sessions. `SQL_DATAGEN_DURATION` (minutes, default `10`) and `SQL_DATAGEN_SESSIONS` (default `5`) change the duration and the number of sessions.
+
+## TLS and mTLS setup details
+
+`mariadb-jdbc-source-ssl.sh` and `mariadb-jdbc-source-mtls.sh` connect over TLS with the server certificate validated (`sslMode=verify-full`, which also checks the host name), and `mariadb-jdbc-source-mtls.sh` also authenticates with a client certificate.
+
+1. `playground tools cert create` creates in `security/` a CA (`snakeoil-ca-1.crt`), a server certificate for `mariadb` (SANs `mariadb`, `localhost`) and a keystore for `connect` (password `confluent`, certificate subject `/C=US/ST=Ca/L=PaloAlto/O=CONFLUENT/OU=TEST/CN=connect`).
+2. [`mariadb-ssl.cnf`](mariadb-ssl.cnf) gives the server its certificate and sets `require_secure_transport=ON` (TCP connections without TLS are refused; the local socket used by `playground db sql` is still allowed). It also turns on `performance_schema` to check the TLS version of the sessions.
+3. The user `user` of the connector must use TLS, or present the client certificate:
+
+```sql
+-- mariadb-jdbc-source-ssl.sh
+ALTER USER 'user'@'%' REQUIRE SSL;
+-- mariadb-jdbc-source-mtls.sh
+ALTER USER 'user'@'%' REQUIRE SUBJECT '/C=US/ST=Ca/L=PaloAlto/O=CONFLUENT/OU=TEST/CN=connect' AND ISSUER '/CN=ca1.test.confluent.io/OU=TEST/O=CONFLUENT/L=PaloAlto/ST=Ca/C=US';
+```
+
+4. The TLS options of the MariaDB driver (Connector/J 3.2.0) are in the JDBC URL. `serverSslCert` takes the CA certificate in PEM (mounted as `/tmp/ca.pem` in the `connect` container), `keyStore` the client keystore:
+
+```json
+"connection.url": "jdbc:mariadb://mariadb:3306/db?user=user&password=password&sslMode=verify-full&serverSslCert=/tmp/ca.pem"
+"connection.url": "jdbc:mariadb://mariadb:3306/db?user=user&password=password&sslMode=verify-full&serverSslCert=/tmp/ca.pem&keyStore=/tmp/keystore.jks&keyStorePassword=confluent"
+```
+
+5. At the end, the script checks in `performance_schema` that the sessions of `user` use TLS:
+
+```text
+user	host	tls_version
+user	<connect ip>:<port>	TLSv1.3
+```
+
+The queries of the script run as `root` through the local socket, because `user` cannot log in without TLS (or without the certificate) any more.
+
+The connector opens a connection when its configuration is validated, so these errors are returned at creation (`Connector configuration is invalid and contains the following 1 error(s):`), with the mTLS setup:
+
+| `connection.url` | Error |
+| --- | --- |
+| no `keyStore` | `Could not connect to database. (conn=12) Access denied for user 'user'@'<connect ip>' (using password: YES)`: nothing says that the client certificate is missing |
+| no `serverSslCert` | `Could not connect to database. (conn=11) Could not connect to mariadb:3306 : (certificate_unknown) PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target` |
 
 ## Kerberos setup details
 

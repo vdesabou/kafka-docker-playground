@@ -1,0 +1,29 @@
+---
+services:
+  mariadb:
+    image: mariadb:latest
+    hostname: mariadb
+    container_name: mariadb
+    volumes:
+      # TLS of the server (require_secure_transport=ON) and performance_schema, to check the TLS version of the sessions
+      - ../../connect/connect-jdbc-mariadb-source/mariadb-ssl.cnf:/etc/mysql/conf.d/ssl.cnf
+      # certificates created by playground tools cert create
+      - ../../connect/connect-jdbc-mariadb-source/security/snakeoil-ca-1.crt:/etc/mysql/certs/ca.pem
+      - ../../connect/connect-jdbc-mariadb-source/security/mariadb.certificate.pem:/etc/mysql/certs/server-cert.pem
+      - ../../connect/connect-jdbc-mariadb-source/security/mariadb.key:/etc/mysql/certs/server-key.pem
+    environment:
+      MARIADB_ROOT_PASSWORD: password
+      MARIADB_DATABASE: db
+      MARIADB_USER: user
+      MARIADB_PASSWORD: password
+      MARIADB_ROOT_HOST: 172.%
+
+  connect:
+    depends_on:
+      - mariadb
+    volumes:
+      # CA certificate (serverSslCert) and client keystore (keyStore, mTLS variant) of the MariaDB driver
+      - ../../connect/connect-jdbc-mariadb-source/security/snakeoil-ca-1.crt:/tmp/ca.pem
+      - ../../connect/connect-jdbc-mariadb-source/security/kafka.connect.keystore.jks:/tmp/keystore.jks
+    environment:
+      CONNECT_PLUGIN_PATH: /usr/share/confluent-hub-components/confluentinc-kafka-connect-jdbc
