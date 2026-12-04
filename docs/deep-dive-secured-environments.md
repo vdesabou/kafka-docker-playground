@@ -51,7 +51,10 @@ SSL cluster" or "the connector gets `TopicAuthorizationException`". Takes about 
      It prints them: `✨ Following config was added to handle environment sasl-ssl:` and a diff;
    - the Connect and Schema Registry REST calls switch to `https://localhost:8083` / `:8081` with the client
      certificate on `sasl-ssl` and `2way-ssl`, and to basic auth on RBAC (`connectorSubmitter` for Connect,
-     `superUser` for Schema Registry).
+     `superUser` for Schema Registry). A `connect` container with `PLAYGROUND_CONNECT_REST_BASIC_AUTH=<user>:<password>`
+     (a worker with the `BasicAuthSecurityRestExtension`, see
+     [other/connect-rest-api-mtls-basic-auth](https://github.com/vdesabou/kafka-docker-playground/tree/master/other/connect-rest-api-mtls-basic-auth))
+     also gets `-u <user>:<password>` on every Connect REST call.
 
 3. **Credentials are fixed, public, and on disk.** Users and passwords are the same in every run (`client` /
    `client-secret`, `admin` / `admin-secret`, keystore password `confluent`, RBAC users named after their role…).

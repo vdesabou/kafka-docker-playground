@@ -596,6 +596,18 @@ function get_connect_url_and_security() {
       # RBAC: the MDS super user of the inventory
       security="$security $(ansible_rest_basic_auth)"
   fi
+
+  # a worker with basic authentication on its REST API (BasicAuthSecurityRestExtension): the example sets
+  # PLAYGROUND_CONNECT_REST_BASIC_AUTH=<user>:<password> on the container, so the credentials go away with it
+  local connect_container="connect"
+  [ "$connect_port" == "8283" ] && connect_container="connect2"
+  [ "$connect_port" == "8383" ] && connect_container="connect3"
+  local rest_basic_auth
+  rest_basic_auth=$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$connect_container" 2> /dev/null | grep '^PLAYGROUND_CONNECT_REST_BASIC_AUTH=' | head -1 | cut -d= -f2-)
+  if [ -n "$rest_basic_auth" ]
+  then
+      security="$security -u $rest_basic_auth"
+  fi
 }
 
 # consumer group of a sink connector: connect-<lcc id> for a fully managed or custom connector, otherwise
