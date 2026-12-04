@@ -18,6 +18,9 @@ playground run -f http_v2_no_auth.sh
 | --- | --- |
 | `http_v2_no_auth.sh` | No authentication, POST of JSON records to the simple `httpserver` |
 | `http_v2_oauth2_auth.sh` | OAuth2 client credentials (`auth.type=OAUTH2`) against `httpserver-oauth2` |
+| `http_v2_basic_auth.sh` | Basic authentication (`auth.type=BASIC`, `connection.user` / `connection.password`) against `http-service-basic-auth` |
+| `http_v2_ssl_basic_auth.sh` | Basic authentication over HTTPS: the server certificate is checked with a truststore (`https.ssl.enabled`, `https.ssl.truststore.location`), against `http-service-ssl-basic-auth` |
+| `http_v2_mtls_auth.sh` | Mutual TLS: no credentials, the connector presents a client certificate (`https.ssl.keystore.location`) to `http-service-mtls-auth`, which requires it |
 
 ## What the script does
 
@@ -25,7 +28,22 @@ playground run -f http_v2_no_auth.sh
 2. Starts the environment with the HTTP server.
 3. Produces 10 JSON records (generated with faker) to topic `http-messages`.
 4. Sets `org.apache.http` log level to `TRACE` and configures the HTTP server to reply with `200`.
-5. Creates the `http-sink` connector (`io.confluent.connect.http.sink.GenericHttpSinkConnector`, one API `api1` on `http://httpserver:9006/`), with responses reported to `success-responses` / `error-responses`.
+5. Creates the `http-sink` connector (`io.confluent.connect.http.sink.GenericHttpSinkConnector`, one API `api1` on `http://httpserver:9006/`; `http-sink-basic-auth`, `http-sink-ssl-basic-auth` or `http-sink-mtls` on `/api/messages` for the secured variants), with responses reported to `success-responses` / `error-responses`.
 6. Verifies with `playground topic consume --topic success-responses --min-expected-messages 10`.
+
+For the basic auth, SSL and mTLS variants, the target is the [kafka-connect-http-demo](https://github.com/vdesabou/kafka-connect-http-demo) server (`vdesabou/http-sink-demo` image, Spring profiles `basic-auth`, `ssl-basic-auth` and `ssl-auth`), with the keystores and truststores of [`connect-http-sink/security`](../connect-http-sink/security) (password `confluent`) mounted in `/tmp` of the `connect` container. The connector posts to `/api/messages`, and the script also checks the 10 messages with a `GET /api/messages` (with the client certificate for mTLS).
+
+TLS settings of the self-managed connector (the fully managed connector takes the same stores inline as `https.ssl.keystorefile` / `https.ssl.truststorefile`, see [fm-http-v2-sink](../../ccloud/fm-http-v2-sink/README.md)):
+
+```json
+"https.ssl.enabled": "true",
+"https.ssl.truststore.location": "/tmp/truststore.http-service-mtls-auth.jks",
+"https.ssl.truststore.password": "confluent",
+"https.ssl.keystore.location": "/tmp/keystore.http-service-mtls-auth.jks",
+"https.ssl.keystore.type": "JKS",
+"https.ssl.keystore.password": "confluent",
+"https.ssl.key.password": "confluent",
+"https.ssl.protocol": "TLSv1.2"
+```
 
 The simple HTTP server can be told to return a given status code, delay or body, see [HTTP Sink connector](../connect-http-sink/README.md#controlling-the-simple-http-server).

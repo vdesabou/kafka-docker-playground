@@ -1,0 +1,28 @@
+services:
+
+  mysql:
+    image: mysql:8.1
+    hostname: mysql
+    container_name: mysql
+    volumes:
+      - ../../connect/connect-debezium-mysql-source/mysql.cnf:/etc/mysql/conf.d/custom.cnf
+      - ../../connect/connect-debezium-mysql-source/mysql-ssl.cnf:/etc/mysql/conf.d/ssl.cnf
+      - ../../connect/connect-debezium-mysql-source/mysql-init.sql:/docker-entrypoint-initdb.d/mysql-init.sql
+      - ../../connect/connect-debezium-mysql-source/security/snakeoil-ca-1.crt:/etc/mysql/certs/ca.pem
+      - ../../connect/connect-debezium-mysql-source/security/mysql.certificate.pem:/etc/mysql/certs/server-cert.pem
+      - ../../connect/connect-debezium-mysql-source/security/mysql.key:/etc/mysql/certs/server-key.pem
+    environment:
+      MYSQL_ROOT_PASSWORD: password
+      MYSQL_DATABASE: db
+      MYSQL_USER: user
+      MYSQL_PASSWORD: password
+      MYSQL_ROOT_HOST: 127.%
+
+  connect:
+    depends_on:
+      - mysql
+    volumes:
+      - ../../connect/connect-debezium-mysql-source/security/kafka.connect.truststore.jks:/tmp/truststore.jks
+      - ../../connect/connect-debezium-mysql-source/security/kafka.connect.keystore.jks:/tmp/keystore.jks
+    environment:
+      CONNECT_PLUGIN_PATH: /usr/share/confluent-hub-components/debezium-debezium-connector-mysql

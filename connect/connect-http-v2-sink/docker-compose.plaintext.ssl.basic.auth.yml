@@ -1,0 +1,17 @@
+services:
+
+  connect:
+    volumes:
+      - ../../connect/connect-http-sink/security:/tmp
+    environment:
+      CONNECT_PLUGIN_PATH: /usr/share/confluent-hub-components/confluentinc-kafka-connect-http-v2
+      KAFKA_OPTS: "--add-opens=java.base/java.net=ALL-UNNAMED"
+
+  http-service-ssl-basic-auth:
+    image: vdesabou/http-sink-demo
+    hostname: http-service-ssl-basic-auth
+    container_name: http-service-ssl-basic-auth
+    ports:
+      - "8443:8443"
+    environment:
+      SPRING_PROFILES_ACTIVE: 'ssl-basic-auth'
