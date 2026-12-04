@@ -8,7 +8,7 @@ The example uses the [HTTP Sink](https://docs.confluent.io/kafka-connectors/http
 
 ## Prerequisites
 
-CP 8.1 or later, and a `--connector-tag` higher than 1.7.12 if you set one: the script exits with code 111 otherwise.
+CP 8.1 or later, and a `--connector-tag` higher than 1.7.12 if you set one: the script exits with code 111 otherwise. Not supported with the `cfk` environment (exits with code 111): CFK installs each plugin from one archive, so the older version, installed in a local folder, never reaches the connect pod.
 
 ## How to run
 
