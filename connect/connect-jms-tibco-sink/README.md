@@ -28,6 +28,59 @@ playground run -f jms-tibco-ems-sink.sh
 4. Creates the JMS sink connector `jms-tibco-ems-sink` (`com.tibco.tibjms.naming.TibjmsInitialContextFactory`, `tibjmsnaming://tibco-ems:7222`, `QueueConnectionFactory`).
 5. Verifies that the messages are in EMS queue `connector-quickstart` by running the `tibjmsMsgConsumer` Java sample inside the `tibco-ems` container.
 
+## TLS
+
+```bash
+playground run -f jms-tibco-ems-sink-ssl.sh
+```
+
+Same scenario as above, but the connector reaches EMS over TLS:
+
+1. `playground tools cert create` creates in `security/` a CA (`snakeoil-ca-1.crt`) and a server certificate for `tibco-ems` (CN `tibco-ems`, SANs `tibco-ems`, `localhost`) in the PKCS12 keystore `tibco-ems.keystore.p12` (password `confluent`).
+2. [`tibemsd-ssl.conf`](tibemsd-ssl.conf), mounted as the `tibemsd.conf` of the server, adds the listener `ssl://7243` with that identity (`ssl_server_identity`, `ssl_password`), and keeps `tcp://7222` for the sample producer / consumer run inside the container. The server logs `Accepting connections on ssl://…:7243`.
+3. `openssl s_client -connect localhost:7243` checks the certificate presented by the server:
+
+```text
+subject=C=US, ST=Ca, L=PaloAlto, O=CONFLUENT, OU=TEST, CN=tibco-ems
+    Verify return code: 0 (ok)
+```
+
+4. The connector looks up the connection factory `SSLQueueConnectionFactory` over TLS (`tibjmsnaming://tibco-ems:7243`). The TIBCO JNDI properties are passed as they are in the connector configuration (the connector copies the settings it does not know into the JNDI `InitialContext`):
+
+```json
+"java.naming.provider.url": "tibjmsnaming://tibco-ems:7243",
+"com.tibco.tibjms.naming.security_protocol": "ssl",
+"com.tibco.tibjms.naming.ssl_trusted_certs": "/tmp/snakeoil-ca-1.crt",
+"com.tibco.tibjms.naming.ssl_enable_verify_host": "true",
+"com.tibco.tibjms.naming.ssl_enable_verify_hostname": "true",
+"connection.factory.name": "SSLQueueConnectionFactory",
+```
+
+5. The JMS connection is opened with the factory returned by the lookup. The SSL factories of the image use `url = ssl://7243` and `ssl_verify_host = disabled` (no validation of the server certificate), so [`factories-ssl.conf`](factories-ssl.conf) replaces `factories.conf` with:
+
+```ini
+[SSLQueueConnectionFactory]
+  type                  = queue
+  url                   = ssl://tibco-ems:7243
+  ssl_verify_host       = enabled
+  ssl_verify_hostname   = enabled
+  ssl_trusted           = /run/secrets/snakeoil-ca-1.pem
+```
+
+`ssl_trusted` is a path on the EMS server, not in the `connect` container: the server reads the CA certificate and sends it inside the factory (the factory returned by the lookup logs `Properties={com.tibco.tibjms.ssl.trusted_certs=[1, [B@…]`). `security/snakeoil-ca-1.crt` is therefore mounted in the `tibco-ems` container as `/run/secrets/snakeoil-ca-1.pem`. The two errors this avoids, at the lookup:
+
+```text
+# ssl_trusted names a file that exists only in the connect container
+Caused by: javax.naming.ConfigurationException: File '/tmp/snakeoil-ca-1.pem' not found or access denied
+# the format of the file comes from its extension, .crt is not recognised
+Caused by: javax.naming.ConfigurationException: Invalid extension: unable to determine encoding type from file name '/tmp/snakeoil-ca-1.crt'
+```
+
+> [!NOTE]
+> The JMS connectors take the name of the factory in `connection.factory.name` (default `ConnectionFactory`). A `jndi.connection.factory` setting is not a connector setting: it is only copied into the JNDI `InitialContext`, and the connector then looks up `ConnectionFactory` (`Looking up ConnectionFactory 'ConnectionFactory'` in the connect log), which connects with `tcp://tibco-ems:7222`, without TLS.
+
+The connector is named `jms-tibco-ems-sink-ssl`.
+
 ## Notes
 
 The queue `connector-quickstart` is not created with `tibemsadmin` because the TIBCO EMS Community Edition does not contain it. Instead, it is declared in [`docker-tibco/queues.conf`](docker-tibco/queues.conf), copied to `/home/tibusr` in the image:
