@@ -46,3 +46,7 @@ environment/kerberos
 environment/ssl_kerberos
 environment/mdc-kerberos
 environment/rbac-sasl-plain
+connect/connect-jms-tibco-sink
+connect/connect-jms-tibco-source
+connect/connect-tibco-sink
+connect/connect-tibco-source

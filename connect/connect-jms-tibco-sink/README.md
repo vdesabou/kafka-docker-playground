@@ -22,7 +22,7 @@ playground run -f jms-tibco-ems-sink.sh
 
 ## What the script does
 
-1. Extracts `tibjms.jar` and `jms-2.0.jar` from the TIBCO EMS zip, builds the `tibems:latest` docker image (first run only) and copies `tibjms.jar` into the `confluentinc-kafka-connect-jms-sink` plugin `lib` folder.
+1. Extracts `tibjms.jar` and `jms-2.0.jar` from the TIBCO EMS zip, builds the `tibems:latest` docker image for `linux/amd64` (first run only; emulated on Apple Silicon, the build log is `/tmp/tibems-build.log`) and copies `tibjms.jar` into the `confluentinc-kafka-connect-jms-sink` plugin `lib` folder.
 2. Starts the environment with a TIBCO EMS container.
 3. Produces 10 messages to topic `sink-messages` with `playground topic produce`.
 4. Creates the JMS sink connector `jms-tibco-ems-sink` (`com.tibco.tibjms.naming.TibjmsInitialContextFactory`, `tibjmsnaming://tibco-ems:7222`, `QueueConnectionFactory`).
