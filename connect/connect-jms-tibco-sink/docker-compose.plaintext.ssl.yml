@@ -1,0 +1,27 @@
+---
+services:
+  tibco-ems:
+    image: tibems:latest
+    hostname: tibco-ems
+    container_name: tibco-ems
+    volumes:
+      - ../../connect/connect-jms-tibco-sink/tibjmsMsgConsumer.java:/opt/tibco/ems/8.5/samples/java/tibjmsMsgConsumer.java
+      # TLS variant: ssl://7243 listener with the server certificate of playground tools cert create
+      - ../../connect/connect-jms-tibco-sink/tibemsd-ssl.conf:/home/tibusr/tibemsd.conf
+      - ../../connect/connect-jms-tibco-sink/security/tibco-ems.keystore.p12:/run/secrets/tibco-ems.keystore.p12
+      # connection factory returned by the JNDI lookup: ssl://tibco-ems:7243 with certificate validation
+      - ../../connect/connect-jms-tibco-sink/factories-ssl.conf:/home/tibusr/factories.conf
+      # CA certificate named in ssl_trusted of factories-ssl.conf: the server reads it and sends it with the factory
+      - ../../connect/connect-jms-tibco-sink/security/snakeoil-ca-1.crt:/run/secrets/snakeoil-ca-1.pem
+    ports:
+      - '7222:7222'
+      - '7243:7243'
+
+  connect:
+    depends_on:
+      - tibco-ems
+    volumes:
+      # CA certificate trusted by the TIBCO client of the connector for the JNDI connection (com.tibco.tibjms.naming.ssl_trusted_certs)
+      - ../../connect/connect-jms-tibco-sink/security/snakeoil-ca-1.crt:/tmp/snakeoil-ca-1.crt
+    environment:
+      CONNECT_PLUGIN_PATH: /usr/share/confluent-hub-components/confluentinc-kafka-connect-jms-sink

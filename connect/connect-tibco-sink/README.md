@@ -24,6 +24,36 @@ playground run -f tibco-ems-sink.sh
 3. Creates the TIBCO Sink connector writing to the EMS queue `connector-quickstart` on `tcp://tibco-ems:7222`.
 4. Compiles and runs the TIBCO `tibjmsMsgConsumer` Java sample in the `tibco-ems` container and checks the 10 messages are received from the queue.
 
+## TLS
+
+```bash
+playground run -f tibco-ems-sink-ssl.sh
+```
+
+Same scenario as above, but the connector reaches EMS over TLS:
+
+1. `playground tools cert create` creates in `security/` a CA (`snakeoil-ca-1.crt`) and a server certificate for `tibco-ems` (CN `tibco-ems`, SANs `tibco-ems`, `localhost`) in the PKCS12 keystore `tibco-ems.keystore.p12` (password `confluent`).
+2. [`tibemsd-ssl.conf`](tibemsd-ssl.conf), mounted as the `tibemsd.conf` of the server, adds the listener `ssl://7243` with that identity (`ssl_server_identity`, `ssl_password`), and keeps `tcp://7222` for the sample producer / consumer run inside the container. The server logs `Accepting connections on ssl://…:7243`.
+3. `openssl s_client -connect localhost:7243` checks the certificate presented by the server:
+
+```text
+subject=C=US, ST=Ca, L=PaloAlto, O=CONFLUENT, OU=TEST, CN=tibco-ems
+    Verify return code: 0 (ok)
+```
+
+4. The connector connects to `ssl://tibco-ems:7243`. It has no `tibco.ssl.*` settings: every `com.tibco.tibjms.*` key of the connector configuration is passed as it is to the `TibjmsConnectionFactory` of the TIBCO client, so TLS is configured with the client SSL properties (`TibjmsSSL`). The CA certificate is mounted in the `connect` container:
+
+```json
+"tibco.url": "ssl://tibco-ems:7243",
+"com.tibco.tibjms.ssl.trusted_certs": "/tmp/snakeoil-ca-1.crt",
+"com.tibco.tibjms.ssl.enable_verify_host": "true",
+"com.tibco.tibjms.ssl.enable_verify_hostname": "true",
+```
+
+`enable_verify_hostname` compares the host of the URL with the certificate name: `ssl://localhost:7243` fails with `Failed to connect via SSL to [ssl://localhost:7243]` although the CA is trusted (CN `tibco-ems`), and a CA that did not sign the server certificate fails with `PKIX path building failed`.
+
+The connector is named `tibco-ems-sink-ssl`.
+
 ## Queue creation
 
 The queue `connector-quickstart` is not created with `tibemsadmin` as described in the Quick Start, because TIBCO Enterprise Message Service Community Edition does not contain it. Instead, the image ships `docker-tibco/queues.conf` in `/home/tibusr`, which contains:

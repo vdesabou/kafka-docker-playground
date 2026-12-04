@@ -1,0 +1,22 @@
+---
+services:
+  tibco-ems:
+    image: tibems:latest
+    hostname: tibco-ems
+    container_name: tibco-ems
+    volumes:
+      # TLS variant: ssl://7243 listener with the server certificate of playground tools cert create
+      - ../../connect/connect-tibco-source/tibemsd-ssl.conf:/home/tibusr/tibemsd.conf
+      - ../../connect/connect-tibco-source/security/tibco-ems.keystore.p12:/run/secrets/tibco-ems.keystore.p12
+    ports:
+      - '7222:7222'
+      - '7243:7243'
+
+  connect:
+    depends_on:
+      - tibco-ems
+    volumes:
+      # CA certificate trusted by the TIBCO client of the connector
+      - ../../connect/connect-tibco-source/security/snakeoil-ca-1.crt:/tmp/snakeoil-ca-1.crt
+    environment:
+      CONNECT_PLUGIN_PATH: /usr/share/confluent-hub-components/confluentinc-kafka-connect-tibco-source
