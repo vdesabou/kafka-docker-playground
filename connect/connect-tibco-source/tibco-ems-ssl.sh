@@ -38,8 +38,13 @@ then
      log "Building TIBCO EMS docker image..it can take a while..."
      OLDDIR=$PWD
      cd ../../connect/connect-tibco-source/docker-tibco
-     docker build -t tibbase:1.0.0 ./tibbase > /dev/null 2>&1
-     docker build -t tibems:latest . -f ./tibems/Dockerfile > /dev/null 2>&1
+     # EMS is x86_64 only: both images are built for linux/amd64 (emulated on ARM64)
+     if ! docker build --platform linux/amd64 -t tibbase:1.0.0 ./tibbase > /tmp/tibems-build.log 2>&1 || ! docker build --platform linux/amd64 -t tibems:latest . -f ./tibems/Dockerfile >> /tmp/tibems-build.log 2>&1
+     then
+          logerror "❌ failed to build the TIBCO EMS docker image, see /tmp/tibems-build.log"
+          tail -20 /tmp/tibems-build.log
+          exit 1
+     fi
      cd ${OLDDIR}
 fi
 

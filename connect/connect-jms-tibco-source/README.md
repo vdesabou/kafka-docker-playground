@@ -22,7 +22,7 @@ playground run -f jms-tibco.sh
 
 ## What the script does
 
-1. Extracts `tibjms.jar` and `jms-2.0.jar` from the TIBCO EMS zip, builds the `tibems:latest` docker image (first run only) and copies both jars into the `confluentinc-kafka-connect-jms` plugin `lib` folder.
+1. Extracts `tibjms.jar` and `jms-2.0.jar` from the TIBCO EMS zip, builds the `tibems:latest` docker image for `linux/amd64` (first run only; emulated on Apple Silicon, the build log is `/tmp/tibems-build.log`) and copies both jars into the `confluentinc-kafka-connect-jms` plugin `lib` folder.
 2. Starts the environment with a TIBCO EMS container.
 3. Sends EMS messages `m1` to `m5` to queue `connector-quickstart` with the `tibjmsMsgProducer` Java sample.
 4. Creates the JMS source connector `jms-tibco-source` (`com.tibco.tibjms.naming.TibjmsInitialContextFactory`, `tibjmsnaming://tibco-ems:7222`).

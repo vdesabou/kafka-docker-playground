@@ -19,7 +19,7 @@ playground run -f tibco-ems-sink.sh
 
 ## What the script does
 
-1. Extracts `tibjms.jar` and `jms-2.0.jar` from the EMS zip (if not already present), copies `tibjms.jar` into the connector `lib` folder, and builds the `tibems:latest` Docker image (first run only, it can take a while).
+1. Extracts `tibjms.jar` and `jms-2.0.jar` from the EMS zip (if not already present), copies `tibjms.jar` into the connector `lib` folder, and builds the `tibems:latest` Docker image for `linux/amd64` (first run only, it can take a while; emulated on Apple Silicon, the build log is `/tmp/tibems-build.log`).
 2. Produces 10 string records to topic `sink-messages`.
 3. Creates the TIBCO Sink connector writing to the EMS queue `connector-quickstart` on `tcp://tibco-ems:7222`.
 4. Compiles and runs the TIBCO `tibjmsMsgConsumer` Java sample in the `tibco-ems` container and checks the 10 messages are received from the queue.

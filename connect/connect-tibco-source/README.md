@@ -19,7 +19,7 @@ playground run -f tibco-ems.sh
 
 ## What the script does
 
-1. Extracts `tibjms.jar` and `jms-2.0.jar` from the EMS zip (if not already present), copies `tibjms.jar` into the connector `lib` folder, and builds the `tibems:latest` Docker image (first run only, it can take a while).
+1. Extracts `tibjms.jar` and `jms-2.0.jar` from the EMS zip (if not already present), copies `tibjms.jar` into the connector `lib` folder, and builds the `tibems:latest` Docker image for `linux/amd64` (first run only, it can take a while; emulated on Apple Silicon, the build log is `/tmp/tibems-build.log`).
 2. Sends 5 messages (`m1` to `m5`) to the EMS queue `connector-quickstart` with the TIBCO `tibjmsMsgProducer` Java sample in the `tibco-ems` container.
 3. Creates the TIBCO Source connector reading the queue on `tcp://tibco-ems:7222` and writing to topic `from-tibco-messages`.
 4. Verifies the messages with `playground topic consume --topic from-tibco-messages`.
