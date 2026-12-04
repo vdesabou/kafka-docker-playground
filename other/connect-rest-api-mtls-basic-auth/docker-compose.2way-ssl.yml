@@ -1,0 +1,22 @@
+services:
+
+  connect:
+    volumes:
+      - ../../other/connect-rest-api-mtls-basic-auth/connect-rest-jaas.conf:/tmp/connect-rest-jaas.conf
+      - ../../other/connect-rest-api-mtls-basic-auth/connect-rest.password:/tmp/connect-rest.password
+    environment:
+      CONNECT_PLUGIN_PATH: /usr/share/filestream-connectors
+      # REST API (listener https://0.0.0.0:8083 of the 2way-ssl environment): a client certificate is required.
+      # The listeners.https. prefix is all or nothing: as soon as one listeners.https.ssl.* setting is set, the REST
+      # server ignores the top-level ssl.* settings, so the keystore and truststore are repeated with the prefix
+      CONNECT_LISTENERS_HTTPS_SSL_CLIENT_AUTH: required
+      CONNECT_LISTENERS_HTTPS_SSL_KEYSTORE_LOCATION: /etc/kafka/secrets/kafka.connect.keystore.jks
+      CONNECT_LISTENERS_HTTPS_SSL_KEYSTORE_PASSWORD: confluent
+      CONNECT_LISTENERS_HTTPS_SSL_KEY_PASSWORD: confluent
+      CONNECT_LISTENERS_HTTPS_SSL_TRUSTSTORE_LOCATION: /etc/kafka/secrets/kafka.connect.truststore.jks
+      CONNECT_LISTENERS_HTTPS_SSL_TRUSTSTORE_PASSWORD: confluent
+      # basic authentication on top of mTLS: users and passwords of connect-rest.password (PropertyFileLoginModule)
+      CONNECT_REST_EXTENSION_CLASSES: org.apache.kafka.connect.rest.basic.auth.extension.BasicAuthSecurityRestExtension
+      KAFKA_OPTS: "$LEGACY_CONNECT_VALUE_CONVERTER_SCHEMA_REGISTRY_SSL -Djava.security.auth.login.config=/tmp/connect-rest-jaas.conf"
+      # read by the playground CLI (get_connect_url_and_security), which sends it with -u on every REST call
+      PLAYGROUND_CONNECT_REST_BASIC_AUTH: "admin:admin-secret"
