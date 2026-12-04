@@ -20,6 +20,15 @@ then
      exit 111
 fi
 
+PLAYGROUND_ENVIRONMENT=${PLAYGROUND_ENVIRONMENT:-"plaintext"}
+# on CFK the Connect CR installs each plugin from one archive (the version of the example, on-demand build): the
+# version-1.7.12 subfolder below never reaches the connect pod
+if [[ "$PLAYGROUND_ENVIRONMENT" == cfk* ]]
+then
+     logwarn "this test is not supported with cfk: the other version of the plugin (KIP-891) is installed in a local folder that the connect pod does not mount"
+     exit 111
+fi
+
 # utils.sh installed the HTTP sink of the example in confluent-hub/confluentinc-kafka-connect-http, the
 # CONNECT_PLUGIN_PATH entry of docker-compose.plaintext.yml. The older version goes in its version-1.7.12 subfolder: a
 # subfolder of a plugin path entry is a separate plugin location with its own class loader.
@@ -27,7 +36,6 @@ fi
 LATEST_VERSION=$(jq -r '.version' "${DIR}/../../confluent-hub/confluentinc-kafka-connect-http/manifest.json")
 install_additional_connector_version "$OLDER_VERSION" confluentinc/kafka-connect-http
 
-PLAYGROUND_ENVIRONMENT=${PLAYGROUND_ENVIRONMENT:-"plaintext"}
 playground start-environment --environment "${PLAYGROUND_ENVIRONMENT}" --docker-compose-override-file "${PWD}/docker-compose.plaintext.yml"
 
 log "🎨 Both versions of HttpSinkConnector are installed on the worker ($OLDER_VERSION and $LATEST_VERSION)"
