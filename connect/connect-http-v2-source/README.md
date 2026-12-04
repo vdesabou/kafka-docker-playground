@@ -21,6 +21,8 @@ playground run -f http-v2-source-simple-incrementing.sh
 | `http-v2-source-chaining-offset.sh` | `CHAINING` offset mode with a POST body using Elasticsearch `search_after` pagination |
 | `http-v2-source-no-auth.sh` | `SIMPLE_INCREMENTING` mode, no authentication, against the simple `httpserver` with a fixed response body |
 | `http-v2-source-oauth2.sh` | `SIMPLE_INCREMENTING` mode with OAuth2 client credentials against [kafka-connect-http-demo](https://github.com/vdesabou/kafka-connect-http-demo) |
+| `http-v2-source-basic-auth.sh` | `SIMPLE_INCREMENTING` mode with basic authentication (`auth.type=BASIC`) against kafka-connect-http-demo (profile `basic-auth`) |
+| `http-v2-source-mtls.sh` | `SIMPLE_INCREMENTING` mode with mutual TLS (`https.ssl.keystore.location`, `https.ssl.truststore.location`) against kafka-connect-http-demo (profile `ssl-auth`), with the stores of [`connect-http-sink/security`](../connect-http-sink/security) mounted in `/tmp` |
 
 ## What the script does
 
@@ -28,5 +30,5 @@ playground run -f http-v2-source-simple-incrementing.sh
 2. Starts the environment with the HTTP server matching the variant.
 3. Sets `org.apache.http` log level to `TRACE`.
 4. Creates the `http-source` connector (`io.confluent.connect.http.source.GenericHttpSourceConnector`, one API `api1`) writing to `http-source-topic-v2` (`http-topic-spaces` for the simple incrementing variant).
-5. For the no-auth and OAuth2 variants, PUTs a JSON message to the HTTP server (with a bearer token for OAuth2).
+5. For the no-auth, OAuth2, basic auth and mTLS variants, PUTs a JSON message to the HTTP server (with a bearer token for OAuth2, the user name and password for basic auth, the client certificate for mTLS; before creating the connector for the last two).
 6. Verifies records with `playground topic consume` (15 records for the paginated variants, 3 for chaining, 1 otherwise).

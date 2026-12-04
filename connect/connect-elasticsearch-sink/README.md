@@ -26,6 +26,7 @@ playground run -f elasticsearch-sink.sh
 | Script | Description |
 | --- | --- |
 | `elasticsearch-sink.sh` | Elasticsearch Sink connector writing to a local Elasticsearch container |
+| `elasticsearch-sink-ssl.sh` | HTTPS with a private CA and basic authentication (user `elastic`), the way Elasticsearch 8+ runs by default ([details](#https-and-basic-authentication-setup-details)) |
 | `elasticsearch-sink-kerberos.sh` | Kerberos (SPNEGO) authentication against an MIT KDC, no password, security enabled with a trial licence ([details](#kerberos-setup-details)) |
 
 ## What the script does
@@ -34,6 +35,35 @@ playground run -f elasticsearch-sink.sh
 2. Produces 10 Avro records to topic `test-elasticsearch-sink` with `playground topic produce`.
 3. Creates the `elasticsearch-sink` connector with `key.ignore=true` and `connection.url=http://elasticsearch:9200`.
 4. Queries `http://localhost:9200/test-elasticsearch-sink/_search` and checks that the records are indexed.
+
+## HTTPS and basic authentication setup details
+
+`elasticsearch-sink-ssl.sh` generates a CA (`snakeoil-ca-1.crt`), a certificate for `elasticsearch` (SAN `elasticsearch`, `localhost`) and a truststore for `connect` in `security/` with `playground tools cert create`, then starts Elasticsearch with security and HTTP TLS on:
+
+```text
+-Expack.security.enabled=true
+-Expack.security.http.ssl.enabled=true
+-Expack.security.http.ssl.key=certs/elasticsearch.key
+-Expack.security.http.ssl.certificate=certs/elasticsearch.crt
+-Expack.security.http.ssl.certificate_authorities=certs/ca.crt
+```
+
+The password of the built-in `elastic` user is set with `ELASTIC_PASSWORD`. The connector trusts the CA through a JKS truststore, and keeps the default hostname verification (the certificate SAN matches `elasticsearch`):
+
+```json
+"connection.url": "https://elasticsearch:9200",
+"connection.username": "elastic",
+"connection.password": "elastic",
+"elastic.security.protocol": "SSL",
+"elastic.https.ssl.truststore.location": "/tmp/truststore.jks",
+"elastic.https.ssl.truststore.password": "confluent",
+"elastic.https.ssl.truststore.type": "JKS"
+```
+
+Two common mistakes, both checked against this setup:
+
+- `elastic.https.ssl.*` settings without `elastic.security.protocol=SSL` (default `PLAINTEXT`): the connector config is rejected with `'elastic.security.protocol' must be set to 'SSL' to use SSL configs.`
+- an `https://` URL with no SSL settings at all: the connector uses the JVM default truststore and fails against the private CA with `PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target`. The script then queries `https://localhost:9200/test-elasticsearch-sink/_search` with `curl --cacert security/snakeoil-ca-1.crt -u elastic:elastic`.
 
 ## Kerberos setup details
 

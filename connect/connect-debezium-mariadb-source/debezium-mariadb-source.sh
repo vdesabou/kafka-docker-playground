@@ -19,14 +19,17 @@ fi
 
 if [ -z "$CONNECTOR_TAG" ]
 then
-    CONNECTOR_TAG=3.0.8
+    # 3.0.x fails on CP 8.4.1 with java.lang.NoClassDefFoundError: org/apache/kafka/common/utils/Sanitizer
+    CONNECTOR_TAG=3.7.1
 fi
 
 if [ ! -f debezium-connector-mariadb-${CONNECTOR_TAG}.tar.gz ]
 then
     curl -L -o debezium-connector-mariadb-${CONNECTOR_TAG}.tar.gz https://repo1.maven.org/maven2/io/debezium/debezium-connector-mariadb/${CONNECTOR_TAG}.Final/debezium-connector-mariadb-${CONNECTOR_TAG}.Final-plugin.tar.gz
-    tar xvfz debezium-connector-mariadb-${CONNECTOR_TAG}.tar.gz
 fi
+# extract the requested version only: the jars of another version left in the folder would be loaded too
+rm -rf debezium-connector-mariadb
+tar xfz debezium-connector-mariadb-${CONNECTOR_TAG}.tar.gz
 
 
 VERSION=$CONNECTOR_TAG
@@ -36,6 +39,7 @@ cd ../../connect/connect-debezium-mariadb-source
 
 # Copy debezium-connector-mariadb directory to confluent-hub
 if [ -d debezium-connector-mariadb ]; then
+    rm -rf ../../confluent-hub/debezium-connector-mariadb
     mkdir -p ../../confluent-hub/debezium-connector-mariadb/jars/
     cp -r debezium-connector-mariadb/* ../../confluent-hub/debezium-connector-mariadb/jars/
 fi
