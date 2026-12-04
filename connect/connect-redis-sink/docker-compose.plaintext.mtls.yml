@@ -1,0 +1,31 @@
+---
+services:
+  redis:
+    image: redis:7.2.4
+    hostname: redis
+    container_name: redis
+    # TLS only (--port 0 disables the plain port), a client certificate signed by our CA is required
+    # (--tls-auth-clients yes), and a password for the default user (--requirepass)
+    command: >
+      redis-server
+      --port 0
+      --tls-port 6379
+      --tls-cert-file /tls/redis.crt
+      --tls-key-file /tls/redis-server.key
+      --tls-ca-cert-file /tls/snakeoil-ca-1.crt
+      --tls-auth-clients yes
+      --requirepass redis-secret
+    volumes:
+      # certificates created by redis-sink-mtls.sh with playground tools cert create
+      - ../../connect/connect-redis-sink/security:/tls
+    ports:
+      - "6379:6379"
+
+  connect:
+    depends_on:
+      - redis
+    volumes:
+      - ../../connect/connect-redis-sink/security/kafka.connect.truststore.jks:/tmp/truststore.jks
+      - ../../connect/connect-redis-sink/security/kafka.connect.keystore.jks:/tmp/keystore.jks
+    environment:
+      CONNECT_PLUGIN_PATH: /usr/share/confluent-hub-components/jcustenborder-kafka-connect-redis
