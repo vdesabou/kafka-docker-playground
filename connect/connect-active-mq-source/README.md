@@ -19,11 +19,12 @@ playground run -f active-mq-source.sh
 | Script | Description |
 | --- | --- |
 | `active-mq-source.sh` | Plaintext connection (`tcp://activemq:61616`), also checks that consumed messages are removed from the queue |
+| `active-mq-source-ssl.sh` | SSL encryption only (`ssl://activemq:61617`): the broker sends its certificate and does not ask for one |
 | `active-mq-source-mtls.sh` | SSL encryption + mutual TLS authentication (`ssl://activemq:61617`) |
 
 ## What the script does
 
-1. (mTLS only) Generates keys and certificates for ActiveMQ and Connect with `security/certs-create.sh`.
+1. (`ssl` and `mtls` only) Generates keys and certificates for ActiveMQ and Connect with `security/certs-create.sh`.
 2. Starts the environment with an `activemq` container.
 3. Creates the ActiveMQ source connector (`io.confluent.connect.activemq.ActiveMQSourceConnector`) reading the JMS queue `DEV.QUEUE.1` into topic `MyKafkaTopicName`.
 4. Sends a message to `DEV.QUEUE.1` with `playground mq put --queue DEV.QUEUE.1 --message message` (ActiveMQ REST API).
@@ -59,7 +60,33 @@ Example of record received:
 }
 ```
 
-## mTLS setup details
+## TLS setup details (`active-mq-source-ssl.sh`)
+
+The ActiveMQ connector has **no `ssl.*` settings**: TLS is configured on the JVM of the Connect worker, and the connector only points at an `ssl://` URL. With encryption alone, the broker never asks for a client certificate, so the worker needs a trust store and no key store.
+
+ActiveMQ is configured with [`activemq-ssl.xml`](activemq-ssl.xml), mounted as `/opt/apache-activemq-5.15.9/conf/activemq.xml`:
+
+```xml
+<transportConnector name="ssl" uri="ssl://0.0.0.0:61617?trace=true" />
+```
+
+```xml
+<sslContext>
+    <sslContext keyStore="file:/tmp/kafka.activemq.keystore.jks" keyStorePassword="confluent" />
+</sslContext>
+```
+
+`needClientAuth` is absent (it defaults to `false`), and the broker has no trust store since it verifies no client certificate.
+
+The Connect worker only gets the trust store:
+
+```yaml
+      KAFKA_OPTS: "-Djavax.net.ssl.trustStore=/tmp/truststore.jks -Djavax.net.ssl.trustStorePassword=confluent"
+```
+
+A worker without that trust store fails the handshake with `javax.net.ssl.SSLHandshakeException: ... unable to find valid certification path to requested target`, so the records arriving in the topic are the proof that TLS worked: the `ssl://activemq:61617` URL has no plaintext fallback.
+
+## mTLS setup details (`active-mq-source-mtls.sh`)
 
 ActiveMQ is configured with (`activemq.xml`, mounted as `/opt/apache-activemq-5.15.9/conf/activemq.xml`):
 
