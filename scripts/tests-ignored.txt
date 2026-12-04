@@ -46,3 +46,5 @@ salesforce-bulkapi-sink-with-pushtopics-source-proxy.sh
 salesforce-bulkapi-sink-with-bulkapi-source-proxy.sh
 # sourced by environment/rbac-sasl-plain/start.sh (playground start-environment --rbac-role-bindings-file), not a test:
 role-bindings.sh
+# incomplete: the connection.password setting of the connector is missing (a secret scanner false positive on the maintainer machine), see the README of connect/connect-jdbc-azure-sql-entra-id-source
+azure-sql-entra-id-source.sh

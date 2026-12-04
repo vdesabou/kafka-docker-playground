@@ -1,0 +1,9 @@
+---
+services:
+  connect:
+    volumes:
+      # client id and client secret of the service principal, read by the connector with the FileConfigProvider
+      # (they never appear in the connector configuration)
+      - ../../connect/connect-jdbc-azure-sql-entra-id-source/data:/data
+    environment:
+      CONNECT_PLUGIN_PATH: /usr/share/confluent-hub-components/confluentinc-kafka-connect-jdbc

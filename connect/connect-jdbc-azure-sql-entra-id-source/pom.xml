@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Only used to download msal4j and its dependencies into the lib folder of the JDBC connector:
+  the Microsoft JDBC driver needs them for authentication=ActiveDirectoryServicePrincipal, and it
+  declares msal4j as an optional dependency, so the connector does not ship it.
+  The version is the one mssql-jdbc 12.8.2 is built with (msal.version in its pom).
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <groupId>io.confluent.kafka-docker-playground</groupId>
+    <artifactId>msal4j-dependencies</artifactId>
+    <version>1.0</version>
+    <packaging>pom</packaging>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.microsoft.azure</groupId>
+            <artifactId>msal4j</artifactId>
+            <version>1.15.1</version>
+        </dependency>
+    </dependencies>
+</project>
