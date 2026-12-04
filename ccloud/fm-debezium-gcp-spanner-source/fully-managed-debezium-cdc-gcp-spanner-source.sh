@@ -79,7 +79,7 @@ docker run -i --volumes-from gcloud-config google/cloud-sdk:latest \
 function cleanup_cloud_resources {
 
   log "Deleting GCP Spanner database $GCP_SPANNER_DATABASE"
-  check_if_continue
+  check_if_continue_before_cleanup
 docker run -i --volumes-from gcloud-config google/cloud-sdk:latest gcloud spanner databases delete $GCP_SPANNER_DATABASE --instance $GCP_SPANNER_INSTANCE --project $GCP_PROJECT << EOF
 Y
 EOF

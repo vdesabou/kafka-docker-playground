@@ -48,11 +48,11 @@ az cosmosdb create \
 function cleanup_cloud_resources {
     set +e
     log "Delete Cosmos DB instance"
-    check_if_continue
+    check_if_continue_before_cleanup
     az cosmosdb delete -g $AZURE_RESOURCE_GROUP -n $AZURE_COSMOSDB_SERVER_NAME --yes
 
     log "Deleting resource group $AZURE_RESOURCE_GROUP"
-    check_if_continue
+    check_if_continue_before_cleanup
     az group delete --name $AZURE_RESOURCE_GROUP --yes --no-wait
 }
 trap cleanup_cloud_resources EXIT

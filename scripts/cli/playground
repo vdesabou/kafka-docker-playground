@@ -51303,6 +51303,20 @@ function check_if_continue()
   esac
 }
 
+function check_if_continue_before_cleanup()
+{
+  # same question as check_if_continue, asked by the cleanup function of an example before it deletes the
+  # cloud resources it created (a last chance to look at them). The difference: when no answer can come
+  # (stdin closed: a script, an agent, run-tests.sh), check_if_continue exits, the deletion never runs and
+  # the resources stay up and billed, so here the cleanup continues instead.
+  if [ ! -t 0 ]
+  then
+      logwarn "🧹 nobody can answer 'Continue (y/n)?' (stdin is closed): deleting the cloud resources created by this example"
+      return
+  fi
+  check_if_continue
+}
+
 function check_if_skip() {
 
   # playground cloud-resources cleanup --dry-run: show the command, run nothing

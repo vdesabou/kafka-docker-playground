@@ -42,7 +42,7 @@ set -e
 function cleanup_cloud_resources {
     set +e
     log "Do you want to delete the log group $LOG_GROUP (connector will be deleted first)?"
-    check_if_continue
+    check_if_continue_before_cleanup
     playground connector delete --connector $connector_name
 
     aws logs delete-log-stream --log-group-name "$LOG_GROUP" --log-stream-name "$LOG_STREAM"

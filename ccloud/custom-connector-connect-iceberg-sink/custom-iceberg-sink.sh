@@ -78,7 +78,7 @@ fi
 
 function cleanup_resources {
     log "Do you want to delete the custom plugin $plugin_name ($plugin_id), plugin version $plugin_version_id and custom connector $connector_name ?"
-    check_if_continue
+    check_if_continue_before_cleanup
 
     playground connector delete --connector $connector_name
     confluent ccpm plugin version delete $plugin_version_id --plugin $plugin_id --environment $ENVIRONMENT --force

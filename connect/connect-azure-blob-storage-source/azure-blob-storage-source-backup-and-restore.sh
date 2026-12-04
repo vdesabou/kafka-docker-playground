@@ -41,7 +41,7 @@ az group create \
 function cleanup_cloud_resources {
     set +e
     log "Deleting resource group $AZURE_RESOURCE_GROUP"
-    check_if_continue
+    check_if_continue_before_cleanup
     az group delete --name $AZURE_RESOURCE_GROUP --yes --no-wait
 }
 trap cleanup_cloud_resources EXIT

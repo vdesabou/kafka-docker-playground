@@ -77,7 +77,7 @@ aws redshift create-cluster --cluster-identifier $CLUSTER_NAME --master-username
 function cleanup_cloud_resources {
   set +e
   log "Delete AWS Redshift cluster $CLUSTER_NAME"
-  check_if_continue
+  check_if_continue_before_cleanup
   aws redshift delete-cluster --cluster-identifier $CLUSTER_NAME --skip-final-cluster-snapshot
   log "Delete security group sg$CLUSTER_NAME, if required"
   aws ec2 delete-security-group --group-name sg$CLUSTER_NAME
