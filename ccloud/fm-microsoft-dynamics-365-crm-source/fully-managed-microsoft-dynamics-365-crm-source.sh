@@ -79,7 +79,7 @@ function cleanup_cloud_resources {
     elif [ -n "$CREATED_APP_ID" ]
     then
         log "Deleting Power Platform environment $ENVIRONMENT_DISPLAY_NAME and Entra app $CREATED_APP_ID"
-        check_if_continue
+        check_if_continue_before_cleanup
         if [ -n "$ENVIRONMENT_NAME" ]
         then
             delete_environment "$ENVIRONMENT_NAME"

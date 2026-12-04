@@ -76,7 +76,7 @@ aws kinesis create-stream --stream-name $KINESIS_STREAM_NAME --shard-count 1 --r
 function cleanup_cloud_resources {
     set +e
     log "Delete the Kinesis stream"
-    check_if_continue
+    check_if_continue_before_cleanup
     aws kinesis delete-stream --stream-name $KINESIS_STREAM_NAME --region $AWS_REGION
 }
 trap cleanup_cloud_resources EXIT

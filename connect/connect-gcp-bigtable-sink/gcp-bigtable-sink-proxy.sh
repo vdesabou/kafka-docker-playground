@@ -64,11 +64,11 @@ docker run -i --volumes-from gcloud-config google/cloud-sdk:latest gcloud bigtab
 
 function cleanup_cloud_resources {
   log "Delete GCP BigTable table kafka_big_query_stats"
-  check_if_continue
+  check_if_continue_before_cleanup
   docker run -i --volumes-from gcloud-config google/cloud-sdk:latest cbt -project $GCP_PROJECT -instance $GCP_BIGTABLE_INSTANCE deletetable kafka_big_query_stats
 
   log "Delete GCP BigTable instance $GCP_BIGTABLE_INSTANCE"
-  check_if_continue
+  check_if_continue_before_cleanup
 docker run -i --volumes-from gcloud-config google/cloud-sdk:latest gcloud bigtable instances delete $GCP_BIGTABLE_INSTANCE --project $GCP_PROJECT  << EOF
 Y
 EOF

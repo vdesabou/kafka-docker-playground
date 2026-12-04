@@ -69,7 +69,7 @@ done
 function cleanup_cloud_resources {
     set +e
     log "Delete table $DYNAMODB_TABLE"
-    check_if_continue
+    check_if_continue_before_cleanup
     aws dynamodb delete-table --table-name $DYNAMODB_TABLE --region $AWS_REGION
 }
 trap cleanup_cloud_resources EXIT

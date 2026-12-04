@@ -60,7 +60,7 @@ docker run -i --volumes-from gcloud-config google/cloud-sdk:latest bq --project_
 
 function cleanup_cloud_resources {
   log "Drop GCP BigQuery dataset $DATASET"
-  check_if_continue
+  check_if_continue_before_cleanup
   docker run -i --volumes-from gcloud-config google/cloud-sdk:latest bq --project_id "$GCP_PROJECT" rm -r -f -d "$DATASET"
   docker rm -f gcloud-config
 }

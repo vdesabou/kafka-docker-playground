@@ -40,7 +40,7 @@ aws sqs create-queue --queue-name $QUEUE_NAME --region ${AWS_REGION} --tags "cfl
 function cleanup_cloud_resources {
     set +e
     log "Delete SQS queue ${QUEUE_NAME} in region ${AWS_REGION}"
-    check_if_continue
+    check_if_continue_before_cleanup
     aws sqs delete-queue --queue-url ${QUEUE_URL} --region ${AWS_REGION}
 }
 trap cleanup_cloud_resources EXIT

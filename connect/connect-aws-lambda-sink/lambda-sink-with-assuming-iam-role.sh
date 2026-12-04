@@ -77,7 +77,7 @@ aws iam attach-role-policy --role-name $LAMBDA_ROLE_NAME --policy-arn arn:aws:ia
 function cleanup_cloud_resources {
   set +e
   log "Cleanup role and function"
-  check_if_continue
+  check_if_continue_before_cleanup
   aws iam detach-role-policy --role-name $LAMBDA_ROLE_NAME --policy-arn arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
   aws iam delete-role --role-name $LAMBDA_ROLE_NAME
   aws lambda delete-function --function-name $LAMBDA_FUNCTION_NAME

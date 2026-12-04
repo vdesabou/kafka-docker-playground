@@ -44,7 +44,7 @@ aws redshift create-cluster --cluster-identifier $CLUSTER_NAME --master-username
 function cleanup_cloud_resources {
   set +e
   log "Delete AWS Redshift cluster $CLUSTER_NAME"
-  check_if_continue
+  check_if_continue_before_cleanup
   delete_redshift_cluster $CLUSTER_NAME
 }
 trap cleanup_cloud_resources EXIT
