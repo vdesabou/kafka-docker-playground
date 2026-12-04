@@ -3,48 +3,6 @@
 
 ## 3️⃣ Ways to run
 
-### 🌐 In your browser: GitHub Codespaces
-
-Nothing to install: click the button, log in to GitHub, and after about 2 minutes VS Code opens in your browser with a terminal where `playground run` works.
-
-[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/vdesabou/kafka-docker-playground?quickstart=1)
-
-The codespace is an Ubuntu 26.04 machine (x86_64, 4 cores, 16 GB) set up by [.devcontainer/devcontainer.json](https://github.com/vdesabou/kafka-docker-playground/blob/master/.devcontainer/devcontainer.json): Docker with compose v2, bash 5, fzf, python3 (with pip and venv), yq, the Confluent CLI, podman 5 with its rootful socket already started (Docker is the default engine, [playground switch-podman](/playground%20switch-podman) runs the examples on podman), and `playground` with its completion in the `PATH`. [playground doctor](/playground%20doctor) runs each time it starts. Control Center (port 9021) and Grafana (port 3000) are forwarded to your browser when an example starts them.
-
-| Good to know | |
-| --- | --- |
-| 💸 Cost | Personal GitHub accounts get a [free monthly quota](https://docs.github.com/en/billing/managing-billing-for-your-products/managing-billing-for-github-codespaces/about-billing-for-github-codespaces) of core hours and storage: on this 4-core machine, the 120 core hours of a Free account make about 30 hours a month, and the pulled images count in the storage. Great to try the playground, less to run it all day. **Stop** the codespace when you are done (it stops by itself after 30 minutes idle) and delete it when you no longer need it. |
-| 🐢 First run | The images of a default run (`cp-server`, `cp-server-connect` and `cp-schema-registry` for the default Confluent Platform version) are already in the codespace when it comes from a prebuild. Otherwise they are pulled in the background right after it opens (see **View Creation Log**), and an example started before the end pulls what is still missing. Another `--tag` or an option like Control Center pulls its own images on the first run. |
-| 🖥️ ARM64 | The machine is x86_64, so examples marked ![arm64](https://img.shields.io/badge/arm64-not%20working-red) on Apple Silicon work there. |
-| 🔐 Credentials | Cloud examples (AWS, GCP, Azure, Confluent Cloud…) need credentials: store them as [Codespaces secrets](https://docs.github.com/en/codespaces/managing-your-codespace/managing-secrets-for-your-codespaces) (they become environment variables), never in a committed file. Do not put customer data in a personal codespace. |
-| 🏢 Company policy | Some companies block Codespaces or Docker-in-Docker. Use the [one command install](/how-to-use?id=%e2%9a%a1-install-in-one-command) or [playground ec2](/playground%20ec2) instead. |
-
-> [!TIP]
-> `?quickstart=1` in the link reopens your existing codespace instead of creating a new one each time. The same `.devcontainer` also works locally with the VS Code [Dev Containers](https://code.visualstudio.com/docs/devcontainers/containers) extension.
-
-#### 🧠 From the terminal: playground codespace
-
-The same codespaces can be managed from your laptop with [playground codespace](/playground%20codespace), the way [playground ec2](/playground%20ec2) manages EC2 instances. It uses the [GitHub CLI](https://cli.github.com), which needs the `codespace` scope once:
-
-```bash
-gh auth refresh -h github.com -s codespace
-```
-
-```bash
-playground codespace create --suffix 123456        # 👷 pg-<you>-123456 on 4 cores (--machine 8-core), opened in VS Code
-playground codespace list                          # 🔘 your codespaces and their state
-playground codespace ssh -- playground status      # 🐚 run one command in it (or a shell without --)
-playground codespace open --web                    # 🌐 VS Code in the browser
-playground codespace push-secrets                  # 🔐 your secrets store, imported into the codespace's own store
-playground codespace sync-repro-folder local-to-codespace   # 👉 your reproduction models (codespace-to-local to bring them back)
-playground codespace stop                          # 🔴 stop the running ones, 'start' to resume
-playground codespace delete                        # ❌ delete them (asks first, shows unpushed work)
-```
-
-Without `--codespace`, a command acts on your most recently used codespace (`stop` and `delete` on all of them). Set `PLAYGROUND_CODESPACE_REPO` to create them from your fork.
-
-`playground codespace create --push-secrets --sync-repro-folder` does both once the codespace is available. `push-secrets` resolves your store on your laptop (1Password, macOS Keychain…) and imports it into the store of the codespace (`file` backend), credentials as credentials and plain variables as plain variables: `playground run` there then loads what each example needs, with nothing to install and no 1Password token in the codespace. The values are stored in clear text in the codespace (`secrets.ini`, mode 0600), and **Rebuild Container** empties the home directory: run `push-secrets` again after a rebuild. `reproduction-models` is a private submodule that a codespace cannot clone: run `sync-repro-folder codespace-to-local` before `delete`, nothing else brings back the models written there.
-
 ### 💻️ Locally
 
 #### ⚡ Install in one command
@@ -176,6 +134,48 @@ It is what you want for an example that needs far more CPU or memory than you ha
 Main subcommands are `create`, `open`, `list`, `status`, `start`, `stop`, `delete`, `allow-my-ip`, `sync-repro-folder` and `push-secrets`: check [playground ec2](/playground%20ec2) for the full reference. [playground ec2 auto-stop](/playground%20ec2%20auto-stop) `enable` stops, every day at `--time` (default `20:00`), your instances still running and idle (CPU under 5% for `--idle-minutes`, default 60; tag `playground-keep-running=true` to keep one).
 
 Without the CLI, you can deploy the [Cloud Formation template](https://github.com/vdesabou/kafka-docker-playground/blob/master/cloudformation/kafka-docker-playground.yml) that it uses yourself.
+
+### 🌐 In your browser: GitHub Codespaces
+
+Nothing to install: click the button, log in to GitHub, and after about 2 minutes VS Code opens in your browser with a terminal where `playground run` works.
+
+[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/vdesabou/kafka-docker-playground?quickstart=1)
+
+The codespace is an Ubuntu 26.04 machine (x86_64, 4 cores, 16 GB) set up by [.devcontainer/devcontainer.json](https://github.com/vdesabou/kafka-docker-playground/blob/master/.devcontainer/devcontainer.json): Docker with compose v2, bash 5, fzf, python3 (with pip and venv), yq, the Confluent CLI, podman 5 with its rootful socket already started (Docker is the default engine, [playground switch-podman](/playground%20switch-podman) runs the examples on podman), and `playground` with its completion in the `PATH`. [playground doctor](/playground%20doctor) runs each time it starts. Control Center (port 9021) and Grafana (port 3000) are forwarded to your browser when an example starts them.
+
+| Good to know | |
+| --- | --- |
+| 💸 Cost | Personal GitHub accounts get a [free monthly quota](https://docs.github.com/en/billing/managing-billing-for-your-products/managing-billing-for-github-codespaces/about-billing-for-github-codespaces) of core hours and storage: on this 4-core machine, the 120 core hours of a Free account make about 30 hours a month, and the pulled images count in the storage. Great to try the playground, less to run it all day. **Stop** the codespace when you are done (it stops by itself after 30 minutes idle) and delete it when you no longer need it. |
+| 🐢 First run | The images of a default run (`cp-server`, `cp-server-connect` and `cp-schema-registry` for the default Confluent Platform version) are already in the codespace when it comes from a prebuild. Otherwise they are pulled in the background right after it opens (see **View Creation Log**), and an example started before the end pulls what is still missing. Another `--tag` or an option like Control Center pulls its own images on the first run. |
+| 🖥️ ARM64 | The machine is x86_64, so examples marked ![arm64](https://img.shields.io/badge/arm64-not%20working-red) on Apple Silicon work there. |
+| 🔐 Credentials | Cloud examples (AWS, GCP, Azure, Confluent Cloud…) need credentials: store them as [Codespaces secrets](https://docs.github.com/en/codespaces/managing-your-codespace/managing-secrets-for-your-codespaces) (they become environment variables), never in a committed file. Do not put customer data in a personal codespace. |
+| 🏢 Company policy | Some companies block Codespaces or Docker-in-Docker. Use the [one command install](/how-to-use?id=%e2%9a%a1-install-in-one-command) or [playground ec2](/playground%20ec2) instead. |
+
+> [!TIP]
+> `?quickstart=1` in the link reopens your existing codespace instead of creating a new one each time. The same `.devcontainer` also works locally with the VS Code [Dev Containers](https://code.visualstudio.com/docs/devcontainers/containers) extension.
+
+#### 🧠 From the terminal: playground codespace
+
+The same codespaces can be managed from your laptop with [playground codespace](/playground%20codespace), the way [playground ec2](/playground%20ec2) manages EC2 instances. It uses the [GitHub CLI](https://cli.github.com), which needs the `codespace` scope once:
+
+```bash
+gh auth refresh -h github.com -s codespace
+```
+
+```bash
+playground codespace create --suffix 123456        # 👷 pg-<you>-123456 on 4 cores (--machine 8-core), opened in VS Code
+playground codespace list                          # 🔘 your codespaces and their state
+playground codespace ssh -- playground status      # 🐚 run one command in it (or a shell without --)
+playground codespace open --web                    # 🌐 VS Code in the browser
+playground codespace push-secrets                  # 🔐 your secrets store, imported into the codespace's own store
+playground codespace sync-repro-folder local-to-codespace   # 👉 your reproduction models (codespace-to-local to bring them back)
+playground codespace stop                          # 🔴 stop the running ones, 'start' to resume
+playground codespace delete                        # ❌ delete them (asks first, shows unpushed work)
+```
+
+Without `--codespace`, a command acts on your most recently used codespace (`stop` and `delete` on all of them). Set `PLAYGROUND_CODESPACE_REPO` to create them from your fork.
+
+`playground codespace create --push-secrets --sync-repro-folder` does both once the codespace is available. `push-secrets` resolves your store on your laptop (1Password, macOS Keychain…) and imports it into the store of the codespace (`file` backend), credentials as credentials and plain variables as plain variables: `playground run` there then loads what each example needs, with nothing to install and no 1Password token in the codespace. The values are stored in clear text in the codespace (`secrets.ini`, mode 0600), and **Rebuild Container** empties the home directory: run `push-secrets` again after a rebuild. `reproduction-models` is a private submodule that a codespace cannot clone: run `sync-repro-folder codespace-to-local` before `delete`, nothing else brings back the models written there.
 
 ## 🦭 Using Podman instead of Docker
 
