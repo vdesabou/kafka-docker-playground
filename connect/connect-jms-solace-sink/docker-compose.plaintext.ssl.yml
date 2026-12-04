@@ -1,0 +1,36 @@
+---
+services:
+  solace:
+    image: solace/solace-pubsub-standard:10.2
+    hostname: solace
+    container_name: solace
+    user: root
+    volumes:
+      # server certificate and private key in one PEM file, built by jms-solace-sink-ssl.sh from playground tools cert create
+      - ../../connect/connect-jms-solace-sink/security/solace-server.pem:/run/secrets/solace-server.pem
+      - ../../connect/connect-jms-solace-sink/show_queue_cmd:/usr/sw/jail/cliscripts/show_queue_cmd
+      - ../../connect/connect-jms-solace-sink/create_queue_cmd:/usr/sw/jail/cliscripts/create_queue_cmd
+    ports:
+      - 55443:55443
+      - 8080:8080
+      - 5550:5550
+    tmpfs: /dev/shm
+    ulimits:
+      nofile:
+        soft: 2448
+        hard: 38048
+    environment:
+      username_admin_globalaccesslevel: admin
+      username_admin_password: admin
+      # enables the TLS services of the broker, SMF over TLS on port 55443 (smfs://)
+      tls_servercertificate_filepath: /run/secrets/solace-server.pem
+      system_scaling_maxconnectioncount: 100
+      security-opt: "apparmor:unconfined"
+
+  connect:
+    depends_on:
+      - solace
+    volumes:
+      - ../../connect/connect-jms-solace-sink/security/kafka.connect.truststore.jks:/tmp/truststore.jks
+    environment:
+      CONNECT_PLUGIN_PATH: /usr/share/confluent-hub-components/confluentinc-kafka-connect-jms-sink

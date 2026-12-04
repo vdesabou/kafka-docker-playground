@@ -33,6 +33,37 @@ Example of record:
 Struct{messageID=1000,messageType=text,timestamp=0,deliveryMode=2,destination=Struct{destinationType=queue,name=connector-quickstart},redelivered=false,expiration=0,priority=0,properties={JMS_Solace_isXML=Struct{propertyType=boolean,boolean=false}, JMS_Solace_DeliverToOne=Struct{propertyType=boolean,boolean=false}, JMS_Solace_DeadMsgQueueEligible=Struct{propertyType=boolean,boolean=false}, JMS_Solace_ElidingEligible=Struct{propertyType=boolean,boolean=false}, Solace_JMS_Prop_IS_Reply_Message=Struct{propertyType=boolean,boolean=false}, JMS_Solace_HTTPContentType=Struct{propertyType=string,string=text/plain}, JMSXDeliveryCount=Struct{propertyType=integer,integer=1}},text=m1}
 ```
 
+## SMF over TLS
+
+```bash
+playground run -f jms-solace-source-ssl.sh
+```
+
+Same scenario as above, but the connector reaches the broker over TLS:
+
+1. `playground tools cert create` creates in `security/` a CA (`snakeoil-ca-1.crt`), a server certificate for `solace` (SANs `solace`, `localhost`) and a keystore / truststore for `connect` (password `confluent`).
+2. The broker takes one PEM file holding the server certificate and its private key: `tls_servercertificate_filepath: /run/secrets/solace-server.pem` (environment of the `solace` container, [`docker-compose.plaintext.ssl.yml`](docker-compose.plaintext.ssl.yml)) enables its TLS services, SMF over TLS on port 55443.
+3. `openssl s_client -connect localhost:55443` checks the certificate presented by the broker:
+
+```text
+subject=C=US, ST=Ca, L=PaloAlto, O=CONFLUENT, OU=TEST, CN=solace
+    Verify return code: 0 (ok)
+```
+
+4. The connector looks up the connection factory and connects to `smfs://solace:55443`. The Solace JNDI properties are passed as they are in the connector configuration (the connector copies the settings it does not know into the JNDI `InitialContext`), and the truststore validates the server certificate:
+
+```json
+"java.naming.provider.url": "smfs://solace:55443",
+"Solace_JMS_SSL_ValidateCertificate": "true",
+"Solace_JMS_SSL_TrustStore": "/tmp/truststore.jks",
+"Solace_JMS_SSL_TrustStorePassword": "confluent",
+"Solace_JMS_SSL_TrustStoreFormat": "jks",
+```
+
+No keystore is needed: the broker does not ask for a client certificate.
+
+The connector is named `jms-solace-source-ssl`.
+
 ## Benchmark
 
 [`benchmark-load.bash`](benchmark-load.bash) sends messages to the destination of the connector through the REST messaging port of the broker (`curl`, keep-alive, 16 parallel transfers), for [`playground connector benchmark`](https://kafka-docker-playground.io/#/playground%20connector%20benchmark). Once the example is running:

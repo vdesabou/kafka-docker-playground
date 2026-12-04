@@ -31,3 +31,42 @@ enable
 show
 queue connector-quickstart
 ```
+
+## SMF over TLS
+
+```bash
+playground run -f solace-sink-ssl.sh
+```
+
+Same scenario as above, but the connector reaches the broker over TLS:
+
+1. `playground tools cert create` creates in `security/` a CA (`snakeoil-ca-1.crt`), a server certificate for `solace` (SANs `solace`, `localhost`) and a keystore / truststore for `connect` (password `confluent`).
+2. The broker takes one PEM file holding the server certificate and its private key: `tls_servercertificate_filepath: /run/secrets/solace-server.pem` (environment of the `solace` container, [`docker-compose.plaintext.ssl.yml`](docker-compose.plaintext.ssl.yml)) enables its TLS services, SMF over TLS on port 55443.
+3. `openssl s_client -connect localhost:55443` checks the certificate presented by the broker:
+
+```text
+subject=C=US, ST=Ca, L=PaloAlto, O=CONFLUENT, OU=TEST, CN=solace
+    Verify return code: 0 (ok)
+```
+
+4. The connector connects to `smfs://solace:55443` and validates the server certificate with the truststore:
+
+```json
+"solace.host": "smfs://solace:55443",
+"solace.ssl.validate.certificate": "true",
+"solace.ssl.truststore.path": "/tmp/truststore.jks",
+"solace.ssl.truststore.password": "confluent",
+"solace.ssl.keystore.path": "/tmp/keystore.jks",
+"solace.ssl.keystore.password": "confluent",
+```
+
+> [!NOTE]
+> The four `solace.ssl.keystore.*` / `solace.ssl.truststore.*` settings are all or nothing, even when the broker does not ask for a client certificate. With the truststore only, the connector validation fails with:
+>
+> ```text
+> solace.ssl.keystore.path, solace.ssl.keystore.password, solace.ssl.truststore.path and solace.ssl.truststore.password are required to be configured for SSL connection.
+> ```
+>
+> The example passes the keystore of `connect` (created by `playground tools cert create`) to satisfy it.
+
+The connector is named `solace-sink-ssl`.
