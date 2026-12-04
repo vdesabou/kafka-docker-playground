@@ -20,6 +20,7 @@ Splunk UI is available at [127.0.0.1:8000](http://127.0.0.1:8000) (`admin`/`pass
 | --- | --- |
 | `splunk-sink.sh` | JSON records sent as raw events (`JsonConverter`, schemaless) |
 | `splunk-sink-formatted.sh` | Records already in HEC event format (`splunk.hec.json.event.formatted=true`, `StringConverter`), with indexed fields |
+| `splunk-sink-ssl.sh` | HEC over HTTPS with a private CA, the server certificate validated with a truststore ([details](#hec-over-https)) |
 
 ## What the script does
 
@@ -32,6 +33,39 @@ The HEC token `99582090-3ac3-4db1-9487-e17b17a05081` comes from `default.yml`:
 
 ```yaml
 hec_token: 99582090-3ac3-4db1-9487-e17b17a05081
+```
+
+## HEC over HTTPS
+
+`splunk-sink-ssl.sh` generates a CA (`snakeoil-ca-1.crt`), a certificate for `splunk` (SAN `splunk`, `localhost`) and a truststore for `connect` in `security/` with `playground tools cert create`. HEC takes one PEM file holding the server certificate, its private key and the CA (`serverCert` of `inputs.conf`), built by the script:
+
+```bash
+sed -n '/-----BEGIN/,/-----END/p' splunk.certificate.pem splunk.key snakeoil-ca-1.crt > splunk-hec.pem
+```
+
+[`hec-ssl.yml`](hec-ssl.yml), merged by splunk-ansible over `default.yml` (`SPLUNK_DEFAULTS_URL: file:///tmp/defaults/hec-ssl.yml`), turns TLS on for HEC (splunk-ansible writes `enableSSL` and `serverCert` in `inputs.conf`):
+
+```yaml
+splunk:
+  hec:
+    ssl: True
+    cert: /opt/splunk/etc/auth/hec/splunk-hec.pem
+```
+
+The script checks `https://localhost:8088/services/collector/health` with `curl --cacert security/snakeoil-ca-1.crt`, then creates the connector with certificate validation on:
+
+```json
+"splunk.hec.uri": "https://splunk:8088",
+"splunk.hec.ssl.validate.certs": "true",
+"splunk.hec.ssl.trust.store.path": "/tmp/truststore.jks",
+"splunk.hec.ssl.trust.store.password": "confluent",
+"splunk.hec.ssl.trust.store.type": "JKS"
+```
+
+Without the truststore (an `https://` URI, `splunk.hec.ssl.validate.certs` left at its default `true`), the connector is refused at creation, checked on this setup:
+
+```text
+Connector validation failed: Invalid Secure HTTP (HTTPS) configuration: splunk.hec.uri='https://splunk:8088',splunk.hec.ssl.validate.certs='true',splunk.hec.ssl.trust.store.path=''
 ```
 
 ## Known issues
