@@ -11,6 +11,22 @@ pipeline_topic="${args[--pipeline-topic]}"
 pipeline_step="${args[--pipeline-step]}"
 
 eval "connector_plugin_array=(${args[--connector-plugin]})"
+for selected_plugin in "${connector_plugin_array[@]}"
+do
+  # the plugin is written as a folder of CONNECT_PLUGIN_PATH (/usr/share/confluent-hub-components/<owner>-<name>):
+  # a version there would give a folder that does not exist
+  if [[ "$selected_plugin" == *":"* ]]
+  then
+    logerror "❌ --connector-plugin $selected_plugin: a version can't be given here, use owner/name (for example ${selected_plugin%%:*})"
+    logerror "👉 extra plugins get their latest version from Confluent Hub; to pin one, use --connector-tag of playground run (one version per plugin of CONNECT_PLUGIN_PATH, in its order, latest to keep one on its latest version, for example --connector-tag \"latest,1.4.7\")"
+    exit 1
+  fi
+  if [[ ! "$selected_plugin" =~ ^[^/[:space:]]+/[^/[:space:]]+$ ]]
+  then
+    logerror "❌ --connector-plugin $selected_plugin: expected owner/name of a Confluent Hub plugin, for example confluentinc/connect-transforms"
+    exit 1
+  fi
+done
 
 no_run="${args[--no-run]}"
 # 🤖 agent mode: the run at the end opens an editor, then stops the environment that is running
@@ -568,7 +584,7 @@ then
             test_file_directory="$(dirname "${test_file}")"
 
             # Check if CONNECT_PLUGIN_PATH already exists
-            if grep -q "CONNECT_PLUGIN_PATH" "$docker_compose_file"
+            if grep -q "CONNECT_PLUGIN_PATH" "$docker_compose_test_file"
             then
                 yq -i '.services.connect.environment.CONNECT_PLUGIN_PATH |= . + "," + "'$selected_plugin'"' "$docker_compose_test_file"
             else

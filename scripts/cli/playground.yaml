@@ -3401,7 +3401,10 @@ subcommands:
     - names:
       - "--connector-plugin"
       argument: CONNECTOR-PLUGIN
-      description: "\U0001F50C Add Connector plugin to CONNECT_PLUGIN_PATH\n\n\U0001F393
+      description: "\U0001F50C Add Connector plugin to CONNECT_PLUGIN_PATH\n\nowner/name
+        of a Confluent Hub plugin (for example confluentinc/connect-transforms), installed
+        at its latest version: a version is refused here, pin it with --connector-tag
+        of playground run (one version per plugin, in the order of CONNECT_PLUGIN_PATH)\n\n\U0001F393
         Tip: use <tab> completion to trigger fzf completion\n\nRepeatable: ✓ Yes"
     - names:
       - "--pipeline"
