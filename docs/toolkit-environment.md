@@ -7,15 +7,37 @@ Add other connector plugins or SMTs to an example, or replace the JDK of a conta
 
 ## 🧙 How to install other connectors
 
-Simplest option is to create a reproduction model with `playground repro bootstrap` [command](/playground%20repro%20bootstrap) and then select "🔌 Add connector plugin" (you can call it multiple times to add multiple connector plugins/SMT) 
+Create a reproduction model of the example with [playground repro bootstrap](/playground%20repro%20bootstrap) and add the plugin(s) with `--connector-plugin <owner>/<name>` (repeatable, one per connector plugin or SMT of [Confluent Hub](https://www.confluent.io/hub/)):
+
+```bash
+playground repro bootstrap -f s3-sink<tab> --description "s3 sink with transforms" --connector-plugin confluentinc/connect-transforms
+```
+
+Without `--connector-plugin`, the interactive menu offers "🔌 Add connector plugin" (select it several times to add several plugins) with a search of Confluent Hub:
 
 <img width="774" height="285" alt="CleanShot 2026-01-13 at 14 42 46" src="https://github.com/user-attachments/assets/e1489b80-8d01-48c2-906a-b359230104e8" />
 
-it has interactive selection from confluent hub:
-
 <img width="966" height="512" alt="CleanShot 2026-01-13 at 14 43 09" src="https://github.com/user-attachments/assets/a36e909a-4104-47c7-9637-31a902976141" />
 
-It will automatically add the plugin(s) to the list of `CONNECT_PLUGIN_PATH`:
+Then run the model as usual (`playground run -f <model>`): each plugin is downloaded from Confluent Hub and loaded by the connect worker.
+
+### 🔢 Versions
+
+| Plugin | Version used | To pick another one |
+| --- | --- | --- |
+| the connector of the example | latest on Confluent Hub | `--connector-tag`, `--connector-zip` or `--connector-jar` of [playground run](/playground%20run) (see [🔗 For Connectors](/how-to-use?id=%f0%9f%94%97-for-connectors)) |
+| the plugins added with `--connector-plugin` | latest on Confluent Hub | `--connector-tag` with one version per plugin, comma-separated, in the order of `CONNECT_PLUGIN_PATH`: `--connector-tag "latest,1.4.7"` (use `latest`, not an empty element, to keep a plugin on its latest version) |
+
+> [!TIP]
+> `--connector-tag " "` asks the version of each plugin in turn, with a picker of the published versions, and builds that list for you.
+
+`--connector-plugin` only takes `<owner>/<name>`: a version (`confluentinc/connect-transforms:1.4.7`) is refused, set it with `--connector-tag` when you run the model.
+
+`--connector-zip` and `--connector-jar` only replace the first plugin, the connector of the example. For anything else (a plugin that is not on Confluent Hub, a jar you built), edit the docker-compose file of the model.
+
+### ⚙️ How it works
+
+`--connector-plugin` adds the plugin folder to `CONNECT_PLUGIN_PATH` in the docker-compose file of the model, and the playground installs from Confluent Hub every `/usr/share/confluent-hub-components/<owner>-<name>` folder listed there. You can edit that line by hand too.
 
 Example with S3 source and S3 sink:
 
@@ -26,7 +48,7 @@ services:
       CONNECT_PLUGIN_PATH: /usr/share/confluent-hub-components/confluentinc-kafka-connect-s3-source,/usr/share/confluent-hub-components/confluentinc-kafka-connect-s3
 ```
 
-Example with [confluentinc/connect-transforms](https://www.confluent.io/hub/confluentinc/connect-transforms) SMT:
+Example with the [confluentinc/connect-transforms](https://www.confluent.io/hub/confluentinc/connect-transforms) SMT:
 
 ```yml
 services:
@@ -34,15 +56,6 @@ services:
     environment:
       CONNECT_PLUGIN_PATH: /usr/share/confluent-hub-components/confluentinc-kafka-connect-s3-source,/usr/share/confluent-hub-components/confluentinc-connect-transforms
 ```
-
-It can also be done non-interactively with `--connector-plugin` (repeatable):
-
-```bash
-playground repro bootstrap -f s3-sink<tab> --description "s3 sink with transforms" --connector-plugin confluentinc/connect-transforms
-```
-
-> [!TIP]
-> You can also specify versions when specifying multiple connector/SMT, see [here](https://kafka-docker-playground.io/#/how-to-use?id=%f0%9f%94%97-for-connectors).
 
 ## ♨️ Using specific JDK
 
