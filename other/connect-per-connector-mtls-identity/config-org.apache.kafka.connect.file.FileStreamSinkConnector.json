@@ -1,0 +1,8 @@
+    "consumer.override.ssl.key.password": "",
+    "consumer.override.ssl.keystore.location": "",
+    "consumer.override.ssl.keystore.password": "",
+    "file": "",
+    "key.converter.converter.encoding": "UTF-8",
+    "key.converter.converter.type": "",
+    "value.converter.converter.encoding": "UTF-8",
+    "value.converter.converter.type": "",
