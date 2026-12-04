@@ -1,0 +1,7 @@
+---
+# merged by splunk-ansible over default.yml (SPLUNK_DEFAULTS_URL): HEC over HTTPS, used by splunk-sink-ssl.sh
+splunk:
+  hec:
+    ssl: True
+    # server certificate, private key and CA in one PEM file, built by splunk-sink-ssl.sh from playground tools cert create
+    cert: /opt/splunk/etc/auth/hec/splunk-hec.pem
