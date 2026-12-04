@@ -14,7 +14,9 @@ The preferred way to contribute is to fork the [main repository][repository] on 
 
 3. Add & modify tests as necessary. Also, ensure the code matches the existing style.
 
-4. Once changes are completed, open a pull request for review against the master branch.
+4. Once changes are completed, open a pull request for review against the master branch. Every change goes through a pull request, merged by a maintainer.
+
+5. Code written with the help of an AI assistant is welcome: follow the [AI policy](AI_POLICY.md) (human review of all code, `Co-Authored-By` trailer naming the tool).
 
 
 [repository]: https://github.com/vdesabou/kafka-docker-playground
