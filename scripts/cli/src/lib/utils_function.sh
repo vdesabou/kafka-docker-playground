@@ -7082,6 +7082,71 @@ EOF
   fi
 }
 
+# Resolves GCP credentials for a self-managed example and writes them to $DIR/keyfile.json
+# (the path docker-compose mounts at /tmp/keyfile.json):
+#   1. GCP_KEYFILE_CONTENT (SA key, from the secrets store or exported)
+#   2. the keyfile.json already in the example's directory (SA key, left by a previous run)
+#   3. ADC (gcloud auth application-default login): the user's authorized_user credentials
+#
+# Sets:
+#   GCP_CREDENTIALS_MODE   "sa" or "adc"
+#
+# Refuses ADC for fully managed (ccloud/fm-*) and custom connectors: the connector runs inside
+# Confluent Cloud and reads its credentials from gcp.credentials.json in the connector config, which
+# must be a service account key. Tracked by #10903.
+function handle_gcp_credentials () {
+  local example_keyfile="${DIR}/keyfile.json"
+  local adc_path
+  adc_path="$(gcp_adc_path)"
+
+  if [ -z "$GCP_KEYFILE_CONTENT" ]
+  then
+    if ! type load_secrets_env_vars > /dev/null 2>&1 && [ -f "${DIR_UTILS}/cli/src/lib/secrets_function.sh" ]
+    then
+      source "${DIR_UTILS}/cli/src/lib/secrets_function.sh"
+    fi
+    if type load_secrets_env_vars > /dev/null 2>&1
+    then
+      load_secrets_env_vars GCP_KEYFILE_CONTENT GCP_PROJECT
+    fi
+  fi
+
+  if [ -n "$GCP_KEYFILE_CONTENT" ]
+  then
+    export GCP_CREDENTIALS_MODE="sa"
+    gcp_content_to_keyfile "$GCP_KEYFILE_CONTENT" > "$example_keyfile"
+    chmod 600 "$example_keyfile" 2> /dev/null || true
+    log "💭 Using GCP_KEYFILE_CONTENT (service account key) → $example_keyfile"
+  elif [ -f "$example_keyfile" ] && [ "$(jq -r '.type // empty' "$example_keyfile" 2> /dev/null)" == "service_account" ]
+  then
+    export GCP_CREDENTIALS_MODE="sa"
+    log "💭 Using the service account key already in $example_keyfile"
+  elif [ -f "$adc_path" ]
+  then
+    local connector_type
+    connector_type=$(playground state get run.connector_type 2> /dev/null)
+    if [ "$connector_type" == "$CONNECTOR_TYPE_FULLY_MANAGED" ] || [ "$connector_type" == "$CONNECTOR_TYPE_CUSTOM" ]
+    then
+      logerror "❌ ADC (authorized_user) is not supported for fully managed or custom connectors"
+      logerror "   the connector runs inside Confluent Cloud and reads gcp.credentials.json from its config,"
+      logerror "   which must be a service account key — ADC can not be forwarded."
+      logerror "👉 playground account gcp setup creates a service account key for these"
+      logerror "   or see https://github.com/vdesabou/kafka-docker-playground/issues/10903"
+      exit 1
+    fi
+    export GCP_CREDENTIALS_MODE="adc"
+    cp "$adc_path" "$example_keyfile"
+    chmod 600 "$example_keyfile" 2> /dev/null || true
+    log "💭 Using ADC ($adc_path) → $example_keyfile (type: authorized_user)"
+    logwarn "   the connector runs as $(command -v gcloud > /dev/null 2>&1 && gcloud config get-value account 2> /dev/null || echo you), not as a service account"
+  else
+    logerror "❌ no GCP credentials: GCP_KEYFILE_CONTENT is not set, $example_keyfile is missing, no ADC at $adc_path"
+    logerror "👉 playground account gcp setup creates a service account key"
+    logerror "   or, for a key-less flow: gcloud auth application-default login"
+    exit 1
+  fi
+}
+
 function delete_redshift_security_group_with_retry {
   local CLUSTER_TO_DELETE=$1
   aws redshift wait cluster-deleted --cluster-identifier "$CLUSTER_TO_DELETE" 2>/dev/null

@@ -20,8 +20,8 @@ chmod 700 "$gcp_tmp_dir"
 trap 'rm -rf "$gcp_tmp_dir"' EXIT
 keyfile="$gcp_tmp_dir/keyfile.json"
 
-# same resolution as an example (without a keyfile.json in its folder): GCP_KEYFILE_CONTENT, exported or
-# in the active secrets profile, then the key file of 'playground account gcp setup'
+# credentials resolution: --keyfile, else GCP_KEYFILE_CONTENT (SA key), else the file of 'playground account
+# gcp setup' (SA key), else the ADC of 'gcloud auth application-default login' (authorized_user, no key to rotate)
 profile="$(get_active_secret_profile)"
 if [[ -n "$keyfile_arg" ]]
 then
@@ -38,20 +38,34 @@ else
         cp "$(gcp_user_keyfile_path)" "$keyfile"
         key_source="$(gcp_user_keyfile_path)"
         logwarn "⚠️ GCP_KEYFILE_CONTENT is not set, the examples won't find this key: run playground account gcp setup"
+    elif [ -f "$(gcp_adc_path)" ]
+    then
+        cp "$(gcp_adc_path)" "$keyfile"
+        key_source="ADC ($(gcp_adc_path))"
     else
-        logerror "❌ no key: GCP_KEYFILE_CONTENT is not set and $(gcp_user_keyfile_path) is missing"
+        logerror "❌ no credentials: GCP_KEYFILE_CONTENT is not set, $(gcp_user_keyfile_path) is missing, no ADC at $(gcp_adc_path)"
         logerror "👉 playground account gcp setup creates a service account and its key"
+        logerror "   or, to use a key-less flow: gcloud auth application-default login"
         exit 1
     fi
 fi
-if [ "$(jq -r '.type // empty' "$keyfile" 2> /dev/null)" != "service_account" ]
+cred_type="$(gcp_credentials_type "$keyfile")"
+if [ "$cred_type" != "service_account" ] && [ "$cred_type" != "authorized_user" ]
 then
-    logerror "❌ $key_source is not a service account key file (JSON with \"type\": \"service_account\")"
+    logerror "❌ $key_source is not a valid GCP credentials file"
+    logerror "   expected JSON with \"type\": \"service_account\" (SA key) or \"authorized_user\" (ADC)"
     exit 1
 fi
-client_email=$(jq -r '.client_email' "$keyfile")
-key_project=$(jq -r '.project_id // empty' "$keyfile")
-private_key_id=$(jq -r '.private_key_id // empty' "$keyfile")
+if [ "$cred_type" == "service_account" ]
+then
+    client_email=$(jq -r '.client_email' "$keyfile")
+    key_project=$(jq -r '.project_id // empty' "$keyfile")
+    private_key_id=$(jq -r '.private_key_id // empty' "$keyfile")
+else
+    client_email=$(command -v gcloud > /dev/null 2>&1 && gcloud config get-value account 2> /dev/null || echo "unknown")
+    key_project=$(command -v gcloud > /dev/null 2>&1 && gcloud config get-value project 2> /dev/null || echo "")
+    private_key_id=""
+fi
 
 if [[ ! -n "$project" ]]
 then
@@ -59,53 +73,86 @@ then
 fi
 if [[ ! -n "$project" ]]
 then
-    project="$key_project"
-    logwarn "⚠️ GCP_PROJECT is not set (the examples require it), using the project of the key: $project"
-elif [ "$project" != "$key_project" ]
+    if [ -n "$key_project" ]
+    then
+        project="$key_project"
+        logwarn "⚠️ GCP_PROJECT is not set (the examples require it), using $project (from $([ "$cred_type" == "service_account" ] && echo "the key" || echo "gcloud config"))"
+    else
+        logerror "❌ no project: --project is not set, GCP_PROJECT secret is not set, and gcloud has no default project"
+        logerror "👉 gcloud config set project <project-id>, or export GCP_PROJECT"
+        exit 1
+    fi
+elif [ -n "$key_project" ] && [ "$project" != "$key_project" ]
 then
-    logwarn "⚠️ GCP_PROJECT is $project but the key belongs to project $key_project: some examples use one, some the other"
+    logwarn "⚠️ GCP_PROJECT is $project but $([ "$cred_type" == "service_account" ] && echo "the key belongs to" || echo "gcloud's default is") $key_project: some examples use one, some the other"
 fi
 
 # 1. login
-log "🔑 OAuth login of $client_email (key ${private_key_id:0:12}…, from $key_source)"
-if ! gcp_jwt_token "$keyfile" > "$gcp_tmp_dir/token.out"
+if [ "$cred_type" == "service_account" ]
 then
-    error=$(jq -r '.error // empty' "$gcp_tmp_dir/token.out" 2> /dev/null)
-    description=$(jq -r '.error_description // empty' "$gcp_tmp_dir/token.out" 2> /dev/null)
-    if [[ "$error" == "invalid_key" ]]
+    log "🔑 OAuth login of $client_email (key ${private_key_id:0:12}…, from $key_source)"
+    if ! gcp_jwt_token "$keyfile" > "$gcp_tmp_dir/token.out"
     then
-        logerror "❌ $description"
-    else
-        logerror "❌ Google rejected the login: ${error:-$(cat "$gcp_tmp_dir/token.out")} ${description}"
+        error=$(jq -r '.error // empty' "$gcp_tmp_dir/token.out" 2> /dev/null)
+        description=$(jq -r '.error_description // empty' "$gcp_tmp_dir/token.out" 2> /dev/null)
+        if [[ "$error" == "invalid_key" ]]
+        then
+            logerror "❌ $description"
+        else
+            logerror "❌ Google rejected the login: ${error:-$(cat "$gcp_tmp_dir/token.out")} ${description}"
+        fi
+        case "$description" in
+            *"Invalid JWT Signature"*)
+                logerror "   the key was deleted or disabled: run playground account gcp setup (it creates a new one), or switch to ADC with gcloud auth application-default login" ;;
+            *"account not found"*)
+                logerror "   the service account $client_email does not exist (deleted?): run playground account gcp setup" ;;
+            *"Invalid JWT"*|*"iat"*|*"exp"*)
+                logerror "   the clock of this machine is off: check the date" ;;
+            *)
+                if [[ "$error" == "invalid_key" ]]
+                then
+                    logerror "   the private_key of the key file is damaged: GCP_KEYFILE_CONTENT must be the output of jq -aRs . keyfile.json without the surrounding quotes"
+                elif ! grep -q '{' "$gcp_tmp_dir/token.out"
+                then
+                    logerror "   oauth2.googleapis.com is not reachable from this machine (proxy, firewall?)"
+                fi ;;
+        esac
+        exit 1
     fi
-    case "$description" in
-        *"Invalid JWT Signature"*)
-            logerror "   the key was deleted or disabled: run playground account gcp setup (it creates a new one)" ;;
-        *"account not found"*)
-            logerror "   the service account $client_email does not exist (deleted?): run playground account gcp setup" ;;
-        *"Invalid JWT"*|*"iat"*|*"exp"*)
-            logerror "   the clock of this machine is off: check the date" ;;
-        *)
-            if [[ "$error" == "invalid_key" ]]
-            then
-                logerror "   the private_key of the key file is damaged: GCP_KEYFILE_CONTENT must be the output of jq -aRs . keyfile.json without the surrounding quotes"
-            elif ! grep -q '{' "$gcp_tmp_dir/token.out"
-            then
-                logerror "   oauth2.googleapis.com is not reachable from this machine (proxy, firewall?)"
-            fi ;;
-    esac
-    exit 1
+else
+    log "🔑 OAuth login of $client_email via $key_source"
+    if ! gcp_adc_token > "$gcp_tmp_dir/token.out"
+    then
+        error=$(jq -r '.error // empty' "$gcp_tmp_dir/token.out" 2> /dev/null)
+        description=$(jq -r '.error_description // empty' "$gcp_tmp_dir/token.out" 2> /dev/null)
+        logerror "❌ ADC rejected: ${error:-$(cat "$gcp_tmp_dir/token.out")} ${description}"
+        case "$description" in
+            *"Reauthentication is needed"*|*"invalid_grant"*|*"expired"*|*"revoked"*)
+                logerror "   the ADC token is expired or revoked: run gcloud auth application-default login" ;;
+            *gcloud*install*|*"gcloud is not installed"*)
+                logerror "   install the Google Cloud SDK: brew install --cask google-cloud-sdk" ;;
+        esac
+        exit 1
+    fi
 fi
 log "✅ login works"
 
 # 2. one read-only call per API: name|url|examples|role
+# In ADC mode, send the X-Goog-User-Project header too, so the APIs that require a quota project
+# (e.g. firebasedatabase) bill it to $project instead of refusing the call. SA keys bill the SA's
+# project automatically, so no extra header there.
 function gcp_check_probe () {
     name="$1"
     url="$2"
     examples="$3"
     role="$4"
     api="$5"
-    code=$(curl -sS -m 30 -o "$gcp_tmp_dir/probe.json" -w '%{http_code}' -H "Authorization: Bearer $gcp_access_token" "$url" 2> /dev/null) || code="000"
+    local quota_header=()
+    if [ "$cred_type" == "authorized_user" ]
+    then
+        quota_header=(-H "X-Goog-User-Project: $project")
+    fi
+    code=$(curl -sS -m 30 -o "$gcp_tmp_dir/probe.json" -w '%{http_code}' -H "Authorization: Bearer $gcp_access_token" "${quota_header[@]}" "$url" 2> /dev/null) || code="000"
     if [ "$code" == "200" ]
     then
         echo -e "✅ ${GREEN}$name${NC}"
@@ -113,7 +160,10 @@ function gcp_check_probe () {
     fi
     message=$(jq -r '.error.message // empty' "$gcp_tmp_dir/probe.json" 2> /dev/null | head -1 | cut -c1-160)
     reasons=$(jq -r '[.error.details[]?.reason // empty, .error.status // empty] | join(" ")' "$gcp_tmp_dir/probe.json" 2> /dev/null)
-    if [[ "$reasons" == *SERVICE_DISABLED* ]] || [[ "$message" == *"has not been used in project"* ]] || [[ "$message" == *"is disabled"* ]]
+    if [[ "$message" == *"requires a quota project"* ]] || [[ "$message" == *"userProject"* ]]
+    then
+        echo -e "❌ ${RED}$name${NC}: ADC call rejected, no quota project        👉 gcloud auth application-default set-quota-project $project"
+    elif [[ "$reasons" == *SERVICE_DISABLED* ]] || [[ "$message" == *"has not been used in project"* ]] || [[ "$message" == *"is disabled"* ]]
     then
         echo -e "❌ ${RED}$name${NC}: the API is not enabled        👉 gcloud services enable $api --project $project"
     elif [[ "$reasons" == *BILLING_DISABLED* ]] || [[ "$message" == *"billing"* ]] || [[ "$message" == *"Billing"* ]]
@@ -184,8 +234,13 @@ fi
 
 # 3. project permissions of the examples that create IAM bindings or Dataproc clusters
 permissions='["resourcemanager.projects.setIamPolicy","iam.serviceAccounts.actAs"]'
+perm_quota_header=()
+if [ "$cred_type" == "authorized_user" ]
+then
+    perm_quota_header=(-H "X-Goog-User-Project: $project")
+fi
 code=$(curl -sS -m 30 -o "$gcp_tmp_dir/perms.json" -w '%{http_code}' -X POST -H "Authorization: Bearer $gcp_access_token" \
-    -H "Content-Type: application/json" -d "{\"permissions\": $permissions}" \
+    "${perm_quota_header[@]}" -H "Content-Type: application/json" -d "{\"permissions\": $permissions}" \
     "https://cloudresourcemanager.googleapis.com/v1/projects/$project:testIamPermissions" 2> /dev/null) || code="000"
 if [ "$code" == "200" ]
 then
