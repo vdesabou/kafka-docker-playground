@@ -37363,9 +37363,10 @@ function add_connector_config_based_on_environment () {
 
   if [ -n "$AWS_SHORT_LIVE_CREDENTIALS_USED" ]
   then
-    log "💫 removing aws.access.key.id and aws.secret.access.key from config"
+    # aws.secret.key.id: the name used by the kinesis, redshift and cloudwatch connectors
+    log "💫 removing aws.access.key.id and aws.secret.access.key / aws.secret.key.id from config"
     echo "$json_content" > $tmp_dir/input.json
-    jq 'del(.["aws.access.key.id"], .["aws.secret.access.key"])' $tmp_dir/input.json > $tmp_dir/output.json
+    jq 'del(.["aws.access.key.id"], .["aws.secret.access.key"], .["aws.secret.key.id"])' $tmp_dir/input.json > $tmp_dir/output.json
     json_content=$(cat $tmp_dir/output.json)
   fi
 
@@ -44333,6 +44334,14 @@ function azure_setup_roles () {
 Contributor|b24988ac-6180-42a0-ab88-20f7382dd24c|create and delete the resource group of each example
 Role Based Access Control Administrator|f58310d9-a9f6-439a-9e8d-f62e7b41a168|the log analytics v2 and data lake examples assign roles (Monitoring Metrics Publisher, Storage Blob Data Owner)
 ROLES
+}
+
+# ABAC condition of the Role Based Access Control Administrator assignment: it may only assign / remove the roles the
+# examples give (Monitoring Metrics Publisher, Storage Blob Data Owner), not Owner or anything else
+azure_rbac_admin_role_id="f58310d9-a9f6-439a-9e8d-f62e7b41a168"
+function azure_rbac_admin_condition () {
+  local roles="3913510d-42f4-4e42-8a64-420c390055eb, b7e6dc6d-f1e8-4753-8033-0f276bb0955b"
+  echo "((!(ActionMatches{'Microsoft.Authorization/roleAssignments/write'})) OR (@Request[Microsoft.Authorization/roleAssignments:RoleDefinitionId] ForAnyOfAnyValues:GuidEquals {$roles})) AND ((!(ActionMatches{'Microsoft.Authorization/roleAssignments/delete'})) OR (@Resource[Microsoft.Authorization/roleAssignments:RoleDefinitionId] ForAnyOfAnyValues:GuidEquals {$roles}))"
 }
 
 # az with a configuration folder of its own (empty azure_az_config = your own ~/.azure)
@@ -64767,12 +64776,18 @@ playground_account_azure_setup_command() {
       then
           continue
       fi
+      # Role Based Access Control Administrator: only for the roles the examples assign (an ABAC condition), never Owner
+      condition_args=()
+      if [ "$role_id" == "$azure_rbac_admin_role_id" ]
+      then
+          condition_args=(--condition "$(azure_rbac_admin_condition)" --condition-version 2.0)
+      fi
       # a new service principal takes a few seconds to be visible to role assignments
       granted=""
       for attempt in 1 2 3 4
       do
           if azure_az role assignment create --subscription "$subscription_id" --assignee-object-id "$sp_oid" --assignee-principal-type ServicePrincipal \
-              --role "$role" --scope "$scope" -o none --only-show-errors > /dev/null 2> "$azure_tmp_dir/role.err" < /dev/null
+              --role "$role" --scope "$scope" ${condition_args[@]+"${condition_args[@]}"} -o none --only-show-errors > /dev/null 2> "$azure_tmp_dir/role.err" < /dev/null
           then
               granted=1
               break

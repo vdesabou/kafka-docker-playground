@@ -95,7 +95,7 @@ jobs:
       # read/write the CI results bucket and the Oracle ECR image: update-readme only reads the CI results
       - name: AWS credentials (GitHub OIDC)
         if: steps.readme.outputs.run == 'true'
-        uses: aws-actions/configure-aws-credentials@v5
+        uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708 # v5.1.1, pinned: this action handles the OIDC token and the AWS credentials
         with:
           role-to-assume: ${{ vars.AWS_CI_ROLE_ARN }}
           aws-region: us-east-1

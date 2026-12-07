@@ -40,7 +40,8 @@ jobs:
     # vars.AWS_CI_ROLE_ARN) both trust subject repo:<repo>:environment:cloud
     environment: cloud
     permissions:
-      contents: read
+      # write: the step "Commit connector config file if changed" pushes with the GITHUB_TOKEN stored by actions/checkout
+      contents: write
       id-token: write
     name: ${{ matrix.tag }} ${{ matrix.test_list }} ${{ matrix.playground_environment }} ${{ (github.event.inputs.container_engine == 'podman' || github.event.schedule == '17 6 * * *') && '🦭' || '' }}
     strategy:
@@ -228,7 +229,7 @@ jobs:
       # results bucket, the Oracle ECR image and the pg* resources of the AWS examples (see docs/aws.md)
       - name: AWS credentials (GitHub OIDC)
         if: env.SKIP_JOB != 'true'
-        uses: aws-actions/configure-aws-credentials@v5
+        uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708 # v5.1.1, pinned: this action handles the OIDC token and the AWS credentials
         with:
           role-to-assume: ${{ vars.AWS_CI_ROLE_ARN }}
           aws-region: us-east-1
@@ -440,7 +441,8 @@ jobs:
     # vars.AWS_CI_ROLE_ARN) both trust subject repo:<repo>:environment:cloud
     environment: cloud
     permissions:
-      contents: read
+      # write: the step "Commit connector config file if changed" pushes with the GITHUB_TOKEN stored by actions/checkout
+      contents: write
       id-token: write
     name: ${{ matrix.tag }} ${{ matrix.test_list }} ${{ matrix.playground_environment }} ${{ github.event.inputs.container_engine == 'podman' && '🦭' || '' }}
     strategy:
@@ -571,7 +573,7 @@ jobs:
       # results bucket, the Oracle ECR image and the pg* resources of the AWS examples (see docs/aws.md)
       - name: AWS credentials (GitHub OIDC)
         if: env.SKIP_JOB != 'true'
-        uses: aws-actions/configure-aws-credentials@v5
+        uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708 # v5.1.1, pinned: this action handles the OIDC token and the AWS credentials
         with:
           role-to-assume: ${{ vars.AWS_CI_ROLE_ARN }}
           aws-region: us-east-1
@@ -822,7 +824,7 @@ jobs:
       # results bucket, the Oracle ECR image and the pg* resources of the AWS examples (see docs/aws.md)
       - name: AWS credentials (GitHub OIDC)
         if: env.SKIP_JOB != 'true'
-        uses: aws-actions/configure-aws-credentials@v5
+        uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708 # v5.1.1, pinned: this action handles the OIDC token and the AWS credentials
         with:
           role-to-assume: ${{ vars.AWS_CI_ROLE_ARN }}
           aws-region: us-east-1
@@ -906,7 +908,7 @@ jobs:
       # results bucket, the Oracle ECR image and the pg* resources of the AWS examples (see docs/aws.md)
       - name: AWS credentials (GitHub OIDC)
         if: env.SKIP_JOB != 'true'
-        uses: aws-actions/configure-aws-credentials@v5
+        uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708 # v5.1.1, pinned: this action handles the OIDC token and the AWS credentials
         with:
           role-to-assume: ${{ vars.AWS_CI_ROLE_ARN }}
           aws-region: us-east-1
@@ -974,7 +976,7 @@ jobs:
       # results bucket, the Oracle ECR image and the pg* resources of the AWS examples (see docs/aws.md)
       - name: AWS credentials (GitHub OIDC)
         if: env.SKIP_JOB != 'true'
-        uses: aws-actions/configure-aws-credentials@v5
+        uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708 # v5.1.1, pinned: this action handles the OIDC token and the AWS credentials
         with:
           role-to-assume: ${{ vars.AWS_CI_ROLE_ARN }}
           aws-region: us-east-1

@@ -92,7 +92,7 @@ login stays as it is. Already logged in with az as yourself? Pass `--current-log
 | Resource providers `Microsoft.Storage`, `DocumentDB`, `EventHub`, `ServiceBus`, `Kusto`, `Search`, `Web`, `OperationalInsights`, `Insights`, `Sql` | a new subscription has some of them unregistered: the example then fails with `MissingSubscriptionRegistration` |
 | App registration + service principal `kdp-playground-<user>` | the login of the examples (`az login --service-principal`) |
 | … role **Contributor** on the subscription | create and delete the resource group of each example |
-| … role **Role Based Access Control Administrator** on the subscription | the log analytics v2 and data lake examples assign roles (Monitoring Metrics Publisher, Storage Blob Data Owner) |
+| … role **Role Based Access Control Administrator** on the subscription, with a condition: it may only assign Monitoring Metrics Publisher and Storage Blob Data Owner | the log analytics v2 and data lake examples assign these roles; the condition keeps the service principal from granting Owner or any other role |
 | A client secret valid 1 year, added with `--append` | the other secrets of the app (another machine, CI) keep working |
 
 `playground account azure setup --dry-run` prints this list without changing anything. Running it again changes
