@@ -10,6 +10,8 @@ then
     exit 111
 fi
 
+# the connector authenticates with a Confluent Cloud provider integration (IAM role), or with static keys if set
+export AWS_KEYS_NOT_IN_CONNECTOR=true
 handle_aws_credentials
 
 DYNAMODB_TABLE="pg${USER}fmdynamocdc${GITHUB_RUN_NUMBER}${TAG_BASE}"
@@ -64,6 +66,7 @@ function cleanup_cloud_resources {
 trap cleanup_cloud_resources EXIT
 
 bootstrap_ccloud_environment "aws" "$AWS_REGION"
+ccloud_aws_connector_auth
 
 set +e
 playground topic delete --topic dynamo_cdc_input
@@ -107,8 +110,7 @@ playground connector create-or-update --connector $connector_name << EOF
     "kafka.auth.mode": "KAFKA_API_KEY",
     "kafka.api.key": "$CLOUD_KEY",
     "kafka.api.secret": "$CLOUD_SECRET",
-    "aws.access.key.id" : "$AWS_ACCESS_KEY_ID",
-    "aws.secret.access.key": "$AWS_SECRET_ACCESS_KEY",
+    $AWS_CONNECTOR_AUTH_CONFIG,
     "input.data.format": "AVRO",
     "table.name.format": "$DYNAMODB_TABLE",
     "topics": "dynamo_cdc_input",
@@ -140,8 +142,7 @@ playground connector create-or-update --connector $connector_name2 << EOF
     "kafka.auth.mode": "KAFKA_API_KEY",
     "kafka.api.key": "$CLOUD_KEY",
     "kafka.api.secret": "$CLOUD_SECRET",
-    "aws.access.key.id" : "$AWS_ACCESS_KEY_ID",
-    "aws.secret.access.key": "$AWS_SECRET_ACCESS_KEY",
+    $AWS_CONNECTOR_AUTH_CONFIG,
     "output.data.format": "AVRO",
     "dynamodb.service.endpoint": "https://dynamodb.$AWS_REGION.amazonaws.com",
     "dynamodb.table.includelist": "$DYNAMODB_TABLE",

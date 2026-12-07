@@ -13,7 +13,7 @@ See [Confluent Cloud examples](https://kafka-docker-playground.io/#/how-to-use?i
 * Make sure you have an [AWS account](https://docs.aws.amazon.com/streams/latest/dev/before-you-begin.html#setting-up-sign-up-for-aws).
 * Set up [AWS Credentials](https://docs.confluent.io/kafka-connectors/s3-sink/current/overview.html#aws-credentials).
 
-AWS credentials: export `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `AWS_REGION`, or configure `~/.aws/credentials` and `~/.aws/config`. The AWS user must be allowed to create IAM roles and Lambda functions.
+AWS credentials: export `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `AWS_REGION`, or configure `~/.aws/credentials` and `~/.aws/config`. The AWS user must be allowed to create IAM roles and Lambda functions. The Confluent Cloud cluster is expected on AWS in `AWS_REGION`. With static keys the connector gets them in its config; with an SSO session (short-lived credentials), or when `AWS_PROVIDER_INTEGRATION_ID` is set, it authenticates with a Confluent Cloud provider integration (`IAM Roles`), created once per environment, see [Fully managed examples: provider integration](https://kafka-docker-playground.io/#/aws?id=🤝-fully-managed-examples-provider-integration).
 
 ## How to run
 
