@@ -1,0 +1,30 @@
+# Vault Radar (Block Secrets) path rules for files that only hold non-secret material
+# whose shape matches a secret detector (`password_assignment` on `${file:…}` /
+# `${env:…}` / `${vault:…}` references, and on known-placeholder credentials in
+# throwaway local demos). See the exclusions guide at
+# https://w3.ibm.com/w3publisher/block-secrets/exclusions.
+#
+# Every entry below is a repo-root-relative path. ** matches any files/folders.
+# Keep this file narrow: a repo-wide pattern is not allowed.
+- paths:
+    # External config providers example: three HTTP Sink connector configs whose
+    # connection.password is a ${env:…} / ${directory:…} / ${vault:…} reference,
+    # resolved at runtime. The compose file holds the non-secret dev password of
+    # the local basic-auth HTTP endpoint (admin/password) and the dev-mode root
+    # token of the local HashiCorp Vault container (hashicorp/vault:1.15.6 in
+    # dev mode, in memory, discarded on stop).
+    - other/connect-config-providers/**
+
+    # Connect worker OAuth to Schema Registry example: CONNECT_VALUE_CONVERTER_
+    # BEARER_AUTH_CLIENT_SECRET is the known-placeholder client secret
+    # `connect-secret` of the throwaway in-container Keycloak realm (same as the
+    # sasl-oauthbearer environment).
+    - other/connect-worker-oauth-schema-registry/**
+
+    # CSFLE with HashiCorp Vault KMS example: the compose file holds the dev-mode
+    # root token of the local HashiCorp Vault container, the ruleset holds the
+    # URL of the transit key inside that container, the script and the README
+    # repeat them in log lines and connector configs. No real credential.
+    - connect/connect-csfle/http_csfle_hcvault.sh
+    - connect/connect-csfle/docker-compose.plaintext.csfle.hcvault.yml
+    - connect/connect-csfle/csfle/payment_encrypt_ruleset_hcvault.json
