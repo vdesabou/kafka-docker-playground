@@ -4,28 +4,10 @@ set -e
 DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" >/dev/null && pwd )"
 source ${DIR}/../../scripts/utils.sh
 
-if [ -z "$GCP_PROJECT" ]
-then
-     logerror "GCP_PROJECT is not set. Export it as environment variable or pass it as argument"
-     exit 1
-fi
-
-cd ../../ccloud/fm-gcp-gcs-source
-GCP_KEYFILE="${PWD}/keyfile.json"
-if [ ! -f ${GCP_KEYFILE} ] && [ -z "$GCP_KEYFILE_CONTENT" ]
-then
-     logerror "❌ either the file ${GCP_KEYFILE} is not present or environment variable GCP_KEYFILE_CONTENT is not set!"
-     exit 1
-else 
-    if [ -f ${GCP_KEYFILE} ]
-    then
-        GCP_KEYFILE_CONTENT=$(cat keyfile.json | jq -aRs . | sed 's/^"//' | sed 's/"$//')
-    else
-        log "Creating ${GCP_KEYFILE} based on environment variable GCP_KEYFILE_CONTENT"
-        echo -e "$GCP_KEYFILE_CONTENT" | sed 's/\\"/"/g' > ${GCP_KEYFILE}
-    fi
-fi
-cd -
+# the connector authenticates with a Confluent Cloud provider integration (service account impersonation),
+# or with a service account key if one is set
+export GCP_KEYS_NOT_IN_CONNECTOR=true
+handle_gcp_credentials
 
 GCS_BUCKET_NAME=kafka-docker-playground-bucket-${USER}${GITHUB_RUN_NUMBER}${TAG_BASE}
 GCS_BUCKET_NAME=${GCS_BUCKET_NAME//[-.]/}
@@ -39,15 +21,11 @@ sleep 3
 playground topic create --topic quick-start-topic --nb-partitions 1
 set -e
 
-log "Doing gcloud authentication"
-set +e
-docker rm -f gcloud-config
-set -e
-docker run -i -v ${GCP_KEYFILE}:/tmp/keyfile.json --name gcloud-config google/cloud-sdk:latest gcloud auth activate-service-account --project ${GCP_PROJECT} --key-file /tmp/keyfile.json
+gcp_gcloud_config_container
 
 log "Creating bucket name <$GCS_BUCKET_NAME>, if required"
 set +e
-docker run -i --volumes-from gcloud-config google/cloud-sdk:latest gcloud storage buckets create gs://$GCS_BUCKET_NAME --project=$(cat ${GCP_KEYFILE} | jq -r .project_id) --location=$GCS_BUCKET_REGION
+docker run -i --volumes-from gcloud-config google/cloud-sdk:latest gcloud storage buckets create gs://$GCS_BUCKET_NAME --project=$GCP_PROJECT --location=$GCS_BUCKET_REGION
 set -e
 
 log "Setting labels on bucket <$GCS_BUCKET_NAME>"
@@ -60,6 +38,8 @@ set -e
 
 log "Copy generalized.quickstart.json to bucket $GCS_BUCKET_NAME/quickstart"
 docker run -i -v ${PWD}:/tmp/ --volumes-from gcloud-config google/cloud-sdk:latest gcloud storage cp /tmp/generalized.quickstart.json gs://$GCS_BUCKET_NAME/quickstart/generalized.quickstart.json
+
+ccloud_gcp_connector_auth "gcs.credentials.json"
 
 connector_name="GcsSource_$USER"
 set +e
@@ -76,7 +56,7 @@ playground connector create-or-update --connector $connector_name << EOF
     "kafka.api.secret": "$CLOUD_SECRET",
     "topics.dir": "quickstart",
     "topic.regex.list": "quick-start-topic:.*",
-    "gcs.credentials.json" : "$GCP_KEYFILE_CONTENT",
+    $GCP_CONNECTOR_AUTH_CONFIG,
     "gcs.bucket.name" : "$GCS_BUCKET_NAME",
     "input.data.format": "JSON",
     "output.data.format": "JSON",

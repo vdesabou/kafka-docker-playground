@@ -4,44 +4,22 @@ set -e
 DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" >/dev/null && pwd )"
 source ${DIR}/../../scripts/utils.sh
 
-if [ -z "$GCP_PROJECT" ]
-then
-     logerror "GCP_PROJECT is not set. Export it as environment variable or pass it as argument"
-     exit 1
-fi
-
-cd ../../ccloud/fm-gcp-bigquery-source
-GCP_KEYFILE="${DIR}/keyfile.json"
-if [ ! -f ${GCP_KEYFILE} ] && [ -z "$GCP_KEYFILE_CONTENT" ]
-then
-     logerror "❌ either the file ${GCP_KEYFILE} is not present or environment variable GCP_KEYFILE_CONTENT is not set!"
-     exit 1
-else
-    if [ -f ${GCP_KEYFILE} ]
-    then
-        GCP_KEYFILE_CONTENT=$(cat keyfile.json | jq -aRs . | sed 's/^"//' | sed 's/"$//')
-    else
-        log "Creating ${GCP_KEYFILE} based on environment variable GCP_KEYFILE_CONTENT"
-        echo -e "$GCP_KEYFILE_CONTENT" | sed 's/\\"/"/g' > ${GCP_KEYFILE}
-    fi
-fi
-cd -
+# the connector authenticates with a Confluent Cloud provider integration (service account impersonation),
+# or with a service account key if one is set
+export GCP_KEYS_NOT_IN_CONNECTOR=true
+handle_gcp_credentials
 
 # the dataset must be in US: with timestamp/incrementing modes, the connector validates the offset columns
 # using JDBC DatabaseMetaData.getPrimaryKeys(), which ignores bigquery.query.location and always runs in US
 # (Not found: Dataset <project>:<dataset> was not found in location US)
 GCP_BIGQUERY_LOCATION=US
 
-bootstrap_ccloud_environment
+bootstrap_ccloud_environment "gcp" "${GCP_CLUSTER_REGION:-europe-west2}"
 
 DATASET=pg${USER}fmsrcds${GITHUB_RUN_NUMBER}${TAG_BASE}
 DATASET=${DATASET//[-._]/}
 
-log "Doing gsutil authentication"
-set +e
-docker rm -f gcloud-config
-set -e
-docker run -i -v ${GCP_KEYFILE}:/tmp/keyfile.json --name gcloud-config google/cloud-sdk:latest gcloud auth activate-service-account --project ${GCP_PROJECT} --key-file /tmp/keyfile.json
+gcp_gcloud_config_container
 
 set +e
 log "Drop dataset $DATASET, this might fail"
@@ -69,6 +47,8 @@ docker run -i --volumes-from gcloud-config google/cloud-sdk:latest bq --project_
 log "Insert 2 rows"
 docker run -i --volumes-from gcloud-config google/cloud-sdk:latest bq --project_id "$GCP_PROJECT" query --nouse_legacy_sql "INSERT INTO $DATASET.customers(id,first_name,last_name,email,updated_at) VALUES (1,'Sally','Thomas','sally.thomas@acme.com',CURRENT_TIMESTAMP()),(2,'George','Bailey','gbailey@foobar.com',CURRENT_TIMESTAMP());"
 
+ccloud_gcp_connector_auth "bigquery.credentials.json"
+
 connector_name="BigQuerySource_$USER"
 set +e
 playground connector delete --connector $connector_name > /dev/null 2>&1
@@ -82,8 +62,7 @@ playground connector create-or-update --connector $connector_name << EOF
   "kafka.auth.mode": "KAFKA_API_KEY",
   "kafka.api.key": "$CLOUD_KEY",
   "kafka.api.secret": "$CLOUD_SECRET",
-  "authentication.method": "Google cloud service account",
-  "bigquery.credentials.json": "$GCP_KEYFILE_CONTENT",
+  $GCP_CONNECTOR_AUTH_CONFIG,
   "catalog.pattern": "$GCP_PROJECT",
   "schema.pattern": "$DATASET",
   "bigquery.query.location": "$GCP_BIGQUERY_LOCATION",

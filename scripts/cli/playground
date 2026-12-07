@@ -44221,18 +44221,6 @@ function gcp_keyfile_to_content () {
   jq -aRs . "$1" | sed 's/^"//' | sed 's/"$//'
 }
 
-# Prints the key file JSON from a GCP_KEYFILE_CONTENT value (escaped, or plain JSON)
-function gcp_content_to_keyfile () {
-  local content
-  content="$1"
-  if printf '%s' "$content" | jq -e '.type' > /dev/null 2>&1
-  then
-    printf '%s\n' "$content"
-  else
-    printf '"%s"' "$content" | jq -r . 2> /dev/null
-  fi
-}
-
 function gcp_base64url () {
   openssl base64 -A | tr '+/' '-_' | tr -d '='
 }
@@ -44268,20 +44256,6 @@ function gcp_jwt_token () {
   fi
   echo "$response" | jq -c 'del(.access_token)' 2> /dev/null || echo "$response"
   return 1
-}
-
-# ADC (Application Default Credentials) file path, respecting GOOGLE_APPLICATION_CREDENTIALS
-# and CLOUDSDK_CONFIG. Does not check whether the file exists.
-function gcp_adc_path () {
-  if [ -n "${GOOGLE_APPLICATION_CREDENTIALS:-}" ]
-  then
-    echo "$GOOGLE_APPLICATION_CREDENTIALS"
-  elif [ -n "${CLOUDSDK_CONFIG:-}" ]
-  then
-    echo "$CLOUDSDK_CONFIG/application_default_credentials.json"
-  else
-    echo "$HOME/.config/gcloud/application_default_credentials.json"
-  fi
 }
 
 # Type of a GCP credentials file: service_account (SA key) or authorized_user (ADC), or empty.
@@ -58228,24 +58202,44 @@ function ccloud_aws_provider_integration () {
   export AWS_PROVIDER_INTEGRATION_ID
 }
 
-# Resolves GCP credentials for a self-managed example and writes them to $DIR/keyfile.json
-# (the path docker-compose mounts at /tmp/keyfile.json):
-#   1. GCP_KEYFILE_CONTENT (SA key, from the secrets store or exported)
-#   2. the keyfile.json already in the example's directory (SA key, left by a previous run)
-#   3. ADC (gcloud auth application-default login): the user's authorized_user credentials
-#
-# Sets:
-#   GCP_CREDENTIALS_MODE   "sa" or "adc"
-#
-# Refuses ADC for fully managed (ccloud/fm-*) and custom connectors: the connector runs inside
-# Confluent Cloud and reads its credentials from gcp.credentials.json in the connector config, which
-# must be a service account key. Tracked by #10903.
+# Prints the key file JSON from a GCP_KEYFILE_CONTENT value (escaped, or plain JSON)
+function gcp_content_to_keyfile () {
+  local content
+  content="$1"
+  if printf '%s' "$content" | jq -e '.type' > /dev/null 2>&1
+  then
+    printf '%s\n' "$content"
+  else
+    printf '"%s"' "$content" | jq -r . 2> /dev/null
+  fi
+}
+
+# ADC (Application Default Credentials) file path, respecting GOOGLE_APPLICATION_CREDENTIALS
+# and CLOUDSDK_CONFIG. Does not check whether the file exists.
+function gcp_adc_path () {
+  if [ -n "${GOOGLE_APPLICATION_CREDENTIALS:-}" ]
+  then
+    echo "$GOOGLE_APPLICATION_CREDENTIALS"
+  elif [ -n "${CLOUDSDK_CONFIG:-}" ]
+  then
+    echo "$CLOUDSDK_CONFIG/application_default_credentials.json"
+  else
+    echo "$HOME/.config/gcloud/application_default_credentials.json"
+  fi
+}
+
+# Sets GCP_CREDENTIALS_MODE for the example and exports GCP_PROJECT:
+#  - sa: a service account key (GCP_KEYFILE_CONTENT, or keyfile.json of the example), written to ${DIR}/keyfile.json
+#  - adc: Application Default Credentials, no key: your gcloud login (gcloud auth application-default login), or in CI
+#    the workload identity federation file of GitHub OIDC (GOOGLE_APPLICATION_CREDENTIALS, type external_account)
+# A fully managed example whose connector never gets the key (provider integration, ccloud_gcp_connector_auth) sets
+# GCP_KEYS_NOT_IN_CONNECTOR=true first: it then runs with ADC.
 function handle_gcp_credentials () {
   local example_keyfile="${DIR}/keyfile.json"
-  local adc_path
+  local adc_path adc_type connector_type
   adc_path="$(gcp_adc_path)"
 
-  if [ -z "$GCP_KEYFILE_CONTENT" ]
+  if [ -z "$GCP_KEYFILE_CONTENT" ] || [ -z "$GCP_PROJECT" ]
   then
     if ! type load_secrets_env_vars > /dev/null 2>&1 && [ -f "${DIR_UTILS}/cli/src/lib/secrets_function.sh" ]
     then
@@ -58269,28 +58263,221 @@ function handle_gcp_credentials () {
     log "💭 Using the service account key already in $example_keyfile"
   elif [ -f "$adc_path" ]
   then
-    local connector_type
+    adc_type=$(jq -r '.type // empty' "$adc_path" 2> /dev/null)
     connector_type=$(playground state get run.connector_type 2> /dev/null)
-    if [ "$connector_type" == "$CONNECTOR_TYPE_FULLY_MANAGED" ] || [ "$connector_type" == "$CONNECTOR_TYPE_CUSTOM" ]
+    if { [ "$connector_type" == "$CONNECTOR_TYPE_FULLY_MANAGED" ] || [ "$connector_type" == "$CONNECTOR_TYPE_CUSTOM" ]; } && [ "${GCP_KEYS_NOT_IN_CONNECTOR:-false}" != "true" ]
     then
-      logerror "❌ ADC (authorized_user) is not supported for fully managed or custom connectors"
-      logerror "   the connector runs inside Confluent Cloud and reads gcp.credentials.json from its config,"
-      logerror "   which must be a service account key — ADC can not be forwarded."
-      logerror "👉 playground account gcp setup creates a service account key for these"
-      logerror "   or see https://github.com/vdesabou/kafka-docker-playground/issues/10903"
+      if [ -n "$GITHUB_RUN_NUMBER" ]
+      then
+        logwarn "⏭️ CI has no GCP service account key (GitHub OIDC only), and this connector needs one, skipping"
+        exit 111
+      fi
+      logerror "❌ ADC ($adc_type) is not supported for this fully managed or custom connector"
+      logerror "   the connector runs inside Confluent Cloud and reads a service account key from its config:"
+      logerror "   ADC can not be forwarded."
+      logerror "👉 GCP_KEYFILE_CONTENT (a service account key) is needed for this example"
       exit 1
     fi
     export GCP_CREDENTIALS_MODE="adc"
-    cp "$adc_path" "$example_keyfile"
-    chmod 600 "$example_keyfile" 2> /dev/null || true
-    log "💭 Using ADC ($adc_path) → $example_keyfile (type: authorized_user)"
-    logwarn "   the connector runs as $(command -v gcloud > /dev/null 2>&1 && gcloud config get-value account 2> /dev/null || echo you), not as a service account"
+    if [ "${GCP_KEYS_NOT_IN_CONNECTOR:-false}" != "true" ]
+    then
+      cp "$adc_path" "$example_keyfile"
+      chmod 600 "$example_keyfile" 2> /dev/null || true
+      log "💭 Using ADC ($adc_path) → $example_keyfile (type: $adc_type)"
+      logwarn "   the connector runs as $(command -v gcloud > /dev/null 2>&1 && gcloud config get-value account 2> /dev/null || echo you), not as a service account"
+    else
+      log "💭 Using ADC ($adc_path, type: $adc_type): no service account key"
+    fi
   else
+    if [ -n "$GITHUB_RUN_NUMBER" ]
+    then
+      logwarn "⏭️ CI has no GCP credentials (GCP_KEYFILE_CONTENT and GOOGLE_APPLICATION_CREDENTIALS are not set), skipping"
+      exit 111
+    fi
     logerror "❌ no GCP credentials: GCP_KEYFILE_CONTENT is not set, $example_keyfile is missing, no ADC at $adc_path"
-    logerror "👉 playground account gcp setup creates a service account key"
-    logerror "   or, for a key-less flow: gcloud auth application-default login"
+    logerror "👉 for a key-less flow: gcloud auth application-default login"
     exit 1
   fi
+
+  if [ -z "$GCP_PROJECT" ]
+  then
+    logerror "❌ GCP_PROJECT is not set: playground secrets set GCP_PROJECT --value <project id> --plain, or export it"
+    exit 1
+  fi
+  export GCP_PROJECT
+}
+
+# A short-lived (1 hour) access token from the ADC: host gcloud if present, else the google/cloud-sdk image
+function gcp_adc_access_token () {
+  local adc_path token
+  adc_path="$(gcp_adc_path)"
+  if command -v gcloud > /dev/null 2>&1
+  then
+    if token=$(GOOGLE_APPLICATION_CREDENTIALS="$adc_path" gcloud auth application-default print-access-token 2> /dev/null) && [ -n "$token" ]
+    then
+      echo "$token"
+      return 0
+    fi
+  fi
+  docker run -i --rm -v "$adc_path:/tmp/adc.json:ro" -e GOOGLE_APPLICATION_CREDENTIALS=/tmp/adc.json google/cloud-sdk:latest \
+    gcloud auth application-default print-access-token 2> /dev/null
+}
+
+# Creates the container gcloud-config, whose gcloud configuration the gcloud / bq commands of the example reuse:
+#   docker run -i --volumes-from gcloud-config google/cloud-sdk:latest gcloud …
+# Call it after handle_gcp_credentials: with a service account key it activates it, otherwise (ADC) gcloud gets a
+# short-lived access token (auth/access_token_file), valid 1 hour
+function gcp_gcloud_config_container () {
+  docker rm -f gcloud-config > /dev/null 2>&1 || true
+  if [ "$GCP_CREDENTIALS_MODE" == "sa" ]
+  then
+    docker run -i -v "${DIR}/keyfile.json:/tmp/keyfile.json" --name gcloud-config google/cloud-sdk:latest \
+      gcloud auth activate-service-account --project "${GCP_PROJECT}" --key-file /tmp/keyfile.json
+    return
+  fi
+
+  local token_dir token
+  token_dir=$(mktemp -d -t pg-gcp-XXXXXXXXXX)
+  if ! token=$(gcp_adc_access_token) || [ -z "$token" ]
+  then
+    logerror "❌ could not get an access token from the ADC ($(gcp_adc_path)): gcloud auth application-default login"
+    exit 1
+  fi
+  printf '%s' "$token" > "$token_dir/token"
+  chmod 644 "$token_dir/token"
+  docker run -i -v "$token_dir:/tmp/gcp-auth" --name gcloud-config google/cloud-sdk:latest \
+    sh -c "gcloud config set auth/access_token_file /tmp/gcp-auth/token && gcloud config set project ${GCP_PROJECT}" > /dev/null 2>&1
+  log "🔏 the gcloud commands of the example use a short-lived access token from the ADC (valid 1 hour)"
+}
+
+# Fully managed GCP connectors (ccloud/fm-gcp-*): sets GCP_CONNECTOR_AUTH_CONFIG to the authentication part of the
+# connector config, to write as "$GCP_CONNECTOR_AUTH_CONFIG," in its JSON. Call it after handle_gcp_credentials (run
+# with GCP_KEYS_NOT_IN_CONNECTOR=true), gcp_gcloud_config_container and bootstrap_ccloud_environment.
+#  - a service account key and no GCP_PROVIDER_INTEGRATION_ID: the key, as before. $1 is the name of the key field
+#    of the connector (gcs.credentials.config, keyfile, gcp.pubsub.credentials.json…)
+#  - otherwise (ADC: your gcloud login, GitHub OIDC in CI): "Google service account impersonation" with the Confluent
+#    Cloud provider integration GCP_PROVIDER_INTEGRATION_ID (environment, playground secrets, CI variable). Without it,
+#    ccloud_gcp_provider_integration finds or creates the one of the current Confluent Cloud environment
+function ccloud_gcp_connector_auth () {
+  local key_field="$1"
+
+  if [ -z "$GCP_PROVIDER_INTEGRATION_ID" ]
+  then
+    if ! type load_secrets_env_vars > /dev/null 2>&1 && [ -f "${DIR_UTILS}/cli/src/lib/secrets_function.sh" ]
+    then
+      source "${DIR_UTILS}/cli/src/lib/secrets_function.sh"
+    fi
+    if type load_secrets_env_vars > /dev/null 2>&1
+    then
+      load_secrets_env_vars GCP_PROVIDER_INTEGRATION_ID
+    fi
+  fi
+
+  if [ "$GCP_CREDENTIALS_MODE" == "sa" ] && [ -z "$GCP_PROVIDER_INTEGRATION_ID" ]
+  then
+    local content
+    content=$(jq -aRs . "${DIR}/keyfile.json" | sed 's/^"//' | sed 's/"$//')
+    log "🔑 the connector authenticates with the service account key $(jq -r '.client_email // empty' "${DIR}/keyfile.json") (set GCP_PROVIDER_INTEGRATION_ID to use a provider integration instead)"
+    GCP_CONNECTOR_AUTH_CONFIG="\"authentication.method\": \"Google cloud service account\", \"$key_field\": \"$content\""
+    return
+  fi
+
+  if [ -z "$GCP_PROVIDER_INTEGRATION_ID" ]
+  then
+    if [ -n "$GITHUB_RUN_NUMBER" ]
+    then
+      logwarn "⏭️ GCP_PROVIDER_INTEGRATION_ID is not set: CI has no GCP service account key and a fully managed connector needs a provider integration, skipping"
+      exit 111
+    fi
+    ccloud_gcp_provider_integration
+  fi
+
+  export GCP_PROVIDER_INTEGRATION_ID
+  log "🤝 the connector authenticates with the Confluent Cloud provider integration $GCP_PROVIDER_INTEGRATION_ID (Google service account impersonation, no key in its config)"
+  GCP_CONNECTOR_AUTH_CONFIG="\"authentication.method\": \"Google service account impersonation\", \"provider.integration.id\": \"$GCP_PROVIDER_INTEGRATION_ID\""
+}
+
+# finds or creates the Confluent Cloud provider integration kdp-gcp-<user> of the current environment, which
+# impersonates the service account GCP_PROVIDER_INTEGRATION_SERVICE_ACCOUNT (default kdp-ccloud-pi@<GCP_PROJECT>, it
+# holds the roles of the examples), then exports GCP_PROVIDER_INTEGRATION_ID. Needs the gcloud-config container
+function ccloud_gcp_provider_integration () {
+  local environment user_name name sa pi pi_id cc_sa status attempt
+  environment=$(playground state get ccloud.ENVIRONMENT)
+  if [ -z "$environment" ]
+  then
+    logerror "❌ no Confluent Cloud environment in the playground state: call bootstrap_ccloud_environment first"
+    exit 1
+  fi
+  sa="${GCP_PROVIDER_INTEGRATION_SERVICE_ACCOUNT:-kdp-ccloud-pi@${GCP_PROJECT}.iam.gserviceaccount.com}"
+  user_name=$(echo "${USER}" | tr -cd 'a-zA-Z0-9_.-' | cut -c1-40)
+  name="kdp-gcp-${user_name}"
+
+  local list
+  list=$(confluent provider-integration v2 list --cloud gcp --environment "$environment" -o json 2> /dev/null)
+  # one provider integration per service account and environment: reuse the one bound to $sa, whatever its name
+  pi=$(jq -c --arg sa "$sa" '[.[] | select(.customer_google_service_account == $sa and .status == "CREATED")][0] // empty' <<< "$list" 2> /dev/null)
+  if [ -n "$pi" ]
+  then
+    GCP_PROVIDER_INTEGRATION_ID=$(jq -r '.id' <<< "$pi")
+    log "🤝 provider integration $GCP_PROVIDER_INTEGRATION_ID ($(jq -r '.display_name' <<< "$pi")) of environment $environment → $sa"
+    export GCP_PROVIDER_INTEGRATION_ID
+    return
+  fi
+  # a draft left by an interrupted run
+  pi=$(jq -c --arg n "$name" '[.[] | select(.display_name == $n and .status == "DRAFT")][0] // empty' <<< "$list" 2> /dev/null)
+
+  if [ -z "$pi" ]
+  then
+    log "🤝 creating the Confluent Cloud provider integration $name in environment $environment"
+    if ! pi=$(confluent provider-integration v2 create "$name" --cloud gcp --environment "$environment" -o json 2> /dev/null)
+    then
+      logerror "❌ could not create the provider integration (confluent provider-integration v2 create $name --cloud gcp --environment $environment)"
+      exit 1
+    fi
+  fi
+  pi_id=$(jq -r '.id' <<< "$pi")
+  cc_sa=$(jq -r '.google_service_account' <<< "$pi")
+
+  log "🔐 allowing $cc_sa (provider integration $pi_id) to impersonate $sa"
+  # the Google service account of a new provider integration takes a moment to exist ("does not exist" until then)
+  attempt=1
+  until docker run -i --volumes-from gcloud-config google/cloud-sdk:latest gcloud iam service-accounts add-iam-policy-binding "$sa" \
+    --project "$GCP_PROJECT" --member "serviceAccount:$cc_sa" --role roles/iam.serviceAccountTokenCreator --condition None --quiet > /dev/null 2>&1
+  do
+    if [ $attempt -ge 24 ]
+    then
+      logerror "❌ could not grant roles/iam.serviceAccountTokenCreator on $sa to $cc_sa after 2 minutes (iam.serviceAccounts.setIamPolicy on $sa needed)"
+      logerror "   or set GCP_PROVIDER_INTEGRATION_ID to an existing provider integration of environment $environment"
+      docker run -i --volumes-from gcloud-config google/cloud-sdk:latest gcloud iam service-accounts add-iam-policy-binding "$sa" \
+        --project "$GCP_PROJECT" --member "serviceAccount:$cc_sa" --role roles/iam.serviceAccountTokenCreator --condition None --quiet > /dev/null
+      exit 1
+    fi
+    [ $attempt -eq 1 ] && log "⏳ $cc_sa does not exist yet, retrying for up to 2 minutes"
+    attempt=$((attempt + 1))
+    sleep 5
+  done
+  if ! status=$(confluent provider-integration v2 update "$pi_id" --gcp-service-account "$sa" --environment "$environment" 2>&1)
+  then
+    logerror "❌ could not update the provider integration $pi_id with $sa: $(grep -v deprecated <<< "$status")"
+    exit 1
+  fi
+
+  # the IAM binding takes a few minutes to be effective
+  attempt=1
+  until status=$(confluent provider-integration v2 validate "$pi_id" --environment "$environment" 2>&1) && ! grep -qiE "error|fail" <<< "$status"
+  do
+    if [ $attempt -ge 20 ]
+    then
+      logerror "❌ the provider integration $pi_id does not validate after 10 minutes: $status"
+      exit 1
+    fi
+    [ $attempt -eq 1 ] && log "⏳ waiting for the IAM binding to be effective (confluent provider-integration v2 validate $pi_id), up to 10 minutes"
+    attempt=$((attempt + 1))
+    sleep 30
+  done
+  log "🤝 provider integration $pi_id ($name) of environment $environment → $sa"
+  GCP_PROVIDER_INTEGRATION_ID="$pi_id"
+  export GCP_PROVIDER_INTEGRATION_ID
 }
 
 function delete_redshift_security_group_with_retry {
