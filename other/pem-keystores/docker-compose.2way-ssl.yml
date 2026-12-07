@@ -1,0 +1,73 @@
+---
+services:
+
+  connect:
+    # a PEM keystore is a single file holding the private key and the certificate chain, while
+    # 'playground tools cert create' writes them separately (connect.key and connect.certificate.pem):
+    # they are concatenated before the worker starts
+    command:
+      - bash
+      - -c
+      - cat /etc/kafka/secrets/connect.key /etc/kafka/secrets/connect.certificate.pem > /tmp/kafka.connect.keystore.pem && exec /etc/confluent/docker/run
+    environment:
+      CONNECT_PLUGIN_PATH: /usr/share/filestream-connectors
+
+      # ⚠️ with PEM a keystore password is refused, even an empty one: "SSL key store password cannot be
+      # specified with PEM format, only key password may be specified" (only ssl.key.password is allowed,
+      # for an encrypted PKCS#8 key; the key of the playground certificates is not encrypted). The variable
+      # inherited from environment/2way-ssl/docker-compose.yml has to be *removed*, which is what a key with
+      # no value does in a docker compose override file — setting it to "" would still be a password
+
+      # the worker itself: the admin client and the clients of the config, offset and status topics
+      CONNECT_SSL_KEYSTORE_TYPE: PEM
+      CONNECT_SSL_KEYSTORE_LOCATION: /tmp/kafka.connect.keystore.pem
+      CONNECT_SSL_KEYSTORE_PASSWORD:
+      CONNECT_SSL_TRUSTSTORE_TYPE: PEM
+      CONNECT_SSL_TRUSTSTORE_LOCATION: /etc/kafka/secrets/snakeoil-ca-1.crt
+      CONNECT_SSL_TRUSTSTORE_PASSWORD:
+
+      # the producer of the source connectors
+      CONNECT_PRODUCER_SSL_KEYSTORE_TYPE: PEM
+      CONNECT_PRODUCER_SSL_KEYSTORE_LOCATION: /tmp/kafka.connect.keystore.pem
+      CONNECT_PRODUCER_SSL_KEYSTORE_PASSWORD:
+      CONNECT_PRODUCER_SSL_KEY_PASSWORD:
+      CONNECT_PRODUCER_SSL_TRUSTSTORE_TYPE: PEM
+      CONNECT_PRODUCER_SSL_TRUSTSTORE_LOCATION: /etc/kafka/secrets/snakeoil-ca-1.crt
+      CONNECT_PRODUCER_SSL_TRUSTSTORE_PASSWORD:
+
+      # the consumer of the sink connectors
+      CONNECT_CONSUMER_SSL_KEYSTORE_TYPE: PEM
+      CONNECT_CONSUMER_SSL_KEYSTORE_LOCATION: /tmp/kafka.connect.keystore.pem
+      CONNECT_CONSUMER_SSL_KEYSTORE_PASSWORD:
+      CONNECT_CONSUMER_SSL_KEY_PASSWORD:
+      CONNECT_CONSUMER_SSL_TRUSTSTORE_TYPE: PEM
+      CONNECT_CONSUMER_SSL_TRUSTSTORE_LOCATION: /etc/kafka/secrets/snakeoil-ca-1.crt
+      CONNECT_CONSUMER_SSL_TRUSTSTORE_PASSWORD:
+
+      # the client of the licence topic of the commercial connectors
+      CONNECT_CONFLUENT_TOPIC_SSL_KEYSTORE_TYPE: PEM
+      CONNECT_CONFLUENT_TOPIC_SSL_KEYSTORE_LOCATION: /tmp/kafka.connect.keystore.pem
+      CONNECT_CONFLUENT_TOPIC_SSL_KEYSTORE_PASSWORD:
+      CONNECT_CONFLUENT_TOPIC_SSL_KEY_PASSWORD:
+      CONNECT_CONFLUENT_TOPIC_SSL_TRUSTSTORE_TYPE: PEM
+      CONNECT_CONFLUENT_TOPIC_SSL_TRUSTSTORE_LOCATION: /etc/kafka/secrets/snakeoil-ca-1.crt
+      CONNECT_CONFLUENT_TOPIC_SSL_TRUSTSTORE_PASSWORD:
+
+      # the monitoring interceptors of Control Center
+      CONNECT_PRODUCER_CONFLUENT_MONITORING_INTERCEPTOR_SSL_KEYSTORE_TYPE: PEM
+      CONNECT_PRODUCER_CONFLUENT_MONITORING_INTERCEPTOR_SSL_KEYSTORE_LOCATION: /tmp/kafka.connect.keystore.pem
+      CONNECT_PRODUCER_CONFLUENT_MONITORING_INTERCEPTOR_SSL_KEYSTORE_PASSWORD:
+      CONNECT_PRODUCER_CONFLUENT_MONITORING_INTERCEPTOR_SSL_KEY_PASSWORD:
+      CONNECT_PRODUCER_CONFLUENT_MONITORING_INTERCEPTOR_SSL_TRUSTSTORE_TYPE: PEM
+      CONNECT_PRODUCER_CONFLUENT_MONITORING_INTERCEPTOR_SSL_TRUSTSTORE_LOCATION: /etc/kafka/secrets/snakeoil-ca-1.crt
+      CONNECT_PRODUCER_CONFLUENT_MONITORING_INTERCEPTOR_SSL_TRUSTSTORE_PASSWORD:
+      CONNECT_CONSUMER_CONFLUENT_MONITORING_INTERCEPTOR_SSL_KEYSTORE_TYPE: PEM
+      CONNECT_CONSUMER_CONFLUENT_MONITORING_INTERCEPTOR_SSL_KEYSTORE_LOCATION: /tmp/kafka.connect.keystore.pem
+      CONNECT_CONSUMER_CONFLUENT_MONITORING_INTERCEPTOR_SSL_KEYSTORE_PASSWORD:
+      CONNECT_CONSUMER_CONFLUENT_MONITORING_INTERCEPTOR_SSL_KEY_PASSWORD:
+      CONNECT_CONSUMER_CONFLUENT_MONITORING_INTERCEPTOR_SSL_TRUSTSTORE_TYPE: PEM
+      CONNECT_CONSUMER_CONFLUENT_MONITORING_INTERCEPTOR_SSL_TRUSTSTORE_LOCATION: /etc/kafka/secrets/snakeoil-ca-1.crt
+      CONNECT_CONSUMER_CONFLUENT_MONITORING_INTERCEPTOR_SSL_TRUSTSTORE_PASSWORD:
+
+      # 🚫 not CONNECT_VALUE_CONVERTER_SCHEMA_REGISTRY_SSL_*: that one is the REST client of Schema Registry,
+      # not a Kafka client. It does not know the PEM type and keeps the JKS keystore of the environment
