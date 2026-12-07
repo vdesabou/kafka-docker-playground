@@ -584,6 +584,7 @@ Using Multi-Data-Center setup with 🇺🇸 and 🇪🇺 clusters
 - 🔑 [Confluent REST Proxy Security Plugin](https://github.com/vdesabou/kafka-docker-playground/tree/master/ccloud/rest-proxy-security-plugin) with Confluent Cloud, Principal Propagation :ccloud/rest-proxy-security-plugin:
 - 🙊 [Secrets Management](https://github.com/vdesabou/kafka-docker-playground/tree/master/other/secrets-management) with Connect :other/secrets-management:
 - ⛓ [Connect Secret Registry](https://github.com/vdesabou/kafka-docker-playground/tree/master/other/connect-secret-registry) :other/connect-secret-registry:
+- 🔐 [External config providers with Kafka Connect](https://github.com/vdesabou/kafka-docker-playground/tree/master/other/connect-config-providers): the same connector with `${env:...}` (`EnvVarConfigProvider`), `${directory:...}` (`DirectoryConfigProvider`, a Kubernetes-style mounted secret) and `${vault:...}` (`confluentinc/csid-secrets-provider-vault` on HashiCorp Vault), `allowlist.pattern` and `allowed.paths`, the secret never written to `connect-configs` nor returned by the REST API :other/connect-config-providers:
 - 📶 [How to ensure high availability of LDAP using DNS SRV Records](https://github.com/vdesabou/kafka-docker-playground/tree/master/other/ldap-authorizer-with-ldap-failover) :other/ldap-authorizer-with-ldap-failover:
 - 🗝️ [Redact Confluent Logs in Confluent Platform](https://github.com/vdesabou/kafka-docker-playground/tree/master/other/confluent-log-redactor-plugin) :other/confluent-log-redactor-plugin:
 

@@ -1,0 +1,57 @@
+---
+services:
+
+  # HashiCorp Vault in dev mode: in memory, unsealed, with a known root token
+  vault:
+    image: hashicorp/vault:1.15.6
+    hostname: vault
+    container_name: vault
+    ports:
+      - "8200:8200"
+    cap_add:
+      - IPC_LOCK
+    environment:
+      VAULT_DEV_ROOT_TOKEN_ID: playground-root-token
+      VAULT_DEV_LISTEN_ADDRESS: 0.0.0.0:8200
+      VAULT_ADDR: http://127.0.0.1:8200
+      # read by the vault CLI when the script runs 'vault kv put' in this container: without it the
+      # CLI is not authenticated and answers "Code: 403. Errors: * permission denied"
+      VAULT_TOKEN: playground-root-token
+
+  # the HTTP endpoint the sink connectors write to, protected with basic authentication (admin/password)
+  http-service-basic-auth:
+    image: vdesabou/http-sink-demo
+    hostname: http-service-basic-auth
+    container_name: http-service-basic-auth
+    ports:
+      - "9083:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: 'basic-auth'
+
+  connect:
+    depends_on:
+      - vault
+      - http-service-basic-auth
+    volumes:
+      # one file per secret, as a Kubernetes secret or a Docker secret is mounted
+      - ../../other/connect-config-providers/secrets:/secrets
+    environment:
+      CONNECT_PLUGIN_PATH: /usr/share/confluent-hub-components/confluentinc-kafka-connect-http,/usr/share/confluent-hub-components/confluentinc-csid-secrets-provider-vault
+      # the secret given to the worker as an environment variable, for the env provider
+      HTTP_BASIC_AUTH_PASSWORD: password
+      # the three providers, named env, directory and vault: those names are what a connector
+      # configuration refers to with ${env:...}, ${directory:...} and ${vault:...}
+      CONNECT_CONFIG_PROVIDERS: env,directory,vault
+      CONNECT_CONFIG_PROVIDERS_ENV_CLASS: org.apache.kafka.common.config.provider.EnvVarConfigProvider
+      # without an allowlist, EnvVarConfigProvider exposes every environment variable of the worker
+      CONNECT_CONFIG_PROVIDERS_ENV_PARAM_ALLOWLIST_PATTERN: "HTTP_.*"
+      CONNECT_CONFIG_PROVIDERS_DIRECTORY_CLASS: org.apache.kafka.common.config.provider.DirectoryConfigProvider
+      # without allowed.paths, DirectoryConfigProvider can read any file of the worker container
+      CONNECT_CONFIG_PROVIDERS_DIRECTORY_PARAM_ALLOWED_PATHS: /secrets
+      CONNECT_CONFIG_PROVIDERS_VAULT_CLASS: io.confluent.csid.config.provider.vault.VaultConfigProvider
+      CONNECT_CONFIG_PROVIDERS_VAULT_PARAM_VAULT_ADDRESS: http://vault:8200
+      CONNECT_CONFIG_PROVIDERS_VAULT_PARAM_VAULT_AUTH_METHOD: Token
+      # vault.auth.token, and not the vault.token of the examples of the documentation of the provider:
+      # with vault.token the worker does not start, "ConfigException: Exception during initial
+      # authentication ... VaultException: Vault responded with HTTP status code: 403"
+      CONNECT_CONFIG_PROVIDERS_VAULT_PARAM_VAULT_AUTH_TOKEN: playground-root-token
