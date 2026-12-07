@@ -135,3 +135,6 @@ environment/ansible/inventory/
 
 # copy of environment/plaintext/control-center-v2-config written at each start (Control Center writes in it)
 environment/plaintext/control-center-v2-config-run/
+
+# credentials file written in the workspace by google-github-actions/auth (CI): never commit it
+gha-creds-*.json
