@@ -11722,6 +11722,44 @@ function gcp_jwt_token () {
   return 1
 }
 
+# ADC (Application Default Credentials) file path, respecting GOOGLE_APPLICATION_CREDENTIALS
+# and CLOUDSDK_CONFIG. Does not check whether the file exists.
+function gcp_adc_path () {
+  if [ -n "${GOOGLE_APPLICATION_CREDENTIALS:-}" ]
+  then
+    echo "$GOOGLE_APPLICATION_CREDENTIALS"
+  elif [ -n "${CLOUDSDK_CONFIG:-}" ]
+  then
+    echo "$CLOUDSDK_CONFIG/application_default_credentials.json"
+  else
+    echo "$HOME/.config/gcloud/application_default_credentials.json"
+  fi
+}
+
+# Type of a GCP credentials file: service_account (SA key) or authorized_user (ADC), or empty.
+function gcp_credentials_type () {
+  jq -r '.type // empty' "$1" 2> /dev/null
+}
+
+# ADC access token via 'gcloud auth application-default print-access-token'. Same contract as
+# gcp_jwt_token: sets gcp_access_token on success, prints an error JSON and returns 1 on failure.
+function gcp_adc_token () {
+  local token
+  gcp_access_token=""
+  if ! command -v gcloud > /dev/null 2>&1
+  then
+    echo '{"error":"gcloud_missing","error_description":"gcloud is not installed, required for ADC (install with: brew install --cask google-cloud-sdk)"}'
+    return 1
+  fi
+  if ! token=$(gcloud auth application-default print-access-token 2>&1)
+  then
+    jq -n --arg d "$(printf '%s' "$token" | head -1)" '{error: "adc_rejected", error_description: $d}'
+    return 1
+  fi
+  gcp_access_token="$token"
+  return 0
+}
+
 # ---------------------------------------------------------------------------
 # playground account azure setup | check
 # ---------------------------------------------------------------------------
