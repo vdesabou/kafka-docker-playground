@@ -11840,8 +11840,23 @@ function azure_explain_login_error () {
     *AADSTS700016*|*AADSTS700038*) echo "no application with this AZ_CLIENT_ID in tenant AZ_TENANT_ID: wrong tenant, or the app was deleted" ;;
     *AADSTS90002*|*AADSTS900023*) echo "tenant AZ_TENANT_ID not found" ;;
     *AADSTS53003*) echo "blocked by a conditional access policy of the tenant" ;;
+    *AADSTS70043*|*AADSTS700082*) echo "the az login session has expired (sign-in frequency of the tenant): run az login" ;;
+    *AADSTS50076*|*AADSTS50079*|*AADSTS50173*|*AADSTS50078*) echo "the tenant asks for a new interactive login (MFA, password change): run az login" ;;
     *) echo "" ;;
   esac
+}
+
+# Management token of the az CLI session (your own 'az login'), what the examples reuse without a service principal.
+# Same contract as azure_sp_token: sets azure_access_token, prints the error as JSON.
+function azure_cli_token () {
+  local out
+  azure_access_token=""
+  if ! out=$(az account get-access-token --resource https://management.azure.com/ --query accessToken -o tsv 2>&1)
+  then
+    jq -cn --arg d "$(printf '%s' "$out" | grep -m1 -E 'AADSTS|ERROR' | sed 's/ Trace ID:.*//')" '{error: "az_session", error_description: $d}'
+    return 1
+  fi
+  azure_access_token="$out"
 }
 
 # ---------------------------------------------------------------------------

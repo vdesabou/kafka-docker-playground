@@ -30,30 +30,64 @@ then
     subscription="$(azure_check_value AZURE_SUBSCRIPTION_NAME)"
 fi
 
-if [ -z "$client_id" ] || [ -z "$client_secret" ] || [ -z "$tenant" ]
+# 1. login: the stored service principal when there is one (what the examples use), else your own az login
+if [ -n "$client_id" ] && [ -n "$client_secret" ] && [ -n "$tenant" ]
 then
-    logwarn "⚠️ no service principal: AZ_CLIENT_ID, AZ_CLIENT_SECRET and AZ_TENANT_ID are not all set"
-    logwarn "   the Azure examples open the browser for 'az login' on every run (and can't run unattended)"
-    logerror "👉 playground account azure setup creates a service principal and stores them"
-    exit 1
-fi
-
-# 1. login
-log "🔑 login of service principal $client_id in tenant $tenant (client credentials, like the examples)"
-# not in a $( ): azure_access_token must reach this shell
-if ! azure_sp_token "$tenant" "$client_id" "$client_secret" > "$azure_tmp_dir/token.out"
-then
-    out=$(cat "$azure_tmp_dir/token.out")
-    logerror "❌ Entra ID rejected the login: $(echo "$out" | jq -r '"\(.error) \(.error_description)"' 2> /dev/null || echo "$out")"
-    cause=$(azure_explain_login_error "$out")
-    if [ -n "$cause" ]
+    who="the service principal"
+    log "🔑 login of service principal $client_id in tenant $tenant (client credentials, like the examples)"
+    # not in a $( ): azure_access_token must reach this shell
+    if ! azure_sp_token "$tenant" "$client_id" "$client_secret" > "$azure_tmp_dir/token.out"
     then
-        logerror "   $cause"
-    elif ! echo "$out" | grep -q '{'
-    then
-        logerror "   login.microsoftonline.com is not reachable from this machine (proxy, firewall?)"
+        out=$(cat "$azure_tmp_dir/token.out")
+        logerror "❌ Entra ID rejected the login: $(echo "$out" | jq -r '"\(.error) \(.error_description)"' 2> /dev/null || echo "$out")"
+        cause=$(azure_explain_login_error "$out")
+        if [ -n "$cause" ]
+        then
+            logerror "   $cause"
+        elif ! echo "$out" | grep -q '{'
+        then
+            logerror "   login.microsoftonline.com is not reachable from this machine (proxy, firewall?)"
+        fi
+        logerror "   to use your own az login instead, with no stored secret: playground secrets delete AZ_CLIENT_SECRET, then az login"
+        exit 1
     fi
-    exit 1
+else
+    who="your account"
+    if [ -n "$client_id" ] || [ -n "$client_secret" ]
+    then
+        logwarn "⚠️ AZ_CLIENT_ID, AZ_CLIENT_SECRET and AZ_TENANT_ID are not all set: the examples ignore them and use your az login"
+    fi
+    if ! command -v az > /dev/null 2>&1
+    then
+        logerror "❌ no service principal stored and the az CLI is not installed: the examples need one or the other"
+        logerror "👉 install az (brew install azure-cli) and run az login, or playground account azure setup"
+        exit 1
+    fi
+    if ! az account show -o json > "$azure_tmp_dir/account.json" 2> /dev/null
+    then
+        logerror "❌ no service principal stored and az is not logged in"
+        logerror "👉 az login (the examples reuse that session, no secret stored)"
+        exit 1
+    fi
+    az_user=$(jq -r '.user.name' "$azure_tmp_dir/account.json")
+    az_type=$(jq -r '.user.type' "$azure_tmp_dir/account.json")
+    tenant=$(jq -r '.tenantId' "$azure_tmp_dir/account.json")
+    if [ "$az_type" != "user" ]
+    then
+        logerror "❌ your az CLI is logged in as $az_type $az_user, but no AZ_CLIENT_SECRET is stored"
+        logerror "   the examples only reuse an az session of a user: they would open the browser for az login"
+        logerror "👉 az logout --username $az_user && az login"
+        exit 1
+    fi
+    log "🔑 no service principal stored: checking the az login of $az_user in tenant $tenant (what the examples reuse)"
+    if ! azure_cli_token > "$azure_tmp_dir/token.out"
+    then
+        out=$(cat "$azure_tmp_dir/token.out")
+        logerror "❌ the az login session can't get a token: $(jq -r '.error_description' "$azure_tmp_dir/token.out" 2> /dev/null || echo "$out")"
+        cause=$(azure_explain_login_error "$out")
+        logerror "   ${cause:-run az login again}"
+        exit 1
+    fi
 fi
 oid=$(azure_jwt_claim "$azure_access_token" oid)
 log "✅ login works (object id $oid)"
@@ -73,7 +107,7 @@ fi
 subscriptions=$(jq -r '.value[] | "\(.subscriptionId)|\(.displayName)|\(.state)"' "$azure_tmp_dir/out.json")
 if [ -z "$subscriptions" ]
 then
-    echo -e "❌ ${RED}Subscription${NC}: the service principal has no role on any subscription        👉 playground account azure setup"
+    echo -e "❌ ${RED}Subscription${NC}: $who has no role on any subscription        👉 playground account azure setup"
     exit 1
 fi
 if [[ ! -n "$subscription" ]]
@@ -81,9 +115,9 @@ then
     if [ "$(echo "$subscriptions" | wc -l | tr -d ' ')" == "1" ]
     then
         subscription=$(echo "$subscriptions" | cut -d'|' -f2)
-        logwarn "⚠️ AZURE_SUBSCRIPTION_NAME is not set, using the only subscription of the service principal: $subscription"
+        logwarn "⚠️ AZURE_SUBSCRIPTION_NAME is not set, using the only subscription of $who: $subscription"
     else
-        logerror "❌ AZURE_SUBSCRIPTION_NAME is not set and the service principal sees several subscriptions:"
+        logerror "❌ AZURE_SUBSCRIPTION_NAME is not set and $who sees several subscriptions:"
         echo "$subscriptions" | cut -d'|' -f2 | sed 's/^/   /' >&2
         exit 1
     fi
@@ -91,31 +125,42 @@ fi
 subscription_id=$(echo "$subscriptions" | awk -F'|' -v n="$subscription" '$2 == n { print $1; exit }')
 if [ -z "$subscription_id" ]
 then
-    echo -e "❌ ${RED}Subscription${NC} $subscription: the service principal has no role on it (it sees: $(echo "$subscriptions" | cut -d'|' -f2 | tr '\n' ',' | sed 's/,$//; s/,/, /g'))"
+    echo -e "❌ ${RED}Subscription${NC} $subscription: $who has no role on it (it sees: $(echo "$subscriptions" | cut -d'|' -f2 | tr '\n' ',' | sed 's/,$//; s/,/, /g'))"
     exit 1
 fi
 echo -e "✅ ${GREEN}Subscription${NC} $subscription ($subscription_id, $(echo "$subscriptions" | awk -F'|' -v n="$subscription" '$2 == n { print $3; exit }'))"
 
-# 3. roles of the service principal on the subscription (inherited ones included)
-code=$(azure_get "/subscriptions/$subscription_id/providers/Microsoft.Authorization/roleAssignments?api-version=2022-04-01&\$filter=assignedTo('$oid')")
+# 3. what the login may do on the subscription: the effective permissions of the caller, so roles given through a
+# group count too (the assignedTo() filter of the role assignments API misses them for a user token)
+code=$(azure_get "/subscriptions/$subscription_id/providers/Microsoft.Authorization/permissions?api-version=2022-04-01")
 if [ "$code" == "200" ]
 then
-    role_ids=$(jq -r '.value[] | select(.properties.scope as $s | ("/subscriptions/'"$subscription_id"'" | startswith($s)) or ($s == "/") or ($s | startswith("/providers/Microsoft.Management/"))) | .properties.roleDefinitionId | split("/") | last' "$azure_tmp_dir/out.json")
-    owner="8e3af657-a8ff-443b-a75c-2fe8c4bcb635"
-    uaa="18d7d88d-d35e-4fb5-a5c3-7773c20a72d9"
     while IFS='|' read -r role role_id why
     do
-        if echo "$role_ids" | grep -qx -e "$role_id" -e "$owner" || { [ "$role_id" != "b24988ac-6180-42a0-ab88-20f7382dd24c" ] && echo "$role_ids" | grep -qx "$uaa"; }
+        case "$role" in
+            Contributor) action="Microsoft.Resources/subscriptions/resourceGroups/write" ;;
+            *) action="Microsoft.Authorization/roleAssignments/write" ;;
+        esac
+        # an action is granted when one of the actions of a permission matches it (wildcards) and none of its notActions
+        if jq -e --arg a "$action" '
+            def matches($p): ($a | ascii_downcase) | test("^" + ($p | ascii_downcase | gsub("\\."; "\\.") | gsub("\\*"; ".*")) + "$");
+            [.value[] | (any(.actions[]; matches(.)) and (any(.notActions[]; matches(.)) | not))] | any' \
+            "$azure_tmp_dir/out.json" > /dev/null 2>&1
         then
             echo -e "✅ ${GREEN}Role $role${NC} (or broader) on the subscription"
         else
-            echo -e "❌ ${RED}Role $role${NC}: missing on the subscription        👉 playground account azure setup"
+            if [ "$who" == "your account" ]
+            then
+                echo -e "❌ ${RED}Role $role${NC}: missing on the subscription        👉 ask an Owner of the subscription to grant it to you (or to a group you are in)"
+            else
+                echo -e "❌ ${RED}Role $role${NC}: missing on the subscription        👉 playground account azure setup"
+            fi
             echo "      needed for: $why"
             nb_failed=$((nb_failed + 1))
         fi
     done < <(azure_setup_roles)
 else
-    echo -e "⚠️ ${YELLOW}Roles${NC}: can't list the role assignments (HTTP $code $(jq -r '.error.code // empty' "$azure_tmp_dir/out.json" 2> /dev/null))"
+    echo -e "⚠️ ${YELLOW}Roles${NC}: can't read the permissions on the subscription (HTTP $code $(jq -r '.error.code // empty' "$azure_tmp_dir/out.json" 2> /dev/null))"
 fi
 
 # 4. resource providers

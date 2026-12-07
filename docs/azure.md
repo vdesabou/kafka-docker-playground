@@ -7,15 +7,41 @@ The Azure examples run against a **real Azure subscription**:
 - fully managed: `ccloud/fm-azure-*`.
 
 Every example creates its own resource group (`pg<user>…`), creates what it needs in it, and deletes it at the end.
-What it needs from you is a **login** allowed to do that. Without a service principal, each run opens the browser for
-`az login`.
+What it needs from you is a **login** allowed to do that, one of:
 
-`playground account azure setup` creates that service principal, with the right roles, and stores it: the examples
-then log in with it, no browser. `playground account azure check` tells you, in a few seconds, whether the stored
-service principal still works.
+- **your own `az login`** (default, no secret stored): the examples reuse its session while it is valid, and open the
+  browser for `az login` once it has expired. Your tenant may cap the session, for example to 12 hours.
+- **a service principal** stored with `playground account azure setup`: no browser at all, what CI and unattended runs
+  use, but its client secret is a long-lived credential to store and renew.
 
-?> **TL;DR**: install the Azure CLI, run `playground account azure setup --subscription "<subscription name>"`, run an
-example. With a Confluent account, the subscription is `COPS`.
+`playground account azure check` tells you, in a few seconds, whether that login works.
+
+?> **TL;DR**: install the Azure CLI, run `az login`, set `AZURE_SUBSCRIPTION_NAME` (`playground secrets set
+AZURE_SUBSCRIPTION_NAME --value "<subscription name>" --plain`), run `playground account azure check`, run an example.
+With a Confluent account, the subscription is `COPS`.
+
+## 🔑 Your own az login (no secret stored)
+
+```bash
+az login
+playground secrets set AZURE_SUBSCRIPTION_NAME --value "<subscription name>" --plain
+playground account azure check
+```
+
+```text
+🔑 no service principal stored: checking the az login of you@example.com in tenant 1a2b3c4d-… (what the examples reuse)
+✅ login works (object id 5c1e…)
+✅ Subscription my-test-subscription (9f8e7d6c-…, Enabled)
+✅ Role Contributor (or broader) on the subscription
+…
+```
+
+Your account needs the same roles as the service principal below (Contributor, Role Based Access Control
+Administrator), directly or through a group. With a stored service principal (`AZ_CLIENT_ID`, `AZ_CLIENT_SECRET`,
+`AZ_TENANT_ID`), the examples use it instead: delete `AZ_CLIENT_SECRET` (`playground secrets delete AZ_CLIENT_SECRET`)
+to switch to your az login.
+
+The rest of this page sets up the service principal.
 
 ## 📋 What you need
 
@@ -80,9 +106,9 @@ playground run -f connect/connect-azure-blob-storage-sink/azure-blob-storage-sin
 
 ## 🩺 When something stops working: `playground account azure check`
 
-`check` logs in with `AZ_CLIENT_ID`, `AZ_CLIENT_SECRET` and `AZ_TENANT_ID` exactly like the examples, then checks
-the subscription, the roles, the resource providers, the CI service principals when they are set, and the resource
-groups your examples left behind:
+`check` logs in with `AZ_CLIENT_ID`, `AZ_CLIENT_SECRET` and `AZ_TENANT_ID` exactly like the examples (without them:
+with your az login, see above), then checks the subscription, the roles, the resource providers, the CI service
+principals when they are set, and the resource groups your examples left behind:
 
 ```text
 🔑 login of service principal 02379a58-… in tenant 0893715b-… (client credentials, like the examples)
@@ -106,12 +132,15 @@ groups your examples left behind:
 | `AADSTS7000222` | the client secret has expired: `playground account azure setup --new-secret` |
 | `AADSTS700016` / `AADSTS700038` | no application with this `AZ_CLIENT_ID` in tenant `AZ_TENANT_ID`: wrong tenant, or the app was deleted |
 | `AADSTS53003` | blocked by a conditional access policy of the tenant |
+| `AADSTS70043`, `AADSTS50076` (your az login) | the session expired or the tenant wants a new interactive login: `az login` |
+| `your az CLI is logged in as servicePrincipal …` | az still holds an old service principal session: `az logout --username <app id>`, then `az login` |
 | `the service principal has no role on it` | the service principal has no role on `AZURE_SUBSCRIPTION_NAME` |
 | `Role … missing on the subscription` | `setup` grants it (your account needs Owner or User Access Administrator) |
 | `Microsoft.X: NotRegistered` | `az provider register --namespace Microsoft.X`, or `setup` |
 | `N resource group(s) left by your examples` | a run stopped halfway: `playground cloud-resources cleanup --resource azure --dry-run` |
 
-Exit code 1 means the service principal can't log in (or none is stored).
+Exit code 1 means the login can't get a token: the stored service principal is rejected, or, without one, az is not
+installed, not logged in, or its session expired.
 
 ## 🗺️ Which example needs what
 
@@ -126,7 +155,7 @@ Exit code 1 means the service principal can't log in (or none is stored).
 
 | Variable | Set by |
 | --- | --- |
-| `AZ_CLIENT_ID`, `AZ_CLIENT_SECRET`, `AZ_TENANT_ID`, `AZURE_SUBSCRIPTION_NAME`, `AZ_USER` | `playground account azure setup` |
+| `AZ_CLIENT_ID`, `AZ_CLIENT_SECRET`, `AZ_TENANT_ID`, `AZURE_SUBSCRIPTION_NAME`, `AZ_USER` | `playground account azure setup` (without a service principal: only `AZURE_SUBSCRIPTION_NAME`, by hand) |
 | `AZURE_REGION` | optional (default `westeurope`) |
 | `AZURE_LOGS_*`, `AZURE_DATALAKE_*`, `AZURE_COGNITIVE_*` | CI only, set by the maintainers (`check` tests them when they are set) |
 

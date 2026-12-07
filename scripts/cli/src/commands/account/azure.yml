@@ -3,12 +3,15 @@ expose: always
 help: |-
   ☁️ Set up an Azure subscription for the Azure examples, and check it
 
-    setup   a service principal for the examples (no browser login on every run), resource providers
-    check   verify that the stored service principal logs in, its roles, the resource providers
+    setup   a service principal for the examples (unattended runs, CI), resource providers
+    check   verify the login of the examples (stored service principal, else your az login), its roles, the resource providers
 
   Every Azure example creates its own resource group and deletes it at the
   end: what they need is a login allowed to do it. Without a service
-  principal, each run opens the browser for 'az login'.
+  principal, the examples use your own az login, with no secret stored:
+  they reuse its session while it is valid, and open the browser for
+  'az login' once it has expired (the tenant may cap it, for example to 12
+  hours).
 
   📖 Step by step guide (subscription, roles, what each example needs, troubleshooting):
   https://kafka-docker-playground.io/#/azure
@@ -78,19 +81,21 @@ commands:
   - playground account azure setup --dry-run
 - name: check
   help: |-
-    🩺 Check that the stored Azure service principal works for the Azure examples
+    🩺 Check that the login of the Azure examples works
 
     Logs in with AZ_CLIENT_ID, AZ_CLIENT_SECRET and AZ_TENANT_ID exactly like
-    the examples do (client credentials), explains a rejection, then checks
-    the subscription AZURE_SUBSCRIPTION_NAME, the roles of the service
-    principal on it, the resource providers the examples use, the extra
+    the examples do (client credentials) when they are stored, else gets a
+    token from your own az login, which the examples then reuse. Explains a
+    rejection, then checks the subscription AZURE_SUBSCRIPTION_NAME, the roles
+    of that login on it, the resource providers the examples use, the extra
     service principals of the CI (AZURE_LOGS_*, AZURE_DATALAKE_*,
     AZURE_COGNITIVE_*) when they are set, and the resource groups your
     examples left behind.
 
-    Read-only, needs neither az nor Docker, takes a few seconds.
+    Read-only, takes a few seconds. Needs az only without a service
+    principal, never Docker.
 
-    Exits with 1 when the service principal can't log in.
+    Exits with 1 when the login can't get a token.
   flags:
   - *azure-subscription
   examples:

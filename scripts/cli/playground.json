@@ -773,7 +773,7 @@
         },
         {
           "name": "azure",
-          "description": "☁️ Set up an Azure subscription for the Azure examples, and check it\n\n  setup   a service principal for the examples (no browser login on every run), resource providers\n  check   verify that the stored service principal logs in, its roles, the resource providers\n\nEvery Azure example creates its own resource group and deletes it at the\nend: what they need is a login allowed to do it. Without a service\nprincipal, each run opens the browser for 'az login'.\n\n📖 Step by step guide (subscription, roles, what each example needs, troubleshooting):\nhttps://kafka-docker-playground.io/#/azure",
+          "description": "☁️ Set up an Azure subscription for the Azure examples, and check it\n\n  setup   a service principal for the examples (unattended runs, CI), resource providers\n  check   verify the login of the examples (stored service principal, else your az login), its roles, the resource providers\n\nEvery Azure example creates its own resource group and deletes it at the\nend: what they need is a login allowed to do it. Without a service\nprincipal, the examples use your own az login, with no secret stored:\nthey reuse its session while it is valid, and open the browser for\n'az login' once it has expired (the tenant may cap it, for example to 12\nhours).\n\n📖 Step by step guide (subscription, roles, what each example needs, troubleshooting):\nhttps://kafka-docker-playground.io/#/azure",
           "usage": "playground account azure COMMAND",
           "options": [],
           "subcommands": [
@@ -836,7 +836,7 @@
             },
             {
               "name": "check",
-              "description": "🩺 Check that the stored Azure service principal works for the Azure examples\n\nLogs in with AZ_CLIENT_ID, AZ_CLIENT_SECRET and AZ_TENANT_ID exactly like\nthe examples do (client credentials), explains a rejection, then checks\nthe subscription AZURE_SUBSCRIPTION_NAME, the roles of the service\nprincipal on it, the resource providers the examples use, the extra\nservice principals of the CI (AZURE_LOGS_*, AZURE_DATALAKE_*,\nAZURE_COGNITIVE_*) when they are set, and the resource groups your\nexamples left behind.\n\nRead-only, needs neither az nor Docker, takes a few seconds.\n\nExits with 1 when the service principal can't log in.",
+              "description": "🩺 Check that the login of the Azure examples works\n\nLogs in with AZ_CLIENT_ID, AZ_CLIENT_SECRET and AZ_TENANT_ID exactly like\nthe examples do (client credentials) when they are stored, else gets a\ntoken from your own az login, which the examples then reuse. Explains a\nrejection, then checks the subscription AZURE_SUBSCRIPTION_NAME, the roles\nof that login on it, the resource providers the examples use, the extra\nservice principals of the CI (AZURE_LOGS_*, AZURE_DATALAKE_*,\nAZURE_COGNITIVE_*) when they are set, and the resource groups your\nexamples left behind.\n\nRead-only, takes a few seconds. Needs az only without a service\nprincipal, never Docker.\n\nExits with 1 when the login can't get a token.",
               "usage": "playground account azure check [OPTIONS]",
               "options": [
                 {
