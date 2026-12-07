@@ -224,6 +224,23 @@ playground account gcp check --keyfile connect/connect-gcp-gcs-sink/keyfile.json
 
 `playground account gcp check` takes `--project` and `--keyfile`.
 
+## 🤖 CI: the GCP examples are skipped
+
+CI holds no GCP service account key: static keys are not used any more, and unlike AWS and Azure (GitHub OIDC, see
+[AWS](aws.md) and [Azure](azure.md)) the GCP connectors can't take keyless credentials. The Confluent GCP connectors
+(GCS, Spanner, Bigtable, Pub/Sub source, Firebase, Cloud Functions, Dataproc) and all the fully managed ones load a
+`service_account` JSON key only, so Workload Identity Federation, ADC and impersonated credentials are refused.
+
+`ci.yml` therefore doesn't pass `GCP_KEYFILE_CONTENT`, and `run-tests.sh` skips every script that uses it:
+
+```text
+⏭ skipping gcs-sink.sh in dir connect/connect-gcp-gcs-sink: it needs a GCP service account key, GCP_KEYFILE_CONTENT is not set
+```
+
+The GCP cleanup of `playground cloud-resources cleanup` is skipped in CI for the same reason
+(`⏭️ GCP_KEYFILE_CONTENT or GCP_PROJECT is not set, skipping GCP cleanup`). Locally, the examples run as before
+with a key set up by `playground account gcp setup`.
+
 ## 💡 Good to know
 
 - **A `keyfile.json` in an example folder wins** over `GCP_KEYFILE_CONTENT`. `setup` lists the ones holding another
