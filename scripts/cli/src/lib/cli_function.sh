@@ -11989,7 +11989,7 @@ function aws_account_explain_error () {
 }
 
 # Where the examples take their keys from, like handle_aws_credentials: environment / secrets store, then the
-# first key pair of ~/.aws/credentials. Sets aws_key_id, aws_secret, aws_token, aws_region, aws_key_source.
+# first profile of ~/.aws/credentials (session token included). Sets aws_key_id, aws_secret, aws_token, aws_region, aws_key_source.
 function aws_account_resolve_credentials () {
   local profile
   profile="$(get_active_secret_profile)"
@@ -12005,11 +12005,16 @@ function aws_account_resolve_credentials () {
   then
     aws_key_source="$aws_key_source (secrets store)"
   fi
-  if { [ -z "$aws_key_id" ] || [ -z "$aws_secret" ]; } && [ -f "$HOME/.aws/credentials" ]
+  if { [ -z "$aws_key_id" ] || [ -z "$aws_secret" ]; } && aws_credentials_file_first_profile
   then
-    aws_key_id=$(grep "^aws_access_key_id" "$HOME/.aws/credentials" | head -1 | awk -F'=' '{print $2;}' | tr -d ' \r')
-    aws_secret=$(grep "^aws_secret_access_key" "$HOME/.aws/credentials" | head -1 | awk -F'=' '{print $2;}' | tr -d ' \r')
-    aws_key_source="first key pair of $HOME/.aws/credentials"
+    # the whole first profile: an SSO session (Granted, aws configure export-credentials) needs its session token
+    aws_key_id="$aws_file_key_id"
+    aws_secret="$aws_file_secret"
+    if [ -z "$aws_token" ]
+    then
+      aws_token="$aws_file_token"
+    fi
+    aws_key_source="first profile [$aws_file_profile] of $HOME/.aws/credentials"
   fi
   if [ -z "$aws_region" ]
   then
