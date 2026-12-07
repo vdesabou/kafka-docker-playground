@@ -1,0 +1,47 @@
+---
+services:
+
+  # HashiCorp Vault in dev mode (in memory, unsealed, known root token): the real KMS of this example.
+  # The transit secrets engine wraps and unwraps the data encryption keys (DEK); the key encryption
+  # key (KEK) never leaves Vault
+  vault:
+    image: hashicorp/vault:1.15.6
+    hostname: vault
+    container_name: vault
+    ports:
+      - "8200:8200"
+    cap_add:
+      - IPC_LOCK
+    environment:
+      VAULT_DEV_ROOT_TOKEN_ID: playground-root-token
+      VAULT_DEV_LISTEN_ADDRESS: 0.0.0.0:8200
+      VAULT_ADDR: http://127.0.0.1:8200
+      # read by the vault CLI when the script enables the transit engine in this container
+      VAULT_TOKEN: playground-root-token
+
+  schema-registry:
+    environment:
+      # client-side encryption (CSFLE): the rule sets, and the DEK Registry that stores the encrypted data encryption keys
+      SCHEMA_REGISTRY_RESOURCE_EXTENSION_CLASS: io.confluent.kafka.schemaregistry.rulehandler.RuleSetResourceExtension,io.confluent.dekregistry.DekRegistryResourceExtension
+      # a Confluent Enterprise license with the CSFLE Add-On (without it, registering a schema with an encryption rule fails:
+      # "Both enterprise and add-on CSFLE licenses are required.", error code 40201)
+      SCHEMA_REGISTRY_CONFLUENT_LICENSE: ${CSFLE_LICENSE}
+      SCHEMA_REGISTRY_CONFLUENT_LICENSE_ADDON_CSFLE: ${CSFLE_LICENSE}
+
+  connect:
+    depends_on:
+      - vault
+    environment:
+      CONNECT_PLUGIN_PATH: /usr/share/confluent-hub-components/confluentinc-kafka-connect-http
+      # no VAULT_TOKEN and no VAULT_ADDR here on purpose: the worker itself has no access to the KMS,
+      # only the connectors that are given the token in their configuration have
+
+  httpserver:
+    build:
+      context: ../../connect/connect-http-sink/httpserver
+    hostname: httpserver
+    container_name: httpserver
+    # always rebuilt: an image cached before a change of server.js would miss its endpoints
+    pull_policy: build
+    ports:
+      - "9006:9006"

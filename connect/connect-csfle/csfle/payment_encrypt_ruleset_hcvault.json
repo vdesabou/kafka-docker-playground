@@ -1,0 +1,15 @@
+{
+  "domainRules": [
+    {
+      "name": "encryptPII",
+      "type": "ENCRYPT",
+      "tags": [ "PII" ],
+      "params": {
+        "encrypt.kek.name": "hcvault-kek1",
+        "encrypt.kms.key.id": "http://vault:8200/transit/keys/csfle-kek",
+        "encrypt.kms.type": "hcvault"
+      },
+      "onFailure": "ERROR,NONE"
+    }
+  ]
+}

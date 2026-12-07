@@ -21,6 +21,7 @@ playground run -f http_csfle.sh
 | Script | Description |
 | --- | --- |
 | `http_csfle.sh` | Client-side field level encryption (CSFLE): the connector decrypts a `PII` field, or posts it encrypted without the KMS secret |
+| `http_csfle_hcvault.sh` | Same CSFLE scenario against a real KMS: HashiCorp Vault (`transit` engine), the connector authenticates with a token |
 | `http_cspe.sh` | Client-side payload encryption (CSPE): the connector decrypts the whole payload, a consumer without the secret cannot deserialize it |
 
 ## What the scripts do
@@ -44,3 +45,23 @@ With an external KMS, the `value.converter.rule.executors._default_.param.*` key
 `http_csfle.sh` also creates `http-sink-no-kms-secret` without the secret. The rule cannot decrypt and, because of `"onFailure": "ERROR,NONE"` (`NONE` when reading), the record is posted with `creditCard` still encrypted. `http_cspe.sh` checks that a consumer without the secret cannot read the record: the payload is ciphertext, so the Avro deserializer fails (`SerializationException: Error deserializing Avro message ... java.io.EOFException`). With CSPE, `onFailure` `NONE` does not let a reader without the key get the record, unlike CSFLE where only the tagged fields stay encrypted.
 
 ⚠️ The KMS client is cached in the worker JVM, one per KEK url (Tink `KmsClients` registry, used by `KmsDriver.getKmsClient()` of the Schema Registry client). Once a connector holding the secret or the KMS credentials has decrypted a record, every other connector of the same worker decrypts records of that KEK too, even without credentials. That is why `http_csfle.sh` runs the connector without the secret first.
+
+## A real KMS: HashiCorp Vault
+
+`http_csfle_hcvault.sh` reuses the CSFLE setup against a HashiCorp Vault `transit` engine instead of the shared `local-kms` secret. The ruleset `csfle/payment_encrypt_ruleset_hcvault.json` points `encrypt.kms.key.id` at the Vault transit key:
+
+```json
+"params": {
+  "encrypt.kek.name": "hcvault-kek1",
+  "encrypt.kms.key.id": "http://vault:8200/transit/keys/csfle-kek",
+  "encrypt.kms.type": "hcvault"
+}
+```
+
+The resulting KEK URL is `hcvault://http://vault:8200/transit/keys/csfle-kek` (double scheme on purpose: `hcvault://` is the Tink KMS prefix, `http://...` is the Vault address). The connector authenticates with its own token:
+
+```json
+"value.converter.rule.executors._default_.param.token.id": "<VAULT_TOKEN>"
+```
+
+The worker itself has **no** `VAULT_TOKEN` / `VAULT_ADDR` env var: only a connector that sets `token.id` can decrypt. The script also runs a console consumer in a fresh JVM to show that, without the token, the ciphertext stays encrypted — a second connector without `token.id` would otherwise reuse the cached Vault client (see the ⚠️ note above) and silently succeed.
