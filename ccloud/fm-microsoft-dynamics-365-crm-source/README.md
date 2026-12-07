@@ -18,7 +18,7 @@ Unless an existing environment is provided (see below), the script creates every
 | `DYNAMICS365_KEEP_RESOURCES` | Optional: set to `1` to keep the created environment and Entra app; the 4 values to re-use them are displayed |
 | `AZURE_SUBSCRIPTION_NAME` | Optional: Azure subscription to select after `az login` |
 
-Automatic provisioning requires an interactive user login, so it is not used in CI: CI uses an existing environment (see below), passed with GitHub variables `DYNAMICS365_URL`, `DYNAMICS365_TENANT_ID`, `DYNAMICS365_CLIENT_ID` and secret `DYNAMICS365_CLIENT_SECRET`. To create such a long-lived environment, run the example once with `DYNAMICS365_KEEP_RESOURCES=1`.
+Automatic provisioning requires an interactive user login, and the connector only authenticates with an OAuth client secret, a static secret CI doesn't store: CI skips this example (exit code `111`). To run it against a long-lived environment of yours, run it once with `DYNAMICS365_KEEP_RESOURCES=1` and set the 4 values it displays.
 
 ### Using an existing environment
 

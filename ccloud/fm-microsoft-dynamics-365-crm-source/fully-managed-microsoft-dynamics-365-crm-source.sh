@@ -101,9 +101,10 @@ then
 else
     if [ -n "$GITHUB_RUN_NUMBER" ]
     then
-        logerror "❌ automatic provisioning of a Power Platform environment requires a user login, set GitHub variables DYNAMICS365_URL, DYNAMICS365_TENANT_ID, DYNAMICS365_CLIENT_ID and secret DYNAMICS365_CLIENT_SECRET"
-        logerror "❌ to get them, run the example locally once with DYNAMICS365_KEEP_RESOURCES=1"
-        exit 1
+        # the connector only authenticates with an OAuth client secret (no keyless option), and CI stores no static
+        # secret; automatic provisioning needs an interactive user login
+        logwarn "⏭️ CI has no Dynamics 365 environment and client secret (the connector needs a client secret, CI stores no static secret), skipping"
+        exit 111
     fi
     login_and_maybe_set_azure_subscription
 
