@@ -27,7 +27,7 @@ commands:
     AWS_REGION is (fully managed connectors can't use them).
 
     With --assume-role, also creates the IAM role of the assume-role
-    variants (pg-assume-role-<user>, trusted by the principal of
+    variants (kdp-assume-role-<user>, trusted by the principal of
     --assume-role-profile with the external id 123 the examples use, allowed
     on S3, Kinesis, SQS, DynamoDB, Lambda, CloudWatch), and stores
     AWS_STS_ROLE_ARN and AWS_ACCOUNT_WITH_ASSUME_ROLE_AWS_ACCESS_KEY_ID /

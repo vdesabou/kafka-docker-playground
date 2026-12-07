@@ -1017,7 +1017,7 @@ subcommands:
         and AWS_REGION with\n'playground secrets set', then runs check. Temporary
         credentials (an\nSSO session token) are validated but not stored, as they
         expire: only\nAWS_REGION is (fully managed connectors can't use them).\n\nWith
-        --assume-role, also creates the IAM role of the assume-role\nvariants (pg-assume-role-<user>,
+        --assume-role, also creates the IAM role of the assume-role\nvariants (kdp-assume-role-<user>,
         trusted by the principal of\n--assume-role-profile with the external id 123
         the examples use, allowed\non S3, Kinesis, SQS, DynamoDB, Lambda, CloudWatch),
         and stores\nAWS_STS_ROLE_ARN and AWS_ACCOUNT_WITH_ASSUME_ROLE_AWS_ACCESS_KEY_ID

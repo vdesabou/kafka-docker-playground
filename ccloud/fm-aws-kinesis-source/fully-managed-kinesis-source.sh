@@ -4,9 +4,12 @@ set -e
 DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" >/dev/null && pwd )"
 source ${DIR}/../../scripts/utils.sh
 
+# the connector authenticates with a Confluent Cloud provider integration (IAM role), or with static keys if set
+export AWS_KEYS_NOT_IN_CONNECTOR=true
 handle_aws_credentials
 
 bootstrap_ccloud_environment "aws" "$AWS_REGION"
+ccloud_aws_connector_auth "aws.secret.key.id"
 
 set +e
 playground topic delete --topic kinesis-topic
@@ -58,8 +61,7 @@ playground connector create-or-update --connector $connector_name << EOF
     "kafka.topic": "kinesis-topic",
     "kinesis.stream": "$KINESIS_STREAM_NAME",
     "kinesis.region": "$AWS_REGION",
-    "aws.access.key.id" : "$AWS_ACCESS_KEY_ID",
-    "aws.secret.key.id": "$AWS_SECRET_ACCESS_KEY",
+    $AWS_CONNECTOR_AUTH_CONFIG,
     "tasks.max" : "1"
 }
 EOF

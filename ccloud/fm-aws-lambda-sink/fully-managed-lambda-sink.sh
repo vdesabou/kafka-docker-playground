@@ -4,6 +4,8 @@ set -e
 DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" >/dev/null && pwd )"
 source ${DIR}/../../scripts/utils.sh
 
+# the connector authenticates with a Confluent Cloud provider integration (IAM role), or with static keys if set
+export AWS_KEYS_NOT_IN_CONNECTOR=true
 handle_aws_credentials
 
 LAMBDA_ROLE_NAME=pg${USER}fmlambdabrole${GITHUB_RUN_NUMBER}${TAG_BASE}
@@ -66,7 +68,8 @@ function cleanup_cloud_resources {
 }
 trap cleanup_cloud_resources EXIT
 
-bootstrap_ccloud_environment
+bootstrap_ccloud_environment "aws" "$AWS_REGION"
+ccloud_aws_connector_auth
 
 set +e
 playground topic delete --topic add-topic
@@ -110,8 +113,7 @@ playground connector create-or-update --connector $connector_name << EOF
   "aws.lambda.function.name" : "$LAMBDA_FUNCTION_NAME",
   "aws.lambda.invocation.type" : "sync",
   "aws.lambda.region": "$AWS_REGION",
-  "aws.access.key.id" : "$AWS_ACCESS_KEY_ID",
-  "aws.secret.access.key": "$AWS_SECRET_ACCESS_KEY",
+  $AWS_CONNECTOR_AUTH_CONFIG,
   "behavior.on.error": "fail",
   "input.data.format": "AVRO",
   "tasks.max" : "1"

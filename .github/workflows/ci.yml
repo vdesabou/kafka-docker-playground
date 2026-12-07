@@ -253,6 +253,7 @@ jobs:
           bash scripts/run-tests.sh "${{ matrix.test_list }}" "${{ matrix.tag }}" "${{ matrix.playground_environment }}"
         env:
           S3_PROVIDER_INTEGRATION_ID: ${{ vars.S3_PROVIDER_INTEGRATION_ID}}
+          AWS_PROVIDER_INTEGRATION_ID: ${{ vars.AWS_PROVIDER_INTEGRATION_ID}}
           # 'false': the examples that need AWS credentials exit 111 (kill switch, when the AWS role of CI can't run them)
           CI_AWS_EXAMPLES_ENABLED: 'true'
           AWS_REGION: ${{ vars.AWS_REGION}}
@@ -592,6 +593,7 @@ jobs:
           bash scripts/run-tests.sh "${{ matrix.test_list }}" "${{ matrix.tag }}" "${{ matrix.playground_environment }}"
         env:
           S3_PROVIDER_INTEGRATION_ID: ${{ vars.S3_PROVIDER_INTEGRATION_ID}}
+          AWS_PROVIDER_INTEGRATION_ID: ${{ vars.AWS_PROVIDER_INTEGRATION_ID}}
           # 'false': the examples that need AWS credentials exit 111 (kill switch, when the AWS role of CI can't run them)
           CI_AWS_EXAMPLES_ENABLED: 'true'
           AWS_REGION: ${{ vars.AWS_REGION}}

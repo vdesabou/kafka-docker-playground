@@ -4,9 +4,12 @@ set -e
 DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" >/dev/null && pwd )"
 source ${DIR}/../../scripts/utils.sh
 
+# the connector authenticates with a Confluent Cloud provider integration (IAM role), or with static keys if set
+export AWS_KEYS_NOT_IN_CONNECTOR=true
 handle_aws_credentials
 
 bootstrap_ccloud_environment "aws" "$AWS_REGION"
+ccloud_aws_connector_auth
 
 LOG_GROUP=pg${USER}fmlg${GITHUB_RUN_NUMBER}${TAG_BASE}
 LOG_GROUP=${LOG_GROUP//[-.]/}
@@ -70,8 +73,7 @@ playground connector create-or-update --connector $connector_name << EOF
     "kafka.auth.mode": "KAFKA_API_KEY",
     "kafka.api.key": "$CLOUD_KEY",
     "kafka.api.secret": "$CLOUD_SECRET",
-    "aws.access.key.id" : "$AWS_ACCESS_KEY_ID",
-    "aws.secret.access.key": "$AWS_SECRET_ACCESS_KEY",
+    $AWS_CONNECTOR_AUTH_CONFIG,
     "output.data.format": "AVRO",
     "aws.cloudwatch.logs.url": "https://logs.$AWS_REGION.amazonaws.com",
     "aws.cloudwatch.log.group": "$LOG_GROUP",

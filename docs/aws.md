@@ -20,7 +20,7 @@ role** to assume (and, with access keys, the keys of a second account that assum
 
 | What | Why | How |
 | --- | --- | --- |
-| The **access key of an IAM user**, or an **SSO session** (Granted `assume`, `aws sso login`) | the examples and the connectors use it; fully managed connectors refuse an SSO session (temporary credentials) | IAM → Users → your user → Security credentials → Create access key, or your SSO portal |
+| The **access key of an IAM user**, or an **SSO session** (Granted `assume`, `aws sso login`) | the examples and the connectors use it; with an SSO session the fully managed connectors authenticate with a Confluent Cloud provider integration (see [Fully managed examples](/aws?id=🤝-fully-managed-examples-provider-integration)) | IAM → Users → your user → Security credentials → Create access key, or your SSO portal |
 | Permissions on the services you run | each example creates and deletes its resources | see [Which example needs what](/aws?id=🗺️-which-example-needs-what) |
 | A **region** | the examples create their resources there; the fully managed ones also their Confluent Cloud cluster | one Confluent Cloud supports (e.g. `eu-west-3`, `us-east-1`) |
 | The `aws` CLI, or Docker | `setup` and `check` run it (else the `amazon/aws-cli` image the examples use) | optional |
@@ -45,7 +45,7 @@ playground account aws setup --profile my-sandbox --region eu-west-3
 
 Temporary credentials (an SSO session token) are validated but not stored, as they expire: only `AWS_REGION` is. The
 examples read the session from the environment or `~/.aws/credentials` at each run, and the fully managed connectors
-can't use it.
+use a provider integration instead (below).
 
 ### 2. The assume-role variants (optional)
 
@@ -60,7 +60,7 @@ playground account aws setup --assume-role --assume-role-profile my-second-accou
 
 | Created | What for |
 | --- | --- |
-| Role `pg-assume-role-<user>`, trust policy: the principal of the second account, condition `sts:ExternalId = 123` | what the connector assumes (`AWS_STS_ROLE_ARN`) |
+| Role `kdp-assume-role-<user>`, trust policy: the principal of the second account, condition `sts:ExternalId = 123` | what the connector assumes (`AWS_STS_ROLE_ARN`) |
 | Inline policy `pg-examples`: S3 on `pgbucket*`, Kinesis, SQS, DynamoDB, Lambda invoke, CloudWatch Logs and Metrics, Redshift describe | what the variants do with the role |
 | Stored `AWS_STS_ROLE_ARN`, `AWS_ACCOUNT_WITH_ASSUME_ROLE_AWS_ACCESS_KEY_ID` / `_SECRET_ACCESS_KEY` | read by the variants |
 
@@ -73,7 +73,7 @@ assumes the role through its AWS SDK profile. They mount `$HOME/.aws/credentials
 
 ```ini
 [default]
-role_arn = arn:aws:iam::123456789012:role/pg-assume-role-you
+role_arn = arn:aws:iam::123456789012:role/kdp-assume-role-you
 source_profile = second-account
 role_session_name = kafka-docker-playground
 
@@ -112,14 +112,14 @@ The role must trust your session's role, with the external id:
 ```
 
 `playground account aws setup --assume-role` creates it for you when your credentials are short-lived: role
-`pg-assume-role-<user>`, trusted by the role of your current session (`aws:PrincipalArn`) with that external id, the
+`kdp-assume-role-<user>`, trusted by the role of your current session (`aws:PrincipalArn`) with that external id, the
 same permission policy, and only `AWS_STS_ROLE_ARN` stored (an SSO session is never stored, it expires; `--dry-run`
 prints the policies). With an existing role, store its ARN instead:
 `playground secrets set AWS_STS_ROLE_ARN --value <role arn> --plain`. `playground account aws check` then assumes it
 from your session:
 
 ```text
-✅ Assume role arn:aws:iam::123456789012:role/pg-assume-role-you from your session (role chaining) with external id 123 (like the assume-role variants with short-lived credentials)
+✅ Assume role arn:aws:iam::123456789012:role/kdp-assume-role-you from your session (role chaining) with external id 123 (like the assume-role variants with short-lived credentials)
 ``` When the second account keys
 are stored, the config variants keep using them, and an existing `$HOME/.aws/credentials-with-assuming-iam-role` wins
 for the profile variants.
@@ -130,6 +130,41 @@ for the profile variants.
 playground account aws check
 playground run -f connect/connect-aws-s3-sink/s3-sink.sh
 ```
+
+## 🤝 Fully managed examples: provider integration
+
+A fully managed connector config has no session token field, so the `ccloud/fm-aws-*` examples (S3 sink and source,
+DynamoDB sink and CDC source, Lambda sink, Kinesis source, SQS source, CloudWatch Logs source) pick their
+authentication with `ccloud_aws_connector_auth`, right after `bootstrap_ccloud_environment`:
+
+| Your credentials | The connector config |
+| --- | --- |
+| static access key, `AWS_PROVIDER_INTEGRATION_ID` not set | `aws.access.key.id` and its secret, as before |
+| SSO session (short-lived), or `AWS_PROVIDER_INTEGRATION_ID` set | `"authentication.method": "IAM Roles"`, `"provider.integration.id": "<id>"`: no AWS key |
+
+Without `AWS_PROVIDER_INTEGRATION_ID` (environment or `playground secrets`), the example finds or creates, once per
+Confluent Cloud environment:
+
+| Resource | What |
+| --- | --- |
+| IAM role `kdp-ccloud-pi-<user>` | inline policy `kdp-ccloud-provider-integration`: the `pg*` resources of the examples only (`cloud-resources cleanup` keeps it) |
+| Provider integration `kdp-aws-<user>` | in the current Confluent Cloud environment (`confluent provider-integration create --cloud aws --customer-role-arn …`) |
+| Trust policy | the Confluent Cloud role of the provider integration with its external id (the environment of the last run: switching environments rewrites it) |
+
+```text
+🛠️ creating the IAM role kdp-ccloud-pi-you, assumed by the Confluent Cloud provider integration (access to the pg* resources of the examples only)
+🤝 creating the Confluent Cloud provider integration kdp-aws-you in environment env-xxxxxx, for the IAM role kdp-ccloud-pi-you
+🔐 allowing arn:aws:iam::<confluent account>:role/cspi-xxxxx (provider integration cspi-xxxxx) to assume kdp-ccloud-pi-you
+⏳ arn:aws:iam::<confluent account>:role/cspi-xxxxx is not usable in a trust policy yet, retrying for up to 2 minutes
+⏳ waiting 15 seconds for IAM to propagate the trust policy
+🤝 provider integration cspi-xxxxx of environment env-xxxxxx → arn:aws:iam::123456789012:role/kdp-ccloud-pi-you
+🤝 the connector authenticates with the Confluent Cloud provider integration cspi-xxxxx (IAM Roles, no AWS key in its config)
+```
+
+The next runs find both and skip straight to the last line. Your session needs `iam:CreateRole`, `iam:PutRolePolicy`
+and `iam:UpdateAssumeRolePolicy` the first time; otherwise ask for a provider integration and set
+`AWS_PROVIDER_INTEGRATION_ID` (it belongs to one Confluent Cloud environment). A provider integration only works with a
+cluster on AWS. The CloudWatch Metrics sink has no provider integration option, and the Redshift sink still uses static keys.
 
 ## 🩺 When something stops working: `playground account aws check`
 
@@ -152,7 +187,7 @@ setup:
 ✅ Redshift
 ✅ Athena
 ✅ Bucket pgbucketyou exists in eu-west-3
-✅ Assume role arn:aws:iam::123456789012:role/pg-assume-role-you with the second account keys and external id 123 (like the assume-role variants)
+✅ Assume role arn:aws:iam::123456789012:role/kdp-assume-role-you with the second account keys and external id 123 (like the assume-role variants)
 
 🎉 the AWS credentials are ready for the AWS examples
 ```
@@ -164,7 +199,7 @@ setup:
 | `ExpiredToken` | temporary credentials expired |
 | `<Service>: AccessDenied…` | the IAM user lacks a permission on that service: the line lists the examples it breaks |
 | `EndpointConnectionError` | `AWS_REGION` is not a valid region |
-| `temporary credentials (session token)` | fine for self-managed examples, refused for `ccloud/fm-aws-*` and custom connectors |
+| `temporary credentials (session token)` | fine for self-managed examples and `ccloud/fm-aws-*` (provider integration), refused for custom connectors |
 | `Bucket pgbucket<user> belongs to another AWS account` | bucket names are global: run the S3 examples with another `USER` |
 | `Bucket … exists in <region>, not in <AWS_REGION>` | the S3 examples expect it in `AWS_REGION`: delete it or change the region |
 | `Assume role …: AccessDenied` | the trust policy of the role must name the principal of the second account keys, with `sts:ExternalId` `123` |
@@ -185,6 +220,7 @@ Exit code 1 means the keys don't work.
 | `connect-aws-redshift-sink`, `connect-jdbc-aws-redshift-*`, `fm-aws-redshift-sink` | Redshift and EC2 security groups (slow, and billed while running) |
 | `connect-jdbc-aws-athena-source` | Athena, Glue, S3 |
 | `fm-aws-s3-sink` provider integration script | `S3_PROVIDER_INTEGRATION_ID`, created by hand ([provider integration](https://docs.confluent.io/cloud/current/connectors/provider-integration/index.html)) |
+| `ccloud/fm-aws-*` with an SSO session | IAM (`CreateRole`, `PutRolePolicy`, `UpdateAssumeRolePolicy` on `kdp-ccloud-pi-<user>`) the first time, see [Fully managed examples](/aws?id=🤝-fully-managed-examples-provider-integration) |
 | `ccloud/fm-aws-*` | also a Confluent Cloud cluster on AWS: `playground account ccloud setup --cloud aws` |
 
 ## ⚙️ Options
@@ -222,11 +258,15 @@ step 2): a role with the same `pg*`
 permissions, trusting the CI role with the external id `123`. `run-tests.sh` skips them when `AWS_STS_ROLE_ARN` is not
 set.
 
+The fully managed examples use the provider integration `vars.AWS_PROVIDER_INTEGRATION_ID` of the CI Confluent Cloud
+environment, whose IAM role has the same `pg*` permissions (see [Fully managed examples](/aws?id=🤝-fully-managed-examples-provider-integration)).
+Without that variable they are skipped (exit 111).
+
 Some examples can't run with short-lived credentials, and are skipped in CI (exit 111 or `⏭ skipping`):
 
 | Examples | Why |
 | --- | --- |
-| `ccloud/fm-aws-*` (except the provider integration S3 sink), custom connectors, other fully managed connectors with AWS keys | the connector config has no session token field: `⏭️ CI has AWS short live credentials (GitHub OIDC), a fully managed or custom connector needs an access key, skipping` |
+| `fm-aws-cloudwatch-metrics-sink`, `fm-aws-redshift-sink`, custom connectors, other fully managed connectors with AWS keys | the connector config has no session token field: `⏭️ CI has AWS short live credentials (GitHub OIDC), a fully managed or custom connector needs an access key, skipping` |
 | Snowflake Iceberg external volume (self-managed and fully managed) | they create an IAM role trusted by Snowflake with an inline policy, which the role may not do |
 
 A fully managed example whose connector never gets the AWS keys (provider integration) sets

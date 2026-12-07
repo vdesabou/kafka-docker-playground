@@ -4700,7 +4700,7 @@ playground_account_aws_usage() {
 playground_account_aws_setup_usage() {
   if [[ -n $long_usage ]]; then
     printf "playground account aws setup\n\n"
-    printf "  🛠️ Validate and store the AWS credentials of the AWS examples\n  \n  Takes the access keys from --profile (a profile of your aws CLI), else\n  the environment, else the first profile of ~/.aws/credentials (what\n  the examples use), and the region from --region, else your aws CLI.\n  Validates the keys (sts get-caller-identity), stores\n  AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY and AWS_REGION with\n  'playground secrets set', then runs check. Temporary credentials (an\n  SSO session token) are validated but not stored, as they expire: only\n  AWS_REGION is (fully managed connectors can't use them).\n  \n  With --assume-role, also creates the IAM role of the assume-role\n  variants (pg-assume-role-<user>, trusted by the principal of\n  --assume-role-profile with the external id 123 the examples use, allowed\n  on S3, Kinesis, SQS, DynamoDB, Lambda, CloudWatch), and stores\n  AWS_STS_ROLE_ARN and AWS_ACCOUNT_WITH_ASSUME_ROLE_AWS_ACCESS_KEY_ID /\n  _SECRET_ACCESS_KEY. With temporary credentials and no\n  --assume-role-profile, the role trusts your own session's role instead\n  (role chaining, no second account) and only AWS_STS_ROLE_ARN is stored.\n  --dry-run prints the policies.\n\n"
+    printf "  🛠️ Validate and store the AWS credentials of the AWS examples\n  \n  Takes the access keys from --profile (a profile of your aws CLI), else\n  the environment, else the first profile of ~/.aws/credentials (what\n  the examples use), and the region from --region, else your aws CLI.\n  Validates the keys (sts get-caller-identity), stores\n  AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY and AWS_REGION with\n  'playground secrets set', then runs check. Temporary credentials (an\n  SSO session token) are validated but not stored, as they expire: only\n  AWS_REGION is (fully managed connectors can't use them).\n  \n  With --assume-role, also creates the IAM role of the assume-role\n  variants (kdp-assume-role-<user>, trusted by the principal of\n  --assume-role-profile with the external id 123 the examples use, allowed\n  on S3, Kinesis, SQS, DynamoDB, Lambda, CloudWatch), and stores\n  AWS_STS_ROLE_ARN and AWS_ACCOUNT_WITH_ASSUME_ROLE_AWS_ACCESS_KEY_ID /\n  _SECRET_ACCESS_KEY. With temporary credentials and no\n  --assume-role-profile, the role trusts your own session's role instead\n  (role chaining, no second account) and only AWS_STS_ROLE_ARN is stored.\n  --dry-run prints the policies.\n\n"
   else
     printf "playground account aws setup - 🛠️ Validate and store the AWS credentials of the AWS examples\n\n"
   fi
@@ -58073,6 +58073,160 @@ EOF
   fi
 }
 
+# Fully managed AWS connectors (ccloud/fm-aws-*): sets AWS_CONNECTOR_AUTH_CONFIG to the authentication part of the
+# connector config, to write as "$AWS_CONNECTOR_AUTH_CONFIG," in its JSON. Call it after handle_aws_credentials (run
+# with AWS_KEYS_NOT_IN_CONNECTOR=true) and bootstrap_ccloud_environment.
+#  - static AWS keys and no AWS_PROVIDER_INTEGRATION_ID: the access key, as before. $1 is the name of the secret
+#    field: aws.secret.access.key (default), aws.secret.key.id for the Kinesis and SQS sources
+#  - otherwise (SSO, GitHub OIDC in CI…): "IAM Roles" with the Confluent Cloud provider integration
+#    AWS_PROVIDER_INTEGRATION_ID (environment, playground secrets, CI variable). Without it, ccloud_aws_provider_integration
+#    finds or creates the one of the current Confluent Cloud environment
+function ccloud_aws_connector_auth () {
+  local secret_field="${1:-aws.secret.access.key}"
+
+  if [ -z "$AWS_PROVIDER_INTEGRATION_ID" ]
+  then
+    if ! type load_secrets_env_vars > /dev/null 2>&1 && [ -f "${DIR_UTILS}/cli/src/lib/secrets_function.sh" ]
+    then
+      source "${DIR_UTILS}/cli/src/lib/secrets_function.sh"
+    fi
+    if type load_secrets_env_vars > /dev/null 2>&1
+    then
+      load_secrets_env_vars AWS_PROVIDER_INTEGRATION_ID
+    fi
+  fi
+
+  if [ "${AWS_SHORT_LIVE_CREDENTIALS_USED:-}" != "1" ] && [ -z "$AWS_PROVIDER_INTEGRATION_ID" ] && [ -n "$AWS_ACCESS_KEY_ID" ] && [ -n "$AWS_SECRET_ACCESS_KEY" ]
+  then
+    log "🔑 the connector authenticates with the AWS access key ${AWS_ACCESS_KEY_ID:0:4}… (set AWS_PROVIDER_INTEGRATION_ID to use a provider integration instead)"
+    AWS_CONNECTOR_AUTH_CONFIG="\"aws.access.key.id\": \"$AWS_ACCESS_KEY_ID\", \"$secret_field\": \"$AWS_SECRET_ACCESS_KEY\""
+    return
+  fi
+
+  if [ -z "$AWS_PROVIDER_INTEGRATION_ID" ]
+  then
+    if [ -n "$GITHUB_RUN_NUMBER" ]
+    then
+      logwarn "⏭️ AWS_PROVIDER_INTEGRATION_ID is not set: CI has short-lived AWS credentials (GitHub OIDC) and a fully managed connector needs a provider integration, skipping"
+      exit 111
+    fi
+    ccloud_aws_provider_integration
+  fi
+
+  export AWS_PROVIDER_INTEGRATION_ID
+  log "🤝 the connector authenticates with the Confluent Cloud provider integration $AWS_PROVIDER_INTEGRATION_ID (IAM Roles, no AWS key in its config)"
+  AWS_CONNECTOR_AUTH_CONFIG="\"authentication.method\": \"IAM Roles\", \"provider.integration.id\": \"$AWS_PROVIDER_INTEGRATION_ID\""
+}
+
+# permissions of the IAM role assumed by the provider integration: the pg* resources that the fm-aws-* examples create
+function ccloud_aws_provider_integration_permissions () {
+  local account="$1"
+  cat << EOF
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    { "Sid": "S3ExampleBuckets", "Effect": "Allow", "Action": "s3:*", "Resource": ["arn:aws:s3:::pg*", "arn:aws:s3:::pg*/*"] },
+    { "Sid": "S3List", "Effect": "Allow", "Action": "s3:ListAllMyBuckets", "Resource": "*" },
+    { "Sid": "DynamoDbExampleTables", "Effect": "Allow", "Action": "dynamodb:*", "Resource": ["arn:aws:dynamodb:*:${account}:table/pg*", "arn:aws:dynamodb:*:${account}:table/pg*/*"] },
+    { "Sid": "DynamoDbList", "Effect": "Allow", "Action": ["dynamodb:ListTables", "dynamodb:ListStreams"], "Resource": "*" },
+    { "Sid": "SqsExampleQueues", "Effect": "Allow", "Action": "sqs:*", "Resource": "arn:aws:sqs:*:${account}:pg*" },
+    { "Sid": "SqsList", "Effect": "Allow", "Action": "sqs:ListQueues", "Resource": "*" },
+    { "Sid": "KinesisExampleStreams", "Effect": "Allow", "Action": "kinesis:*", "Resource": ["arn:aws:kinesis:*:${account}:stream/pg*", "arn:aws:kinesis:*:${account}:stream/pg*/*"] },
+    { "Sid": "KinesisList", "Effect": "Allow", "Action": ["kinesis:ListStreams", "kinesis:DescribeLimits"], "Resource": "*" },
+    { "Sid": "LambdaExampleFunctions", "Effect": "Allow", "Action": "lambda:*", "Resource": ["arn:aws:lambda:*:${account}:function:pg*", "arn:aws:lambda:*:${account}:function:pg*:*"] },
+    { "Sid": "LambdaList", "Effect": "Allow", "Action": ["lambda:ListFunctions", "lambda:GetAccountSettings"], "Resource": "*" },
+    { "Sid": "LogsExampleGroups", "Effect": "Allow", "Action": "logs:*", "Resource": ["arn:aws:logs:*:${account}:log-group:pg*", "arn:aws:logs:*:${account}:log-group:pg*:*"] },
+    { "Sid": "LogsList", "Effect": "Allow", "Action": "logs:DescribeLogGroups", "Resource": "*" },
+    { "Sid": "CloudWatchMetrics", "Effect": "Allow", "Action": ["cloudwatch:PutMetricData", "cloudwatch:ListMetrics", "cloudwatch:GetMetricData", "cloudwatch:GetMetricStatistics"], "Resource": "*" }
+  ]
+}
+EOF
+}
+
+# finds or creates the Confluent Cloud provider integration of the current environment, and the IAM role it assumes
+# (kdp-ccloud-pi-<user>: kept by cloud-resources cleanup), then exports AWS_PROVIDER_INTEGRATION_ID
+function ccloud_aws_provider_integration () {
+  local environment account user_name role_name role_arn pi pi_id cc_role external_id trust new_trust attempt
+
+  environment=$(playground state get ccloud.ENVIRONMENT)
+  if [ -z "$environment" ]
+  then
+    logerror "❌ no Confluent Cloud environment in the playground state: call bootstrap_ccloud_environment first"
+    exit 1
+  fi
+  account=$(aws sts get-caller-identity --query Account --output text | tr -d '\r')
+  if [ -z "$account" ]
+  then
+    logerror "❌ could not get the AWS account id (aws sts get-caller-identity)"
+    exit 1
+  fi
+  user_name=$(echo "${USER}" | tr -cd 'a-zA-Z0-9_+=,.@-' | cut -c1-48)
+  role_name="kdp-ccloud-pi-${user_name}"
+  role_arn="arn:aws:iam::${account}:role/${role_name}"
+
+  if ! aws iam get-role --role-name "$role_name" > /dev/null 2>&1
+  then
+    log "🛠️ creating the IAM role $role_name, assumed by the Confluent Cloud provider integration (access to the pg* resources of the examples only)"
+    # placeholder trust (an external id nobody has), replaced below by the Confluent Cloud role of the provider integration
+    if ! aws iam create-role --role-name "$role_name" \
+      --assume-role-policy-document "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Sid\":\"Placeholder\",\"Effect\":\"Allow\",\"Principal\":{\"AWS\":\"arn:aws:iam::${account}:root\"},\"Action\":\"sts:AssumeRole\",\"Condition\":{\"StringEquals\":{\"sts:ExternalId\":\"placeholder-$(date +%s)-${RANDOM}\"}}}]}" \
+      --description "Confluent Cloud provider integration of kafka-docker-playground (fully managed AWS examples)" \
+      --tags Key=cflt_managed_by,Value=user Key=cflt_managed_id,Value="$USER" > /dev/null
+    then
+      logerror "❌ could not create the IAM role $role_name (iam:CreateRole, iam:PutRolePolicy, iam:UpdateAssumeRolePolicy needed)"
+      logerror "   or set AWS_PROVIDER_INTEGRATION_ID to an existing provider integration of environment $environment: playground secrets set AWS_PROVIDER_INTEGRATION_ID --value cspi-xxxxx --plain"
+      exit 1
+    fi
+  fi
+  # always rewritten: keeps the permissions of an existing role in line with the examples
+  aws iam put-role-policy --role-name "$role_name" --policy-name kdp-ccloud-provider-integration \
+    --policy-document "$(ccloud_aws_provider_integration_permissions "$account")" > /dev/null
+
+  pi=$(confluent provider-integration list --environment "$environment" -o json 2> /dev/null | jq -c --arg arn "$role_arn" '[.[] | select(.customer_role_arn == $arn)][0] // empty')
+  if [ -z "$pi" ]
+  then
+    log "🤝 creating the Confluent Cloud provider integration kdp-aws-${user_name} in environment $environment, for the IAM role $role_name"
+    if ! pi=$(confluent provider-integration create "kdp-aws-${user_name}" --cloud aws --customer-role-arn "$role_arn" --environment "$environment" -o json 2> /dev/null)
+    then
+      logerror "❌ could not create the provider integration (confluent provider-integration create kdp-aws-${user_name} --cloud aws --customer-role-arn $role_arn --environment $environment)"
+      exit 1
+    fi
+  fi
+  pi_id=$(jq -r '.id' <<< "$pi")
+  cc_role=$(jq -r '.iam_role_arn' <<< "$pi")
+  external_id=$(jq -r '.external_id' <<< "$pi")
+
+  trust=$(aws iam get-role --role-name "$role_name" --query Role.AssumeRolePolicyDocument --output json)
+  if ! jq -e --arg p "$cc_role" --arg e "$external_id" '[.Statement[] | select(.Principal.AWS == $p and .Condition.StringEquals["sts:ExternalId"] == $e)] | length > 0' <<< "$trust" > /dev/null 2>&1
+  then
+    log "🔐 allowing $cc_role (provider integration $pi_id) to assume $role_name"
+    # only the provider integration of the current environment: a statement of a deleted provider integration
+    # becomes an invalid principal that IAM refuses in any later update
+    new_trust=$(jq -nc --arg p "$cc_role" --arg e "$external_id" --arg sid "Confluent${pi_id//[^a-zA-Z0-9]/}" \
+      '{Version: "2012-10-17", Statement: [{Sid: $sid, Effect: "Allow", Principal: {AWS: $p}, Action: "sts:AssumeRole", Condition: {StringEquals: {"sts:ExternalId": $e}}}]}')
+    # the role of a new provider integration takes a moment to exist on the Confluent Cloud side (Invalid principal until then)
+    attempt=1
+    until aws iam update-assume-role-policy --role-name "$role_name" --policy-document "$new_trust" > /dev/null 2>&1
+    do
+      if [ $attempt -ge 24 ]
+      then
+        logerror "❌ could not update the trust policy of $role_name with $cc_role after 2 minutes"
+        aws iam update-assume-role-policy --role-name "$role_name" --policy-document "$new_trust"
+        exit 1
+      fi
+      [ $attempt -eq 1 ] && log "⏳ $cc_role is not usable in a trust policy yet, retrying for up to 2 minutes"
+      attempt=$((attempt + 1))
+      sleep 5
+    done
+    log "⏳ waiting 15 seconds for IAM to propagate the trust policy"
+    sleep 15
+  fi
+
+  log "🤝 provider integration $pi_id of environment $environment → $role_arn"
+  AWS_PROVIDER_INTEGRATION_ID="$pi_id"
+  export AWS_PROVIDER_INTEGRATION_ID
+}
+
 # Resolves GCP credentials for a self-managed example and writes them to $DIR/keyfile.json
 # (the path docker-compose mounts at /tmp/keyfile.json):
 #   1. GCP_KEYFILE_CONTENT (SA key, from the secrets store or exported)
@@ -65636,7 +65790,7 @@ playground_account_aws_setup_command() {
           second_key_id="$(secret_get AWS_ACCOUNT_WITH_ASSUME_ROLE_AWS_ACCESS_KEY_ID "$profile" 2> /dev/null || true)"
           second_secret="$(secret_get AWS_ACCOUNT_WITH_ASSUME_ROLE_AWS_SECRET_ACCESS_KEY "$profile" 2> /dev/null || true)"
       fi
-      role_name="pg-assume-role-$(echo "${USER}" | tr -cd 'a-zA-Z0-9_+=,.@-')"
+      role_name="kdp-assume-role-$(echo "${USER}" | tr -cd 'a-zA-Z0-9_+=,.@-')"
       role_arn="arn:aws:iam::$account_id:role/$role_name"
       permissions=$(aws_assume_role_permission_policy)
       if [ -n "$self_assume" ]

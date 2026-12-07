@@ -112,7 +112,7 @@ then
         second_key_id="$(secret_get AWS_ACCOUNT_WITH_ASSUME_ROLE_AWS_ACCESS_KEY_ID "$profile" 2> /dev/null || true)"
         second_secret="$(secret_get AWS_ACCOUNT_WITH_ASSUME_ROLE_AWS_SECRET_ACCESS_KEY "$profile" 2> /dev/null || true)"
     fi
-    role_name="pg-assume-role-$(echo "${USER}" | tr -cd 'a-zA-Z0-9_+=,.@-')"
+    role_name="kdp-assume-role-$(echo "${USER}" | tr -cd 'a-zA-Z0-9_+=,.@-')"
     role_arn="arn:aws:iam::$account_id:role/$role_name"
     permissions=$(aws_assume_role_permission_policy)
     if [ -n "$self_assume" ]

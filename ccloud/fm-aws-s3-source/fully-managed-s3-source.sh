@@ -6,9 +6,12 @@ source ${DIR}/../../scripts/utils.sh
 
 
 
+# the connector authenticates with a Confluent Cloud provider integration (IAM role), or with static keys if set
+export AWS_KEYS_NOT_IN_CONNECTOR=true
 handle_aws_credentials
 
 bootstrap_ccloud_environment "aws" "$AWS_REGION"
+ccloud_aws_connector_auth
 
 set +e
 playground topic delete --topic quick-start-topic
@@ -57,8 +60,7 @@ playground connector create-or-update --connector $connector_name << EOF
     "topics.dir": "quickstart",
     "topic.regex.list": "quick-start-topic:.*",
     "s3.region": "$AWS_REGION",
-    "aws.access.key.id" : "$AWS_ACCESS_KEY_ID",
-    "aws.secret.access.key": "$AWS_SECRET_ACCESS_KEY",
+    $AWS_CONNECTOR_AUTH_CONFIG,
     "input.data.format": "JSON",
     "output.data.format": "JSON",
     "s3.bucket.name": "$AWS_BUCKET_NAME",
