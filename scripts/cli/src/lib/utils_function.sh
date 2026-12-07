@@ -6763,31 +6763,48 @@ function login_and_maybe_set_azure_subscription () {
              -p "$AZ_CLIENT_SECRET" \
              --tenant "$AZ_TENANT_ID" > /dev/null 2>&1
     then
-      logerror "❌ Service Principal login failed, check AZ_CLIENT_ID, AZ_CLIENT_SECRET and AZ_TENANT_ID"
+      logerror "❌ Service Principal login failed, check AZ_CLIENT_ID, AZ_CLIENT_SECRET and AZ_TENANT_ID (playground account azure check explains why)"
+      logerror "💡 to use your own az login instead, with no stored secret: playground secrets delete AZ_CLIENT_SECRET"
       exit 1
     fi
   else
-    # Local Mode: Use Browser-based MFA login
-    log "🫐 Local detected: Opening browser for interactive MFA login..."
-    log "💡 to skip it, set AZ_CLIENT_ID, AZ_CLIENT_SECRET and AZ_TENANT_ID (same Service Principal as CI) with <playground secrets set>"
-    az login
+    # Local Mode: your own az login, reused while the tenant keeps it valid (sign-in frequency)
+    if [ "$(az account show --query user.type -o tsv 2> /dev/null)" == "user" ] && az account get-access-token --query expiresOn -o tsv > /dev/null 2>&1
+    then
+      log "🫐 Local detected: reusing the az login of $(az account show --query user.name -o tsv)"
+    else
+      log "🫐 Local detected: Opening browser for interactive MFA login..."
+      log "💡 the next runs reuse this az session while it is valid"
+      az login
+    fi
   fi
 
   # 3. Handle Subscription Selection
   if [ ! -z "$AZURE_SUBSCRIPTION_NAME" ]; then
     log "💙 AZURE_SUBSCRIPTION_NAME ($AZURE_SUBSCRIPTION_NAME) is set, searching for id..."
-    
-    # Using -o tsv is faster and safer than jq for single values
-    subscriptionId=$(az account list --query "[?name=='$AZURE_SUBSCRIPTION_NAME'].id" -o tsv)
+
+    # a subscription is listed once per cached identity (your user, an old service principal): take the one logged in now
+    if [ ! -z "$AZ_CLIENT_ID" ] && [ ! -z "$AZ_CLIENT_SECRET" ] && [ ! -z "$AZ_TENANT_ID" ]; then
+      azure_login_type="servicePrincipal"
+    else
+      azure_login_type="user"
+    fi
+    subscriptionId=$(az account list --query "[?name=='$AZURE_SUBSCRIPTION_NAME' && user.type=='$azure_login_type'].id | [0]" -o tsv)
 
     if [ -z "$subscriptionId" ]; then
-        logerror "❌ Could not find subscription: $AZURE_SUBSCRIPTION_NAME"
+        logerror "❌ Could not find subscription: $AZURE_SUBSCRIPTION_NAME (as $azure_login_type $(az account show --query user.name -o tsv 2> /dev/null))"
         exit 1
     fi
 
     [ -z "$GITHUB_RUN_NUMBER" ] && log "💙 Setting subscription to $AZURE_SUBSCRIPTION_NAME ($subscriptionId)"
     az account set --subscription "$subscriptionId"
-    
+    if [ "$(az account show --query user.type -o tsv 2> /dev/null)" != "$azure_login_type" ]; then
+        stale=$(az account show --query user.name -o tsv 2> /dev/null)
+        logerror "❌ az selected $AZURE_SUBSCRIPTION_NAME with the cached identity $stale instead of the $azure_login_type logged in now"
+        logerror "👉 az logout --username $stale, then run the example again"
+        exit 1
+    fi
+
   else
     # 4. Confluent Safety Check
     userEmail=$(az account show --query "user.name" -o tsv)
