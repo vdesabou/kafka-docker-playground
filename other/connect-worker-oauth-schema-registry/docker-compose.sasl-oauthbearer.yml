@@ -1,0 +1,43 @@
+---
+services:
+
+  # Schema Registry authenticates its REST clients with OAuth (OIDC), WITHOUT RBAC: only the Jetty
+  # AuthenticationHandler and the token validation, no authorizer and no role bindings. A valid token of the
+  # Keycloak realm is required (any client of the realm), an anonymous call is rejected with HTTP 401
+  schema-registry:
+    environment:
+      # turns on the OAuth authentication of the REST API (CP 7.7+)
+      SCHEMA_REGISTRY_REST_SERVLET_INITIALIZOR_CLASSES: io.confluent.common.security.jetty.initializer.AuthenticationHandler
+      # how the tokens are validated, the same way the brokers validate them (environment/sasl-oauthbearer)
+      SCHEMA_REGISTRY_OAUTHBEARER_JWKS_ENDPOINT_URL: http://keycloak:8080/realms/kafka/protocol/openid-connect/certs
+      SCHEMA_REGISTRY_OAUTHBEARER_EXPECTED_ISSUER: http://keycloak:8080/realms/kafka
+      SCHEMA_REGISTRY_OAUTHBEARER_EXPECTED_AUDIENCE: kafka
+      # the principal is the client id (azp claim), as on the brokers. Not used for authorization here (no RBAC),
+      # only logged and returned, but it must point at a claim that exists or the handler rejects the token
+      SCHEMA_REGISTRY_OAUTHBEARER_SUB_CLAIM_NAME: azp
+      # ⚠️ without RBAC, do NOT set SCHEMA_REGISTRY_CONFLUENT_SCHEMA_REGISTRY_AUTHORIZER_CLASS nor
+      # SCHEMA_REGISTRY_CONFLUENT_SCHEMA_REGISTRY_AUTH_MECHANISM=JETTY_AUTH: that is the RBAC authorization layer,
+      # and it needs the MDS of a RBAC cluster. Authentication alone is what this example shows
+
+  # the Connect worker authenticates to Schema Registry with a bearer token of the realm (client "connect"),
+  # on top of the OAuth it already uses to reach the brokers (environment/sasl-oauthbearer)
+  connect:
+    environment:
+      CONNECT_PLUGIN_PATH: /usr/share/confluent-hub-components/confluentinc-kafka-connect-datagen
+      # the worker's default value converter is AvroConverter against this Schema Registry (set by the
+      # environment); here it is told to authenticate with OAuth. A connector that does NOT override
+      # value.converter inherits all of these value.converter.* settings, bearer auth included — a connector
+      # that sets its own value.converter would have to repeat them, because Connect then ignores the worker's
+      CONNECT_VALUE_CONVERTER: io.confluent.connect.avro.AvroConverter
+      CONNECT_VALUE_CONVERTER_SCHEMA_REGISTRY_URL: http://schema-registry:8081
+      CONNECT_VALUE_CONVERTER_AUTO_REGISTER_SCHEMAS: "true"
+      # the default subject name strategy of this version first calls the Stream Catalog association endpoint,
+      # which the bearer auth is not applied to (HTTP 401): the classic TopicNameStrategy only registers <topic>-value
+      CONNECT_VALUE_CONVERTER_VALUE_SUBJECT_NAME_STRATEGY: io.confluent.kafka.serializers.subject.TopicNameStrategy
+      CONNECT_VALUE_CONVERTER_BEARER_AUTH_CREDENTIALS_SOURCE: OAUTHBEARER
+      CONNECT_VALUE_CONVERTER_BEARER_AUTH_ISSUER_ENDPOINT_URL: http://keycloak:8080/realms/kafka/protocol/openid-connect/token
+      CONNECT_VALUE_CONVERTER_BEARER_AUTH_CLIENT_ID: connect
+      CONNECT_VALUE_CONVERTER_BEARER_AUTH_CLIENT_SECRET: connect-secret
+      # Kafka 4.x (CP 8.x) refuses a token endpoint that is not in the allow list: the issuer endpoint of the
+      # bearer auth above is already the token endpoint declared in KAFKA_OPTS of the environment, so nothing
+      # else is needed here
