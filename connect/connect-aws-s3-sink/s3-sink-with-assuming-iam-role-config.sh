@@ -13,27 +13,10 @@ fi
 
 AWS_STS_ROLE_ARN=${AWS_STS_ROLE_ARN:-$1}
 
-if [ -z "$AWS_STS_ROLE_ARN" ]
-then
-     logerror "AWS_STS_ROLE_ARN is not set. Export it as environment variable or pass it as argument"
-     exit 1
-fi
-
-if [ -z "$AWS_ACCOUNT_WITH_ASSUME_ROLE_AWS_ACCESS_KEY_ID" ]
-then
-     logerror "AWS_ACCOUNT_WITH_ASSUME_ROLE_AWS_ACCESS_KEY_ID is not set. Export it as environment variable or pass it as argument"
-     exit 1
-fi
-
-if [ -z "$AWS_ACCOUNT_WITH_ASSUME_ROLE_AWS_SECRET_ACCESS_KEY" ]
-then
-     logerror "AWS_ACCOUNT_WITH_ASSUME_ROLE_AWS_SECRET_ACCESS_KEY is not set. Export it as environment variable or pass it as argument"
-     exit 1
-fi
-
 handle_aws_credentials
+handle_aws_assume_role_credentials keys
 
-# credentials file is not mounted in connect container
+# connect gets the credentials file: with short-lived credentials, the STS client of the connector reads the session from it
 PLAYGROUND_ENVIRONMENT=${PLAYGROUND_ENVIRONMENT:-"plaintext"}
 playground start-environment --environment "${PLAYGROUND_ENVIRONMENT}" --docker-compose-override-file "${PWD}/docker-compose.plaintext.with-assuming-iam-role-config.yml"
 

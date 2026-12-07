@@ -18,13 +18,8 @@ then
 fi
 
 export AWS_CREDENTIALS_FILE_NAME=$HOME/.aws/credentials-with-assuming-iam-role
-if [ ! -f $AWS_CREDENTIALS_FILE_NAME ]
-then
-     logerror "❌ $AWS_CREDENTIALS_FILE_NAME is not set"
-     exit 1
-fi
-
 handle_aws_credentials
+handle_aws_assume_role_credentials profile
 
 PLAYGROUND_ENVIRONMENT=${PLAYGROUND_ENVIRONMENT:-"plaintext"}
 playground start-environment --environment "${PLAYGROUND_ENVIRONMENT}" --docker-compose-override-file "${PWD}/docker-compose.plaintext.with-assuming-iam-role.yml"

@@ -310,12 +310,12 @@ do
             continue
         fi
 
-        # the assuming IAM role variants need the access key of a second AWS account (CI logs in to AWS with GitHub
-        # OIDC, it has none): they would fail before anything else
-        if [[ "$script" == *assum*iam-role* ]] && [ -z "$AWS_ACCOUNT_WITH_ASSUME_ROLE_AWS_ACCESS_KEY_ID" ]
+        # the assuming IAM role variants assume AWS_STS_ROLE_ARN, from the GitHub OIDC role of CI (role chaining, see
+        # handle_aws_assume_role_credentials): without that role they would fail before anything else
+        if [[ "$script" == *assum*iam-role* ]] && [ -z "$AWS_STS_ROLE_ARN" ]
         then
             log "####################################################"
-            log "⏭ skipping $script in dir $dir: it assumes an IAM role from a second AWS account, AWS_ACCOUNT_WITH_ASSUME_ROLE_AWS_ACCESS_KEY_ID is not set"
+            log "⏭ skipping $script in dir $dir: it assumes an IAM role, AWS_STS_ROLE_ARN is not set"
             log "####################################################"
             continue
         fi

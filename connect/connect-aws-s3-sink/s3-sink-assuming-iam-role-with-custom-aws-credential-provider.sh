@@ -21,24 +21,6 @@ fi
 
 AWS_STS_ROLE_ARN=${AWS_STS_ROLE_ARN:-$1}
 
-if [ -z "$AWS_STS_ROLE_ARN" ]
-then
-     logerror "AWS_STS_ROLE_ARN is not set. Export it as environment variable or pass it as argument"
-     exit 1
-fi
-
-if [ -z "$AWS_ACCOUNT_WITH_ASSUME_ROLE_AWS_ACCESS_KEY_ID" ]
-then
-     logerror "AWS_ACCOUNT_WITH_ASSUME_ROLE_AWS_ACCESS_KEY_ID is not set. Export it as environment variable or pass it as argument"
-     exit 1
-fi
-
-if [ -z "$AWS_ACCOUNT_WITH_ASSUME_ROLE_AWS_SECRET_ACCESS_KEY" ]
-then
-     logerror "AWS_ACCOUNT_WITH_ASSUME_ROLE_AWS_SECRET_ACCESS_KEY is not set. Export it as environment variable or pass it as argument"
-     exit 1
-fi
-
 export COMPONENT_NAME="awscredentialsprovider"
 if version_gt $CONNECTOR_TAG "10.9.9"
 then
@@ -55,6 +37,7 @@ do
 done
 
 handle_aws_credentials
+handle_aws_assume_role_credentials keys
 
 PLAYGROUND_ENVIRONMENT=${PLAYGROUND_ENVIRONMENT:-"plaintext"}
 playground start-environment --environment "${PLAYGROUND_ENVIRONMENT}" --docker-compose-override-file "${PWD}/docker-compose.plaintext.assuming-iam-role-with-custom-aws-credential-provider.yml"

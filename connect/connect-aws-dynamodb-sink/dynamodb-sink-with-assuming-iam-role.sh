@@ -24,13 +24,8 @@ then
 fi
 
 export AWS_CREDENTIALS_FILE_NAME=$HOME/.aws/credentials-with-assuming-iam-role
-if [ ! -f $AWS_CREDENTIALS_FILE_NAME ]
-then
-     logerror "❌ $AWS_CREDENTIALS_FILE_NAME is not set"
-     exit 1
-fi
-
 handle_aws_credentials
+handle_aws_assume_role_credentials profile
 
 DYNAMODB_TABLE="pg${USER}dynamo${GITHUB_RUN_NUMBER}${TAG_BASE}"
 DYNAMODB_ENDPOINT="https://dynamodb.$AWS_REGION.amazonaws.com"

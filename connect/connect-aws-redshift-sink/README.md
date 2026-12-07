@@ -11,7 +11,7 @@ Quickly test the [AWS Redshift Sink](https://docs.confluent.io/kafka-connectors/
 - An [AWS account](https://docs.aws.amazon.com/streams/latest/dev/before-you-begin.html#setting-up-sign-up-for-aws), see also [AWS Credentials](https://docs.confluent.io/kafka-connectors/s3-sink/current/overview.html#aws-credentials). The credentials must be allowed to create Redshift clusters and EC2 security groups.
 - AWS credentials: export `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `AWS_REGION`, or configure `~/.aws/credentials` and `~/.aws/config`.
 - With CP 8.0+, connector version 1.2.0 or later is required when `--connector-tag` is set (the scripts exit with code `111` otherwise).
-- `redshift-sink-with-assuming-iam-role.sh` only: file `$HOME/.aws/credentials-with-assuming-iam-role`, an AWS credentials file configured to assume the IAM role, mounted as `~/.aws/credentials` in the Connect container (with your `~/.aws/config`).
+- `redshift-sink-with-assuming-iam-role.sh` only: file `$HOME/.aws/credentials-with-assuming-iam-role`, an AWS credentials file configured to assume the IAM role, mounted as `~/.aws/credentials` in the Connect container (with your `~/.aws/config`). Not needed with short-lived credentials (SSO, GitHub OIDC in CI): a profile assuming `AWS_STS_ROLE_ARN` is generated.
 
 > [!WARNING]
 > The script creates a publicly accessible single-node `ra3.large` Redshift cluster and a security group allowing ingress from `0.0.0.0/0` on port `5439`. Creating the cluster takes several minutes.

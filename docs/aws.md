@@ -8,7 +8,7 @@ The AWS examples run against a **real AWS account**:
 
 Every example creates its own resources (bucket `pgbucket<user>`, stream, queue, table, function…) and deletes them.
 What they need is **access keys** allowed to do it and a **region**; the assume-role variants also need an **IAM
-role** and the keys of a second account that assumes it.
+role** to assume (and, with access keys, the keys of a second account that assumes it).
 
 `playground account aws setup` validates and stores the keys and the region, and optionally creates that IAM role.
 `playground account aws check` tells you, in a few seconds, whether everything still works, service by service.
@@ -82,6 +82,37 @@ aws_secret_access_key = …
 ```
 
 The `aws` commands these scripts run on the host (creating the bucket, the stream…) keep using `AWS_ACCESS_KEY_ID`.
+
+#### With short-lived credentials (SSO): no second account
+
+With an SSO session (or GitHub OIDC in CI), the connector assumes `AWS_STS_ROLE_ARN` **from your own session** (IAM role
+chaining, 1 hour per assumed session, renewed by the connector). Neither the second account keys nor
+`$HOME/.aws/credentials-with-assuming-iam-role` are needed: `handle_aws_assume_role_credentials` leaves the key fields
+of the config empty (the provider then uses the default credentials chain, which reads the session from the credentials
+file mounted in connect), and generates the profile file of the `*-with-assuming-iam-role.sh` scripts:
+
+```text
+🎭 the connector assumes arn:aws:iam::123456789012:role/my-role from the short-lived credentials (role chaining): no key in its config, its STS client uses the default credentials chain
+🎭 connect gets /tmp/aws_credentials_assume_role: profile assuming arn:aws:iam::123456789012:role/my-role from the short-lived credentials (role chaining)
+```
+
+The role must trust your session's role, with the external id:
+
+```json
+{
+  "Effect": "Allow",
+  "Principal": { "AWS": "arn:aws:iam::123456789012:root" },
+  "Action": "sts:AssumeRole",
+  "Condition": {
+    "StringEquals": { "sts:ExternalId": "123" },
+    "ArnLike": { "aws:PrincipalArn": "arn:aws:iam::123456789012:role/aws-reserved/sso.amazonaws.com/*/AWSReservedSSO_<permission set>_*" }
+  }
+}
+```
+
+Then store its ARN: `playground secrets set AWS_STS_ROLE_ARN --value <role arn> --plain`. When the second account keys
+are stored, the config variants keep using them, and an existing `$HOME/.aws/credentials-with-assuming-iam-role` wins
+for the profile variants.
 
 ### 3. Check, then run an example
 
@@ -176,12 +207,16 @@ What the role may do:
 
 A new AWS example must name its resources `pg…` (or the role needs one more statement).
 
+The assume-role variants assume `vars.AWS_STS_ROLE_ARN` from that role (see "With short-lived credentials" in
+step 2): a role with the same `pg*`
+permissions, trusting the CI role with the external id `123`. `run-tests.sh` skips them when `AWS_STS_ROLE_ARN` is not
+set.
+
 Some examples can't run with short-lived credentials, and are skipped in CI (exit 111 or `⏭ skipping`):
 
 | Examples | Why |
 | --- | --- |
 | `ccloud/fm-aws-*` (except the provider integration S3 sink), custom connectors, other fully managed connectors with AWS keys | the connector config has no session token field: `⏭️ CI has AWS short live credentials (GitHub OIDC), a fully managed or custom connector needs an access key, skipping` |
-| `*assum*iam-role*` variants | they need the access key of a second AWS account (`AWS_ACCOUNT_WITH_ASSUME_ROLE_AWS_ACCESS_KEY_ID`): `run-tests.sh` skips them |
 | Snowflake Iceberg external volume (self-managed and fully managed) | they create an IAM role trusted by Snowflake with an inline policy, which the role may not do |
 
 A fully managed example whose connector never gets the AWS keys (provider integration) sets

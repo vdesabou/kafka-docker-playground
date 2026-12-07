@@ -57969,6 +57969,92 @@ EOF
   fi
 }
 
+# For the *assum*iam-role* examples, called right after handle_aws_credentials. The connector assumes AWS_STS_ROLE_ARN
+# (external id 123), with base credentials that are either:
+#   - the access key of a second account (AWS_ACCOUNT_WITH_ASSUME_ROLE_AWS_ACCESS_KEY_ID / _SECRET_ACCESS_KEY), or
+#   - the short-lived credentials of handle_aws_credentials (SSO, GitHub OIDC in CI): IAM role chaining, the role
+#     must trust that identity
+# $1 = keys: the connector config holds the base keys (built-in or custom AwsAssumeRoleCredentialsProvider). With
+#            short-lived credentials they are exported empty, so the provider falls back to the default credentials
+#            chain, which reads the session from the credentials file mounted in connect
+#      profile: connect gets a credentials file with a role_arn + source_profile profile. A
+#            $HOME/.aws/credentials-with-assuming-iam-role file is used as is, otherwise one is generated from the
+#            short-lived credentials
+function handle_aws_assume_role_credentials () {
+  local mode="${1:-keys}"
+
+  if [ "$mode" == "profile" ] && [ "$AWS_CREDENTIALS_FILE_NAME" != "/tmp/aws_credentials" ]
+  then
+    # handle_aws_credentials kept the example's own credentials file
+    return
+  fi
+
+  if [ -z "$AWS_STS_ROLE_ARN" ] || [ -z "$AWS_ACCOUNT_WITH_ASSUME_ROLE_AWS_ACCESS_KEY_ID" ] || [ -z "$AWS_ACCOUNT_WITH_ASSUME_ROLE_AWS_SECRET_ACCESS_KEY" ]
+  then
+    if ! type load_secrets_env_vars > /dev/null 2>&1 && [ -f "${DIR_UTILS}/cli/src/lib/secrets_function.sh" ]
+    then
+      source "${DIR_UTILS}/cli/src/lib/secrets_function.sh"
+    fi
+    if type load_secrets_env_vars > /dev/null 2>&1
+    then
+      load_secrets_env_vars AWS_STS_ROLE_ARN AWS_ACCOUNT_WITH_ASSUME_ROLE_AWS_ACCESS_KEY_ID AWS_ACCOUNT_WITH_ASSUME_ROLE_AWS_SECRET_ACCESS_KEY
+    fi
+  fi
+
+  if [ -z "$AWS_STS_ROLE_ARN" ]
+  then
+    logerror "❌ AWS_STS_ROLE_ARN is not set: the ARN of the IAM role the connector assumes (playground account aws setup --assume-role)"
+    exit 1
+  fi
+  export AWS_STS_ROLE_ARN
+
+  if [ "$mode" == "keys" ] && [ -n "$AWS_ACCOUNT_WITH_ASSUME_ROLE_AWS_ACCESS_KEY_ID" ] && [ -n "$AWS_ACCOUNT_WITH_ASSUME_ROLE_AWS_SECRET_ACCESS_KEY" ]
+  then
+    log "🎭 the connector assumes $AWS_STS_ROLE_ARN with the access key of the second account (AWS_ACCOUNT_WITH_ASSUME_ROLE_AWS_ACCESS_KEY_ID)"
+    export AWS_ACCOUNT_WITH_ASSUME_ROLE_AWS_ACCESS_KEY_ID AWS_ACCOUNT_WITH_ASSUME_ROLE_AWS_SECRET_ACCESS_KEY
+    return
+  fi
+
+  if [ "${AWS_SHORT_LIVE_CREDENTIALS_USED:-}" != "1" ]
+  then
+    if [ "$mode" == "profile" ]
+    then
+      logerror "❌ $HOME/.aws/credentials-with-assuming-iam-role is not present, and the AWS credentials are not short-lived (SSO): nothing to assume $AWS_STS_ROLE_ARN with"
+    else
+      logerror "❌ AWS_ACCOUNT_WITH_ASSUME_ROLE_AWS_ACCESS_KEY_ID / _SECRET_ACCESS_KEY are not set, and the AWS credentials are not short-lived (SSO): nothing to assume $AWS_STS_ROLE_ARN with"
+    fi
+    exit 1
+  fi
+
+  if [ "$mode" == "profile" ]
+  then
+    local profile_file="/tmp/aws_credentials_assume_role"
+    if [ -d "$profile_file" ]
+    then
+      rm -rf "$profile_file"
+    fi
+    # rewritten in place, like /tmp/aws_credentials: connect mounts this single file
+    cat << EOF > "$profile_file"
+[default]
+role_arn=$AWS_STS_ROLE_ARN
+source_profile=base
+external_id=123
+role_session_name=kafka-docker-playground
+
+[base]
+aws_access_key_id=$AWS_ACCESS_KEY_ID
+aws_secret_access_key=$AWS_SECRET_ACCESS_KEY
+aws_session_token=$AWS_SESSION_TOKEN
+EOF
+    export AWS_CREDENTIALS_FILE_NAME="$profile_file"
+    log "🎭 connect gets $profile_file: profile assuming $AWS_STS_ROLE_ARN from the short-lived credentials (role chaining)"
+  else
+    export AWS_ACCOUNT_WITH_ASSUME_ROLE_AWS_ACCESS_KEY_ID=""
+    export AWS_ACCOUNT_WITH_ASSUME_ROLE_AWS_SECRET_ACCESS_KEY=""
+    log "🎭 the connector assumes $AWS_STS_ROLE_ARN from the short-lived credentials (role chaining): no key in its config, its STS client uses the default credentials chain"
+  fi
+}
+
 # Resolves GCP credentials for a self-managed example and writes them to $DIR/keyfile.json
 # (the path docker-compose mounts at /tmp/keyfile.json):
 #   1. GCP_KEYFILE_CONTENT (SA key, from the secrets store or exported)

@@ -28,3 +28,8 @@
     - connect/connect-csfle/http_csfle_hcvault.sh
     - connect/connect-csfle/docker-compose.plaintext.csfle.hcvault.yml
     - connect/connect-csfle/csfle/payment_encrypt_ruleset_hcvault.json
+
+    # Redshift sink assuming an IAM role: aws.redshift.password is the
+    # FileConfigProvider reference ${file:/data:password}, resolved at runtime from
+    # a file generated per run (random password of the throwaway pg* cluster).
+    - connect/connect-aws-redshift-sink/redshift-sink-with-assuming-iam-role.sh
