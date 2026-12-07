@@ -1,0 +1,9 @@
+---
+services:
+
+  broker:
+    volumes:
+      # the keystores created by the example (create-broker-cert.bash), next to the ones of the environment
+      # mounted at /etc/kafka/secrets. The broker is told to use one of them with
+      # 'playground broker config set --key listener.name.ssl.ssl.keystore.location', without a restart
+      - ../../other/certificate-expiry-rotation/security:/etc/kafka/app-secrets
