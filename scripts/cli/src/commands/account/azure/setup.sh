@@ -193,12 +193,18 @@ do
     then
         continue
     fi
+    # Role Based Access Control Administrator: only for the roles the examples assign (an ABAC condition), never Owner
+    condition_args=()
+    if [ "$role_id" == "$azure_rbac_admin_role_id" ]
+    then
+        condition_args=(--condition "$(azure_rbac_admin_condition)" --condition-version 2.0)
+    fi
     # a new service principal takes a few seconds to be visible to role assignments
     granted=""
     for attempt in 1 2 3 4
     do
         if azure_az role assignment create --subscription "$subscription_id" --assignee-object-id "$sp_oid" --assignee-principal-type ServicePrincipal \
-            --role "$role" --scope "$scope" -o none --only-show-errors > /dev/null 2> "$azure_tmp_dir/role.err" < /dev/null
+            --role "$role" --scope "$scope" ${condition_args[@]+"${condition_args[@]}"} -o none --only-show-errors > /dev/null 2> "$azure_tmp_dir/role.err" < /dev/null
         then
             granted=1
             break

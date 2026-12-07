@@ -4849,9 +4849,10 @@ function add_connector_config_based_on_environment () {
 
   if [ -n "$AWS_SHORT_LIVE_CREDENTIALS_USED" ]
   then
-    log "💫 removing aws.access.key.id and aws.secret.access.key from config"
+    # aws.secret.key.id: the name used by the kinesis, redshift and cloudwatch connectors
+    log "💫 removing aws.access.key.id and aws.secret.access.key / aws.secret.key.id from config"
     echo "$json_content" > $tmp_dir/input.json
-    jq 'del(.["aws.access.key.id"], .["aws.secret.access.key"])' $tmp_dir/input.json > $tmp_dir/output.json
+    jq 'del(.["aws.access.key.id"], .["aws.secret.access.key"], .["aws.secret.key.id"])' $tmp_dir/input.json > $tmp_dir/output.json
     json_content=$(cat $tmp_dir/output.json)
   fi
 
@@ -11786,6 +11787,14 @@ function azure_setup_roles () {
 Contributor|b24988ac-6180-42a0-ab88-20f7382dd24c|create and delete the resource group of each example
 Role Based Access Control Administrator|f58310d9-a9f6-439a-9e8d-f62e7b41a168|the log analytics v2 and data lake examples assign roles (Monitoring Metrics Publisher, Storage Blob Data Owner)
 ROLES
+}
+
+# ABAC condition of the Role Based Access Control Administrator assignment: it may only assign / remove the roles the
+# examples give (Monitoring Metrics Publisher, Storage Blob Data Owner), not Owner or anything else
+azure_rbac_admin_role_id="f58310d9-a9f6-439a-9e8d-f62e7b41a168"
+function azure_rbac_admin_condition () {
+  local roles="3913510d-42f4-4e42-8a64-420c390055eb, b7e6dc6d-f1e8-4753-8033-0f276bb0955b"
+  echo "((!(ActionMatches{'Microsoft.Authorization/roleAssignments/write'})) OR (@Request[Microsoft.Authorization/roleAssignments:RoleDefinitionId] ForAnyOfAnyValues:GuidEquals {$roles})) AND ((!(ActionMatches{'Microsoft.Authorization/roleAssignments/delete'})) OR (@Resource[Microsoft.Authorization/roleAssignments:RoleDefinitionId] ForAnyOfAnyValues:GuidEquals {$roles}))"
 }
 
 # az with a configuration folder of its own (empty azure_az_config = your own ~/.azure)

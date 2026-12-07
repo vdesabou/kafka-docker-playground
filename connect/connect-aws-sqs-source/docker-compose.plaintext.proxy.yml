@@ -11,6 +11,10 @@ services:
       - ../../connect/connect-aws-sqs-source/nginx-proxy/nginx_whitelist.conf:/usr/local/nginx/conf/nginx.conf
 
   connect:
+    volumes:
+      # the credentials file of handle_aws_credentials: with short live credentials (SSO, GitHub OIDC) the access keys
+      # are removed from the connector config, the connector reads this file (it has the session token)
+      - ${AWS_CREDENTIALS_FILE_NAME:-/dev/null}:$CONNECT_CONTAINER_HOME_DIR/.aws/credentials
     environment:
       CONNECT_PLUGIN_PATH: /usr/share/confluent-hub-components/confluentinc-kafka-connect-sqs
     #dns: 0.0.0.0
