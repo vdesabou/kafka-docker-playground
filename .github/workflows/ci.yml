@@ -40,7 +40,8 @@ jobs:
     # vars.AWS_CI_ROLE_ARN) both trust subject repo:<repo>:environment:cloud
     environment: cloud
     permissions:
-      contents: read
+      # write: the step "Commit connector config file if changed" pushes with the GITHUB_TOKEN stored by actions/checkout
+      contents: write
       id-token: write
     name: ${{ matrix.tag }} ${{ matrix.test_list }} ${{ matrix.playground_environment }} ${{ (github.event.inputs.container_engine == 'podman' || github.event.schedule == '17 6 * * *') && '🦭' || '' }}
     strategy:
@@ -440,7 +441,8 @@ jobs:
     # vars.AWS_CI_ROLE_ARN) both trust subject repo:<repo>:environment:cloud
     environment: cloud
     permissions:
-      contents: read
+      # write: the step "Commit connector config file if changed" pushes with the GITHUB_TOKEN stored by actions/checkout
+      contents: write
       id-token: write
     name: ${{ matrix.tag }} ${{ matrix.test_list }} ${{ matrix.playground_environment }} ${{ github.event.inputs.container_engine == 'podman' && '🦭' || '' }}
     strategy:
