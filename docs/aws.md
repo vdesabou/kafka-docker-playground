@@ -35,7 +35,7 @@ playground account aws setup --profile my-sandbox --region eu-west-3
 ```
 
 ```text
-🔑 keys AKIA6PUJ… from first key pair of ~/.aws/credentials, region eu-west-3
+🔑 keys AKIA6PUJ… from first profile [default] of ~/.aws/credentials, region eu-west-3
 ✅ keys work: arn:aws:iam::123456789012:user/you (account 123456789012)
 💾 stored AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY and AWS_REGION
 🩺 what these credentials can do:
@@ -92,8 +92,8 @@ playground run -f connect/connect-aws-s3-sink/s3-sink.sh
 
 ## 🩺 When something stops working: `playground account aws check`
 
-`check` takes the keys exactly where the examples do (environment or secrets store, then the first key pair of
-`~/.aws/credentials`), then checks the region, each service, the bucket name of your examples, and the assume-role
+`check` takes the keys exactly where the examples do (environment or secrets store, then the first profile of
+`~/.aws/credentials`, session token included), then checks the region, each service, the bucket name of your examples, and the assume-role
 setup:
 
 ```text
@@ -193,8 +193,9 @@ exits 111 in CI, while `get_3rdparty_file` and the Oracle image download keep wo
 
 ## 💡 Good to know
 
-- **The examples read `~/.aws/credentials` naively**: only its first key pair, whatever `AWS_PROFILE` says, and a
-  session token in that file is ignored. Storing the keys with `setup` avoids the surprise.
+- **The examples read `~/.aws/credentials` naively**: only its first profile holding a key, whatever `AWS_PROFILE`
+  says (its session token included, so an SSO session written there by Granted or `aws configure export-credentials`
+  works). Storing the keys with `setup`, or exporting the session (`assume <profile>`), avoids the surprise.
 - **Where the values are stored:** `playground secrets set` stores them in your secrets store (see
   [credentials](deep-dive-secrets.md)). When `secrets.github-repo` is configured (maintainers), it also pushes them to
   the GitHub Actions secrets and variables (CI itself logs in with GitHub OIDC, see above): use `--no-store` to try

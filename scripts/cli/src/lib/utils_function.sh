@@ -6980,6 +6980,39 @@ function aws_ci_skip_example () {
   fi
 }
 
+# The first profile of ~/.aws/credentials (or $1) that holds an access key, read as a whole: its session token comes
+# from the same profile, whatever its name (Granted and 'aws configure export-credentials' write named profiles).
+# Values may contain '='. Sets aws_file_profile, aws_file_key_id, aws_file_secret, aws_file_token; returns 1 when
+# there is no such profile.
+function aws_credentials_file_first_profile () {
+  local file="${1:-$HOME/.aws/credentials}"
+  aws_file_profile=""
+  aws_file_key_id=""
+  aws_file_secret=""
+  aws_file_token=""
+  if [ ! -f "$file" ]
+  then
+    return 1
+  fi
+  local out
+  out=$(awk '
+    /^[[:space:]]*\[/ {
+      if (key != "") exit
+      profile = $0; gsub(/[][[:space:]]/, "", profile); secret = ""; token = ""
+      next
+    }
+    index($0, "=") > 0 {
+      k = substr($0, 1, index($0, "=") - 1); gsub(/[[:space:]]/, "", k)
+      v = substr($0, index($0, "=") + 1); gsub(/^[[:space:]]+|[[:space:]\r]+$/, "", v)
+      if (k == "aws_access_key_id") key = v
+      else if (k == "aws_secret_access_key") secret = v
+      else if (k == "aws_session_token") token = v
+    }
+    END { print profile; print key; print secret; print token }' "$file")
+  { read -r aws_file_profile; read -r aws_file_key_id; read -r aws_file_secret; read -r aws_file_token; } <<< "$out"
+  [ -n "$aws_file_key_id" ] && [ -n "$aws_file_secret" ]
+}
+
 function handle_aws_credentials () {
   # called by an example itself (not by get_3rdparty_file or the Oracle image download, which only read the bucket)
   if [ "${FUNCNAME[1]}" == "main" ]
@@ -7016,6 +7049,16 @@ function handle_aws_credentials () {
     then
       load_secrets_env_vars AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_REGION
     fi
+  fi
+
+  # nothing in the environment nor the secrets store, and the first profile of ~/.aws/credentials is an SSO session
+  # (Granted, aws configure export-credentials): use the whole profile, session token included
+  if [ -z "$AWS_SESSION_TOKEN" ] && { [ -z "$AWS_ACCESS_KEY_ID" ] || [ -z "$AWS_SECRET_ACCESS_KEY" ]; } && aws_credentials_file_first_profile && [ -n "$aws_file_token" ]
+  then
+    log "🔏 the first profile of $HOME/.aws/credentials ([$aws_file_profile]) holds short-lived credentials (session token), using them"
+    export AWS_ACCESS_KEY_ID="$aws_file_key_id"
+    export AWS_SECRET_ACCESS_KEY="$aws_file_secret"
+    export AWS_SESSION_TOKEN="$aws_file_token"
   fi
 
   if [ -z "$AWS_SESSION_TOKEN" ]
