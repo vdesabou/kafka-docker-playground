@@ -117,11 +117,32 @@ second_key_id="$(secret_get AWS_ACCOUNT_WITH_ASSUME_ROLE_AWS_ACCESS_KEY_ID "$pro
 second_secret="$(secret_get AWS_ACCOUNT_WITH_ASSUME_ROLE_AWS_SECRET_ACCESS_KEY "$profile" 2> /dev/null || true)"
 if [ -z "$role_arn" ]
 then
-    echo -e "ℹ️  AWS_STS_ROLE_ARN is not set: only the assume-role variants need it        👉 playground account aws setup --assume-role"
+    if [ -n "$aws_token" ]
+    then
+        echo -e "ℹ️  AWS_STS_ROLE_ARN is not set: only the assume-role variants need it (a role trusting your session, external id 123)        👉 playground account aws setup --assume-role, or playground secrets set AWS_STS_ROLE_ARN --value <existing role arn> --plain"
+    else
+        echo -e "ℹ️  AWS_STS_ROLE_ARN is not set: only the assume-role variants need it        👉 playground account aws setup --assume-role"
+    fi
 elif [[ ! "$role_arn" =~ ^arn:aws[a-z-]*:iam::[0-9]{12}:role/.+ ]]
 then
     echo -e "❌ ${RED}AWS_STS_ROLE_ARN${NC} $role_arn is not a role ARN (arn:aws:iam::<account>:role/<name>)"
     nb_failed=$((nb_failed + 1))
+elif { [ -z "$second_key_id" ] || [ -z "$second_secret" ]; } && [ -n "$aws_token" ]
+then
+    # short-lived credentials: the variants assume the role from the session itself (role chaining)
+    if out=$(aws_account_cli sts assume-role --role-arn "$role_arn" --role-session-name pg-check --external-id 123 --duration-seconds 900 2>&1)
+    then
+        echo -e "✅ ${GREEN}Assume role${NC} $role_arn from your session (role chaining) with external id 123 (like the assume-role variants with short-lived credentials)"
+    else
+        code=$(aws_account_error_code "$out")
+        echo -e "❌ ${RED}Assume role${NC} $role_arn: ${code:-failed}"
+        if [[ "$code" == "AccessDenied" ]]
+        then
+            echo "      the trust policy of the role must allow your role ($(aws_caller_role_arn "$arn" 2> /dev/null || echo "$arn")) with sts:ExternalId 123        👉 playground account aws setup --assume-role"
+        fi
+        echo "      needed by: the *assuming-iam-role* variants of the s3, dynamodb, kinesis, sqs, lambda, cloudwatch, redshift examples"
+        nb_failed=$((nb_failed + 1))
+    fi
 elif [ -z "$second_key_id" ] || [ -z "$second_secret" ]
 then
     echo -e "❌ ${RED}Assume role${NC}: AWS_ACCOUNT_WITH_ASSUME_ROLE_AWS_ACCESS_KEY_ID / _SECRET_ACCESS_KEY are not set        👉 playground account aws setup --assume-role"

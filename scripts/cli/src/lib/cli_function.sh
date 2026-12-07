@@ -12027,6 +12027,24 @@ function aws_account_resolve_credentials () {
 function aws_assume_role_trust_policy () {
   jq -cn --arg p "$1" '{Version: "2012-10-17", Statement: [{Effect: "Allow", Principal: {AWS: $p}, Action: "sts:AssumeRole", Condition: {StringEquals: {"sts:ExternalId": "123"}}}]}'
 }
+# The same role assumed from a short-lived session (SSO, GitHub OIDC): trusted by the account, restricted to the
+# caller's own role with aws:PrincipalArn (survives the role being recreated, unlike a role principal)
+function aws_assume_role_trust_policy_for_role () {
+  jq -cn --arg account "$1" --arg role "$2" '{Version: "2012-10-17", Statement: [{Effect: "Allow", Principal: {AWS: ("arn:aws:iam::" + $account + ":root")}, Action: "sts:AssumeRole", Condition: {StringEquals: {"sts:ExternalId": "123"}, ArnEquals: {"aws:PrincipalArn": $role}}}]}'
+}
+# The IAM role ARN behind an assumed role session ARN (arn:aws:sts::<account>:assumed-role/<role>/<session>), path
+# included (SSO roles live under /aws-reserved/sso.amazonaws.com/…); empty for an IAM user
+function aws_caller_role_arn () {
+  local session_arn="$1" role_name account role_arn
+  if [[ ! "$session_arn" =~ ^arn:aws[a-z-]*:sts::([0-9]{12}):assumed-role/([^/]+)/ ]]
+  then
+    return 0
+  fi
+  account="${BASH_REMATCH[1]}"
+  role_name="${BASH_REMATCH[2]}"
+  role_arn=$(aws_account_cli iam get-role --role-name "$role_name" 2> /dev/null | jq -r '.Role.Arn // empty' 2> /dev/null)
+  echo "${role_arn:-arn:aws:iam::$account:role/$role_name}"
+}
 function aws_assume_role_permission_policy () {
   jq -cn '{Version: "2012-10-17", Statement: [
     {Effect: "Allow", Action: ["s3:*"], Resource: ["arn:aws:s3:::pgbucket*", "arn:aws:s3:::pgbucket*/*"]},

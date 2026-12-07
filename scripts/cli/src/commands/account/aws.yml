@@ -18,19 +18,23 @@ commands:
     🛠️ Validate and store the AWS credentials of the AWS examples
 
     Takes the access keys from --profile (a profile of your aws CLI), else
-    the environment, else the first key pair of ~/.aws/credentials (what
+    the environment, else the first profile of ~/.aws/credentials (what
     the examples use), and the region from --region, else your aws CLI.
-    Refuses temporary credentials (session token): fully managed
-    connectors can't use them. Validates the keys (sts
-    get-caller-identity), stores AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY
-    and AWS_REGION with 'playground secrets set', then runs check.
+    Validates the keys (sts get-caller-identity), stores
+    AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY and AWS_REGION with
+    'playground secrets set', then runs check. Temporary credentials (an
+    SSO session token) are validated but not stored, as they expire: only
+    AWS_REGION is (fully managed connectors can't use them).
 
     With --assume-role, also creates the IAM role of the assume-role
     variants (pg-assume-role-<user>, trusted by the principal of
     --assume-role-profile with the external id 123 the examples use, allowed
     on S3, Kinesis, SQS, DynamoDB, Lambda, CloudWatch), and stores
     AWS_STS_ROLE_ARN and AWS_ACCOUNT_WITH_ASSUME_ROLE_AWS_ACCESS_KEY_ID /
-    _SECRET_ACCESS_KEY. --dry-run prints the policies.
+    _SECRET_ACCESS_KEY. With temporary credentials and no
+    --assume-role-profile, the role trusts your own session's role instead
+    (role chaining, no second account) and only AWS_STS_ROLE_ARN is stored.
+    --dry-run prints the policies.
   flags:
   - long: --profile
     arg: profile
