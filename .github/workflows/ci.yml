@@ -40,8 +40,7 @@ jobs:
     # vars.AWS_CI_ROLE_ARN) both trust subject repo:<repo>:environment:cloud
     environment: cloud
     permissions:
-      # write: the step "Commit connector config file if changed" pushes with the GITHUB_TOKEN stored by actions/checkout
-      contents: write
+      contents: read
       id-token: write
     name: ${{ matrix.tag }} ${{ matrix.test_list }} ${{ matrix.playground_environment }} ${{ (github.event.inputs.container_engine == 'podman' || github.event.schedule == '17 6 * * *') && '🦭' || '' }}
     strategy:
@@ -381,66 +380,6 @@ jobs:
           NETEZZA_PASSWORD: ${{ secrets.NETEZZA_PASSWORD}}
           GH_TOKEN: ${{ secrets.CI_GITHUB_TOKEN }}
           
-      - name: Commit connector config file if changed
-        if: always() && env.SKIP_JOB != 'true'
-        run: |
-          git config --global user.email "github-actions[bot]@users.noreply.github.com"
-          git config --global user.name "github-actions[bot]"
-          git checkout -- other/secrets-management/secrets/my-config-file.properties
-          git checkout -- scripts
-          # the branch of a targeted run can be merged and deleted before the run ends
-          if ! git ls-remote --exit-code --heads origin "${GITHUB_REF_NAME}" > /dev/null
-          then
-            echo "Branch ${GITHUB_REF_NAME} no longer exists on origin, nothing to commit"
-            echo "HAS_CHANGES=false" >> $GITHUB_ENV
-            exit 0
-          fi
-          git pull
-          git add .
-          # never the credentials file of google-github-actions/auth (also in .gitignore): it holds the OIDC request token of the job
-          git reset -q -- 'gha-creds-*.json' 2> /dev/null || true
-          # Capture the diff before committing
-          git diff --cached > /tmp/config_changes.diff
-          if git diff --cached --quiet; then
-            echo "No changes to commit"
-            echo "HAS_CHANGES=false" >> $GITHUB_ENV
-          else
-            git commit -m "updated config file with latest version"
-            git push
-            echo "HAS_CHANGES=true" >> $GITHUB_ENV
-            echo "COMMIT_SHA=$(git rev-parse HEAD)" >> $GITHUB_ENV
-          fi
-        env:
-          GH_TOKEN: ${{ secrets.CI_GITHUB_TOKEN }}
-
-    #   - name: Prepare email with diff content
-    #     if: always() && env.HAS_CHANGES == 'true'
-    #     run: |
-    #       cat << 'EOF' > /tmp/email_body.txt
-    #       Connector configuration file has been updated in workflow run: ${{ github.run_id }}
-          
-    #       Repository: ${{ github.repository }}
-    #       Branch: ${{ github.ref_name }}
-    #       Commit: https://github.com/${{ github.repository }}/commit/${{ env.COMMIT_SHA }}
-    #       Workflow: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          
-    #       Changes:
-    #       ========
-    #       EOF
-    #       cat /tmp/config_changes.diff >> /tmp/email_body.txt
-          
-    #   - name: Send email notification
-    #     if: always() && env.HAS_CHANGES == 'true'
-    #     uses: dawidd6/action-send-mail@v17
-    #     with:
-    #       server_address: smtp.gmail.com
-    #       server_port: 587
-    #       username: ${{ vars.SALESFORCE_USERNAME }}
-    #       password: ${{ secrets.EMAIL_PASSWORD }}
-    #       subject: "[CI] Connector config file updated - ${{ github.repository }}"
-    #       to: ${{ vars.SALESFORCE_USERNAME }}
-    #       from: ${{ vars.SALESFORCE_USERNAME }}
-    #       body: file:///tmp/email_body.txt
 
   execute_one_test:
     if: ${{ github.event.inputs.test_name != '' }}
@@ -450,8 +389,7 @@ jobs:
     # vars.AWS_CI_ROLE_ARN) both trust subject repo:<repo>:environment:cloud
     environment: cloud
     permissions:
-      # write: the step "Commit connector config file if changed" pushes with the GITHUB_TOKEN stored by actions/checkout
-      contents: write
+      contents: read
       id-token: write
     name: ${{ matrix.tag }} ${{ matrix.test_list }} ${{ matrix.playground_environment }} ${{ github.event.inputs.container_engine == 'podman' && '🦭' || '' }}
     strategy:
@@ -734,67 +672,6 @@ jobs:
           NETEZZA_PASSWORD: ${{ secrets.NETEZZA_PASSWORD}}
           GH_TOKEN: ${{ secrets.CI_GITHUB_TOKEN }}
           
-      - name: Commit connector config file if changed
-        if: always() && env.SKIP_JOB != 'true'
-        run: |
-          git config --global user.email "github-actions[bot]@users.noreply.github.com"
-          git config --global user.name "github-actions[bot]"
-          git checkout -- other/secrets-management/secrets/my-config-file.properties
-          git checkout -- scripts
-          # the branch of a targeted run can be merged and deleted before the run ends
-          if ! git ls-remote --exit-code --heads origin "${GITHUB_REF_NAME}" > /dev/null
-          then
-            echo "Branch ${GITHUB_REF_NAME} no longer exists on origin, nothing to commit"
-            echo "HAS_CHANGES=false" >> $GITHUB_ENV
-            exit 0
-          fi
-          git pull
-          git add .
-          # never the credentials file of google-github-actions/auth (also in .gitignore): it holds the OIDC request token of the job
-          git reset -q -- 'gha-creds-*.json' 2> /dev/null || true
-          # Capture the diff before committing
-          git diff --cached > /tmp/config_changes.diff
-          if git diff --cached --quiet; then
-            echo "No changes to commit"
-            echo "HAS_CHANGES=false" >> $GITHUB_ENV
-          else
-            git commit -m "updated config file with latest version"
-            git push
-            echo "HAS_CHANGES=true" >> $GITHUB_ENV
-            echo "COMMIT_SHA=$(git rev-parse HEAD)" >> $GITHUB_ENV
-          fi
-        env:
-          GH_TOKEN: ${{ secrets.CI_GITHUB_TOKEN }}
-
-    #   - name: Prepare email with diff content
-    #     if: always() && env.HAS_CHANGES == 'true'
-    #     run: |
-    #       DIFF_CONTENT=$(cat /tmp/config_changes.diff)
-    #       cat << 'EOF' > /tmp/email_body.txt
-    #       Connector configuration file has been updated in workflow run: ${{ github.run_id }}
-          
-    #       Repository: ${{ github.repository }}
-    #       Branch: ${{ github.ref_name }}
-    #       Commit: https://github.com/${{ github.repository }}/commit/${{ env.COMMIT_SHA }}
-    #       Workflow: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          
-    #       Changes:
-    #       ========
-    #       EOF
-    #       cat /tmp/config_changes.diff >> /tmp/email_body.txt
-
-    #   - name: Send email notification
-    #     if: always() && env.HAS_CHANGES == 'true'
-    #     uses: dawidd6/action-send-mail@v17
-    #     with:
-    #       server_address: smtp.gmail.com
-    #       server_port: 587
-    #       username: ${{ vars.SALESFORCE_USERNAME }}
-    #       password: ${{ secrets.EMAIL_PASSWORD }}
-    #       subject: "[CI] Connector config file updated - ${{ github.repository }}"
-    #       to: ${{ vars.SALESFORCE_USERNAME }}
-    #       from: ${{ vars.SALESFORCE_USERNAME }}
-    #       body: file:///tmp/email_body.txt
 
   post-build-cleanup:
     name: Cleanup resources

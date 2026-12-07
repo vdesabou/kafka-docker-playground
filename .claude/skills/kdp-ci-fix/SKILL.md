@@ -236,8 +236,6 @@ gh run list --repo vdesabou/kafka-docker-playground --workflow ci.yml --branch <
 Side effects to mention in the question:
 
 - the result is uploaded to `s3://kafka-docker-playground/ci/`, the bucket that feeds the badges
-- the "Commit connector config file if changed" step may push a bot commit (`updated config file with latest
-  version`) onto the fix branch: pull before pushing to it again
 - a ccloud test shares the cluster with the nightly runs
 
 Wait for it with a background `gh run watch <run-id> --repo vdesabou/kafka-docker-playground --exit-status` (do
