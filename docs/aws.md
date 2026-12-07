@@ -164,17 +164,32 @@ CI stores no AWS access key. Each job runs in the GitHub environment `cloud` (sh
 with a GitHub OIDC token, for 6 hours. The role trusts exactly `repo:<owner>/<repo>:environment:cloud` (audience
 `sts.amazonaws.com`).
 
-The role may only read the `kafka-docker-playground` bucket, write the CI results (`ci/`, `ci_output/`), and pull or
-push the prebuilt Oracle image in ECR. It can't create AWS resources yet, so ci.yml sets
-`CI_AWS_EXAMPLES_ENABLED: 'false'`. In CI, an example that calls `handle_aws_credentials` itself (or
-`aws_ci_skip_example`) then exits 111 (skipped) with:
+What the role may do:
 
-```text
-⏭️ CI_AWS_EXAMPLES_ENABLED=false: the AWS role of CI can't create AWS resources, skipping
-```
+| Scope | Allowed |
+| --- | --- |
+| `kafka-docker-playground` bucket | read everything, write the CI results (`ci/`, `ci_output/`) |
+| ECR `kafka-docker-playground/oracle-db-prebuilt` | pull and push the prebuilt Oracle image |
+| S3 buckets, DynamoDB tables, SQS queues, Kinesis streams, Lambda functions, CloudWatch log groups, Redshift clusters named `pg*` | everything: the examples name their resources `pg<user>…` |
+| CloudWatch metrics, EC2 | put / read metrics; describe, and create / delete the security groups of the Redshift examples |
+| IAM roles named `pg*` | create / delete, attach only `AWSLambdaBasicExecutionRole`, pass them to Lambda only (the Lambda examples) |
 
-`get_3rdparty_file` and the Oracle image download still work: they only read the bucket. Once the role gets the
-permissions of the AWS examples, set `CI_AWS_EXAMPLES_ENABLED: 'true'` in ci.yml.
+A new AWS example must name its resources `pg…` (or the role needs one more statement).
+
+Some examples can't run with short-lived credentials, and are skipped in CI (exit 111 or `⏭ skipping`):
+
+| Examples | Why |
+| --- | --- |
+| `ccloud/fm-aws-*` (except the provider integration S3 sink), custom connectors, other fully managed connectors with AWS keys | the connector config has no session token field: `⏭️ CI has AWS short live credentials (GitHub OIDC), a fully managed or custom connector needs an access key, skipping` |
+| `*assum*iam-role*` variants | they need the access key of a second AWS account (`AWS_ACCOUNT_WITH_ASSUME_ROLE_AWS_ACCESS_KEY_ID`): `run-tests.sh` skips them |
+| Snowflake Iceberg external volume (self-managed and fully managed) | they create an IAM role trusted by Snowflake with an inline policy, which the role may not do |
+
+A fully managed example whose connector never gets the AWS keys (provider integration) sets
+`AWS_KEYS_NOT_IN_CONNECTOR=true` before `handle_aws_credentials`: it then runs with short-lived credentials, in CI and
+locally (SSO).
+
+`CI_AWS_EXAMPLES_ENABLED: 'false'` in ci.yml is a kill switch: every example that calls `handle_aws_credentials` then
+exits 111 in CI, while `get_3rdparty_file` and the Oracle image download keep working.
 
 ## 💡 Good to know
 

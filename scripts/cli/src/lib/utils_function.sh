@@ -7077,8 +7077,15 @@ EOF
 
       connector_type=$(playground state get run.connector_type)
       
-      if [ "$connector_type" == "$CONNECTOR_TYPE_FULLY_MANAGED" ] || [ "$connector_type" == "$CONNECTOR_TYPE_CUSTOM" ]
+      # the connector config of a fully managed / custom connector has no session token field. An example whose
+      # connector doesn't get the AWS keys (provider integration) sets AWS_KEYS_NOT_IN_CONNECTOR=true first
+      if { [ "$connector_type" == "$CONNECTOR_TYPE_FULLY_MANAGED" ] || [ "$connector_type" == "$CONNECTOR_TYPE_CUSTOM" ]; } && [ "${AWS_KEYS_NOT_IN_CONNECTOR:-false}" != "true" ]
       then
+        if [ -n "$GITHUB_RUN_NUMBER" ]
+        then
+          logwarn "⏭️ CI has AWS short live credentials (GitHub OIDC), a fully managed or custom connector needs an access key, skipping"
+          exit 111
+        fi
         logerror "❌ AWS short live credentials are not supported for fully managed connectors or custom connectors"
         exit 1
       fi

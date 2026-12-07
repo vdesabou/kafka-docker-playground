@@ -224,8 +224,8 @@ jobs:
         if: (github.event.inputs.container_engine == 'podman' || github.event.schedule == '17 6 * * *') && env.SKIP_JOB != 'true'
         run: bash scripts/ci-setup-podman.sh
 
-      # AWS: role vars.AWS_CI_ROLE_ARN assumed with a GitHub OIDC token (no access key), environment cloud. It may only
-      # read/write the CI results bucket and the Oracle ECR image: the AWS examples are skipped (CI_AWS_EXAMPLES_ENABLED)
+      # AWS: role vars.AWS_CI_ROLE_ARN assumed with a GitHub OIDC token (no access key), environment cloud: the CI
+      # results bucket, the Oracle ECR image and the pg* resources of the AWS examples (see docs/aws.md)
       - name: AWS credentials (GitHub OIDC)
         if: env.SKIP_JOB != 'true'
         uses: aws-actions/configure-aws-credentials@v5
@@ -252,8 +252,8 @@ jobs:
           bash scripts/run-tests.sh "${{ matrix.test_list }}" "${{ matrix.tag }}" "${{ matrix.playground_environment }}"
         env:
           S3_PROVIDER_INTEGRATION_ID: ${{ vars.S3_PROVIDER_INTEGRATION_ID}}
-          # the AWS role of CI may not create AWS resources yet: the examples that need AWS credentials exit 111
-          CI_AWS_EXAMPLES_ENABLED: 'false'
+          # 'false': the examples that need AWS credentials exit 111 (kill switch, when the AWS role of CI can't run them)
+          CI_AWS_EXAMPLES_ENABLED: 'true'
           AWS_REGION: ${{ vars.AWS_REGION}}
           AWS_STS_ROLE_ARN: ${{ vars.AWS_STS_ROLE_ARN}}
           AZ_USER: ${{ vars.AZ_USER}}
@@ -567,8 +567,8 @@ jobs:
         if: github.event.inputs.container_engine == 'podman' && env.SKIP_JOB != 'true'
         run: bash scripts/ci-setup-podman.sh
 
-      # AWS: role vars.AWS_CI_ROLE_ARN assumed with a GitHub OIDC token (no access key), environment cloud. It may only
-      # read/write the CI results bucket and the Oracle ECR image: the AWS examples are skipped (CI_AWS_EXAMPLES_ENABLED)
+      # AWS: role vars.AWS_CI_ROLE_ARN assumed with a GitHub OIDC token (no access key), environment cloud: the CI
+      # results bucket, the Oracle ECR image and the pg* resources of the AWS examples (see docs/aws.md)
       - name: AWS credentials (GitHub OIDC)
         if: env.SKIP_JOB != 'true'
         uses: aws-actions/configure-aws-credentials@v5
@@ -595,8 +595,8 @@ jobs:
           bash scripts/run-tests.sh "${{ matrix.test_list }}" "${{ matrix.tag }}" "${{ matrix.playground_environment }}"
         env:
           S3_PROVIDER_INTEGRATION_ID: ${{ vars.S3_PROVIDER_INTEGRATION_ID}}
-          # the AWS role of CI may not create AWS resources yet: the examples that need AWS credentials exit 111
-          CI_AWS_EXAMPLES_ENABLED: 'false'
+          # 'false': the examples that need AWS credentials exit 111 (kill switch, when the AWS role of CI can't run them)
+          CI_AWS_EXAMPLES_ENABLED: 'true'
           AWS_REGION: ${{ vars.AWS_REGION}}
           AWS_STS_ROLE_ARN: ${{ vars.AWS_STS_ROLE_ARN}}
           AZ_USER: ${{ vars.AZ_USER}}
@@ -818,8 +818,8 @@ jobs:
             test -x /usr/local/bin/confluent
             export PATH=$PATH:/usr/local/bin
             
-      # AWS: role vars.AWS_CI_ROLE_ARN assumed with a GitHub OIDC token (no access key), environment cloud. It may only
-      # read/write the CI results bucket and the Oracle ECR image: the AWS examples are skipped (CI_AWS_EXAMPLES_ENABLED)
+      # AWS: role vars.AWS_CI_ROLE_ARN assumed with a GitHub OIDC token (no access key), environment cloud: the CI
+      # results bucket, the Oracle ECR image and the pg* resources of the AWS examples (see docs/aws.md)
       - name: AWS credentials (GitHub OIDC)
         if: env.SKIP_JOB != 'true'
         uses: aws-actions/configure-aws-credentials@v5
@@ -902,8 +902,8 @@ jobs:
           repository: vdesabou/kafka-docker-playground
           fetch-depth: 0
 
-      # AWS: role vars.AWS_CI_ROLE_ARN assumed with a GitHub OIDC token (no access key), environment cloud. It may only
-      # read/write the CI results bucket and the Oracle ECR image: the AWS examples are skipped (CI_AWS_EXAMPLES_ENABLED)
+      # AWS: role vars.AWS_CI_ROLE_ARN assumed with a GitHub OIDC token (no access key), environment cloud: the CI
+      # results bucket, the Oracle ECR image and the pg* resources of the AWS examples (see docs/aws.md)
       - name: AWS credentials (GitHub OIDC)
         if: env.SKIP_JOB != 'true'
         uses: aws-actions/configure-aws-credentials@v5
@@ -970,8 +970,8 @@ jobs:
           cd ./scripts/cli
           ./playground update-docs
 
-      # AWS: role vars.AWS_CI_ROLE_ARN assumed with a GitHub OIDC token (no access key), environment cloud. It may only
-      # read/write the CI results bucket and the Oracle ECR image: the AWS examples are skipped (CI_AWS_EXAMPLES_ENABLED)
+      # AWS: role vars.AWS_CI_ROLE_ARN assumed with a GitHub OIDC token (no access key), environment cloud: the CI
+      # results bucket, the Oracle ECR image and the pg* resources of the AWS examples (see docs/aws.md)
       - name: AWS credentials (GitHub OIDC)
         if: env.SKIP_JOB != 'true'
         uses: aws-actions/configure-aws-credentials@v5
