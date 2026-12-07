@@ -54,6 +54,8 @@ Example of results:
 playground run -f cassandra-sink-ssl.sh
 ```
 
+Not supported with the `cfk` environment (the script exits 111): CFK skips the folder mounts of extra services, so the `security/` folder never reaches the cassandra pod.
+
 1. `playground tools cert create` creates in `security/` a CA (`snakeoil-ca-1.crt`), a keystore with a server certificate for `cassandra` (SANs `cassandra`, `localhost`) and a truststore for `connect` (password `confluent`).
 2. [`cassandra-ssl-entrypoint.bash`](cassandra-ssl-entrypoint.bash), the entrypoint of the `cassandra` container in [`docker-compose.plaintext.ssl.yml`](docker-compose.plaintext.ssl.yml), changes `cassandra.yaml` before starting Cassandra: `authenticator: PasswordAuthenticator`, `authorizer: CassandraAuthorizer`, and `client_encryption_options` with `enabled: true`, `optional: false` (TLS required) and the keystore.
 3. `cqlsh` runs over TLS with the default superuser (`SSL_CERTFILE=/etc/cassandra/secrets/snakeoil-ca-1.crt SSL_VALIDATE=true cqlsh --ssl -u cassandra -p cassandra cassandra`), and `openssl s_client -connect localhost:9042` checks the certificate presented by the native protocol port:

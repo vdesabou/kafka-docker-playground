@@ -11,6 +11,13 @@ then
      exit 111
 fi
 
+if [[ "$PLAYGROUND_ENVIRONMENT" == cfk* ]]
+then
+     # the CFK environment mounts compose files as read-only Kubernetes Secrets: the splunk image fails to chown splunk-hec.pem
+     logwarn "this test is not supported with cfk"
+     exit 111
+fi
+
 log "Generating a CA, a server certificate for splunk and a truststore for connect"
 mkdir -p ../../connect/connect-splunk-sink/security
 cd ../../connect/connect-splunk-sink/security

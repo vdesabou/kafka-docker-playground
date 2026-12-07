@@ -11,6 +11,13 @@ then
      exit 111
 fi
 
+if [[ "$PLAYGROUND_ENVIRONMENT" == cfk* ]]
+then
+     # the CFK environment skips folder mounts of extra services: the security folder never reaches the cassandra pod
+     logwarn "this test is not supported with cfk"
+     exit 111
+fi
+
 log "Generating a CA, a server certificate for cassandra and a truststore for connect"
 mkdir -p ../../connect/connect-cassandra-sink/security
 cd ../../connect/connect-cassandra-sink/security

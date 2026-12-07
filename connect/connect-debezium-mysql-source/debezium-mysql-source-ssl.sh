@@ -17,6 +17,14 @@ then
      exit 111
 fi
 
+if [[ "$PLAYGROUND_ENVIRONMENT" == cfk* ]]
+then
+     # the CFK environment mounts the compose files as Kubernetes Secrets: mysql-ssl.cnf is not applied there
+     # (require_secure_transport stays OFF and mysql presents its own auto-generated certificate)
+     logwarn "this test is not supported with cfk"
+     exit 111
+fi
+
 log "Generating a CA, a server certificate for mysql and a keystore/truststore for connect"
 mkdir -p ../../connect/connect-debezium-mysql-source/security
 cd ../../connect/connect-debezium-mysql-source/security
