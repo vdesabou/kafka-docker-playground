@@ -320,6 +320,16 @@ do
             continue
         fi
 
+        # the GCP examples need a service account key, which CI no longer has (no static keys; the Confluent GCP
+        # connectors and the fully managed ones accept no keyless credentials): skip them instead of failing
+        if [ -z "$GCP_KEYFILE_CONTENT" ] && grep -q "GCP_KEYFILE_CONTENT" "$script"
+        then
+            log "####################################################"
+            log "⏭ skipping $script in dir $dir: it needs a GCP service account key, GCP_KEYFILE_CONTENT is not set"
+            log "####################################################"
+            continue
+        fi
+
         # check for scripts containing "repro"
         if [[ "$script" == *"repro"* ]]; then
             log "####################################################"
