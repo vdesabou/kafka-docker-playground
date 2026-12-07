@@ -30,25 +30,8 @@ export COMPONENT_NAME="awscredentialsprovider"
 
 AWS_STS_ROLE_ARN=${AWS_STS_ROLE_ARN:-$1}
 
-if [ -z "$AWS_STS_ROLE_ARN" ]
-then
-     logerror "AWS_STS_ROLE_ARN is not set. Export it as environment variable or pass it as argument"
-     exit 1
-fi
-
-if [ -z "$AWS_ACCOUNT_WITH_ASSUME_ROLE_AWS_ACCESS_KEY_ID" ]
-then
-     logerror "AWS_ACCOUNT_WITH_ASSUME_ROLE_AWS_ACCESS_KEY_ID is not set. Export it as environment variable or pass it as argument"
-     exit 1
-fi
-
-if [ -z "$AWS_ACCOUNT_WITH_ASSUME_ROLE_AWS_SECRET_ACCESS_KEY" ]
-then
-     logerror "AWS_ACCOUNT_WITH_ASSUME_ROLE_AWS_SECRET_ACCESS_KEY is not set. Export it as environment variable or pass it as argument"
-     exit 1
-fi
-
 handle_aws_credentials
+handle_aws_assume_role_credentials keys
 
 for component in $COMPONENT_NAME
 do
