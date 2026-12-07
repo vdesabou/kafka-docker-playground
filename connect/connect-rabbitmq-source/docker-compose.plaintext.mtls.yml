@@ -1,0 +1,41 @@
+---
+services:
+
+  rabbitmq:
+    image: rabbitmq:3.8.19-alpine
+    hostname: rabbitmq
+    container_name: rabbitmq
+    ports:
+      - "5671:5671"
+      - "5672:5672"
+      - "8080:8080"
+    volumes:
+      - ../../connect/connect-rabbitmq-source/ssl/rabbitmq-mtls.conf:/etc/rabbitmq/advanced.config
+      - ../../connect/connect-rabbitmq-source/security/snakeoil-ca-1.crt:/etc/rabbitmq/certs/ca.crt
+      - ../../connect/connect-rabbitmq-source/security/rabbitmq.certificate.pem:/etc/rabbitmq/certs/server.pem
+      - ../../connect/connect-rabbitmq-source/security/rabbitmq.key:/etc/rabbitmq/certs/server.key
+    environment:
+      RABBITMQ_DEFAULT_USER: "myuser"
+      RABBITMQ_DEFAULT_PASS: "mypassword"
+
+  rabbitmq-producer:
+    build:
+      context: ../../connect/connect-rabbitmq-source/producer
+    hostname: rabbitmq-producer
+    container_name: rabbitmq-producer
+
+  rabbitmq-consumer:
+    build:
+      context: ../../connect/connect-rabbitmq-source/consumer
+    hostname: rabbitmq-consumer
+    container_name: rabbitmq-consumer
+
+  connect:
+    depends_on:
+      - rabbitmq
+    volumes:
+      - ../../connect/connect-rabbitmq-source/security/kafka.connect.truststore.jks:/tmp/truststore.jks
+      - ../../connect/connect-rabbitmq-source/security/kafka.connect.keystore.jks:/tmp/keystore.jks
+    environment:
+      CONNECT_PLUGIN_PATH: /usr/share/confluent-hub-components/confluentinc-kafka-connect-rabbitmq
+      CONNECT_LOG4J_LOGGERS: org.apache.zookeeper=ERROR,org.I0Itec.zkclient=ERROR,org.reflections=ERROR,com.rabbitmq.client=TRACE

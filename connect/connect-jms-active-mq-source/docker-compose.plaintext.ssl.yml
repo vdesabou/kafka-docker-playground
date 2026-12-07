@@ -1,0 +1,27 @@
+---
+services:
+  activemq:
+    image: rmohr/activemq:5.15.9
+    hostname: activemq
+    container_name: activemq
+    # in rmohr/activemq:5.15.9, WORKDIR /opt/activemq is an absolute symlink to /opt/apache-activemq-5.15.9:
+    # podman (CI) resolves it on the host and fails with "mkdir .../opt/activemq: file exists" (#9174)
+    working_dir: /opt/apache-activemq-5.15.9
+    volumes:
+        - ../../connect/connect-jms-active-mq-source/security/kafka.activemq.keystore.jks:/tmp/kafka.activemq.keystore.jks
+        - ../../connect/connect-jms-active-mq-source/activemq-ssl.xml:/opt/apache-activemq-5.15.9/conf/activemq.xml
+    ports:
+      - '61616:61616'
+      - '61617:61617'
+      - '8161:8161'
+
+  connect:
+    depends_on:
+      - activemq
+    volumes:
+        - ../../connect/connect-jms-active-mq-source/security/kafka.connect.truststore.jks:/tmp/truststore.jks
+    environment:
+      CONNECT_PLUGIN_PATH: /usr/share/confluent-hub-components/confluentinc-kafka-connect-jms
+      # the JMS connector has no ssl.* settings: the JVM of the worker holds the trust store.
+      # Only a trust store here, no key store: the broker does not ask for a client certificate
+      KAFKA_OPTS: "-Djavax.net.ssl.trustStore=/tmp/truststore.jks -Djavax.net.ssl.trustStorePassword=confluent"

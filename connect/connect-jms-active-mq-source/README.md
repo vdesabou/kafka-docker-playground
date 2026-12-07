@@ -17,17 +17,45 @@ playground run -f jms-active-mq-source.sh
 | Script | Description |
 | --- | --- |
 | `jms-active-mq-source.sh` | JMS source reading from ActiveMQ queue `DEV.QUEUE.1` |
+| `jms-active-mq-source-ssl.sh` | Same over TLS (`ssl://activemq:61617`), without client certificate |
 
 The ActiveMQ UI is reachable at [http://127.0.0.1:8161](http://127.0.0.1:8161) (`admin`/`admin`).
 
 ## What the script does
 
 1. Downloads `activemq-all-5.15.4.jar` if needed and copies it into the JMS connector `lib` folder.
-2. Starts ActiveMQ alongside the plaintext environment.
-3. Creates the `jms-active-mq-source` connector (`java.naming.provider.url=tcp://activemq:61616`, queue `DEV.QUEUE.1`, `kafka.topic=MyKafkaTopicName`).
-4. Sends a message to queue `DEV.QUEUE.1` with `playground mq put` (ActiveMQ REST API).
-5. Verifies that the record lands in topic `MyKafkaTopicName` with `playground topic consume`.
-6. Checks through the ActiveMQ admin API that queue `DEV.QUEUE.1` is empty, i.e. the connector acknowledged and removed the message (`commitRecord`).
+2. (`ssl` variant only) Generates keys and certificates for `connect` and `activemq` in `security/` with `security/certs-create.bash`, run inside the `rmohr/activemq:5.15.9` image.
+3. Starts ActiveMQ alongside the plaintext environment.
+4. Creates the `jms-active-mq-source` connector (`java.naming.provider.url=tcp://activemq:61616`, `ssl://activemq:61617` in the `ssl` variant, queue `DEV.QUEUE.1`, `kafka.topic=MyKafkaTopicName`).
+5. Sends a message to queue `DEV.QUEUE.1` with `playground mq put` (ActiveMQ REST API).
+6. Verifies that the record lands in topic `MyKafkaTopicName` with `playground topic consume`.
+7. Checks through the ActiveMQ admin API that queue `DEV.QUEUE.1` is empty, i.e. the connector acknowledged and removed the message (`commitRecord`).
+
+## TLS setup details (`jms-active-mq-source-ssl.sh`)
+
+The JMS connector has **no `ssl.*` settings**: TLS is configured on the JVM of the Connect worker, and the connector only points at an `ssl://` URL in `java.naming.provider.url`. With encryption alone, the broker never asks for a client certificate, so the worker needs a trust store and no key store.
+
+Certificates for `connect` and `activemq` are generated in `security/` by `security/certs-create.bash`, and ActiveMQ is started with [`activemq-ssl.xml`](activemq-ssl.xml), mounted as `/opt/apache-activemq-5.15.9/conf/activemq.xml`:
+
+```xml
+<transportConnector name="ssl" uri="ssl://0.0.0.0:61617?trace=true" />
+```
+
+```xml
+<sslContext>
+    <sslContext keyStore="file:/tmp/kafka.activemq.keystore.jks" keyStorePassword="confluent" />
+</sslContext>
+```
+
+`needClientAuth` is absent (it defaults to `false`), and the broker has no trust store since it verifies no client certificate.
+
+The Connect worker only gets the trust store:
+
+```yaml
+      KAFKA_OPTS: "-Djavax.net.ssl.trustStore=/tmp/truststore.jks -Djavax.net.ssl.trustStorePassword=confluent"
+```
+
+A worker without that trust store fails the handshake with `javax.net.ssl.SSLHandshakeException: ... unable to find valid certification path to requested target`, so the data flowing is the proof that TLS worked: the `ssl://activemq:61617` URL has no plaintext fallback. `java.naming.security.principal` and `java.naming.security.credentials` are still the ActiveMQ user, which TLS does not replace here.
 
 ## Benchmark
 
