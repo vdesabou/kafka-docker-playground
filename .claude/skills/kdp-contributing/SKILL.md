@@ -19,6 +19,18 @@ issue and deliver it as a pull request linked to that issue.
 - **Avoid duplicates and redundant work.** Search first with
   `gh issue list --state all --search "<keywords>"`, and check `git log origin/master`, since the change may
   already be there.
+- **Everything you write here is public.** Issue and PR titles and bodies, comments, commit messages and branch
+  names describe the technical problem and the change, and nothing internal to a company or a customer:
+  - no incident, ticket or case ids, and no links to private tools (chat, wiki, ticket, monitoring: Slack, Jira,
+    Confluence, Zendesk…)
+  - no internal account, project, subscription or tenant ids that are not already in the repository, no internal
+    team or group names
+  - no customer names or data (hostnames, topics, connector names, log lines): synthetic values only
+  - no paths to local notes (`claude-notes/…`) or links to private repositories (`reproduction-models`)
+
+  Give the motivation in neutral terms ("static cloud keys are being phased out in favour of SSO") and use
+  placeholders (`<account id>`). Check the text for these before `gh issue create`, `gh pr create`, `git commit`
+  or `gh … comment`. Editing it afterwards is not enough: GitHub keeps every earlier version in the edit history.
 - **Issue:**
   - Title: emoji prefix + short sentence, matching existing issues: `🐛 …` bug, `🧠 …` CLI improvement,
     `🧹 …` cleanup, `👾 Add … Fully Managed Connector example`, `⭐ …` big feature. Add a second emoji

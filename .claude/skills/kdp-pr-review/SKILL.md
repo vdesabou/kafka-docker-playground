@@ -83,6 +83,9 @@ anything with customer data.
 - labels `bug 🐛` / `enhancement ✨` (+ `cfk` / `podman`), never `new 🆕`, `CI failing 🔥`,
   `CI ignore ⏭️`; the issue has the `MM-YYYY` milestone of its month, the PR has none
 - the PR body says what was verified and what was not
+- the PR, its issue and its commit messages are public: no incident / ticket / case ids, no links to private
+  tools (Slack, Jira, Confluence, Zendesk…), no internal account ids or team names that are not already in the
+  repository, no customer data, no `claude-notes/…` paths or private repository links (see `kdp-contributing`)
 
 ## 3. Report
 
