@@ -397,6 +397,8 @@ jobs:
           fi
           git pull
           git add .
+          # never the credentials file of google-github-actions/auth (also in .gitignore): it holds the OIDC request token of the job
+          git reset -q -- 'gha-creds-*.json' 2> /dev/null || true
           # Capture the diff before committing
           git diff --cached > /tmp/config_changes.diff
           if git diff --cached --quiet; then
@@ -748,6 +750,8 @@ jobs:
           fi
           git pull
           git add .
+          # never the credentials file of google-github-actions/auth (also in .gitignore): it holds the OIDC request token of the job
+          git reset -q -- 'gha-creds-*.json' 2> /dev/null || true
           # Capture the diff before committing
           git diff --cached > /tmp/config_changes.diff
           if git diff --cached --quiet; then
