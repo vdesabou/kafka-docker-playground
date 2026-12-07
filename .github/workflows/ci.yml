@@ -994,5 +994,5 @@ jobs:
       # publishes docs/ (hand-written pages + the pages generated above) to the repository serving kafka-docker-playground.io
       - name: Pushes docs
         env:
-          API_TOKEN_GITHUB: ${{ secrets.CI_GITHUB_TOKEN }}
+          API_TOKEN_GITHUB: ${{ secrets.DOCS_GITHUB_TOKEN }}
         run: ./scripts/publish-docs.sh "updating with latest versions"
