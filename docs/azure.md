@@ -175,15 +175,15 @@ installed, not logged in, or its session expired.
 ## 🤖 CI: GitHub OIDC, no client secret
 
 In GitHub Actions, the examples log in as the service principal `AZ_CLIENT_ID` (a repository variable) with a GitHub
-OIDC token instead of a client secret: the CI jobs run in the GitHub environment `azure` with `permissions: id-token:
+OIDC token instead of a client secret: the CI jobs run in the GitHub environment `cloud` (shared with the AWS login of CI) with `permissions: id-token:
 write`, and the app has a federated credential that trusts exactly that environment of the repository. Nothing to
 store, nothing that expires. To set it up for a fork (with the `AZ_CLIENT_ID` of your own service principal):
 
 ```bash
 az ad app federated-credential create --id "$AZ_CLIENT_ID" --parameters '{
-  "name": "github-azure-environment",
+  "name": "github-cloud-environment",
   "issuer": "https://token.actions.githubusercontent.com",
-  "subject": "repo:<owner>/<repo>:environment:azure",
+  "subject": "repo:<owner>/<repo>:environment:cloud",
   "audiences": ["api://AzureADTokenExchange"]
 }'
 ```
@@ -191,7 +191,7 @@ az ad app federated-credential create --id "$AZ_CLIENT_ID" --parameters '{
 | CI says | Likely cause |
 | --- | --- |
 | `could not get a GitHub OIDC token` | the job has no `permissions: id-token: write` |
-| `Entra ID refused the GitHub OIDC token: the app … needs a federated credential for subject …` | no federated credential with that exact subject on the app (the job must have `environment: azure`) |
+| `Entra ID refused the GitHub OIDC token: the app … needs a federated credential for subject …` | no federated credential with that exact subject on the app (the job must have `environment: cloud`) |
 | `⏭️ AZURE_…_SECRET is not set: … skipping` (exit 111) | the connector of this example needs a client secret (data lake gen2, kusto, cognitive search, log analytics v2, SQL Entra ID): none is stored for CI |
 
 The access token az gets this way is valid about 1 hour and can't be refreshed: an example whose last az commands

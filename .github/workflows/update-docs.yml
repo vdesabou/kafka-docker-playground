@@ -34,9 +34,12 @@ jobs:
     if: github.repository == 'vdesabou/kafka-docker-playground'
     runs-on: ubuntu-latest
     # actions: read for the last successful run of this workflow (the push to the docs repository uses CI_GITHUB_TOKEN)
+    # id-token: write + environment cloud: the CI results bucket is read with the AWS role of CI (GitHub OIDC)
+    environment: cloud
     permissions:
       contents: read
       actions: read
+      id-token: write
     steps:
       - name: Checkout code
         uses: actions/checkout@v5
@@ -88,6 +91,16 @@ jobs:
             echo "run=true" >> "$GITHUB_OUTPUT"
           fi
 
+      # AWS: role vars.AWS_CI_ROLE_ARN assumed with a GitHub OIDC token (no access key), environment cloud. It may only
+      # read/write the CI results bucket and the Oracle ECR image: update-readme only reads the CI results
+      - name: AWS credentials (GitHub OIDC)
+        if: steps.readme.outputs.run == 'true'
+        uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: ${{ vars.AWS_CI_ROLE_ARN }}
+          aws-region: us-east-1
+          role-duration-seconds: 21600
+
       # --skip-gh-issues: only the nightly CI creates, comments and closes the 🔥 issues
       - name: Update README
         if: steps.readme.outputs.run == 'true'
@@ -97,8 +110,6 @@ jobs:
           ./playground update-readme --tags "$tag" --skip-gh-issues
         env:
           GH_TOKEN: ${{ secrets.CI_GITHUB_TOKEN }}
-          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID}}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY}}
           AWS_REGION: ${{ vars.AWS_REGION}}
 
       # publishes docs/ (hand-written pages + the pages generated above) to the repository serving kafka-docker-playground.io

@@ -157,13 +157,33 @@ Exit code 1 means the keys don't work.
 | `--dry-run` | print what would be stored and the IAM policies |
 | `--no-store` | print the export commands instead of storing the values |
 
+## 🤖 CI: GitHub OIDC, no access key
+
+CI stores no AWS access key. Each job runs in the GitHub environment `cloud` (shared with the Azure login of CI) with
+`permissions: id-token: write`, and `aws-actions/configure-aws-credentials` assumes the IAM role `vars.AWS_CI_ROLE_ARN`
+with a GitHub OIDC token, for 6 hours. The role trusts exactly `repo:<owner>/<repo>:environment:cloud` (audience
+`sts.amazonaws.com`).
+
+The role may only read the `kafka-docker-playground` bucket, write the CI results (`ci/`, `ci_output/`), and pull or
+push the prebuilt Oracle image in ECR. It can't create AWS resources yet, so ci.yml sets
+`CI_AWS_EXAMPLES_ENABLED: 'false'`. In CI, an example that calls `handle_aws_credentials` itself (or
+`aws_ci_skip_example`) then exits 111 (skipped) with:
+
+```text
+⏭️ CI_AWS_EXAMPLES_ENABLED=false: the AWS role of CI can't create AWS resources, skipping
+```
+
+`get_3rdparty_file` and the Oracle image download still work: they only read the bucket. Once the role gets the
+permissions of the AWS examples, set `CI_AWS_EXAMPLES_ENABLED: 'true'` in ci.yml.
+
 ## 💡 Good to know
 
 - **The examples read `~/.aws/credentials` naively**: only its first key pair, whatever `AWS_PROFILE` says, and a
   session token in that file is ignored. Storing the keys with `setup` avoids the surprise.
 - **Where the values are stored:** `playground secrets set` stores them in your secrets store (see
   [credentials](deep-dive-secrets.md)). When `secrets.github-repo` is configured (maintainers), it also pushes them to
-  the GitHub Actions secrets and variables: use `--no-store` to try other keys without changing CI.
+  the GitHub Actions secrets and variables (CI itself logs in with GitHub OIDC, see above): use `--no-store` to try
+  other keys without changing them.
 - **Costs:** a run stopped halfway can leave a Redshift cluster, a Kinesis stream or a bucket behind:
   `playground cloud-resources aws list`, and `playground cloud-resources cleanup --resource aws --dry-run`.
 

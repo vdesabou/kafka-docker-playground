@@ -24,6 +24,7 @@ AWS_REGION=${AWS_REGION:-us-east-1}
 AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID:-$4}
 AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY:-$5}
 
+aws_ci_skip_example
 # Try to read AWS credentials from environment or AWS config files
 if [ -z "$AWS_ACCESS_KEY_ID" ] || [ -z "$AWS_SECRET_ACCESS_KEY" ]; then
      handle_aws_credentials

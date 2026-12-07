@@ -15,6 +15,7 @@ then
     logwarn "the aws CLI is not installed, skipping the ec2 lab"
     exit 111
 fi
+aws_ci_skip_example
 if [ -z "$AWS_ACCESS_KEY_ID" ] && [ -z "$AWS_PROFILE" ] && [ ! -f "$HOME/.aws/credentials" ]
 then
     logwarn "no AWS credentials (AWS_ACCESS_KEY_ID, AWS_PROFILE or ~/.aws/credentials), skipping the ec2 lab"
