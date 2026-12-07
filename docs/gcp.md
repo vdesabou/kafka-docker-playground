@@ -135,6 +135,48 @@ playground account gcp setup --keyfile ~/Downloads/my-project-3f2a91c07b4e.json
 tells you which examples the key can run. A disabled API or a missing role is for the owner of the project to fix: the
 line says which one.
 
+## 🤝 Fully managed examples without a key: provider integration
+
+`fm-gcp-gcs-sink`, `fm-gcp-gcs-source`, `fm-gcp-bigquery-v2-sink`, `fm-gcp-bigquery-source` and
+`fm-gcp-pubsub-source` run without any service account key. The connector authenticates with a Confluent Cloud
+provider integration (`"authentication.method": "Google service account impersonation"`): Confluent Cloud impersonates
+a service account of your project, which holds the roles. The example itself (buckets, datasets, topics) runs `gcloud`
+with a short-lived access token from your ADC.
+
+| Your credentials | The connector config |
+| --- | --- |
+| a service account key (`GCP_KEYFILE_CONTENT`, or `keyfile.json` in the example folder), `GCP_PROVIDER_INTEGRATION_ID` not set | the key, as before |
+| ADC (`gcloud auth application-default login`), or `GCP_PROVIDER_INTEGRATION_ID` set | `"authentication.method": "Google service account impersonation"`, `"provider.integration.id": "<id>"`: no key |
+
+```bash
+gcloud auth application-default login
+playground secrets set GCP_PROJECT --value <project id> --plain
+playground run -f ccloud/fm-gcp-gcs-sink/fully-managed-gcs-sink.sh
+```
+
+Without `GCP_PROVIDER_INTEGRATION_ID`, the example reuses the provider integration of the current Confluent Cloud
+environment bound to the service account `kdp-ccloud-pi@<project>` (`GCP_PROVIDER_INTEGRATION_SERVICE_ACCOUNT` to use
+another one), or creates it once:
+
+```text
+🤝 creating the Confluent Cloud provider integration kdp-gcp-you in environment env-xxxxxx
+🔐 allowing cspi-xxxxx@cflt-cspi-1.iam.gserviceaccount.com (provider integration cspi-xxxxx) to impersonate kdp-ccloud-pi@<project>.iam.gserviceaccount.com
+⏳ cspi-xxxxx@cflt-cspi-1.iam.gserviceaccount.com does not exist yet, retrying for up to 2 minutes
+⏳ waiting for the IAM binding to be effective (confluent provider-integration v2 validate cspi-xxxxx), up to 10 minutes
+🤝 provider integration cspi-xxxxx (kdp-gcp-you) of environment env-xxxxxx → kdp-ccloud-pi@<project>.iam.gserviceaccount.com
+🤝 the connector authenticates with the Confluent Cloud provider integration cspi-xxxxx (Google service account impersonation, no key in its config)
+```
+
+| Requirement | Why |
+| --- | --- |
+| the service account `kdp-ccloud-pi@<project>` exists, with the roles of the connectors | Cloud Storage on the `kafkadockerplayground*` buckets, BigQuery Data Editor, Job User and Read Session User, Pub/Sub Subscriber and Viewer (one-time setup by the project owner) |
+| `iam.serviceAccounts.setIamPolicy` on that service account, the first time per Confluent Cloud environment | the example grants `roles/iam.serviceAccountTokenCreator` on it to the Google service account of the provider integration |
+| a Confluent Cloud cluster on GCP | the examples bootstrap it in `GCP_CLUSTER_REGION` (default `europe-west2`) |
+
+A service account has one provider integration per Confluent Cloud environment: the next runs reuse it. The other
+fully managed GCP connectors (Spanner, Bigtable, Firestore, Cloud Functions, Debezium Spanner) have no provider
+integration option and still need a key.
+
 ## 🩺 When something stops working: `playground account gcp check`
 
 `check` logs in with the key exactly like a connector does (OAuth JWT bearer). It then calls each API the examples
@@ -224,14 +266,21 @@ playground account gcp check --keyfile connect/connect-gcp-gcs-sink/keyfile.json
 
 `playground account gcp check` takes `--project` and `--keyfile`.
 
-## 🤖 CI: the GCP examples are skipped
+## 🤖 CI: GitHub OIDC, no key
 
-CI holds no GCP service account key: static keys are not used any more, and unlike AWS and Azure (GitHub OIDC, see
-[AWS](aws.md) and [Azure](azure.md)) the GCP connectors can't take keyless credentials. The Confluent GCP connectors
-(GCS, Spanner, Bigtable, Pub/Sub source, Firebase, Cloud Functions, Dataproc) and all the fully managed ones load a
-`service_account` JSON key only, so Workload Identity Federation, ADC and impersonated credentials are refused.
+CI holds no GCP service account key. The test jobs log in with `google-github-actions/auth`: workload identity
+federation (pool `github`, provider limited to this repository and the GitHub environment `cloud`) impersonates the
+service account `vars.GCP_CI_SERVICE_ACCOUNT` (Cloud Storage admin, BigQuery user and data editor, Pub/Sub editor),
+and exports `GOOGLE_APPLICATION_CREDENTIALS` (an `external_account` file, refreshed with the OIDC token of the job).
 
-`ci.yml` therefore doesn't pass `GCP_KEYFILE_CONTENT`, and `run-tests.sh` skips every script that uses it:
+- The five fully managed examples above run with it: `gcloud` gets an access token from that file, the connectors use
+  the provider integration `vars.GCP_PROVIDER_INTEGRATION_ID` (service account `kdp-ccloud-pi`). Without that
+  variable they are skipped (exit 111).
+- The other GCP examples still need a key: the Confluent self-managed GCP connectors (GCS, Spanner, Bigtable, Pub/Sub
+  source, Firebase, Cloud Functions, Dataproc) and the other fully managed ones load a `service_account` JSON key
+  only, so workload identity federation, ADC and impersonated credentials are refused.
+
+`ci.yml` doesn't pass `GCP_KEYFILE_CONTENT`, and `run-tests.sh` skips every script that uses it:
 
 ```text
 ⏭ skipping gcs-sink.sh in dir connect/connect-gcp-gcs-sink: it needs a GCP service account key, GCP_KEYFILE_CONTENT is not set

@@ -15,7 +15,9 @@ An active Google Cloud Platform (GCP) account with authorization to create resou
 | Variable | Description |
 | --- | --- |
 | `GCP_PROJECT` | GCP project id |
-| `GCP_KEYFILE_CONTENT` | Service account key content, if `./keyfile.json` is not present (see below) |
+| `GCP_KEYFILE_CONTENT` | Service account key content (optional: without it the connector uses a provider integration, see below) |
+
+Without a key: with your ADC (`gcloud auth application-default login`), the connector authenticates with a Confluent Cloud provider integration (service account impersonation), found or created once per Confluent Cloud environment, see [Fully managed examples without a key](https://kafka-docker-playground.io/#/gcp?id=🤝-fully-managed-examples-without-a-key-provider-integration). A service account key (`GCP_KEYFILE_CONTENT` or `keyfile.json`) is still used as before when present.
 
 ### GCP BigQuery setup
 

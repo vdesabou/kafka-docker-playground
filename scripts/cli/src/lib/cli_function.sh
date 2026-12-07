@@ -11674,18 +11674,6 @@ function gcp_keyfile_to_content () {
   jq -aRs . "$1" | sed 's/^"//' | sed 's/"$//'
 }
 
-# Prints the key file JSON from a GCP_KEYFILE_CONTENT value (escaped, or plain JSON)
-function gcp_content_to_keyfile () {
-  local content
-  content="$1"
-  if printf '%s' "$content" | jq -e '.type' > /dev/null 2>&1
-  then
-    printf '%s\n' "$content"
-  else
-    printf '"%s"' "$content" | jq -r . 2> /dev/null
-  fi
-}
-
 function gcp_base64url () {
   openssl base64 -A | tr '+/' '-_' | tr -d '='
 }
@@ -11721,20 +11709,6 @@ function gcp_jwt_token () {
   fi
   echo "$response" | jq -c 'del(.access_token)' 2> /dev/null || echo "$response"
   return 1
-}
-
-# ADC (Application Default Credentials) file path, respecting GOOGLE_APPLICATION_CREDENTIALS
-# and CLOUDSDK_CONFIG. Does not check whether the file exists.
-function gcp_adc_path () {
-  if [ -n "${GOOGLE_APPLICATION_CREDENTIALS:-}" ]
-  then
-    echo "$GOOGLE_APPLICATION_CREDENTIALS"
-  elif [ -n "${CLOUDSDK_CONFIG:-}" ]
-  then
-    echo "$CLOUDSDK_CONFIG/application_default_credentials.json"
-  else
-    echo "$HOME/.config/gcloud/application_default_credentials.json"
-  fi
 }
 
 # Type of a GCP credentials file: service_account (SA key) or authorized_user (ADC), or empty.

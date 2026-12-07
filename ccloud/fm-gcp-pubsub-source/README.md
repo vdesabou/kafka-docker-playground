@@ -15,7 +15,9 @@ You need an active Google Cloud Platform (GCP) account with authorization to cre
 | Variable | Description |
 | --- | --- |
 | `GCP_PROJECT` | GCP project id (required) |
-| `GCP_KEYFILE_CONTENT` | Service account key content, only needed if `keyfile.json` is not present in this folder |
+| `GCP_KEYFILE_CONTENT` | Service account key content (optional: without it the connector uses a provider integration, see below) |
+
+Without a key: with your ADC (`gcloud auth application-default login`), the connector authenticates with a Confluent Cloud provider integration (service account impersonation), found or created once per Confluent Cloud environment, see [Fully managed examples without a key](https://kafka-docker-playground.io/#/gcp?id=🤝-fully-managed-examples-without-a-key-provider-integration). A service account key (`GCP_KEYFILE_CONTENT` or `keyfile.json`) is still used as before when present.
 
 GCP credentials: rename the service account key to `keyfile.json` and place it in this folder, or export `GCP_KEYFILE_CONTENT`, generated with:
 
