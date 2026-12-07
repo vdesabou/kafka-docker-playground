@@ -36,6 +36,8 @@ playground container exec --container redis --command "redis-cli -n 1 GET __kafk
 playground run -f redis-sink-mtls.sh
 ```
 
+Not supported with the `cfk` environment (the script exits 111): CFK skips the folder mounts of extra services, so the `security/` folder never reaches the redis pod.
+
 1. `playground tools cert create` creates in `security/` a CA (`snakeoil-ca-1.crt`), a server certificate for `redis` (SANs `redis`, `localhost`), and a keystore and truststore for `connect` (password `confluent`).
 2. Redis runs with TLS only and requires a client certificate signed by the CA, plus a password for the `default` user ([`docker-compose.plaintext.mtls.yml`](docker-compose.plaintext.mtls.yml)):
 

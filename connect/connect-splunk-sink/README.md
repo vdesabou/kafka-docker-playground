@@ -37,6 +37,8 @@ hec_token: 99582090-3ac3-4db1-9487-e17b17a05081
 
 ## HEC over HTTPS
 
+Not supported with the `cfk` environment (the script exits 111): CFK mounts `splunk-hec.pem` from a read-only Kubernetes Secret, and splunk-ansible fails to `chown` it.
+
 `splunk-sink-ssl.sh` generates a CA (`snakeoil-ca-1.crt`), a certificate for `splunk` (SAN `splunk`, `localhost`) and a truststore for `connect` in `security/` with `playground tools cert create`. HEC takes one PEM file holding the server certificate, its private key and the CA (`serverCert` of `inputs.conf`), built by the script:
 
 ```bash

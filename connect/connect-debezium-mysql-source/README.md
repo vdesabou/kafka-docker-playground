@@ -31,7 +31,7 @@ playground run -f debezium-mysql-source.sh
 4. Verifies that topic `server1_mydb_CUSTOMERS` contains the 2 records with `playground topic consume`.
 5. Compares each row of table `mydb.CUSTOMERS` with the `after` state of its last record in topic `server1_mydb_CUSTOMERS` with `playground connector reconcile --connector debezium-mysql-source --table mydb.CUSTOMERS`, which fails the example when a row is missing, duplicated or different.
 
-`debezium-mysql-source-ssl.sh` and `debezium-mysql-source-mtls.sh`:
+`debezium-mysql-source-ssl.sh` and `debezium-mysql-source-mtls.sh` (not supported with the `cfk` environment, where `mysql-ssl.cnf` is not applied: the scripts exit 111):
 
 1. Generate a CA (`snakeoil-ca-1.crt`), a server certificate for `mysql` (SAN `mysql`) and a keystore / truststore for `connect` in `security/` with `playground tools cert create`.
 2. Start MySQL with [`mysql-ssl.cnf`](./mysql-ssl.cnf): `ssl_ca`, `ssl_cert`, `ssl_key` and `require_secure_transport=ON`, so unencrypted TCP connections are refused.
