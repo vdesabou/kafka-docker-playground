@@ -7419,13 +7419,14 @@ function ccloud_aws_provider_integration () {
   external_id=$(jq -r '.external_id' <<< "$pi")
 
   trust=$(aws iam get-role --role-name "$role_name" --query Role.AssumeRolePolicyDocument --output json)
-  if ! jq -e --arg p "$cc_role" --arg e "$external_id" '[.Statement[] | select(.Principal.AWS == $p and .Condition.StringEquals["sts:ExternalId"] == $e)] | length > 0' <<< "$trust" > /dev/null 2>&1
+  if ! jq -e --arg p "$cc_role" --arg e "$external_id" '([.Statement[] | select(.Principal.AWS == $p and .Action == "sts:AssumeRole" and .Condition.StringEquals["sts:ExternalId"] == $e)] | length > 0) and ([.Statement[] | select(.Principal.AWS == $p and .Action == "sts:TagSession")] | length > 0)' <<< "$trust" > /dev/null 2>&1
   then
     log "🔐 allowing $cc_role (provider integration $pi_id) to assume $role_name"
     # only the provider integration of the current environment: a statement of a deleted provider integration
-    # becomes an invalid principal that IAM refuses in any later update
+    # becomes an invalid principal that IAM refuses in any later update. Confluent Cloud tags its session: without
+    # sts:TagSession the assume fails, and the connector validation only says "Connection pool shut down"
     new_trust=$(jq -nc --arg p "$cc_role" --arg e "$external_id" --arg sid "Confluent${pi_id//[^a-zA-Z0-9]/}" \
-      '{Version: "2012-10-17", Statement: [{Sid: $sid, Effect: "Allow", Principal: {AWS: $p}, Action: "sts:AssumeRole", Condition: {StringEquals: {"sts:ExternalId": $e}}}]}')
+      '{Version: "2012-10-17", Statement: [{Sid: $sid, Effect: "Allow", Principal: {AWS: $p}, Action: "sts:AssumeRole", Condition: {StringEquals: {"sts:ExternalId": $e}}}, {Sid: ($sid + "TagSession"), Effect: "Allow", Principal: {AWS: $p}, Action: "sts:TagSession"}]}')
     # the role of a new provider integration takes a moment to exist on the Confluent Cloud side (Invalid principal until then)
     attempt=1
     until aws iam update-assume-role-policy --role-name "$role_name" --policy-document "$new_trust" > /dev/null 2>&1

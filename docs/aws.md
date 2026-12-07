@@ -149,7 +149,7 @@ Confluent Cloud environment:
 | --- | --- |
 | IAM role `kdp-ccloud-pi-<user>` | inline policy `kdp-ccloud-provider-integration`: the `pg*` resources of the examples only (`cloud-resources cleanup` keeps it) |
 | Provider integration `kdp-aws-<user>` | in the current Confluent Cloud environment (`confluent provider-integration create --cloud aws --customer-role-arn …`) |
-| Trust policy | the Confluent Cloud role of the provider integration with its external id (the environment of the last run: switching environments rewrites it) |
+| Trust policy | the Confluent Cloud role of the provider integration: `sts:AssumeRole` with its external id, and `sts:TagSession` (without it, the connector fails its validation with `Connection pool shut down`). The environment of the last run: switching environments rewrites it |
 
 ```text
 🛠️ creating the IAM role kdp-ccloud-pi-you, assumed by the Confluent Cloud provider integration (access to the pg* resources of the examples only)
