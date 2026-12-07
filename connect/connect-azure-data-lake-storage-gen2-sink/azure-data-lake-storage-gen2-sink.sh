@@ -11,6 +11,7 @@ then
      exit 111
 fi
 
+azure_ci_skip_without_secret AZURE_DATALAKE_CLIENT_PASSWORD
 login_and_maybe_set_azure_subscription
 
 AZURE_NAME=pg${USER}dl${GITHUB_RUN_NUMBER}${TAG_BASE}

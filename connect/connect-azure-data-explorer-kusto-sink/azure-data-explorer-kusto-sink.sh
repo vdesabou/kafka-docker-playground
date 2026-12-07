@@ -10,6 +10,7 @@ if ! version_gt $TAG_BASE "7.6.99"; then
     exit 111
 fi
 
+azure_ci_skip_without_secret AZURE_LOGS_CLIENT_SECRET
 login_and_maybe_set_azure_subscription
 
 AZURE_NAME=pg${USER}kusto${GITHUB_RUN_NUMBER}${TAG_BASE}

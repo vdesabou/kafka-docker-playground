@@ -6734,6 +6734,57 @@ function display_ngrok_token_checks () {
   fi
 }
 
+# CI login as the service principal AZ_CLIENT_ID: with a GitHub OIDC token when the job may request one
+# (permissions: id-token: write, federated credential on the app), no secret involved; else with AZ_CLIENT_SECRET.
+# A fresh OIDC token is requested on each call: az can't refresh its access token (about 1 hour) from an expired one,
+# so a long example calls this again before its late az commands
+function azure_ci_login () {
+  if [ -z "$AZ_CLIENT_ID" ] || [ -z "$AZ_TENANT_ID" ]; then
+    logerror "❌ CI Mode Error: AZ_CLIENT_ID and AZ_TENANT_ID must be set"
+    return 1
+  fi
+  if [ -n "$ACTIONS_ID_TOKEN_REQUEST_URL" ] && [ -n "$ACTIONS_ID_TOKEN_REQUEST_TOKEN" ]; then
+    log "🚀 GitHub Action detected: Logging in via Service Principal with a GitHub OIDC token (no secret)"
+    local oidc_token
+    oidc_token=$(curl -sS -m 30 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+                   "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=api://AzureADTokenExchange" | jq -r '.value // empty')
+    if [ -z "$oidc_token" ]; then
+      logerror "❌ could not get a GitHub OIDC token (the job needs permissions: id-token: write)"
+      return 1
+    fi
+    if ! az login --service-principal -u "$AZ_CLIENT_ID" --tenant "$AZ_TENANT_ID" --federated-token "$oidc_token" > /dev/null 2>&1; then
+      # the subject of the token (base64url payload, without padding)
+      local payload
+      payload=$(echo "$oidc_token" | cut -d. -f2 | tr '_-' '/+')
+      while [ $(( ${#payload} % 4 )) -ne 0 ]; do payload="${payload}="; done
+      logerror "❌ Entra ID refused the GitHub OIDC token: the app $AZ_CLIENT_ID needs a federated credential for subject $(echo "$payload" | base64 -d 2> /dev/null | jq -r '.sub' 2> /dev/null)"
+      return 1
+    fi
+  elif [ -n "$AZ_CLIENT_SECRET" ]; then
+    log "🚀 GitHub Action detected: Logging in via Service Principal (MFA-exempt)"
+    if ! az login --service-principal -u "$AZ_CLIENT_ID" -p "$AZ_CLIENT_SECRET" --tenant "$AZ_TENANT_ID" > /dev/null 2>&1; then
+      logerror "❌ Service Principal login failed (AZ_CLIENT_SECRET)"
+      return 1
+    fi
+  else
+    logerror "❌ CI Mode Error: no GitHub OIDC token (permissions: id-token: write) and no AZ_CLIENT_SECRET"
+    return 1
+  fi
+}
+
+# CI only: an example whose connector authenticates with the client secret of a pre-created Entra app (the CI service
+# principal can't create apps: no Graph permission) is skipped (exit 111) when that secret is not set
+function azure_ci_skip_without_secret () {
+  [ -z "$GITHUB_RUN_NUMBER" ] && return 0
+  local var
+  for var in "$@"; do
+    if [ -z "${!var}" ]; then
+      logwarn "⏭️ $var is not set: the connector of this example needs a client secret, none is available in CI, skipping"
+      exit 111
+    fi
+  done
+}
+
 function login_and_maybe_set_azure_subscription () {
 
   # 1. Warn if legacy AZ_PASS is being used
@@ -6743,19 +6794,14 @@ function login_and_maybe_set_azure_subscription () {
   fi
 
   # 2. Authentication Logic
+  # a subscription is listed once per cached identity (your user, an old service principal): the one logged in now
+  azure_login_type="user"
   if [ ! -z "$GITHUB_RUN_NUMBER" ]; then
-    # CI/CD Mode: Use Service Principal
-    if [ ! -z "$AZ_CLIENT_ID" ] && [ ! -z "$AZ_CLIENT_SECRET" ] && [ ! -z "$AZ_TENANT_ID" ]; then
-      log "🚀 GitHub Action detected: Logging in via Service Principal (MFA-exempt)"
-      az login --service-principal \
-               -u "$AZ_CLIENT_ID" \
-               -p "$AZ_CLIENT_SECRET" \
-               --tenant "$AZ_TENANT_ID" > /dev/null 2>&1
-    else
-      logerror "❌ CI Mode Error: GITHUB_RUN_NUMBER is set but Service Principal env vars (AZ_CLIENT_ID, etc.) are missing."
-      exit 1
-    fi
+    # CI/CD Mode: Use Service Principal (GitHub OIDC, or AZ_CLIENT_SECRET)
+    azure_login_type="servicePrincipal"
+    azure_ci_login || exit 1
   elif [ ! -z "$AZ_CLIENT_ID" ] && [ ! -z "$AZ_CLIENT_SECRET" ] && [ ! -z "$AZ_TENANT_ID" ]; then
+    azure_login_type="servicePrincipal"
     # Local Mode with the same Service Principal as CI: no browser needed
     log "🤖 Local detected with AZ_CLIENT_ID, AZ_CLIENT_SECRET and AZ_TENANT_ID set (env or playground secrets): Logging in via Service Principal (MFA-exempt)"
     if ! az login --service-principal \
@@ -6783,12 +6829,6 @@ function login_and_maybe_set_azure_subscription () {
   if [ ! -z "$AZURE_SUBSCRIPTION_NAME" ]; then
     log "💙 AZURE_SUBSCRIPTION_NAME ($AZURE_SUBSCRIPTION_NAME) is set, searching for id..."
 
-    # a subscription is listed once per cached identity (your user, an old service principal): take the one logged in now
-    if [ ! -z "$AZ_CLIENT_ID" ] && [ ! -z "$AZ_CLIENT_SECRET" ] && [ ! -z "$AZ_TENANT_ID" ]; then
-      azure_login_type="servicePrincipal"
-    else
-      azure_login_type="user"
-    fi
     subscriptionId=$(az account list --query "[?name=='$AZURE_SUBSCRIPTION_NAME' && user.type=='$azure_login_type'].id | [0]" -o tsv)
 
     if [ -z "$subscriptionId" ]; then

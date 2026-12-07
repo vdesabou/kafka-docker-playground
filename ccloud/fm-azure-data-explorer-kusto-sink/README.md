@@ -31,7 +31,7 @@ playground run -f fully-managed-azure-data-explorer-kusto-sink.sh
 
 1. Creates a resource group, an Azure Data Explorer cluster (`Dev(No SLA)_Standard_E2a_v4` SKU, creation takes around 15 minutes) and a database.
 2. Creates the table `kusto_topic`, the JSON ingestion mapping `kusto_topic_json_mapping` and an ingestion batching policy of 10 seconds (default is 5 minutes).
-3. Creates an Entra app/service principal with `Database Ingestor` and `Database Viewer` roles on the database (in CI, the pre-created service principal `AZURE_LOGS_CLIENT_ID`/`AZURE_LOGS_CLIENT_SECRET` is used instead).
+3. Creates an Entra app/service principal with `Database Ingestor` and `Database Viewer` roles on the database (in CI, the pre-created service principal `AZURE_LOGS_CLIENT_ID`/`AZURE_LOGS_CLIENT_SECRET` is used instead; without that secret the example is skipped in CI).
 4. Produces 10 Avro records to topic `kusto_topic` with `playground topic produce`.
 5. Creates the fully managed `AzureDataExplorerKustoSink` connector (service principal authentication, queued ingestion).
 6. Polls the table (up to 10 minutes) until it contains 10 rows, and prints them.
