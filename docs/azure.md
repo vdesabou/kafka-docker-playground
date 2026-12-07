@@ -11,8 +11,9 @@ What it needs from you is a **login** allowed to do that, one of:
 
 - **your own `az login`** (default, no secret stored): the examples reuse its session while it is valid, and open the
   browser for `az login` once it has expired. Your tenant may cap the session, for example to 12 hours.
-- **a service principal** stored with `playground account azure setup`: no browser at all, what CI and unattended runs
-  use, but its client secret is a long-lived credential to store and renew.
+- **a service principal** stored with `playground account azure setup`: no browser at all, for unattended runs, but
+  its client secret is a long-lived credential to store and renew. CI uses a service principal too, without any
+  secret: see [CI: GitHub OIDC](/azure?id=🤖-ci-github-oidc-no-client-secret).
 
 `playground account azure check` tells you, in a few seconds, whether that login works.
 
@@ -157,7 +158,7 @@ installed, not logged in, or its session expired.
 | --- | --- |
 | `AZ_CLIENT_ID`, `AZ_CLIENT_SECRET`, `AZ_TENANT_ID`, `AZURE_SUBSCRIPTION_NAME`, `AZ_USER` | `playground account azure setup` (without a service principal: only `AZURE_SUBSCRIPTION_NAME`, by hand) |
 | `AZURE_REGION` | optional (default `westeurope`) |
-| `AZURE_LOGS_*`, `AZURE_DATALAKE_*`, `AZURE_COGNITIVE_*` | CI only, set by the maintainers (`check` tests them when they are set) |
+| `AZURE_LOGS_*`, `AZURE_DATALAKE_*`, `AZURE_COGNITIVE_*` | CI only, set by the maintainers (`check` tests them when they are set); without their secret, the examples that need them are skipped in CI |
 
 ## ⚙️ Options
 
@@ -171,6 +172,31 @@ installed, not logged in, or its session expired.
 | `--no-store` | print the export commands instead of storing the values |
 | `--dry-run` | only print the providers, the service principal and the roles |
 
+## 🤖 CI: GitHub OIDC, no client secret
+
+In GitHub Actions, the examples log in as the service principal `AZ_CLIENT_ID` (a repository variable) with a GitHub
+OIDC token instead of a client secret: the CI jobs run in the GitHub environment `azure` with `permissions: id-token:
+write`, and the app has a federated credential that trusts exactly that environment of the repository. Nothing to
+store, nothing that expires. To set it up for a fork (with the `AZ_CLIENT_ID` of your own service principal):
+
+```bash
+az ad app federated-credential create --id "$AZ_CLIENT_ID" --parameters '{
+  "name": "github-azure-environment",
+  "issuer": "https://token.actions.githubusercontent.com",
+  "subject": "repo:<owner>/<repo>:environment:azure",
+  "audiences": ["api://AzureADTokenExchange"]
+}'
+```
+
+| CI says | Likely cause |
+| --- | --- |
+| `could not get a GitHub OIDC token` | the job has no `permissions: id-token: write` |
+| `Entra ID refused the GitHub OIDC token: the app … needs a federated credential for subject …` | no federated credential with that exact subject on the app (the job must have `environment: azure`) |
+| `⏭️ AZURE_…_SECRET is not set: … skipping` (exit 111) | the connector of this example needs a client secret (data lake gen2, kusto, cognitive search, log analytics v2, SQL Entra ID): none is stored for CI |
+
+The access token az gets this way is valid about 1 hour and can't be refreshed: an example whose last az commands
+come later logs in again (`azure_ci_login`, as the Functions sink examples do).
+
 ## 💡 Good to know
 
 - **With the service principal, the examples that create Entra apps locally** (data lake gen2, kusto, cognitive
@@ -180,8 +206,9 @@ installed, not logged in, or its session expired.
 - **The secret expires after 1 year.** `setup` prints the date; `check` reports `AADSTS7000222` once it has expired.
 - **Where the values are stored:** `playground secrets set` stores them in your secrets store (see
   [credentials](deep-dive-secrets.md)). When `secrets.github-repo` is configured (maintainers), it also pushes them to
-  the GitHub Actions secrets and variables of that repository, so **CI switches to your service principal**: use
-  `--no-store` to try `setup` without changing CI.
+  the GitHub Actions secrets and variables of that repository, so **CI switches to your service principal** (`AZ_CLIENT_ID`), which then needs the federated
+  credential of [CI: GitHub OIDC](/azure?id=🤖-ci-github-oidc-no-client-secret): use `--no-store` to try `setup` without
+  changing CI.
 - **`AZ_USER`** is the `owner_email` tag of the resource groups: `setup` stores your email, otherwise a service
   principal login would tag them with its app id.
 - **Role assignments and provider registrations take a few minutes to apply**: `setup` waits for the roles, `check`

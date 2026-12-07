@@ -101,8 +101,8 @@ sleep_interval="60"
 attempt_num=1
 
 if [ ! -z "$GITHUB_RUN_NUMBER" ]; then
-    log "🚀 CI Mode: Logging in on host via Service Principal"
-    az login --service-principal -u "$AZ_CLIENT_ID" -p "$AZ_CLIENT_SECRET" --tenant "$AZ_TENANT_ID" > /dev/null 2>&1
+    # again: the token of the first login may have expired during the long app creation
+    azure_ci_login
 else
     log "🫐 Local Mode: Checking existing session..."
     # Check if we are already logged in to avoid opening browser unnecessarily

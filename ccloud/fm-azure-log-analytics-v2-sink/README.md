@@ -31,7 +31,7 @@ playground run -f fully-managed-azure-log-analytics-v2-sink.sh
 
 1. Creates a resource group, a Log Analytics workspace and the custom table `log_analytics_topic_CL`.
 2. Creates a `Direct` Data Collection Rule (DCR) targeting the table, and resolves its immutable id and Logs Ingestion endpoint.
-3. Creates an Entra app/service principal and assigns it the `Monitoring Metrics Publisher` role on the DCR (in CI, the pre-created `AZURE_LOGS_CLIENT_ID`/`AZURE_LOGS_CLIENT_SECRET`/`AZURE_LOGS_SP_OBJECT_ID` are used).
+3. Creates an Entra app/service principal and assigns it the `Monitoring Metrics Publisher` role on the DCR (in CI, the pre-created `AZURE_LOGS_CLIENT_ID`/`AZURE_LOGS_CLIENT_SECRET`/`AZURE_LOGS_SP_OBJECT_ID` are used; without that secret the example is skipped in CI).
 4. Produces 10 Avro records to topic `log_analytics_topic` with `playground topic produce`.
 5. Creates the fully managed `AzureLogAnalyticsSinkV2` connector (`topic.to.table.map`, `table.to.dcr.map`) and shows its lag.
 6. Outside CI only: waits 3 minutes (ingestion latency) and queries the table with `az monitor log-analytics query`.

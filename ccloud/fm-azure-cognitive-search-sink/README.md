@@ -17,7 +17,7 @@ Azure: the [Azure CLI](https://learn.microsoft.com/en-us/cli/azure/install-azure
 | `AZURE_SUBSCRIPTION_NAME` | Optional. If you have multiple [Azure subscriptions](https://github.com/MicrosoftDocs/azure-docs-cli/blob/main/docs-ref-conceptual/manage-azure-subscriptions-azure-cli.md#change-the-active-subscription), subscription in which the Azure resource group is created (for Confluent support, subscription is `COPS`) |
 | `AZURE_REGION` | Optional. Azure region (default `westeurope`). The Confluent Cloud cluster is expected on Azure in this region |
 
-When not running in CI, the script creates an Azure AD service principal `pg<USER>` with the `Contributor` role on the resource group (see [service principal](https://docs.confluent.io/cloud/current/connectors/cc-azure-cognitive-search-sink.html#az-service-principal)), so your Azure user must be allowed to create service principals. In CI, `AZURE_COGNITIVE_APP_ID` and `AZURE_COGNITIVE_APP_PASSWORD` are used instead.
+When not running in CI, the script creates an Azure AD service principal `pg<USER>` with the `Contributor` role on the resource group (see [service principal](https://docs.confluent.io/cloud/current/connectors/cc-azure-cognitive-search-sink.html#az-service-principal)), so your Azure user must be allowed to create service principals. In CI, `AZURE_COGNITIVE_APP_ID` and `AZURE_COGNITIVE_APP_PASSWORD` are used instead; without that secret the example is skipped in CI.
 
 ## How to run
 

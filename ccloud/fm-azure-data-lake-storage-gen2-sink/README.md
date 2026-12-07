@@ -30,7 +30,7 @@ playground run -f fully-managed-azure-data-lake-storage-gen2-sink.sh
 ## What the script does
 
 1. Creates a resource group and a `StorageV2` storage account.
-2. Registers an Entra (Azure AD) app `pg<user>` with its service principal and assigns it the `Storage Blob Data Owner` role on the resource group (in CI, pre-created credentials are used).
+2. Registers an Entra (Azure AD) app `pg<user>` with its service principal and assigns it the `Storage Blob Data Owner` role on the resource group (in CI, pre-created credentials `AZURE_DATALAKE_CLIENT_ID` / `AZURE_DATALAKE_CLIENT_PASSWORD` are used; without that secret the example is skipped in CI).
 3. Creates topic `datalake-topic` and the fully managed `AzureDataLakeGen2Sink` connector (Avro in, Avro out, `HOURLY` partitioning, `flush.size` 1000).
 4. Produces 1000 Avro records with `playground topic produce`.
 5. Lists the files written in the `topics` file system with `az storage fs file list` and shows the connector lag.

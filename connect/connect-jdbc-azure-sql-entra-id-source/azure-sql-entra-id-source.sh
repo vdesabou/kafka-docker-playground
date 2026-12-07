@@ -11,6 +11,8 @@ then
      exit 111
 fi
 
+# in CI the service principal logs in with GitHub OIDC: no client secret for the connector
+azure_ci_skip_without_secret AZ_CLIENT_SECRET
 if [ -z "$AZ_CLIENT_ID" ] || [ -z "$AZ_CLIENT_SECRET" ] || [ -z "$AZ_TENANT_ID" ]
 then
      logerror "❌ AZ_CLIENT_ID, AZ_CLIENT_SECRET and AZ_TENANT_ID must be set: the connector authenticates with that service principal (playground account azure setup)"

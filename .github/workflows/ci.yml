@@ -36,6 +36,12 @@ jobs:
     if: ${{ github.event.inputs.test_name == '' }}
     # same runner for docker and podman runs: podman needs >= 5.0, ubuntu-24.04 only has 4.9 (#9063)
     runs-on: ubuntu-26.04
+    # Azure: the examples log in as AZ_CLIENT_ID with a GitHub OIDC token (federated credential of the app for
+    # subject repo:<repo>:environment:azure, no client secret)
+    environment: azure
+    permissions:
+      contents: read
+      id-token: write
     name: ${{ matrix.tag }} ${{ matrix.test_list }} ${{ matrix.playground_environment }} ${{ (github.event.inputs.container_engine == 'podman' || github.event.schedule == '17 6 * * *') && '🦭' || '' }}
     strategy:
       fail-fast: false
@@ -248,15 +254,11 @@ jobs:
           AWS_STS_ROLE_ARN: ${{ vars.AWS_STS_ROLE_ARN}}
           AZ_USER: ${{ vars.AZ_USER}}
           AZ_CLIENT_ID: ${{ vars.AZ_CLIENT_ID}}
-          AZ_CLIENT_SECRET: ${{ secrets.AZ_CLIENT_SECRET}}
           AZ_TENANT_ID: ${{ vars.AZ_TENANT_ID}}
           AZURE_DATALAKE_CLIENT_ID: ${{ vars.AZURE_DATALAKE_CLIENT_ID}}
-          AZURE_DATALAKE_CLIENT_PASSWORD: ${{ secrets.AZURE_DATALAKE_CLIENT_PASSWORD}}
           AZURE_COGNITIVE_APP_ID: ${{ vars.AZURE_COGNITIVE_APP_ID}}
-          AZURE_COGNITIVE_APP_PASSWORD: ${{ secrets.AZURE_COGNITIVE_APP_PASSWORD}}
           AZURE_SUBSCRIPTION_NAME: ${{ vars.AZURE_SUBSCRIPTION_NAME}}
           AZURE_LOGS_CLIENT_ID: ${{ vars.AZURE_LOGS_CLIENT_ID }}
-          AZURE_LOGS_CLIENT_SECRET: ${{ secrets.AZURE_LOGS_CLIENT_SECRET }}
           AZURE_LOGS_SP_OBJECT_ID: ${{ vars.AZURE_LOGS_SP_OBJECT_ID }}
           CONFLUENT_CLOUD_EMAIL: ${{ vars.CONFLUENT_CLOUD_EMAIL}}
           CONFLUENT_CLOUD_PASSWORD: ${{ secrets.CONFLUENT_CLOUD_PASSWORD}}
@@ -430,6 +432,12 @@ jobs:
     if: ${{ github.event.inputs.test_name != '' }}
     # same runner for docker and podman runs: podman needs >= 5.0, ubuntu-24.04 only has 4.9 (#9063)
     runs-on: ubuntu-26.04
+    # Azure: the examples log in as AZ_CLIENT_ID with a GitHub OIDC token (federated credential of the app for
+    # subject repo:<repo>:environment:azure, no client secret)
+    environment: azure
+    permissions:
+      contents: read
+      id-token: write
     name: ${{ matrix.tag }} ${{ matrix.test_list }} ${{ matrix.playground_environment }} ${{ github.event.inputs.container_engine == 'podman' && '🦭' || '' }}
     strategy:
       fail-fast: false
@@ -585,15 +593,11 @@ jobs:
           AWS_STS_ROLE_ARN: ${{ vars.AWS_STS_ROLE_ARN}}
           AZ_USER: ${{ vars.AZ_USER}}
           AZ_CLIENT_ID: ${{ vars.AZ_CLIENT_ID}}
-          AZ_CLIENT_SECRET: ${{ secrets.AZ_CLIENT_SECRET}}
           AZ_TENANT_ID: ${{ vars.AZ_TENANT_ID}}
           AZURE_DATALAKE_CLIENT_ID: ${{ vars.AZURE_DATALAKE_CLIENT_ID}}
-          AZURE_DATALAKE_CLIENT_PASSWORD: ${{ secrets.AZURE_DATALAKE_CLIENT_PASSWORD}}
           AZURE_COGNITIVE_APP_ID: ${{ vars.AZURE_COGNITIVE_APP_ID}}
-          AZURE_COGNITIVE_APP_PASSWORD: ${{ secrets.AZURE_COGNITIVE_APP_PASSWORD}}
           AZURE_SUBSCRIPTION_NAME: ${{ vars.AZURE_SUBSCRIPTION_NAME}}
           AZURE_LOGS_CLIENT_ID: ${{ vars.AZURE_LOGS_CLIENT_ID }}
-          AZURE_LOGS_CLIENT_SECRET: ${{ secrets.AZURE_LOGS_CLIENT_SECRET }}
           AZURE_LOGS_SP_OBJECT_ID: ${{ vars.AZURE_LOGS_SP_OBJECT_ID }}
           CONFLUENT_CLOUD_EMAIL: ${{ vars.CONFLUENT_CLOUD_EMAIL}}
           CONFLUENT_CLOUD_PASSWORD: ${{ secrets.CONFLUENT_CLOUD_PASSWORD}}
@@ -767,6 +771,12 @@ jobs:
   post-build-cleanup:
     name: Cleanup resources
     runs-on: ubuntu-latest
+    # Azure: the examples log in as AZ_CLIENT_ID with a GitHub OIDC token (federated credential of the app for
+    # subject repo:<repo>:environment:azure, no client secret)
+    environment: azure
+    permissions:
+      contents: read
+      id-token: write
     # not after podman runs: they end during the work day, the cleanup would delete cloud resources in use
     if: ${{ always() && github.event.inputs.test_name == '' && github.event.inputs.container_engine != 'podman' && github.event.schedule != '17 6 * * *' }}
     needs: [build, execute_one_test]
@@ -808,15 +818,11 @@ jobs:
         env:
           AZ_USER: ${{ vars.AZ_USER}}
           AZ_CLIENT_ID: ${{ vars.AZ_CLIENT_ID}}
-          AZ_CLIENT_SECRET: ${{ secrets.AZ_CLIENT_SECRET}}
           AZ_TENANT_ID: ${{ vars.AZ_TENANT_ID}}
           AZURE_DATALAKE_CLIENT_ID: ${{ vars.AZURE_DATALAKE_CLIENT_ID}}
-          AZURE_DATALAKE_CLIENT_PASSWORD: ${{ secrets.AZURE_DATALAKE_CLIENT_PASSWORD}}
           AZURE_COGNITIVE_APP_ID: ${{ vars.AZURE_COGNITIVE_APP_ID}}
-          AZURE_COGNITIVE_APP_PASSWORD: ${{ secrets.AZURE_COGNITIVE_APP_PASSWORD}}
           AZURE_SUBSCRIPTION_NAME: ${{ vars.AZURE_SUBSCRIPTION_NAME}}
           AZURE_LOGS_CLIENT_ID: ${{ vars.AZURE_LOGS_CLIENT_ID }}
-          AZURE_LOGS_CLIENT_SECRET: ${{ secrets.AZURE_LOGS_CLIENT_SECRET }}
           AZURE_LOGS_SP_OBJECT_ID: ${{ vars.AZURE_LOGS_SP_OBJECT_ID }}
           CONFLUENT_CLOUD_EMAIL: ${{ vars.CONFLUENT_CLOUD_EMAIL}}
           CONFLUENT_CLOUD_PASSWORD: ${{ secrets.CONFLUENT_CLOUD_PASSWORD}}

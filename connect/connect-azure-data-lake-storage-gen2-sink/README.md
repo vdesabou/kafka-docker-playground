@@ -28,7 +28,7 @@ playground run -f azure-data-lake-storage-gen2-sink.sh
 
 ## What the script does
 
-1. Creates an Azure resource group. Outside CI, registers the Entra app `pg<user>`, resets its client secret, creates its service principal and assigns it the `Storage Blob Data Owner` role on the resource group.
+1. Creates an Azure resource group. Outside CI, registers the Entra app `pg<user>`, resets its client secret, creates its service principal and assigns it the `Storage Blob Data Owner` role on the resource group. In CI, the pre-created `AZURE_DATALAKE_CLIENT_ID` / `AZURE_DATALAKE_CLIENT_PASSWORD` are used; without that secret the example is skipped in CI.
 2. Creates a `StorageV2` storage account and writes the client id, secret, account name and token endpoint to the `data` file (used through `${file:/data:...}` in the connector config).
 3. Creates the Data Lake Storage Gen2 sink connector (`io.confluent.connect.azure.datalake.gen2.AzureDataLakeGen2SinkConnector`) with `AvroFormat` and `flush.size=3`.
 4. Produces 10 Avro records to topic `datalake-topic` with `playground topic produce`.

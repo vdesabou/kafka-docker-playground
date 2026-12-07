@@ -4,6 +4,7 @@ set -e
 DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" >/dev/null && pwd )"
 source ${DIR}/../../scripts/utils.sh
 
+azure_ci_skip_without_secret AZURE_LOGS_CLIENT_SECRET
 login_and_maybe_set_azure_subscription
 
 AZURE_NAME=pg${USER}fmlav2${GITHUB_RUN_NUMBER}${TAG_BASE}

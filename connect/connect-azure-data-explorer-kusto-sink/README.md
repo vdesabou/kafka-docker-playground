@@ -20,7 +20,7 @@ The script creates everything else that is needed:
 
 - an Azure Data Explorer cluster (`Dev(No SLA)_Standard_E2a_v4` SKU, creation takes around 15 minutes) and a database `playground_db`
 - a table `kusto_topic`, a JSON ingestion mapping `kusto_topic_json_mapping` and an ingestion batching policy of 10 seconds (default is 5 minutes)
-- an Entra app/service principal with `Database Ingestor` and `Database Viewer` roles on the database (in CI, the pre-created service principal `AZURE_LOGS_CLIENT_ID` / `AZURE_LOGS_CLIENT_SECRET` is used instead)
+- an Entra app/service principal with `Database Ingestor` and `Database Viewer` roles on the database (in CI, the pre-created service principal `AZURE_LOGS_CLIENT_ID` / `AZURE_LOGS_CLIENT_SECRET` is used instead; without that secret the example is skipped in CI)
 
 ## How to run
 
