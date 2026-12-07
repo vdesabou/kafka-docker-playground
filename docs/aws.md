@@ -20,7 +20,7 @@ role** to assume (and, with access keys, the keys of a second account that assum
 
 | What | Why | How |
 | --- | --- | --- |
-| The **access key of an IAM user** (not temporary credentials) | the examples and the connectors use it; fully managed connectors refuse temporary credentials | IAM → Users → your user → Security credentials → Create access key |
+| The **access key of an IAM user**, or an **SSO session** (Granted `assume`, `aws sso login`) | the examples and the connectors use it; fully managed connectors refuse an SSO session (temporary credentials) | IAM → Users → your user → Security credentials → Create access key, or your SSO portal |
 | Permissions on the services you run | each example creates and deletes its resources | see [Which example needs what](/aws?id=🗺️-which-example-needs-what) |
 | A **region** | the examples create their resources there; the fully managed ones also their Confluent Cloud cluster | one Confluent Cloud supports (e.g. `eu-west-3`, `us-east-1`) |
 | The `aws` CLI, or Docker | `setup` and `check` run it (else the `amazon/aws-cli` image the examples use) | optional |
@@ -43,8 +43,9 @@ playground account aws setup --profile my-sandbox --region eu-west-3
 🎉 the AWS credentials are ready for the AWS examples
 ```
 
-Temporary credentials (a session token, an `ASIA…` key, an SSO profile) are refused: the fully managed connectors
-can't use them, and they expire.
+Temporary credentials (an SSO session token) are validated but not stored, as they expire: only `AWS_REGION` is. The
+examples read the session from the environment or `~/.aws/credentials` at each run, and the fully managed connectors
+can't use it.
 
 ### 2. The assume-role variants (optional)
 
@@ -110,7 +111,16 @@ The role must trust your session's role, with the external id:
 }
 ```
 
-Then store its ARN: `playground secrets set AWS_STS_ROLE_ARN --value <role arn> --plain`. When the second account keys
+`playground account aws setup --assume-role` creates it for you when your credentials are short-lived: role
+`pg-assume-role-<user>`, trusted by the role of your current session (`aws:PrincipalArn`) with that external id, the
+same permission policy, and only `AWS_STS_ROLE_ARN` stored (an SSO session is never stored, it expires; `--dry-run`
+prints the policies). With an existing role, store its ARN instead:
+`playground secrets set AWS_STS_ROLE_ARN --value <role arn> --plain`. `playground account aws check` then assumes it
+from your session:
+
+```text
+✅ Assume role arn:aws:iam::123456789012:role/pg-assume-role-you from your session (role chaining) with external id 123 (like the assume-role variants with short-lived credentials)
+``` When the second account keys
 are stored, the config variants keep using them, and an existing `$HOME/.aws/credentials-with-assuming-iam-role` wins
 for the profile variants.
 
