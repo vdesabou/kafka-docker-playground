@@ -13,6 +13,8 @@ then
      exit 1
 fi
 
+# the connector authenticates with the provider integration, never with the AWS keys: short live credentials are fine
+export AWS_KEYS_NOT_IN_CONNECTOR=true
 handle_aws_credentials
 
 bootstrap_ccloud_environment "aws" "$AWS_REGION"

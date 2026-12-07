@@ -318,7 +318,10 @@ lab_run playground tools http-server requests --grep '"id":10'
 lab_expect_contains '"id":10'
 
 log "Exercise 5 (intermediate): StackOverflowError with S3 sink connector"
-if [ -z "$AWS_ACCESS_KEY_ID" ] && [ -z "$AWS_PROFILE" ] && [ ! -f "$HOME/.aws/credentials" ]
+if aws_ci_examples_disabled
+then
+    logwarn "CI_AWS_EXAMPLES_ENABLED=false (the AWS role of CI can't create AWS resources): exercise 5 (S3 sink) is not replayed"
+elif [ -z "$AWS_ACCESS_KEY_ID" ] && [ -z "$AWS_PROFILE" ] && [ ! -f "$HOME/.aws/credentials" ]
 then
     logwarn "no AWS credentials (AWS_ACCESS_KEY_ID, AWS_PROFILE or ~/.aws/credentials): exercise 5 (S3 sink) is not replayed"
 else

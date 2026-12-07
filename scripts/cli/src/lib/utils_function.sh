@@ -6965,7 +6965,27 @@ function get_optional_env_vars () {
   } | tr ' ' '\n' | awk 'NF' | sort -u
 }
 
+# CI: the AWS role of CI (GitHub OIDC) only reaches the CI results bucket and the Oracle ECR image, ci.yml says so with
+# CI_AWS_EXAMPLES_ENABLED=false: true when an example must not use AWS
+function aws_ci_examples_disabled () {
+  [ -n "$GITHUB_RUN_NUMBER" ] && [ "${CI_AWS_EXAMPLES_ENABLED:-true}" == "false" ]
+}
+
+# an example (or a lab exercise) that creates AWS resources: exit 111 (skipped) in CI while the AWS role of CI can't
+function aws_ci_skip_example () {
+  if aws_ci_examples_disabled
+  then
+    logwarn "⏭️ CI_AWS_EXAMPLES_ENABLED=false: the AWS role of CI can't create AWS resources, skipping"
+    exit 111
+  fi
+}
+
 function handle_aws_credentials () {
+  # called by an example itself (not by get_3rdparty_file or the Oracle image download, which only read the bucket)
+  if [ "${FUNCNAME[1]}" == "main" ]
+  then
+    aws_ci_skip_example
+  fi
   # an example that mounts its own credentials file in connect sets AWS_CREDENTIALS_FILE_NAME before calling this
   # (the *-with-assuming-iam-role.sh scripts: a profile with role_arn + source_profile): keep it for the container,
   # /tmp/aws_credentials and the exported keys below are still prepared for the aws commands run on the host
@@ -7057,8 +7077,15 @@ EOF
 
       connector_type=$(playground state get run.connector_type)
       
-      if [ "$connector_type" == "$CONNECTOR_TYPE_FULLY_MANAGED" ] || [ "$connector_type" == "$CONNECTOR_TYPE_CUSTOM" ]
+      # the connector config of a fully managed / custom connector has no session token field. An example whose
+      # connector doesn't get the AWS keys (provider integration) sets AWS_KEYS_NOT_IN_CONNECTOR=true first
+      if { [ "$connector_type" == "$CONNECTOR_TYPE_FULLY_MANAGED" ] || [ "$connector_type" == "$CONNECTOR_TYPE_CUSTOM" ]; } && [ "${AWS_KEYS_NOT_IN_CONNECTOR:-false}" != "true" ]
       then
+        if [ -n "$GITHUB_RUN_NUMBER" ]
+        then
+          logwarn "⏭️ CI has AWS short live credentials (GitHub OIDC), a fully managed or custom connector needs an access key, skipping"
+          exit 111
+        fi
         logerror "❌ AWS short live credentials are not supported for fully managed connectors or custom connectors"
         exit 1
       fi

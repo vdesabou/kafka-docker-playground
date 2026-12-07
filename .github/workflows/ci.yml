@@ -36,9 +36,9 @@ jobs:
     if: ${{ github.event.inputs.test_name == '' }}
     # same runner for docker and podman runs: podman needs >= 5.0, ubuntu-24.04 only has 4.9 (#9063)
     runs-on: ubuntu-26.04
-    # Azure: the examples log in as AZ_CLIENT_ID with a GitHub OIDC token (federated credential of the app for
-    # subject repo:<repo>:environment:azure, no client secret)
-    environment: azure
+    # cloud logins with GitHub OIDC tokens, no stored secret: Azure (federated credential of AZ_CLIENT_ID) and AWS (role
+    # vars.AWS_CI_ROLE_ARN) both trust subject repo:<repo>:environment:cloud
+    environment: cloud
     permissions:
       contents: read
       id-token: write
@@ -224,18 +224,24 @@ jobs:
         if: (github.event.inputs.container_engine == 'podman' || github.event.schedule == '17 6 * * *') && env.SKIP_JOB != 'true'
         run: bash scripts/ci-setup-podman.sh
 
+      # AWS: role vars.AWS_CI_ROLE_ARN assumed with a GitHub OIDC token (no access key), environment cloud: the CI
+      # results bucket, the Oracle ECR image and the pg* resources of the AWS examples (see docs/aws.md)
+      - name: AWS credentials (GitHub OIDC)
+        if: env.SKIP_JOB != 'true'
+        uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: ${{ vars.AWS_CI_ROLE_ARN }}
+          aws-region: us-east-1
+          role-duration-seconds: 21600
+
       - name: Set up credentials
         if: env.SKIP_JOB != 'true'
         run: |
           mkdir -p $HOME/.aws
-          printf '%s\n' "$AWS_CREDENTIALS_WITH_ASSUMING_IAM_ROLE" > $HOME/.aws/credentials-with-assuming-iam-role
-          printf '%s\n' "$AWS_CREDENTIALS_AWS_ACCOUNT_WITH_ASSUME_ROLE" > $HOME/.aws/credentials_aws_account_with_assume_role
           chmod -R a+rw $HOME/.aws
           mkdir -p $HOME/.confluent
           echo "$DOCKER_PASSWORD" | docker login -u "$DOCKER_USERNAME" --password-stdin
         env:
-          AWS_CREDENTIALS_WITH_ASSUMING_IAM_ROLE: ${{ secrets.AWS_CREDENTIALS_WITH_ASSUMING_IAM_ROLE }}
-          AWS_CREDENTIALS_AWS_ACCOUNT_WITH_ASSUME_ROLE: ${{ secrets.AWS_CREDENTIALS_AWS_ACCOUNT_WITH_ASSUME_ROLE }}
           DOCKER_USERNAME: ${{ vars.DOCKER_USERNAME}}
           DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD}}
 
@@ -245,12 +251,10 @@ jobs:
           export PATH=$PATH:$GITHUB_WORKSPACE/scripts/cli
           bash scripts/run-tests.sh "${{ matrix.test_list }}" "${{ matrix.tag }}" "${{ matrix.playground_environment }}"
         env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID}}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY}}
           S3_PROVIDER_INTEGRATION_ID: ${{ vars.S3_PROVIDER_INTEGRATION_ID}}
+          # 'false': the examples that need AWS credentials exit 111 (kill switch, when the AWS role of CI can't run them)
+          CI_AWS_EXAMPLES_ENABLED: 'true'
           AWS_REGION: ${{ vars.AWS_REGION}}
-          AWS_ACCOUNT_WITH_ASSUME_ROLE_AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCOUNT_WITH_ASSUME_ROLE_AWS_ACCESS_KEY_ID}}
-          AWS_ACCOUNT_WITH_ASSUME_ROLE_AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_ACCOUNT_WITH_ASSUME_ROLE_AWS_SECRET_ACCESS_KEY}}
           AWS_STS_ROLE_ARN: ${{ vars.AWS_STS_ROLE_ARN}}
           AZ_USER: ${{ vars.AZ_USER}}
           AZ_CLIENT_ID: ${{ vars.AZ_CLIENT_ID}}
@@ -432,9 +436,9 @@ jobs:
     if: ${{ github.event.inputs.test_name != '' }}
     # same runner for docker and podman runs: podman needs >= 5.0, ubuntu-24.04 only has 4.9 (#9063)
     runs-on: ubuntu-26.04
-    # Azure: the examples log in as AZ_CLIENT_ID with a GitHub OIDC token (federated credential of the app for
-    # subject repo:<repo>:environment:azure, no client secret)
-    environment: azure
+    # cloud logins with GitHub OIDC tokens, no stored secret: Azure (federated credential of AZ_CLIENT_ID) and AWS (role
+    # vars.AWS_CI_ROLE_ARN) both trust subject repo:<repo>:environment:cloud
+    environment: cloud
     permissions:
       contents: read
       id-token: write
@@ -563,18 +567,24 @@ jobs:
         if: github.event.inputs.container_engine == 'podman' && env.SKIP_JOB != 'true'
         run: bash scripts/ci-setup-podman.sh
 
+      # AWS: role vars.AWS_CI_ROLE_ARN assumed with a GitHub OIDC token (no access key), environment cloud: the CI
+      # results bucket, the Oracle ECR image and the pg* resources of the AWS examples (see docs/aws.md)
+      - name: AWS credentials (GitHub OIDC)
+        if: env.SKIP_JOB != 'true'
+        uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: ${{ vars.AWS_CI_ROLE_ARN }}
+          aws-region: us-east-1
+          role-duration-seconds: 21600
+
       - name: Set up credentials
         if: env.SKIP_JOB != 'true'
         run: |
           mkdir -p $HOME/.aws
-          printf '%s\n' "$AWS_CREDENTIALS_WITH_ASSUMING_IAM_ROLE" > $HOME/.aws/credentials-with-assuming-iam-role
-          printf '%s\n' "$AWS_CREDENTIALS_AWS_ACCOUNT_WITH_ASSUME_ROLE" > $HOME/.aws/credentials_aws_account_with_assume_role
           chmod -R a+rw $HOME/.aws
           mkdir -p $HOME/.confluent
           echo "$DOCKER_PASSWORD" | docker login -u "$DOCKER_USERNAME" --password-stdin
         env:
-          AWS_CREDENTIALS_WITH_ASSUMING_IAM_ROLE: ${{ secrets.AWS_CREDENTIALS_WITH_ASSUMING_IAM_ROLE }}
-          AWS_CREDENTIALS_AWS_ACCOUNT_WITH_ASSUME_ROLE: ${{ secrets.AWS_CREDENTIALS_AWS_ACCOUNT_WITH_ASSUME_ROLE }}
           DOCKER_USERNAME: ${{ vars.DOCKER_USERNAME}}
           DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD}}
 
@@ -584,12 +594,10 @@ jobs:
           export PATH=$PATH:$GITHUB_WORKSPACE/scripts/cli
           bash scripts/run-tests.sh "${{ matrix.test_list }}" "${{ matrix.tag }}" "${{ matrix.playground_environment }}"
         env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID}}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY}}
           S3_PROVIDER_INTEGRATION_ID: ${{ vars.S3_PROVIDER_INTEGRATION_ID}}
+          # 'false': the examples that need AWS credentials exit 111 (kill switch, when the AWS role of CI can't run them)
+          CI_AWS_EXAMPLES_ENABLED: 'true'
           AWS_REGION: ${{ vars.AWS_REGION}}
-          AWS_ACCOUNT_WITH_ASSUME_ROLE_AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCOUNT_WITH_ASSUME_ROLE_AWS_ACCESS_KEY_ID}}
-          AWS_ACCOUNT_WITH_ASSUME_ROLE_AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_ACCOUNT_WITH_ASSUME_ROLE_AWS_SECRET_ACCESS_KEY}}
           AWS_STS_ROLE_ARN: ${{ vars.AWS_STS_ROLE_ARN}}
           AZ_USER: ${{ vars.AZ_USER}}
           AZ_CLIENT_ID: ${{ vars.AZ_CLIENT_ID}}
@@ -771,9 +779,9 @@ jobs:
   post-build-cleanup:
     name: Cleanup resources
     runs-on: ubuntu-latest
-    # Azure: the examples log in as AZ_CLIENT_ID with a GitHub OIDC token (federated credential of the app for
-    # subject repo:<repo>:environment:azure, no client secret)
-    environment: azure
+    # cloud logins with GitHub OIDC tokens, no stored secret: Azure (federated credential of AZ_CLIENT_ID) and AWS (role
+    # vars.AWS_CI_ROLE_ARN) both trust subject repo:<repo>:environment:cloud
+    environment: cloud
     permissions:
       contents: read
       id-token: write
@@ -810,6 +818,16 @@ jobs:
             test -x /usr/local/bin/confluent
             export PATH=$PATH:/usr/local/bin
             
+      # AWS: role vars.AWS_CI_ROLE_ARN assumed with a GitHub OIDC token (no access key), environment cloud: the CI
+      # results bucket, the Oracle ECR image and the pg* resources of the AWS examples (see docs/aws.md)
+      - name: AWS credentials (GitHub OIDC)
+        if: env.SKIP_JOB != 'true'
+        uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: ${{ vars.AWS_CI_ROLE_ARN }}
+          aws-region: us-east-1
+          role-duration-seconds: 21600
+
       - name: Cleanup resources
         run: |
           cd ./scripts/cli
@@ -849,8 +867,6 @@ jobs:
           SNOWFLAKE_PASSWORD: ${{ secrets.SNOWFLAKE_PASSWORD}}
           GCP_KEYFILE_CONTENT: ${{ secrets.GCP_KEYFILE_CONTENT}}
           GCP_PROJECT: ${{ vars.GCP_PROJECT}}
-          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID}}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY}}
           AWS_REGION: ${{ vars.AWS_REGION}}
           CONFLUENT_CLOUD_API_KEY: ${{ secrets.CONFLUENT_CLOUD_API_KEY}}
           CONFLUENT_CLOUD_API_SECRET: ${{ secrets.CONFLUENT_CLOUD_API_SECRET}}
@@ -871,6 +887,12 @@ jobs:
   close-fixed-issues:
     name: Close fixed issues
     runs-on: ubuntu-latest
+    # cloud logins with GitHub OIDC tokens, no stored secret: Azure (federated credential of AZ_CLIENT_ID) and AWS (role
+    # vars.AWS_CI_ROLE_ARN) both trust subject repo:<repo>:environment:cloud
+    environment: cloud
+    permissions:
+      contents: read
+      id-token: write
     if: ${{ always() && github.event.inputs.test_name != '' }}
     needs: [execute_one_test]
     steps:
@@ -880,6 +902,16 @@ jobs:
           repository: vdesabou/kafka-docker-playground
           fetch-depth: 0
 
+      # AWS: role vars.AWS_CI_ROLE_ARN assumed with a GitHub OIDC token (no access key), environment cloud: the CI
+      # results bucket, the Oracle ECR image and the pg* resources of the AWS examples (see docs/aws.md)
+      - name: AWS credentials (GitHub OIDC)
+        if: env.SKIP_JOB != 'true'
+        uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: ${{ vars.AWS_CI_ROLE_ARN }}
+          aws-region: us-east-1
+          role-duration-seconds: 21600
+
       - name: Close the 🔥 issues of the tests fixed by this run
         run: |
           cd ./scripts/cli
@@ -888,14 +920,18 @@ jobs:
         env:
           TEST_NAME: ${{ github.event.inputs.test_name }}
           GH_TOKEN: ${{ secrets.CI_GITHUB_TOKEN }}
-          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID}}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY}}
           AWS_REGION: ${{ vars.AWS_REGION}}
 
   post-build:
     # runs in parallel with post-build-cleanup, they don't depend on each other
     name: Update README
     runs-on: ubuntu-latest
+    # cloud logins with GitHub OIDC tokens, no stored secret: Azure (federated credential of AZ_CLIENT_ID) and AWS (role
+    # vars.AWS_CI_ROLE_ARN) both trust subject repo:<repo>:environment:cloud
+    environment: cloud
+    permissions:
+      contents: read
+      id-token: write
     if: ${{ always() && github.event.inputs.test_name == '' }}
     needs: [build, execute_one_test]
     steps:
@@ -934,6 +970,16 @@ jobs:
           cd ./scripts/cli
           ./playground update-docs
 
+      # AWS: role vars.AWS_CI_ROLE_ARN assumed with a GitHub OIDC token (no access key), environment cloud: the CI
+      # results bucket, the Oracle ECR image and the pg* resources of the AWS examples (see docs/aws.md)
+      - name: AWS credentials (GitHub OIDC)
+        if: env.SKIP_JOB != 'true'
+        uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: ${{ vars.AWS_CI_ROLE_ARN }}
+          aws-region: us-east-1
+          role-duration-seconds: 21600
+
       - name: Update README
         run: |
           cd ./scripts/cli
@@ -941,8 +987,6 @@ jobs:
           
         env:
           GH_TOKEN: ${{ secrets.CI_GITHUB_TOKEN }}
-          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID}}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY}}
           AWS_REGION: ${{ vars.AWS_REGION}}
 
       # publishes docs/ (hand-written pages + the pages generated above) to the repository serving kafka-docker-playground.io

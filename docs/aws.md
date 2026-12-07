@@ -157,13 +157,48 @@ Exit code 1 means the keys don't work.
 | `--dry-run` | print what would be stored and the IAM policies |
 | `--no-store` | print the export commands instead of storing the values |
 
+## 🤖 CI: GitHub OIDC, no access key
+
+CI stores no AWS access key. Each job runs in the GitHub environment `cloud` (shared with the Azure login of CI) with
+`permissions: id-token: write`, and `aws-actions/configure-aws-credentials` assumes the IAM role `vars.AWS_CI_ROLE_ARN`
+with a GitHub OIDC token, for 6 hours. The role trusts exactly `repo:<owner>/<repo>:environment:cloud` (audience
+`sts.amazonaws.com`).
+
+What the role may do:
+
+| Scope | Allowed |
+| --- | --- |
+| `kafka-docker-playground` bucket | read everything, write the CI results (`ci/`, `ci_output/`) |
+| ECR `kafka-docker-playground/oracle-db-prebuilt` | pull and push the prebuilt Oracle image |
+| S3 buckets, DynamoDB tables, SQS queues, Kinesis streams, Lambda functions, CloudWatch log groups, Redshift clusters named `pg*` | everything: the examples name their resources `pg<user>…` |
+| CloudWatch metrics, EC2 | put / read metrics; describe, and create / delete the security groups of the Redshift examples |
+| IAM roles named `pg*` | create / delete, attach only `AWSLambdaBasicExecutionRole`, pass them to Lambda only (the Lambda examples) |
+
+A new AWS example must name its resources `pg…` (or the role needs one more statement).
+
+Some examples can't run with short-lived credentials, and are skipped in CI (exit 111 or `⏭ skipping`):
+
+| Examples | Why |
+| --- | --- |
+| `ccloud/fm-aws-*` (except the provider integration S3 sink), custom connectors, other fully managed connectors with AWS keys | the connector config has no session token field: `⏭️ CI has AWS short live credentials (GitHub OIDC), a fully managed or custom connector needs an access key, skipping` |
+| `*assum*iam-role*` variants | they need the access key of a second AWS account (`AWS_ACCOUNT_WITH_ASSUME_ROLE_AWS_ACCESS_KEY_ID`): `run-tests.sh` skips them |
+| Snowflake Iceberg external volume (self-managed and fully managed) | they create an IAM role trusted by Snowflake with an inline policy, which the role may not do |
+
+A fully managed example whose connector never gets the AWS keys (provider integration) sets
+`AWS_KEYS_NOT_IN_CONNECTOR=true` before `handle_aws_credentials`: it then runs with short-lived credentials, in CI and
+locally (SSO).
+
+`CI_AWS_EXAMPLES_ENABLED: 'false'` in ci.yml is a kill switch: every example that calls `handle_aws_credentials` then
+exits 111 in CI, while `get_3rdparty_file` and the Oracle image download keep working.
+
 ## 💡 Good to know
 
 - **The examples read `~/.aws/credentials` naively**: only its first key pair, whatever `AWS_PROFILE` says, and a
   session token in that file is ignored. Storing the keys with `setup` avoids the surprise.
 - **Where the values are stored:** `playground secrets set` stores them in your secrets store (see
   [credentials](deep-dive-secrets.md)). When `secrets.github-repo` is configured (maintainers), it also pushes them to
-  the GitHub Actions secrets and variables: use `--no-store` to try other keys without changing CI.
+  the GitHub Actions secrets and variables (CI itself logs in with GitHub OIDC, see above): use `--no-store` to try
+  other keys without changing them.
 - **Costs:** a run stopped halfway can leave a Redshift cluster, a Kinesis stream or a bucket behind:
   `playground cloud-resources aws list`, and `playground cloud-resources cleanup --resource aws --dry-run`.
 
