@@ -83,7 +83,7 @@ concurrency:
 jobs:
   update-reports-gallery:
     name: Update Reports Gallery
-    # the push uses CI_GITHUB_TOKEN: not in forks (a pull request from a fork has no secret either)
+    # the push uses DOCS_GITHUB_TOKEN (fine-grained, the docs repository only): not in forks (a pull request from a fork has no secret either)
     if: github.repository == 'vdesabou/kafka-docker-playground' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -99,7 +99,7 @@ jobs:
         uses: actions/checkout@v5
         with:
           repository: vdesabou/kafka-docker-playground-docs
-          token: ${{ secrets.CI_GITHUB_TOKEN }}
+          token: ${{ secrets.DOCS_GITHUB_TOKEN }}
           path: docs-repo
           fetch-depth: 1
 

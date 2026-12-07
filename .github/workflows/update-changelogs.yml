@@ -143,7 +143,7 @@ jobs:
       # values passed through env, not inlined in the script: in a plain YAML scalar ' #' starts a comment
       - name: Pushes docs
         env:
-          API_TOKEN_GITHUB: ${{ secrets.CI_GITHUB_TOKEN }}
+          API_TOKEN_GITHUB: ${{ secrets.DOCS_GITHUB_TOKEN }}
           MILESTONE_TITLE: ${{ steps.milestone.outputs.title }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
         run: |
