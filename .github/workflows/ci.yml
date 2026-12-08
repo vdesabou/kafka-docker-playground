@@ -943,7 +943,8 @@ jobs:
 
   update-connector-configs:
     # commits the parameter references (config-<class>.txt|json) uploaded by the test jobs, on master only. No
-    # environment, no id-token, no secret: this job can't get cloud credentials, so none can end up in the commit
+    # environment, no id-token, no cloud secret: this job can't get cloud credentials, so none can end up in the commit.
+    # Its only secret is GITGUARDIAN_API_KEY, to scan the staged files with ggshield before pushing
     name: Update connector config files
     runs-on: ubuntu-latest
     permissions:
@@ -964,6 +965,8 @@ jobs:
           path: /tmp/connector-configs
 
       - name: Commit connector config files
+        env:
+          GITGUARDIAN_API_KEY: ${{ secrets.GITGUARDIAN_API_KEY }}
         run: |
           shopt -s nullglob
           for archive in /tmp/connector-configs/*/files.tar
@@ -989,6 +992,14 @@ jobs:
             exit 0
           fi
           git diff --cached --stat
+          # pushes made with GITHUB_TOKEN don't trigger secret-scan.yml: scan what is about to be committed here
+          if [ -n "$GITGUARDIAN_API_KEY" ]
+          then
+            pipx install ggshield==1.57.0
+            ggshield secret scan pre-commit
+          else
+            echo "::warning::GITGUARDIAN_API_KEY is not set: connector config files committed without a secret scan"
+          fi
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git commit -q -m "updated config file with latest version"
