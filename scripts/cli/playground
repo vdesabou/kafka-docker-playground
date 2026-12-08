@@ -57563,6 +57563,12 @@ function login_and_maybe_set_azure_subscription () {
   azure_login_type="user"
   if [ ! -z "$GITHUB_RUN_NUMBER" ]; then
     # CI/CD Mode: Use Service Principal (GitHub OIDC, or AZ_CLIENT_SECRET)
+    # no Azure login configured for CI (repository variable AZ_CLIENT_ID empty): an example is skipped
+    if [ -z "$AZ_CLIENT_ID" ] && [ "${FUNCNAME[1]}" == "main" ]
+    then
+      logwarn "⏭️ CI has no Azure login (AZ_CLIENT_ID is not set), skipping"
+      exit 111
+    fi
     azure_login_type="servicePrincipal"
     azure_ci_login || exit 1
   elif [ ! -z "$AZ_CLIENT_ID" ] && [ ! -z "$AZ_CLIENT_SECRET" ] && [ ! -z "$AZ_TENANT_ID" ]; then

@@ -192,6 +192,7 @@ az ad app federated-credential create --id "$AZ_CLIENT_ID" --parameters '{
 | --- | --- |
 | `could not get a GitHub OIDC token` | the job has no `permissions: id-token: write` |
 | `Entra ID refused the GitHub OIDC token: the app … needs a federated credential for subject …` | no federated credential with that exact subject on the app (the job must have `environment: cloud`) |
+| `⏭️ CI has no Azure login (AZ_CLIENT_ID is not set), skipping` (exit 111) | the repository variable `AZ_CLIENT_ID` is empty: CI runs without Azure, every Azure example is skipped (set it again to restore them) |
 | `⏭️ AZURE_…_SECRET is not set: … skipping` (exit 111) | the connector of this example needs a client secret (data lake gen2, kusto, cognitive search, log analytics v2, SQL Entra ID): none is stored for CI |
 
 The access token az gets this way is valid about 1 hour and can't be refreshed: an example whose last az commands
