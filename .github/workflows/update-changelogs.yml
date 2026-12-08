@@ -22,6 +22,13 @@ concurrency:
   group: update-changelogs
   cancel-in-progress: false
 
+# close-matching-issues closes the issues of the milestone; the release notes generator reads issues and pull
+# requests; docs/changelog.md is pushed with DOCS_GITHUB_TOKEN, not with the GITHUB_TOKEN
+permissions:
+  contents: read
+  issues: write
+  pull-requests: read
+
 jobs:
   build:
     name: Update Change Logs
@@ -52,7 +59,7 @@ jobs:
       - name: Close issues
         id: close_issues
         if: github.event_name != 'issues'
-        uses: lee-dohm/close-matching-issues@v2.1.0
+        uses: lee-dohm/close-matching-issues@e9e43aad2fa6f06a058cedfd8fb975fd93b56d8f # v2.1.0
         with:
           query: 'milestone:"${{ steps.milestone.outputs.title }}"'
           token: ${{ secrets.GITHUB_TOKEN }}
@@ -81,18 +88,12 @@ jobs:
           sleep 20
 
       - name: Create Release Notes
-        uses: vdesabou/release-notes-generator-action@1.0.4
+        uses: vdesabou/release-notes-generator-action@c30a0392d772c276f6f0ed743171b8eb8a6d28c5 # 1.0.4
         id: Changelog
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           OUTPUT_FOLDER: temp_release_notes
           MILESTONE_NUMBER: ${{ steps.milestone.outputs.number }}
-
-      - name: Read temp_release_notes/release_file.md
-        id: read_release_file
-        uses: juliangruber/read-file-action@v1
-        with:
-          path: ./temp_release_notes/release_file.md
 
       - name: Update changelog.md
         run: |
@@ -100,9 +101,8 @@ jobs:
 
           tail -n +2 changelog_orig.md > changelog_tmp.md
 
-          cat <<'EOF_RELEASE_NOTES' > release_notes_raw.md
-          ${{ steps.read_release_file.outputs.content }}
-          EOF_RELEASE_NOTES
+          # the file itself, never its content inlined in this script with an expression: it holds issue titles, written by anyone
+          cp ./temp_release_notes/release_file.md release_notes_raw.md
 
           sed 's/^#/##/g' release_notes_raw.md | sed 's/###/#####/g' > release_notes_formatted.md
 

@@ -9,6 +9,10 @@ on:
 
   workflow_dispatch:
 
+# the badge is written to a gist with GIST_SECRET: the GITHUB_TOKEN only reads
+permissions:
+  contents: read
+
 jobs:
   create-badge:
     name: Create Badge
@@ -29,7 +33,7 @@ jobs:
 
       # https://github.com/marketplace/actions/dynamic-badges
       - name: Create Badge
-        uses: schneegans/dynamic-badges-action@v1.4.0
+        uses: schneegans/dynamic-badges-action@54d929a33e7521ab6bf19d323d28fb7b876c53f7 # v1.4.0
         with:
           auth: ${{ secrets.GIST_SECRET }}
           gistID: b7d51da11b2e8a7bdd1d2e45d4aaa2e5
