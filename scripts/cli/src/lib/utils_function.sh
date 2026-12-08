@@ -2187,6 +2187,20 @@ function get_3rdparty_file () {
   then
     folder="repro-files"
   fi
+
+  # CI with no AWS login (vars.AWS_CI_ROLE_ARN empty in ci.yml): the bucket can't be read. An example needing the file
+  # is skipped; other callers (CLI commands) go on without it
+  if [ -n "$GITHUB_RUN_NUMBER" ] && [ -z "$AWS_ACCESS_KEY_ID" ] && [ ! -s "$HOME/.aws/credentials" ]
+  then
+    if [ "${FUNCNAME[1]}" == "main" ]
+    then
+      logwarn "⏭️ CI has no AWS credentials: $file can't be downloaded from the S3 bucket, skipping"
+      exit 111
+    fi
+    logwarn "CI has no AWS credentials: $file can't be downloaded from the S3 bucket"
+    return
+  fi
+
   set +e
   log "attempting to get the file $file from Confluent S3 bucket (only works for Confluent employees when aws creds are set)..."
   log "command is <aws s3 ls s3://kafka-docker-playground/$folder/$file"

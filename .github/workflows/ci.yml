@@ -227,7 +227,7 @@ jobs:
       # AWS: role vars.AWS_CI_ROLE_ARN assumed with a GitHub OIDC token (no access key), environment cloud: the CI
       # results bucket, the Oracle ECR image and the pg* resources of the AWS examples (see docs/aws.md)
       - name: AWS credentials (GitHub OIDC)
-        if: env.SKIP_JOB != 'true'
+        if: env.SKIP_JOB != 'true' && vars.AWS_CI_ROLE_ARN != ''
         uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708 # v5.1.1, pinned: this action handles the OIDC token and the AWS credentials
         with:
           role-to-assume: ${{ vars.AWS_CI_ROLE_ARN }}
@@ -264,8 +264,8 @@ jobs:
           S3_PROVIDER_INTEGRATION_ID: ${{ vars.S3_PROVIDER_INTEGRATION_ID}}
           AWS_PROVIDER_INTEGRATION_ID: ${{ vars.AWS_PROVIDER_INTEGRATION_ID}}
           GCP_PROVIDER_INTEGRATION_ID: ${{ vars.GCP_PROVIDER_INTEGRATION_ID}}
-          # 'false': the examples that need AWS credentials exit 111 (kill switch, when the AWS role of CI can't run them)
-          CI_AWS_EXAMPLES_ENABLED: 'true'
+          # 'false' (no AWS login, vars.AWS_CI_ROLE_ARN empty): the examples that need AWS credentials exit 111 (kill switch)
+          CI_AWS_EXAMPLES_ENABLED: ${{ vars.AWS_CI_ROLE_ARN != '' }}
           AWS_REGION: ${{ vars.AWS_REGION}}
           AWS_STS_ROLE_ARN: ${{ vars.AWS_STS_ROLE_ARN}}
           AZ_USER: ${{ vars.AZ_USER}}
@@ -544,7 +544,7 @@ jobs:
       # AWS: role vars.AWS_CI_ROLE_ARN assumed with a GitHub OIDC token (no access key), environment cloud: the CI
       # results bucket, the Oracle ECR image and the pg* resources of the AWS examples (see docs/aws.md)
       - name: AWS credentials (GitHub OIDC)
-        if: env.SKIP_JOB != 'true'
+        if: env.SKIP_JOB != 'true' && vars.AWS_CI_ROLE_ARN != ''
         uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708 # v5.1.1, pinned: this action handles the OIDC token and the AWS credentials
         with:
           role-to-assume: ${{ vars.AWS_CI_ROLE_ARN }}
@@ -581,8 +581,8 @@ jobs:
           S3_PROVIDER_INTEGRATION_ID: ${{ vars.S3_PROVIDER_INTEGRATION_ID}}
           AWS_PROVIDER_INTEGRATION_ID: ${{ vars.AWS_PROVIDER_INTEGRATION_ID}}
           GCP_PROVIDER_INTEGRATION_ID: ${{ vars.GCP_PROVIDER_INTEGRATION_ID}}
-          # 'false': the examples that need AWS credentials exit 111 (kill switch, when the AWS role of CI can't run them)
-          CI_AWS_EXAMPLES_ENABLED: 'true'
+          # 'false' (no AWS login, vars.AWS_CI_ROLE_ARN empty): the examples that need AWS credentials exit 111 (kill switch)
+          CI_AWS_EXAMPLES_ENABLED: ${{ vars.AWS_CI_ROLE_ARN != '' }}
           AWS_REGION: ${{ vars.AWS_REGION}}
           AWS_STS_ROLE_ARN: ${{ vars.AWS_STS_ROLE_ARN}}
           AZ_USER: ${{ vars.AZ_USER}}
@@ -768,7 +768,7 @@ jobs:
       # AWS: role vars.AWS_CI_ROLE_ARN assumed with a GitHub OIDC token (no access key), environment cloud: the CI
       # results bucket, the Oracle ECR image and the pg* resources of the AWS examples (see docs/aws.md)
       - name: AWS credentials (GitHub OIDC)
-        if: env.SKIP_JOB != 'true'
+        if: env.SKIP_JOB != 'true' && vars.AWS_CI_ROLE_ARN != ''
         uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708 # v5.1.1, pinned: this action handles the OIDC token and the AWS credentials
         with:
           role-to-assume: ${{ vars.AWS_CI_ROLE_ARN }}
@@ -851,7 +851,7 @@ jobs:
       # AWS: role vars.AWS_CI_ROLE_ARN assumed with a GitHub OIDC token (no access key), environment cloud: the CI
       # results bucket, the Oracle ECR image and the pg* resources of the AWS examples (see docs/aws.md)
       - name: AWS credentials (GitHub OIDC)
-        if: env.SKIP_JOB != 'true'
+        if: env.SKIP_JOB != 'true' && vars.AWS_CI_ROLE_ARN != ''
         uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708 # v5.1.1, pinned: this action handles the OIDC token and the AWS credentials
         with:
           role-to-assume: ${{ vars.AWS_CI_ROLE_ARN }}
@@ -859,6 +859,8 @@ jobs:
           role-duration-seconds: 21600
 
       - name: Close the 🔥 issues of the tests fixed by this run
+        # the CI results are in S3: without the AWS login, no test would look fixed
+        if: vars.AWS_CI_ROLE_ARN != ''
         run: |
           cd ./scripts/cli
           # never creates, comments or edits an issue: a failure here is often a fix branch being tried
@@ -919,7 +921,7 @@ jobs:
       # AWS: role vars.AWS_CI_ROLE_ARN assumed with a GitHub OIDC token (no access key), environment cloud: the CI
       # results bucket, the Oracle ECR image and the pg* resources of the AWS examples (see docs/aws.md)
       - name: AWS credentials (GitHub OIDC)
-        if: env.SKIP_JOB != 'true'
+        if: env.SKIP_JOB != 'true' && vars.AWS_CI_ROLE_ARN != ''
         uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708 # v5.1.1, pinned: this action handles the OIDC token and the AWS credentials
         with:
           role-to-assume: ${{ vars.AWS_CI_ROLE_ARN }}
@@ -927,6 +929,8 @@ jobs:
           role-duration-seconds: 21600
 
       - name: Update README
+        # the CI results are in S3: without the AWS login, update-readme would see no result at all (🔥 issues, content.md)
+        if: vars.AWS_CI_ROLE_ARN != ''
         run: |
           cd ./scripts/cli
           ./playground update-readme --tags "8.4.1"
