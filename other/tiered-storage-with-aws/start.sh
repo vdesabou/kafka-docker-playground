@@ -25,8 +25,19 @@ else
         then
             logwarn "💭 AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY are set based on $HOME/.aws/credentials"
             export AWS_ACCESS_KEY_ID=$( grep "^aws_access_key_id" $HOME/.aws/credentials | head -1 | awk -F'=' '{print $2;}' )
-            export AWS_SECRET_ACCESS_KEY=$( grep "^aws_secret_access_key" $HOME/.aws/credentials | head -1 | awk -F'=' '{print $2;}' ) 
+            export AWS_SECRET_ACCESS_KEY=$( grep "^aws_secret_access_key" $HOME/.aws/credentials | head -1 | awk -F'=' '{print $2;}' )
+            # short-lived credentials: the broker needs the session token as well
+            aws_session_token=$( grep "^aws_session_token" $HOME/.aws/credentials | head -1 | awk -F'=' '{print $2;}' | tr -d ' ' )
+            if [ -n "$aws_session_token" ]
+            then
+                export AWS_SESSION_TOKEN="$aws_session_token"
+            fi
         fi
+    fi
+    if [ -n "$AWS_SESSION_TOKEN" ]
+    then
+        log "🔏 AWS_SESSION_TOKEN is set, using AWS short-lived credentials"
+        export AWS_SESSION_TOKEN
     fi
     if [ -z "$AWS_REGION" ]
     then
