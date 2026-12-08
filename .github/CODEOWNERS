@@ -1,4 +1,4 @@
-# The CI workflows get short-lived cloud credentials (GitHub OIDC, environment cloud): a change to them, or to this
+# The CI workflows hold the CI secrets: a change to them, or to this
 # file, needs a review from the maintainer
 /.github/workflows/ @vdesabou
 /.github/CODEOWNERS @vdesabou

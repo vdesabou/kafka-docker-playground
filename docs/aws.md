@@ -86,7 +86,7 @@ The `aws` commands these scripts run on the host (creating the bucket, the strea
 
 #### With short-lived credentials (SSO): no second account
 
-With an SSO session (or GitHub OIDC in CI), the connector assumes `AWS_STS_ROLE_ARN` **from your own session** (IAM role
+With an SSO session, the connector assumes `AWS_STS_ROLE_ARN` **from your own session** (IAM role
 chaining, 1 hour per assumed session, renewed by the connector). Neither the second account keys nor
 `$HOME/.aws/credentials-with-assuming-iam-role` are needed: `handle_aws_assume_role_credentials` leaves the key fields
 of the config empty (the provider then uses the default credentials chain, which reads the session from the credentials
@@ -234,53 +234,23 @@ Exit code 1 means the keys don't work.
 | `--dry-run` | print what would be stored and the IAM policies |
 | `--no-store` | print the export commands instead of storing the values |
 
-## 🤖 CI: GitHub OIDC, no access key
+## 🤖 CI: no AWS login
 
-CI stores no AWS access key. Each job runs in the GitHub environment `cloud` (shared with the Azure login of CI) with
-`permissions: id-token: write`, and `aws-actions/configure-aws-credentials` assumes the IAM role `vars.AWS_CI_ROLE_ARN`
-with a GitHub OIDC token, for 6 hours. The role trusts exactly `repo:<owner>/<repo>:environment:cloud` (audience
-`sts.amazonaws.com`).
+CI has no AWS credentials: no access key is stored, and no login step runs. So in CI:
 
-What the role may do:
+- every example that calls `handle_aws_credentials` exits 111 (skipped): `CI_AWS_EXAMPLES_ENABLED` is `false` in
+  ci.yml whenever the job has no `AWS_ACCESS_KEY_ID`
+- an example that needs a file from the S3 bucket (`get_3rdparty_file`) exits 111 too
+- "Update README" and "Close the 🔥 issues" are skipped: the CI results live in the S3 bucket, so the other tests run
+  without result tracking
+- `playground cloud-resources cleanup` skips AWS and still cleans up the other clouds and Confluent Cloud
 
-| Scope | Allowed |
-| --- | --- |
-| `kafka-docker-playground` bucket | read everything, write the CI results (`ci/`, `ci_output/`) |
-| ECR `kafka-docker-playground/oracle-db-prebuilt` | pull and push the prebuilt Oracle image |
-| S3 buckets, DynamoDB tables, SQS queues, Kinesis streams, Lambda functions, CloudWatch log groups, Redshift clusters named `pg*` | everything: the examples name their resources `pg<user>…` |
-| CloudWatch metrics, EC2 | put / read metrics; describe, and create / delete the security groups of the Redshift examples |
-| IAM roles named `pg*` | create / delete, attach only `AWSLambdaBasicExecutionRole`, pass them to Lambda only (the Lambda examples) |
-
-A new AWS example must name its resources `pg…` (or the role needs one more statement).
-
-The assume-role variants assume `vars.AWS_STS_ROLE_ARN` from that role (see "With short-lived credentials" in
-step 2): a role with the same `pg*`
-permissions, trusting the CI role with the external id `123`. `run-tests.sh` skips them when `AWS_STS_ROLE_ARN` is not
-set.
-
-The fully managed examples use the provider integration `vars.AWS_PROVIDER_INTEGRATION_ID` of the CI Confluent Cloud
-environment, whose IAM role has the same `pg*` permissions (see [Fully managed examples](/aws?id=🤝-fully-managed-examples-provider-integration)).
-Without that variable they are skipped (exit 111).
-
-Some examples can't run with short-lived credentials, and are skipped in CI (exit 111 or `⏭ skipping`):
-
-| Examples | Why |
-| --- | --- |
-| `fm-aws-cloudwatch-metrics-sink`, `fm-aws-redshift-sink`, custom connectors, other fully managed connectors with AWS keys | the connector config has no session token field: `⏭️ CI has AWS short live credentials (GitHub OIDC), a fully managed or custom connector needs an access key, skipping` |
-| Snowflake Iceberg external volume (self-managed and fully managed) | they create an IAM role trusted by Snowflake with an inline policy, which the role may not do |
+A login step that exports `AWS_ACCESS_KEY_ID` (and the secret / session token) before these steps turns all of this
+back on. `CI_AWS_EXAMPLES_ENABLED: 'false'` stays a kill switch for credentials that may only read the bucket: the
+examples then exit 111 while `get_3rdparty_file` and the Oracle image download keep working.
 
 A fully managed example whose connector never gets the AWS keys (provider integration) sets
-`AWS_KEYS_NOT_IN_CONNECTOR=true` before `handle_aws_credentials`: it then runs with short-lived credentials, in CI and
-locally (SSO).
-
-`CI_AWS_EXAMPLES_ENABLED` in ci.yml is a kill switch: when `false`, every example that calls `handle_aws_credentials`
-exits 111 in CI, while `get_3rdparty_file` and the Oracle image download keep working.
-
-It follows the repository variable `AWS_CI_ROLE_ARN`. With the variable empty, CI runs with no AWS login at all: the
-"AWS credentials (GitHub OIDC)" step is skipped in every job, the AWS examples exit 111, an example that needs a file
-from the S3 bucket (`get_3rdparty_file`) exits 111 too, and "Update README" / "Close the 🔥 issues" are skipped
-(the CI results live in S3). The other tests run as usual, without result tracking. Setting the variable again
-restores everything.
+`AWS_KEYS_NOT_IN_CONNECTOR=true` before `handle_aws_credentials`: it then runs with short-lived credentials (SSO).
 
 ## 💡 Good to know
 
@@ -289,7 +259,7 @@ restores everything.
   works). Storing the keys with `setup`, or exporting the session (`assume <profile>`), avoids the surprise.
 - **Where the values are stored:** `playground secrets set` stores them in your secrets store (see
   [credentials](deep-dive-secrets.md)). When `secrets.github-repo` is configured (maintainers), it also pushes them to
-  the GitHub Actions secrets and variables (CI itself logs in with GitHub OIDC, see above): use `--no-store` to try
+  the GitHub Actions secrets and variables: use `--no-store` to try
   other keys without changing them.
 - **Costs:** a run stopped halfway can leave a Redshift cluster, a Kinesis stream or a bucket behind:
   `playground cloud-resources aws list`, and `playground cloud-resources cleanup --resource aws --dry-run`.

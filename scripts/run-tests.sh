@@ -310,7 +310,7 @@ do
             continue
         fi
 
-        # the assuming IAM role variants assume AWS_STS_ROLE_ARN, from the GitHub OIDC role of CI (role chaining, see
+        # the assuming IAM role variants assume AWS_STS_ROLE_ARN, from the AWS credentials of CI (role chaining, see
         # handle_aws_assume_role_credentials): without that role they would fail before anything else
         if [[ "$script" == *assum*iam-role* ]] && [ -z "$AWS_STS_ROLE_ARN" ]
         then

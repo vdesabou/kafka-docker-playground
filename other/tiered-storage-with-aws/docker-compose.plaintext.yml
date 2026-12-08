@@ -18,6 +18,6 @@ services:
       # See https://github.com/vdesabou/kafka-docker-playground/issues/120
       AWS_ACCESS_KEY_ID: "$AWS_ACCESS_KEY_ID"
       AWS_SECRET_ACCESS_KEY: "$AWS_SECRET_ACCESS_KEY"
-      # short-lived credentials (SSO, assumed role, GitHub OIDC in CI): the broker reads them with the default AWS
+      # short-lived credentials (SSO, assumed role): the broker reads them with the default AWS
       # credentials chain, which needs the session token too. No value: passed only when it is set on the host
       AWS_SESSION_TOKEN:

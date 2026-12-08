@@ -34,12 +34,9 @@ jobs:
     if: github.repository == 'vdesabou/kafka-docker-playground'
     runs-on: ubuntu-latest
     # actions: read for the last successful run of this workflow (the push to the docs repository uses DOCS_GITHUB_TOKEN)
-    # id-token: write + environment cloud: the CI results bucket is read with the AWS role of CI (GitHub OIDC)
-    environment: cloud
     permissions:
       contents: read
       actions: read
-      id-token: write
     steps:
       - name: Checkout code
         uses: actions/checkout@v5
@@ -91,19 +88,10 @@ jobs:
             echo "run=true" >> "$GITHUB_OUTPUT"
           fi
 
-      # AWS: role vars.AWS_CI_ROLE_ARN assumed with a GitHub OIDC token (no access key), environment cloud. It may only
-      # read/write the CI results bucket and the Oracle ECR image: update-readme only reads the CI results
-      - name: AWS credentials (GitHub OIDC)
-        if: steps.readme.outputs.run == 'true'
-        uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708 # v5.1.1, pinned: this action handles the OIDC token and the AWS credentials
-        with:
-          role-to-assume: ${{ vars.AWS_CI_ROLE_ARN }}
-          aws-region: us-east-1
-          role-duration-seconds: 21600
-
       # --skip-gh-issues: only the nightly CI creates, comments and closes the 🔥 issues
+      # the CI results are in S3: without AWS credentials, update-readme would see no result at all
       - name: Update README
-        if: steps.readme.outputs.run == 'true'
+        if: steps.readme.outputs.run == 'true' && env.AWS_ACCESS_KEY_ID != ''
         run: |
           tag=$(grep '# default tag' scripts/utils.sh | sed -E 's/.*TAG=([^ ]+).*/\1/')
           cd ./scripts/cli

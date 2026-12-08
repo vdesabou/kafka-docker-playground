@@ -13,7 +13,7 @@ services:
 
   connect:
     volumes:
-      # the credentials file of handle_aws_credentials: with short live credentials (SSO, GitHub OIDC) the access keys
+      # the credentials file of handle_aws_credentials: with short live credentials (SSO) the access keys
       # are removed from the connector config, the connector reads this file (it has the session token)
       - ${AWS_CREDENTIALS_FILE_NAME:-/dev/null}:$CONNECT_CONTAINER_HOME_DIR/.aws/credentials
     environment:

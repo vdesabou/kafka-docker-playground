@@ -2188,7 +2188,7 @@ function get_3rdparty_file () {
     folder="repro-files"
   fi
 
-  # CI with no AWS login (vars.AWS_CI_ROLE_ARN empty in ci.yml): the bucket can't be read. An example needing the file
+  # CI with no AWS credentials: the bucket can't be read. An example needing the file
   # is skipped; other callers (CLI commands) go on without it
   if [ -n "$GITHUB_RUN_NUMBER" ] && [ -z "$AWS_ACCESS_KEY_ID" ] && [ ! -s "$HOME/.aws/credentials" ]
   then
@@ -6748,40 +6748,16 @@ function display_ngrok_token_checks () {
   fi
 }
 
-# CI login as the service principal AZ_CLIENT_ID: with a GitHub OIDC token when the job may request one
-# (permissions: id-token: write, federated credential on the app), no secret involved; else with AZ_CLIENT_SECRET.
-# A fresh OIDC token is requested on each call: az can't refresh its access token (about 1 hour) from an expired one,
-# so a long example calls this again before its late az commands
+# CI login as the service principal AZ_CLIENT_ID with AZ_CLIENT_SECRET. az can't refresh its access token (about 1
+# hour) without logging in again, so a long example calls this again before its late az commands
 function azure_ci_login () {
-  if [ -z "$AZ_CLIENT_ID" ] || [ -z "$AZ_TENANT_ID" ]; then
-    logerror "❌ CI Mode Error: AZ_CLIENT_ID and AZ_TENANT_ID must be set"
+  if [ -z "$AZ_CLIENT_ID" ] || [ -z "$AZ_TENANT_ID" ] || [ -z "$AZ_CLIENT_SECRET" ]; then
+    logerror "❌ CI Mode Error: AZ_CLIENT_ID, AZ_CLIENT_SECRET and AZ_TENANT_ID must be set"
     return 1
   fi
-  if [ -n "$ACTIONS_ID_TOKEN_REQUEST_URL" ] && [ -n "$ACTIONS_ID_TOKEN_REQUEST_TOKEN" ]; then
-    log "🚀 GitHub Action detected: Logging in via Service Principal with a GitHub OIDC token (no secret)"
-    local oidc_token
-    oidc_token=$(curl -sS -m 30 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
-                   "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=api://AzureADTokenExchange" | jq -r '.value // empty')
-    if [ -z "$oidc_token" ]; then
-      logerror "❌ could not get a GitHub OIDC token (the job needs permissions: id-token: write)"
-      return 1
-    fi
-    if ! az login --service-principal -u "$AZ_CLIENT_ID" --tenant "$AZ_TENANT_ID" --federated-token "$oidc_token" > /dev/null 2>&1; then
-      # the subject of the token (base64url payload, without padding)
-      local payload
-      payload=$(echo "$oidc_token" | cut -d. -f2 | tr '_-' '/+')
-      while [ $(( ${#payload} % 4 )) -ne 0 ]; do payload="${payload}="; done
-      logerror "❌ Entra ID refused the GitHub OIDC token: the app $AZ_CLIENT_ID needs a federated credential for subject $(echo "$payload" | base64 -d 2> /dev/null | jq -r '.sub' 2> /dev/null)"
-      return 1
-    fi
-  elif [ -n "$AZ_CLIENT_SECRET" ]; then
-    log "🚀 GitHub Action detected: Logging in via Service Principal (MFA-exempt)"
-    if ! az login --service-principal -u "$AZ_CLIENT_ID" -p "$AZ_CLIENT_SECRET" --tenant "$AZ_TENANT_ID" > /dev/null 2>&1; then
-      logerror "❌ Service Principal login failed (AZ_CLIENT_SECRET)"
-      return 1
-    fi
-  else
-    logerror "❌ CI Mode Error: no GitHub OIDC token (permissions: id-token: write) and no AZ_CLIENT_SECRET"
+  log "🚀 GitHub Action detected: Logging in via Service Principal (MFA-exempt)"
+  if ! az login --service-principal -u "$AZ_CLIENT_ID" -p "$AZ_CLIENT_SECRET" --tenant "$AZ_TENANT_ID" > /dev/null 2>&1; then
+    logerror "❌ Service Principal login failed (AZ_CLIENT_SECRET)"
     return 1
   fi
 }
@@ -6811,11 +6787,11 @@ function login_and_maybe_set_azure_subscription () {
   # a subscription is listed once per cached identity (your user, an old service principal): the one logged in now
   azure_login_type="user"
   if [ ! -z "$GITHUB_RUN_NUMBER" ]; then
-    # CI/CD Mode: Use Service Principal (GitHub OIDC, or AZ_CLIENT_SECRET)
-    # no Azure login configured for CI (repository variable AZ_CLIENT_ID empty): an example is skipped
-    if [ -z "$AZ_CLIENT_ID" ] && [ "${FUNCNAME[1]}" == "main" ]
+    # CI/CD Mode: Use Service Principal (AZ_CLIENT_ID + AZ_CLIENT_SECRET)
+    # no Azure login configured for CI: an example is skipped
+    if { [ -z "$AZ_CLIENT_ID" ] || [ -z "$AZ_CLIENT_SECRET" ]; } && [ "${FUNCNAME[1]}" == "main" ]
     then
-      logwarn "⏭️ CI has no Azure login (AZ_CLIENT_ID is not set), skipping"
+      logwarn "⏭️ CI has no Azure login (AZ_CLIENT_ID or AZ_CLIENT_SECRET is not set), skipping"
       exit 111
     fi
     azure_login_type="servicePrincipal"
@@ -6985,17 +6961,17 @@ function get_optional_env_vars () {
   } | tr ' ' '\n' | awk 'NF' | sort -u
 }
 
-# CI: the AWS role of CI (GitHub OIDC) only reaches the CI results bucket and the Oracle ECR image, ci.yml says so with
-# CI_AWS_EXAMPLES_ENABLED=false: true when an example must not use AWS
+# CI: ci.yml sets CI_AWS_EXAMPLES_ENABLED=false when CI has no AWS credentials (or they only reach the CI results
+# bucket and the Oracle ECR image): true when an example must not use AWS
 function aws_ci_examples_disabled () {
   [ -n "$GITHUB_RUN_NUMBER" ] && [ "${CI_AWS_EXAMPLES_ENABLED:-true}" == "false" ]
 }
 
-# an example (or a lab exercise) that creates AWS resources: exit 111 (skipped) in CI while the AWS role of CI can't
+# an example (or a lab exercise) that creates AWS resources: exit 111 (skipped) in CI while CI can't
 function aws_ci_skip_example () {
   if aws_ci_examples_disabled
   then
-    logwarn "⏭️ CI_AWS_EXAMPLES_ENABLED=false: the AWS role of CI can't create AWS resources, skipping"
+    logwarn "⏭️ CI_AWS_EXAMPLES_ENABLED=false: CI can't create AWS resources, skipping"
     exit 111
   fi
 }
@@ -7146,7 +7122,7 @@ EOF
       then
         if [ -n "$GITHUB_RUN_NUMBER" ]
         then
-          logwarn "⏭️ CI has AWS short live credentials (GitHub OIDC), a fully managed or custom connector needs an access key, skipping"
+          logwarn "⏭️ CI has AWS short live credentials, a fully managed or custom connector needs an access key, skipping"
           exit 111
         fi
         logerror "❌ AWS short live credentials are not supported for fully managed connectors or custom connectors"
@@ -7232,7 +7208,7 @@ EOF
 # For the *assum*iam-role* examples, called right after handle_aws_credentials. The connector assumes AWS_STS_ROLE_ARN
 # (external id 123), with base credentials that are either:
 #   - the access key of a second account (AWS_ACCOUNT_WITH_ASSUME_ROLE_AWS_ACCESS_KEY_ID / _SECRET_ACCESS_KEY), or
-#   - the short-lived credentials of handle_aws_credentials (SSO, GitHub OIDC in CI): IAM role chaining, the role
+#   - the short-lived credentials of handle_aws_credentials (SSO): IAM role chaining, the role
 #     must trust that identity
 # $1 = keys: the connector config holds the base keys (built-in or custom AwsAssumeRoleCredentialsProvider). With
 #            short-lived credentials they are exported empty, so the provider falls back to the default credentials
@@ -7320,7 +7296,7 @@ EOF
 # with AWS_KEYS_NOT_IN_CONNECTOR=true) and bootstrap_ccloud_environment.
 #  - static AWS keys and no AWS_PROVIDER_INTEGRATION_ID: the access key, as before. $1 is the name of the secret
 #    field: aws.secret.access.key (default), aws.secret.key.id for the Kinesis and SQS sources
-#  - otherwise (SSO, GitHub OIDC in CI…): "IAM Roles" with the Confluent Cloud provider integration
+#  - otherwise (SSO…): "IAM Roles" with the Confluent Cloud provider integration
 #    AWS_PROVIDER_INTEGRATION_ID (environment, playground secrets, CI variable). Without it, ccloud_aws_provider_integration
 #    finds or creates the one of the current Confluent Cloud environment
 function ccloud_aws_connector_auth () {
@@ -7349,7 +7325,7 @@ function ccloud_aws_connector_auth () {
   then
     if [ -n "$GITHUB_RUN_NUMBER" ]
     then
-      logwarn "⏭️ AWS_PROVIDER_INTEGRATION_ID is not set: CI has short-lived AWS credentials (GitHub OIDC) and a fully managed connector needs a provider integration, skipping"
+      logwarn "⏭️ AWS_PROVIDER_INTEGRATION_ID is not set: CI has short-lived AWS credentials and a fully managed connector needs a provider integration, skipping"
       exit 111
     fi
     ccloud_aws_provider_integration
@@ -7499,7 +7475,7 @@ function gcp_adc_path () {
 # Sets GCP_CREDENTIALS_MODE for the example and exports GCP_PROJECT:
 #  - sa: a service account key (GCP_KEYFILE_CONTENT, or keyfile.json of the example), written to ${DIR}/keyfile.json
 #  - adc: Application Default Credentials, no key: your gcloud login (gcloud auth application-default login), or in CI
-#    the workload identity federation file of GitHub OIDC (GOOGLE_APPLICATION_CREDENTIALS, type external_account)
+#    an external_account file (workload identity federation) set in GOOGLE_APPLICATION_CREDENTIALS
 # A fully managed example whose connector never gets the key (provider integration, ccloud_gcp_connector_auth) sets
 # GCP_KEYS_NOT_IN_CONNECTOR=true first: it then runs with ADC.
 function handle_gcp_credentials () {
@@ -7537,7 +7513,7 @@ function handle_gcp_credentials () {
     then
       if [ -n "$GITHUB_RUN_NUMBER" ]
       then
-        logwarn "⏭️ CI has no GCP service account key (GitHub OIDC only), and this connector needs one, skipping"
+        logwarn "⏭️ CI has no GCP service account key, and this connector needs one, skipping"
         exit 111
       fi
       logerror "❌ ADC ($adc_type) is not supported for this fully managed or custom connector"
@@ -7623,7 +7599,7 @@ function gcp_gcloud_config_container () {
 # with GCP_KEYS_NOT_IN_CONNECTOR=true), gcp_gcloud_config_container and bootstrap_ccloud_environment.
 #  - a service account key and no GCP_PROVIDER_INTEGRATION_ID: the key, as before. $1 is the name of the key field
 #    of the connector (gcs.credentials.config, keyfile, gcp.pubsub.credentials.json…)
-#  - otherwise (ADC: your gcloud login, GitHub OIDC in CI): "Google service account impersonation" with the Confluent
+#  - otherwise (ADC: your gcloud login): "Google service account impersonation" with the Confluent
 #    Cloud provider integration GCP_PROVIDER_INTEGRATION_ID (environment, playground secrets, CI variable). Without it,
 #    ccloud_gcp_provider_integration finds or creates the one of the current Confluent Cloud environment
 function ccloud_gcp_connector_auth () {

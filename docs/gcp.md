@@ -266,19 +266,16 @@ playground account gcp check --keyfile connect/connect-gcp-gcs-sink/keyfile.json
 
 `playground account gcp check` takes `--project` and `--keyfile`.
 
-## 🤖 CI: GitHub OIDC, no key
+## 🤖 CI: no GCP login
 
-CI holds no GCP service account key. The test jobs log in with `google-github-actions/auth`: workload identity
-federation (pool `github`, provider limited to this repository and the GitHub environment `cloud`) impersonates the
-service account `vars.GCP_CI_SERVICE_ACCOUNT` (Cloud Storage admin, BigQuery user and data editor, Pub/Sub editor),
-and exports `GOOGLE_APPLICATION_CREDENTIALS` (an `external_account` file, refreshed with the OIDC token of the job).
+CI has no GCP credentials: no service account key is stored, and no login step runs. Every GCP example is skipped in
+CI: the fully managed ones exit 111 in `handle_gcp_credentials`
+(`⏭️ CI has no GCP credentials (GCP_KEYFILE_CONTENT and GOOGLE_APPLICATION_CREDENTIALS are not set), skipping`).
 
-- The five fully managed examples above run with it: `gcloud` gets an access token from that file, the connectors use
-  the provider integration `vars.GCP_PROVIDER_INTEGRATION_ID` (service account `kdp-ccloud-pi`). Without that
-  variable they are skipped (exit 111).
-- The other GCP examples still need a key: the Confluent self-managed GCP connectors (GCS, Spanner, Bigtable, Pub/Sub
-  source, Firebase, Cloud Functions, Dataproc) and the other fully managed ones load a `service_account` JSON key
-  only, so workload identity federation, ADC and impersonated credentials are refused.
+The Confluent self-managed GCP connectors (GCS, Spanner, Bigtable, Pub/Sub source, Firebase, Cloud Functions,
+Dataproc) and most fully managed ones load a `service_account` JSON key only, so workload identity federation, ADC and
+impersonated credentials are refused anyway; the five fully managed examples above also run keyless with the provider
+integration, from your own ADC.
 
 `ci.yml` doesn't pass `GCP_KEYFILE_CONTENT`, and `run-tests.sh` skips every script that uses it:
 

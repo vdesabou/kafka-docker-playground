@@ -12001,7 +12001,7 @@ function aws_account_resolve_credentials () {
 function aws_assume_role_trust_policy () {
   jq -cn --arg p "$1" '{Version: "2012-10-17", Statement: [{Effect: "Allow", Principal: {AWS: $p}, Action: "sts:AssumeRole", Condition: {StringEquals: {"sts:ExternalId": "123"}}}]}'
 }
-# The same role assumed from a short-lived session (SSO, GitHub OIDC): trusted by the account, restricted to the
+# The same role assumed from a short-lived session (SSO): trusted by the account, restricted to the
 # caller's own role with aws:PrincipalArn (survives the role being recreated, unlike a role principal)
 function aws_assume_role_trust_policy_for_role () {
   jq -cn --arg account "$1" --arg role "$2" '{Version: "2012-10-17", Statement: [{Effect: "Allow", Principal: {AWS: ("arn:aws:iam::" + $account + ":root")}, Action: "sts:AssumeRole", Condition: {StringEquals: {"sts:ExternalId": "123"}, ArnEquals: {"aws:PrincipalArn": $role}}}]}'
