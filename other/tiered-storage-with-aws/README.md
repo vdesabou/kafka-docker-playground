@@ -14,6 +14,8 @@ Quickly test [Tiered Storage](https://docs.confluent.io/current/kafka/tiered-sto
 
 You can either export environment variables `AWS_REGION`, `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` or set files `~/.aws/credentials` and `~/.aws/config`.
 
+Short-lived credentials (SSO, assumed role) work too: export `AWS_SESSION_TOKEN` as well, or keep `aws_session_token` in the first profile of `~/.aws/credentials`. The broker reads the credentials with the default AWS credentials chain, so the session token is passed to it along with the access key.
+
 ## How to run
 
 Simply run:
