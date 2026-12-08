@@ -16,7 +16,7 @@ Additional inputs for the IAM role variants:
 
 | Variable / file | Used by | Description |
 | --- | --- | --- |
-| `$HOME/.aws/credentials-with-assuming-iam-role` | `dynamodb-sink-with-assuming-iam-role.sh` | AWS credentials file configured to assume the IAM role, mounted as `~/.aws/credentials` in the Connect container (with your `~/.aws/config`). Not needed with short-lived credentials (SSO, GitHub OIDC in CI): a profile assuming `AWS_STS_ROLE_ARN` is generated |
+| `$HOME/.aws/credentials-with-assuming-iam-role` | `dynamodb-sink-with-assuming-iam-role.sh` | AWS credentials file configured to assume the IAM role, mounted as `~/.aws/credentials` in the Connect container (with your `~/.aws/config`). Not needed with short-lived credentials (SSO): a profile assuming `AWS_STS_ROLE_ARN` is generated |
 | `AWS_STS_ROLE_ARN` | `*-assuming-iam-role-config.sh`, `*-custom-aws-credential-provider.sh` | ARN of the IAM role to assume |
 | `AWS_ACCOUNT_WITH_ASSUME_ROLE_AWS_ACCESS_KEY_ID` | `*-assuming-iam-role-config.sh`, `*-custom-aws-credential-provider.sh` | Access key of the account allowed to assume the role (not needed with short-lived credentials: the connector assumes the role from them, role chaining) |
 | `AWS_ACCOUNT_WITH_ASSUME_ROLE_AWS_SECRET_ACCESS_KEY` | `*-assuming-iam-role-config.sh`, `*-custom-aws-credential-provider.sh` | Secret key of the account allowed to assume the role (not needed with short-lived credentials: the connector assumes the role from them, role chaining) |

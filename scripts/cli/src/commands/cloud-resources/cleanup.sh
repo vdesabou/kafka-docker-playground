@@ -95,6 +95,12 @@ function nightly_cloud_ready () {
 function cleanup_aws () {
     if [ ! -f $HOME/.aws/credentials ] && ( [ -z "$AWS_ACCESS_KEY_ID" ] || [ -z "$AWS_SECRET_ACCESS_KEY" ] )
     then
+        # CI with no AWS credentials: the other clouds and Confluent Cloud are still cleaned up
+        if [ -n "$GITHUB_RUN_NUMBER" ]
+        then
+            logwarn "⏭️ CI has no AWS credentials, skipping AWS cleanup"
+            return
+        fi
         logerror "❌ either the file $HOME/.aws/credentials is not present or environment variables AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY are not set!"
         exit 1
     else
@@ -220,6 +226,12 @@ function cleanup_aws () {
 }
 
 function cleanup_azure () {
+    # CI with no Azure login: the other clouds and Confluent Cloud are still cleaned up
+    if [ -n "$GITHUB_RUN_NUMBER" ] && { [ -z "$AZ_CLIENT_ID" ] || [ -z "$AZ_CLIENT_SECRET" ]; }
+    then
+        logwarn "⏭️ CI has no Azure login (AZ_CLIENT_ID or AZ_CLIENT_SECRET is not set), skipping Azure cleanup"
+        return
+    fi
     if [[ -z "$nightly" ]] || [ -n "$AZ_CLIENT_ID" ]
     then
         login_and_maybe_set_azure_subscription

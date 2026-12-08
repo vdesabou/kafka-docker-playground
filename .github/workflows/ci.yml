@@ -36,12 +36,8 @@ jobs:
     if: ${{ github.event.inputs.test_name == '' }}
     # same runner for docker and podman runs: podman needs >= 5.0, ubuntu-24.04 only has 4.9 (#9063)
     runs-on: ubuntu-26.04
-    # cloud logins with GitHub OIDC tokens, no stored secret: Azure (federated credential of AZ_CLIENT_ID) and AWS (role
-    # vars.AWS_CI_ROLE_ARN) both trust subject repo:<repo>:environment:cloud
-    environment: cloud
     permissions:
       contents: read
-      id-token: write
     name: ${{ matrix.tag }} ${{ matrix.test_list }} ${{ matrix.playground_environment }} ${{ (github.event.inputs.container_engine == 'podman' || github.event.schedule == '17 6 * * *') && '🦭' || '' }}
     strategy:
       fail-fast: false
@@ -224,26 +220,6 @@ jobs:
         if: (github.event.inputs.container_engine == 'podman' || github.event.schedule == '17 6 * * *') && env.SKIP_JOB != 'true'
         run: bash scripts/ci-setup-podman.sh
 
-      # AWS: role vars.AWS_CI_ROLE_ARN assumed with a GitHub OIDC token (no access key), environment cloud: the CI
-      # results bucket, the Oracle ECR image and the pg* resources of the AWS examples (see docs/aws.md)
-      - name: AWS credentials (GitHub OIDC)
-        if: env.SKIP_JOB != 'true' && vars.AWS_CI_ROLE_ARN != ''
-        uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708 # v5.1.1, pinned: this action handles the OIDC token and the AWS credentials
-        with:
-          role-to-assume: ${{ vars.AWS_CI_ROLE_ARN }}
-          aws-region: us-east-1
-          role-duration-seconds: 21600
-
-      # GCP: service account vars.GCP_CI_SERVICE_ACCOUNT impersonated through workload identity federation (GitHub
-      # OIDC, no key): the gcloud commands of the GCP examples; their fully managed connectors use the provider
-      # integration vars.GCP_PROVIDER_INTEGRATION_ID (see docs/gcp.md)
-      - name: GCP credentials (GitHub OIDC)
-        if: env.SKIP_JOB != 'true' && vars.GCP_WORKLOAD_IDENTITY_PROVIDER != ''
-        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0, pinned: this action handles the OIDC token and the GCP credentials file
-        with:
-          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
-          service_account: ${{ vars.GCP_CI_SERVICE_ACCOUNT }}
-
       - name: Set up credentials
         if: env.SKIP_JOB != 'true'
         run: |
@@ -264,8 +240,8 @@ jobs:
           S3_PROVIDER_INTEGRATION_ID: ${{ vars.S3_PROVIDER_INTEGRATION_ID}}
           AWS_PROVIDER_INTEGRATION_ID: ${{ vars.AWS_PROVIDER_INTEGRATION_ID}}
           GCP_PROVIDER_INTEGRATION_ID: ${{ vars.GCP_PROVIDER_INTEGRATION_ID}}
-          # 'false' (no AWS login, vars.AWS_CI_ROLE_ARN empty): the examples that need AWS credentials exit 111 (kill switch)
-          CI_AWS_EXAMPLES_ENABLED: ${{ vars.AWS_CI_ROLE_ARN != '' }}
+          # 'false' (CI has no AWS credentials): the examples that need AWS credentials exit 111 (kill switch)
+          CI_AWS_EXAMPLES_ENABLED: ${{ env.AWS_ACCESS_KEY_ID != '' }}
           AWS_REGION: ${{ vars.AWS_REGION}}
           AWS_STS_ROLE_ARN: ${{ vars.AWS_STS_ROLE_ARN}}
           AZ_USER: ${{ vars.AZ_USER}}
@@ -382,7 +358,7 @@ jobs:
 
       # the parameter references (config-<class>.txt|json) written next to the examples by create-or-update: uploaded
       # here, committed by the update-connector-configs job, which has no cloud credentials (never git add . in a job
-      # that has them: it committed the credentials file of google-github-actions/auth)
+      # that may have them)
       - name: Collect changed connector config files
         if: always() && env.SKIP_JOB != 'true'
         run: |
@@ -410,12 +386,8 @@ jobs:
     if: ${{ github.event.inputs.test_name != '' }}
     # same runner for docker and podman runs: podman needs >= 5.0, ubuntu-24.04 only has 4.9 (#9063)
     runs-on: ubuntu-26.04
-    # cloud logins with GitHub OIDC tokens, no stored secret: Azure (federated credential of AZ_CLIENT_ID) and AWS (role
-    # vars.AWS_CI_ROLE_ARN) both trust subject repo:<repo>:environment:cloud
-    environment: cloud
     permissions:
       contents: read
-      id-token: write
     name: ${{ matrix.tag }} ${{ matrix.test_list }} ${{ matrix.playground_environment }} ${{ github.event.inputs.container_engine == 'podman' && '🦭' || '' }}
     strategy:
       fail-fast: false
@@ -541,26 +513,6 @@ jobs:
         if: github.event.inputs.container_engine == 'podman' && env.SKIP_JOB != 'true'
         run: bash scripts/ci-setup-podman.sh
 
-      # AWS: role vars.AWS_CI_ROLE_ARN assumed with a GitHub OIDC token (no access key), environment cloud: the CI
-      # results bucket, the Oracle ECR image and the pg* resources of the AWS examples (see docs/aws.md)
-      - name: AWS credentials (GitHub OIDC)
-        if: env.SKIP_JOB != 'true' && vars.AWS_CI_ROLE_ARN != ''
-        uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708 # v5.1.1, pinned: this action handles the OIDC token and the AWS credentials
-        with:
-          role-to-assume: ${{ vars.AWS_CI_ROLE_ARN }}
-          aws-region: us-east-1
-          role-duration-seconds: 21600
-
-      # GCP: service account vars.GCP_CI_SERVICE_ACCOUNT impersonated through workload identity federation (GitHub
-      # OIDC, no key): the gcloud commands of the GCP examples; their fully managed connectors use the provider
-      # integration vars.GCP_PROVIDER_INTEGRATION_ID (see docs/gcp.md)
-      - name: GCP credentials (GitHub OIDC)
-        if: env.SKIP_JOB != 'true' && vars.GCP_WORKLOAD_IDENTITY_PROVIDER != ''
-        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0, pinned: this action handles the OIDC token and the GCP credentials file
-        with:
-          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
-          service_account: ${{ vars.GCP_CI_SERVICE_ACCOUNT }}
-
       - name: Set up credentials
         if: env.SKIP_JOB != 'true'
         run: |
@@ -581,8 +533,8 @@ jobs:
           S3_PROVIDER_INTEGRATION_ID: ${{ vars.S3_PROVIDER_INTEGRATION_ID}}
           AWS_PROVIDER_INTEGRATION_ID: ${{ vars.AWS_PROVIDER_INTEGRATION_ID}}
           GCP_PROVIDER_INTEGRATION_ID: ${{ vars.GCP_PROVIDER_INTEGRATION_ID}}
-          # 'false' (no AWS login, vars.AWS_CI_ROLE_ARN empty): the examples that need AWS credentials exit 111 (kill switch)
-          CI_AWS_EXAMPLES_ENABLED: ${{ vars.AWS_CI_ROLE_ARN != '' }}
+          # 'false' (CI has no AWS credentials): the examples that need AWS credentials exit 111 (kill switch)
+          CI_AWS_EXAMPLES_ENABLED: ${{ env.AWS_ACCESS_KEY_ID != '' }}
           AWS_REGION: ${{ vars.AWS_REGION}}
           AWS_STS_ROLE_ARN: ${{ vars.AWS_STS_ROLE_ARN}}
           AZ_USER: ${{ vars.AZ_USER}}
@@ -699,7 +651,7 @@ jobs:
 
       # the parameter references (config-<class>.txt|json) written next to the examples by create-or-update: uploaded
       # here, committed by the update-connector-configs job, which has no cloud credentials (never git add . in a job
-      # that has them: it committed the credentials file of google-github-actions/auth)
+      # that may have them)
       - name: Collect changed connector config files
         if: always() && env.SKIP_JOB != 'true'
         run: |
@@ -726,12 +678,8 @@ jobs:
   post-build-cleanup:
     name: Cleanup resources
     runs-on: ubuntu-latest
-    # cloud logins with GitHub OIDC tokens, no stored secret: Azure (federated credential of AZ_CLIENT_ID) and AWS (role
-    # vars.AWS_CI_ROLE_ARN) both trust subject repo:<repo>:environment:cloud
-    environment: cloud
     permissions:
       contents: read
-      id-token: write
     # not after podman runs: they end during the work day, the cleanup would delete cloud resources in use
     if: ${{ always() && github.event.inputs.test_name == '' && github.event.inputs.container_engine != 'podman' && github.event.schedule != '17 6 * * *' }}
     needs: [build, execute_one_test]
@@ -765,16 +713,6 @@ jobs:
             test -x /usr/local/bin/confluent
             export PATH=$PATH:/usr/local/bin
             
-      # AWS: role vars.AWS_CI_ROLE_ARN assumed with a GitHub OIDC token (no access key), environment cloud: the CI
-      # results bucket, the Oracle ECR image and the pg* resources of the AWS examples (see docs/aws.md)
-      - name: AWS credentials (GitHub OIDC)
-        if: env.SKIP_JOB != 'true' && vars.AWS_CI_ROLE_ARN != ''
-        uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708 # v5.1.1, pinned: this action handles the OIDC token and the AWS credentials
-        with:
-          role-to-assume: ${{ vars.AWS_CI_ROLE_ARN }}
-          aws-region: us-east-1
-          role-duration-seconds: 21600
-
       - name: Cleanup resources
         run: |
           cd ./scripts/cli
@@ -833,12 +771,8 @@ jobs:
   close-fixed-issues:
     name: Close fixed issues
     runs-on: ubuntu-latest
-    # cloud logins with GitHub OIDC tokens, no stored secret: Azure (federated credential of AZ_CLIENT_ID) and AWS (role
-    # vars.AWS_CI_ROLE_ARN) both trust subject repo:<repo>:environment:cloud
-    environment: cloud
     permissions:
       contents: read
-      id-token: write
     if: ${{ always() && github.event.inputs.test_name != '' }}
     needs: [execute_one_test]
     steps:
@@ -848,19 +782,9 @@ jobs:
           repository: vdesabou/kafka-docker-playground
           fetch-depth: 0
 
-      # AWS: role vars.AWS_CI_ROLE_ARN assumed with a GitHub OIDC token (no access key), environment cloud: the CI
-      # results bucket, the Oracle ECR image and the pg* resources of the AWS examples (see docs/aws.md)
-      - name: AWS credentials (GitHub OIDC)
-        if: env.SKIP_JOB != 'true' && vars.AWS_CI_ROLE_ARN != ''
-        uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708 # v5.1.1, pinned: this action handles the OIDC token and the AWS credentials
-        with:
-          role-to-assume: ${{ vars.AWS_CI_ROLE_ARN }}
-          aws-region: us-east-1
-          role-duration-seconds: 21600
-
       - name: Close the 🔥 issues of the tests fixed by this run
-        # the CI results are in S3: without the AWS login, no test would look fixed
-        if: vars.AWS_CI_ROLE_ARN != ''
+        # the CI results are in S3: without AWS credentials, no test would look fixed
+        if: env.AWS_ACCESS_KEY_ID != ''
         run: |
           cd ./scripts/cli
           # never creates, comments or edits an issue: a failure here is often a fix branch being tried
@@ -874,12 +798,8 @@ jobs:
     # runs in parallel with post-build-cleanup, they don't depend on each other
     name: Update README
     runs-on: ubuntu-latest
-    # cloud logins with GitHub OIDC tokens, no stored secret: Azure (federated credential of AZ_CLIENT_ID) and AWS (role
-    # vars.AWS_CI_ROLE_ARN) both trust subject repo:<repo>:environment:cloud
-    environment: cloud
     permissions:
       contents: read
-      id-token: write
     if: ${{ always() && github.event.inputs.test_name == '' }}
     needs: [build, execute_one_test]
     steps:
@@ -918,19 +838,9 @@ jobs:
           cd ./scripts/cli
           ./playground update-docs
 
-      # AWS: role vars.AWS_CI_ROLE_ARN assumed with a GitHub OIDC token (no access key), environment cloud: the CI
-      # results bucket, the Oracle ECR image and the pg* resources of the AWS examples (see docs/aws.md)
-      - name: AWS credentials (GitHub OIDC)
-        if: env.SKIP_JOB != 'true' && vars.AWS_CI_ROLE_ARN != ''
-        uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708 # v5.1.1, pinned: this action handles the OIDC token and the AWS credentials
-        with:
-          role-to-assume: ${{ vars.AWS_CI_ROLE_ARN }}
-          aws-region: us-east-1
-          role-duration-seconds: 21600
-
       - name: Update README
-        # the CI results are in S3: without the AWS login, update-readme would see no result at all (🔥 issues, content.md)
-        if: vars.AWS_CI_ROLE_ARN != ''
+        # the CI results are in S3: without AWS credentials, update-readme would see no result at all (🔥 issues, content.md)
+        if: env.AWS_ACCESS_KEY_ID != ''
         run: |
           cd ./scripts/cli
           ./playground update-readme --tags "8.4.1"
@@ -947,7 +857,7 @@ jobs:
 
   update-connector-configs:
     # commits the parameter references (config-<class>.txt|json) uploaded by the test jobs, on master only. No
-    # environment, no id-token, no cloud secret: this job can't get cloud credentials, so none can end up in the commit.
+    # cloud secret: this job can't get cloud credentials, so none can end up in the commit.
     # Its only secret is GITGUARDIAN_API_KEY, to scan the staged files with ggshield before pushing
     name: Update connector config files
     runs-on: ubuntu-latest
