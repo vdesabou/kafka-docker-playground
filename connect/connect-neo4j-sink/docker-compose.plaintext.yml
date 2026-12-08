@@ -1,0 +1,27 @@
+---
+services:
+
+  # https://neo4j.com/docs/operations-manual/current/docker/introduction/
+  neo4j:
+    image: neo4j:5.26-community
+    hostname: neo4j
+    container_name: neo4j
+    ports:
+    - "7474:7474"
+    - "7687:7687"
+    environment:
+      # authentication disabled to keep the example minimal
+      NEO4J_AUTH: none
+      NEO4J_server_memory_heap_max__size: 1G
+    healthcheck:
+      test: ["CMD-SHELL", "cypher-shell 'RETURN 1' || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  connect:
+    depends_on:
+      neo4j:
+        condition: service_healthy
+    environment:
+      CONNECT_PLUGIN_PATH: /usr/share/confluent-hub-components/neo4j-kafka-connect-neo4j
