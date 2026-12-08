@@ -14,6 +14,9 @@ on:
       - 'docs/install.sh'
       - '.github/workflows/install-script.yml'
 
+permissions:
+  contents: read
+
 jobs:
   install-script:
     name: install.sh on ${{ matrix.os }}

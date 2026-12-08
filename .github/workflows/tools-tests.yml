@@ -28,6 +28,9 @@ on:
       - ".github/workflows/tools-tests.yml"
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   tools-tests:
     name: Tools tests
