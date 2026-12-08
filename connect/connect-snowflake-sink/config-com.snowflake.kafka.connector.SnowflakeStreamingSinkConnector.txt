@@ -87,7 +87,7 @@ Snowflake database schema name
 
 🔘 snowflake.role.name
 
-Snowflake role: snowflake.role.name
+Snowflake role: snowflake.role.name. Required except with snowflake.authenticator=spcs, where the service owner role is used.
 
 	 - Type: STRING
 	 - Default: null
@@ -96,7 +96,7 @@ Snowflake role: snowflake.role.name
 
 🔘 snowflake.authenticator
 
-Authenticator for JDBC and streaming ingest SDK. Valid values: snowflake_jwt, oauth, spcs. Use spcs only when the connector runs inside Snowpark Container Services: Snowflake then supplies the credential, so no key pair or OAuth client is configured, and snowflake.url.name, snowflake.user.name, snowflake.database.name and snowflake.schema.name are filled in from the service environment if not set. snowflake.role.name is still required.
+Authenticator for JDBC and streaming ingest SDK. Valid values: snowflake_jwt, oauth, spcs. Use spcs only when the connector runs inside Snowpark Container Services: Snowflake then supplies the credential, so no key pair or OAuth client is configured, and snowflake.url.name, snowflake.user.name, snowflake.database.name and snowflake.schema.name are filled in from the service environment if not set. snowflake.role.name is optional and overridden: the session uses the role of the service owner.
 
 	 - Type: STRING
 	 - Default: snowflake_jwt
@@ -160,45 +160,45 @@ Explicit OAuth scope to request. Only used when snowflake.oauth.include.scope is
 ==========================
 Proxy Info
 ==========================
-🔘 jvm.proxy.host
+🔘 snowflake.https.proxy.host
 
-JVM option: https.proxyHost
-
-	 - Type: STRING
-	 - Default: 
-	 - Importance: LOW
-	 - Required: false
-
-🔘 jvm.proxy.port
-
-JVM option: https.proxyPort
+Proxy host for HTTPS traffic to Snowflake (JDBC, OAuth and the streaming SDK). Set together with the port. If unset, the JVM's https.proxyHost is used.
 
 	 - Type: STRING
 	 - Default: 
 	 - Importance: LOW
 	 - Required: false
 
-🔘 jvm.nonProxy.hosts
+🔘 snowflake.https.proxy.port
 
-JVM option: http.nonProxyHosts
-
-	 - Type: STRING
-	 - Default: 
-	 - Importance: LOW
-	 - Required: false
-
-🔘 jvm.proxy.username
-
-JVM proxy username
+Proxy port, 1 to 65535. Set together with the host.
 
 	 - Type: STRING
 	 - Default: 
 	 - Importance: LOW
 	 - Required: false
 
-🔘 jvm.proxy.password
+🔘 snowflake.proxy.bypasshosts
 
-JVM proxy password
+Hosts that bypass the proxy, in the JDK http.nonProxyHosts format: entries separated by '|', where '*' matches any characters, for example localhost|127.*|*.internal.example.com.
+
+	 - Type: STRING
+	 - Default: 
+	 - Importance: LOW
+	 - Required: false
+
+🔘 snowflake.https.proxy.username
+
+Proxy user name for basic authentication. Set together with the password.
+
+	 - Type: STRING
+	 - Default: 
+	 - Importance: LOW
+	 - Required: false
+
+🔘 snowflake.https.proxy.password
+
+Proxy password for basic authentication. Set together with the user name.
 
 	 - Type: PASSWORD
 	 - Default: [hidden]
@@ -290,6 +290,15 @@ Data validation mode. 'client_side' enables client-side data validation and sche
 	 - Type: STRING
 	 - Default: server_side
 	 - Importance: HIGH
+	 - Required: false
+
+🔘 snowflake.validation.enable.error.table.on.existing.tables
+
+When snowflake.validation=server_side, enable ERROR_LOGGING on existing target tables that do not have it, so rejected rows are persisted in the table's error table. The task fails if ERROR_LOGGING cannot be enabled. Set to false to skip this step (for example when the connector role lacks the privilege to alter the table), in which case rejected rows are not persisted. Tables created by the connector always have ERROR_LOGGING enabled.
+
+	 - Type: BOOLEAN
+	 - Default: true
+	 - Importance: MEDIUM
 	 - Required: false
 
 🔘 snowflake.streaming.classic.offset.migration
@@ -405,7 +414,7 @@ Controls table auto-creation. 'snowflake' (default): auto-create a standard Snow
 
 🔘 snowflake.iceberg.create.table.options
 
-SQL clauses spliced into the auto-created Iceberg table's CREATE statement after the column list (e.g. "EXTERNAL_VOLUME='v' ICEBERG_VERSION=3 CLUSTER BY (id)"). Lets operators set any managed-Iceberg create option without a per-option knob. Only valid when snowflake.autocreate.table.type=iceberg. Do NOT include CATALOG, ENABLE_SCHEMA_EVOLUTION or ERROR_LOGGING -- the connector always supplies those. Ignored if the table already exists.
+SQL clauses spliced into the auto-created Iceberg table's CREATE statement after the column list (e.g. "EXTERNAL_VOLUME='v' ICEBERG_VERSION=3 CLUSTER BY (id)"). Lets operators set any managed-Iceberg create option without a per-option knob. Statement delimiters and SQL comments ('--', '/*', '//') are rejected. Only valid when snowflake.autocreate.table.type=iceberg. Do NOT include CATALOG, ENABLE_SCHEMA_EVOLUTION or ERROR_LOGGING -- the connector always supplies those. Ignored if the table already exists.
 
 	 - Type: STRING
 	 - Default: 
