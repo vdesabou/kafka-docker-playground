@@ -138,3 +138,15 @@ environment/plaintext/control-center-v2-config-run/
 
 # credentials file written in the workspace by google-github-actions/auth (CI): never commit it
 gha-creds-*.json
+
+# other credential files: private keys and cloud credentials written by a local run, never committed
+*.p8
+*.pfx
+id_rsa
+id_ed25519
+id_ecdsa
+ssh_host_*_key
+.env
+credentials.json
+*credentials.json
+.aws/
