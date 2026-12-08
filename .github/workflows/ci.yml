@@ -379,7 +379,32 @@ jobs:
           NETEZZA_USER: ${{ vars.NETEZZA_USER}}
           NETEZZA_PASSWORD: ${{ secrets.NETEZZA_PASSWORD}}
           GH_TOKEN: ${{ secrets.CI_GITHUB_TOKEN }}
-          
+
+      # the parameter references (config-<class>.txt|json) written next to the examples by create-or-update: uploaded
+      # here, committed by the update-connector-configs job, which has no cloud credentials (never git add . in a job
+      # that has them: it committed the credentials file of google-github-actions/auth)
+      - name: Collect changed connector config files
+        if: always() && env.SKIP_JOB != 'true'
+        run: |
+          mkdir -p /tmp/connector-configs
+          {
+            git diff --name-only -- ':(glob)**/config-*.txt' ':(glob)**/config-*.json'
+            git ls-files --others --exclude-standard -- ':(glob)**/config-*.txt' ':(glob)**/config-*.json'
+          } | sort -u > /tmp/connector-configs.list
+          if [ -s /tmp/connector-configs.list ]
+          then
+            tar -cf /tmp/connector-configs/files.tar -T /tmp/connector-configs.list
+            echo "$(wc -l < /tmp/connector-configs.list) connector config files changed"
+          fi
+
+      - name: Upload changed connector config files
+        if: always() && env.SKIP_JOB != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: connector-configs-${{ github.job }}-${{ strategy.job-index }}
+          path: /tmp/connector-configs/
+          if-no-files-found: ignore
+          retention-days: 3
 
   execute_one_test:
     if: ${{ github.event.inputs.test_name != '' }}
@@ -671,7 +696,32 @@ jobs:
           NETEZZA_USER: ${{ vars.NETEZZA_USER}}
           NETEZZA_PASSWORD: ${{ secrets.NETEZZA_PASSWORD}}
           GH_TOKEN: ${{ secrets.CI_GITHUB_TOKEN }}
-          
+
+      # the parameter references (config-<class>.txt|json) written next to the examples by create-or-update: uploaded
+      # here, committed by the update-connector-configs job, which has no cloud credentials (never git add . in a job
+      # that has them: it committed the credentials file of google-github-actions/auth)
+      - name: Collect changed connector config files
+        if: always() && env.SKIP_JOB != 'true'
+        run: |
+          mkdir -p /tmp/connector-configs
+          {
+            git diff --name-only -- ':(glob)**/config-*.txt' ':(glob)**/config-*.json'
+            git ls-files --others --exclude-standard -- ':(glob)**/config-*.txt' ':(glob)**/config-*.json'
+          } | sort -u > /tmp/connector-configs.list
+          if [ -s /tmp/connector-configs.list ]
+          then
+            tar -cf /tmp/connector-configs/files.tar -T /tmp/connector-configs.list
+            echo "$(wc -l < /tmp/connector-configs.list) connector config files changed"
+          fi
+
+      - name: Upload changed connector config files
+        if: always() && env.SKIP_JOB != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: connector-configs-${{ github.job }}-${{ strategy.job-index }}
+          path: /tmp/connector-configs/
+          if-no-files-found: ignore
+          retention-days: 3
 
   post-build-cleanup:
     name: Cleanup resources
@@ -890,3 +940,62 @@ jobs:
         env:
           API_TOKEN_GITHUB: ${{ secrets.DOCS_GITHUB_TOKEN }}
         run: ./scripts/publish-docs.sh "updating with latest versions"
+
+  update-connector-configs:
+    # commits the parameter references (config-<class>.txt|json) uploaded by the test jobs, on master only. No
+    # environment, no id-token, no secret: this job can't get cloud credentials, so none can end up in the commit
+    name: Update connector config files
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    if: ${{ always() && github.ref == 'refs/heads/master' }}
+    needs: [build, execute_one_test]
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+        with:
+          ref: master
+          fetch-depth: 50
+
+      - name: Download changed connector config files
+        uses: actions/download-artifact@v4
+        with:
+          pattern: connector-configs-*
+          path: /tmp/connector-configs
+
+      - name: Commit connector config files
+        run: |
+          shopt -s nullglob
+          for archive in /tmp/connector-configs/*/files.tar
+          do
+            # only regular files named config-<class>.txt|json, below a folder that doesn't start with a dot
+            if tar -tvf "$archive" | grep -v '^-' | grep -q .
+            then
+              echo "::error::$archive contains something else than regular files"
+              exit 1
+            fi
+            if tar -tf "$archive" | grep -vE '^[A-Za-z0-9_][A-Za-z0-9_.-]*(/[A-Za-z0-9_][A-Za-z0-9_.-]*)*/config-[A-Za-z0-9_.$-]+\.(txt|json)$' | grep -q .
+            then
+              echo "::error::$archive contains an unexpected path:"
+              tar -tf "$archive" | grep -vE '^[A-Za-z0-9_][A-Za-z0-9_.-]*(/[A-Za-z0-9_][A-Za-z0-9_.-]*)*/config-[A-Za-z0-9_.$-]+\.(txt|json)$'
+              exit 1
+            fi
+            tar -xf "$archive" --no-same-owner --no-same-permissions
+          done
+          git add -- ':(glob)**/config-*.txt' ':(glob)**/config-*.json'
+          if git diff --cached --quiet
+          then
+            echo "No connector config file changed"
+            exit 0
+          fi
+          git diff --cached --stat
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git commit -q -m "updated config file with latest version"
+          for i in 1 2 3
+          do
+            git push origin HEAD:master && exit 0
+            echo "push rejected (attempt $i/3), rebasing on master"
+            git pull -q --rebase origin master
+          done
+          exit 1
