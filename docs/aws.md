@@ -273,8 +273,14 @@ A fully managed example whose connector never gets the AWS keys (provider integr
 `AWS_KEYS_NOT_IN_CONNECTOR=true` before `handle_aws_credentials`: it then runs with short-lived credentials, in CI and
 locally (SSO).
 
-`CI_AWS_EXAMPLES_ENABLED: 'false'` in ci.yml is a kill switch: every example that calls `handle_aws_credentials` then
+`CI_AWS_EXAMPLES_ENABLED` in ci.yml is a kill switch: when `false`, every example that calls `handle_aws_credentials`
 exits 111 in CI, while `get_3rdparty_file` and the Oracle image download keep working.
+
+It follows the repository variable `AWS_CI_ROLE_ARN`. With the variable empty, CI runs with no AWS login at all: the
+"AWS credentials (GitHub OIDC)" step is skipped in every job, the AWS examples exit 111, an example that needs a file
+from the S3 bucket (`get_3rdparty_file`) exits 111 too, and "Update README" / "Close the 🔥 issues" are skipped
+(the CI results live in S3). The other tests run as usual, without result tracking. Setting the variable again
+restores everything.
 
 ## 💡 Good to know
 
