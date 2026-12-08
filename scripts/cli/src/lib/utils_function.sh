@@ -2414,6 +2414,14 @@ function create_or_get_oracle_image() {
   fi
   unset ORACLE_IMAGE_TO_REMOVE
 
+  # CI with no AWS credentials: neither ECR nor the S3 bucket can be read, and the image can't be built without the
+  # Oracle zip of the bucket
+  if test -z "$(docker images -q $ORACLE_IMAGE)" && [ -n "$GITHUB_RUN_NUMBER" ] && [ -z "$AWS_ACCESS_KEY_ID" ] && [ ! -s "$HOME/.aws/credentials" ]
+  then
+    logwarn "⏭️ CI has no AWS credentials: the Oracle image $ORACLE_IMAGE can't be pulled or built, skipping"
+    exit 111
+  fi
+
   if test -z "$(docker images -q $ORACLE_IMAGE)"
   then
     set +e

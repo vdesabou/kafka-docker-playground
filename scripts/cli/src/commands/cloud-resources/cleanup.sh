@@ -226,6 +226,12 @@ function cleanup_aws () {
 }
 
 function cleanup_azure () {
+    # CI with no Azure login: the other clouds and Confluent Cloud are still cleaned up
+    if [ -n "$GITHUB_RUN_NUMBER" ] && { [ -z "$AZ_CLIENT_ID" ] || [ -z "$AZ_CLIENT_SECRET" ]; }
+    then
+        logwarn "⏭️ CI has no Azure login (AZ_CLIENT_ID or AZ_CLIENT_SECRET is not set), skipping Azure cleanup"
+        return
+    fi
     if [[ -z "$nightly" ]] || [ -n "$AZ_CLIENT_ID" ]
     then
         login_and_maybe_set_azure_subscription
