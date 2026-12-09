@@ -487,6 +487,8 @@ def from_model(model, root):
 # ---------------------------------------------------------------- catalog
 
 CONTENT_LINE_RE = re.compile(r"images/icons/([^\"\s)]+)[^\[]*\[([^\]]+)\](?:\([^)]*\))?(.*)\s:([a-z0-9/_.\-]+):\s*$")
+# an example out of CI: a static "not tested" badge instead of the :<folder>: token, the folder is in the link
+CONTENT_BADGE_LINE_RE = re.compile(r"images/icons/([^\"\s)]+)[^\[]*\[([^\]]+)\]\(https://github\.com/vdesabou/kafka-docker-playground/tree/master/([a-z0-9/_.\-]+)\)(.*?)\s*!\[not tested\]\([^)]*\)\s*$")
 
 
 def content_icons(root):
@@ -502,10 +504,17 @@ def content_entries(root):
     if os.path.isfile(path):
         for line in read(path).splitlines():
             m = CONTENT_LINE_RE.search(line)
-            if m and m.group(4) not in found:
-                note = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", m.group(3)).strip().strip(":").strip()
+            if m:
+                icon, name, rest, folder = m.group(1), m.group(2), m.group(3), m.group(4)
+            else:
+                m = CONTENT_BADGE_LINE_RE.search(line)
+                if not m:
+                    continue
+                icon, name, folder, rest = m.group(1), m.group(2), m.group(3), m.group(4)
+            if folder not in found:
+                note = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", rest).strip().strip(":").strip()
                 note = re.sub(r"^\((.*)\)$", r"\1", note)
-                found[m.group(4)] = (m.group(1), m.group(2).strip(), note)
+                found[folder] = (icon, name.strip(), note)
     return found
 
 def catalog(root):

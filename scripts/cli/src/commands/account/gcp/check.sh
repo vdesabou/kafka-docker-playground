@@ -266,10 +266,25 @@ else
     echo -e "⚠️ ${YELLOW}Project IAM${NC}: can't test the project permissions (HTTP $code ${message})"
 fi
 
+# 4. with ADC (no service account key), the examples whose connector refuses it
+key_examples=""
+if [ "$cred_type" == "authorized_user" ]
+then
+    key_examples=$(gcp_examples_needing_service_account_key)
+    if [ -n "$key_examples" ]
+    then
+        echo -e "⚠️ ${YELLOW}ADC, no service account key${NC}: $(echo "$key_examples" | wc -l | tr -d ' ') examples need one (their connector refuses ADC), they stop before starting anything        👉 playground account gcp setup"
+        echo "      $(echo "$key_examples" | tr '\n' ' ')"
+    fi
+fi
+
 echo ""
 if [ $nb_failed -gt 0 ]
 then
     logwarn "⚠️ $nb_failed check(s) failed: the examples listed above would fail (new roles can take 2 minutes to apply)"
+elif [ -n "$key_examples" ]
+then
+    log "🎉 project $project is ready for the GCP examples that run with ADC (the ones listed above need a service account key)"
 else
     log "🎉 project $project is ready for the GCP examples"
 fi

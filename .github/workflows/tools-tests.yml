@@ -13,6 +13,7 @@ on:
       - "tools/pipeline-builder/**"
       - "cfk-analysis/**"
       - "scripts/cli/src/lib/cli_function.sh"
+      - "docs/content-template.md"
       - ".github/workflows/tools-tests.yml"
   push:
     branches:
@@ -25,6 +26,7 @@ on:
       - "tools/pipeline-builder/**"
       - "cfk-analysis/**"
       - "scripts/cli/src/lib/cli_function.sh"
+      - "docs/content-template.md"
       - ".github/workflows/tools-tests.yml"
   workflow_dispatch:
 

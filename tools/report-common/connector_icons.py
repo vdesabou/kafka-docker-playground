@@ -67,6 +67,8 @@ def build() -> dict:
     with open(os.path.join(ROOT, "docs", "content-template.md"), encoding="utf-8") as fh:
         for line in fh:
             m = re.search(r'images/icons/([^"]+)".*?:((?:connect|ccloud)/[^:]+):\s*$', line)
+            # an example out of CI: a static "not tested" badge instead of the :<folder>: token, the folder is in the link
+            m = m or re.search(r'images/icons/([^"]+)".*?\]\(https://github\.com/vdesabou/kafka-docker-playground/tree/master/((?:connect|ccloud)/[^)]+)\).*!\[not tested\]\([^)]*\)\s*$', line)
             if m:
                 icons[m.group(2)] = m.group(1)
     classes = collections.defaultdict(collections.Counter)

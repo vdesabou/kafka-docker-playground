@@ -109,7 +109,8 @@ commands:
     BigQuery, Spanner, Bigtable, Firestore, Cloud Functions, Dataproc,
     Realtime Database) and the project permissions some of them need. Each
     failure says whether the API is disabled, billing is off or a role is
-    missing, and which examples it breaks.
+    missing, and which examples it breaks. With ADC (no service account
+    key), it also lists the examples whose connector refuses ADC.
 
     Read-only, needs neither Docker nor gcloud, takes a few seconds.
 

@@ -12536,6 +12536,33 @@ function example_account_provider () {
   esac
 }
 
+# 0 when the GCP example $1 only runs with a service account key: its connector refuses ADC
+# (GCP_CONNECTOR_NEEDS_SERVICE_ACCOUNT_KEY=true), or it still reads GCP_KEYFILE_CONTENT without handle_gcp_credentials
+function gcp_example_needs_service_account_key () {
+  local file="$1"
+  grep -q "GCP_CONNECTOR_NEEDS_SERVICE_ACCOUNT_KEY=true" "$file" 2> /dev/null && return 0
+  grep -q "GCP_KEYFILE_CONTENT" "$file" 2> /dev/null && ! grep -q "handle_gcp_credentials" "$file" 2> /dev/null
+}
+
+# the GCP examples (folder names) that only run with a service account key, see gcp_example_needs_service_account_key
+function gcp_examples_needing_service_account_key () {
+  local f
+  for f in "$root_folder"/connect/*gcp*/*.sh "$root_folder"/ccloud/*gcp*/*.sh
+  do
+    [[ "$f" == */stop.sh ]] && continue
+    gcp_example_needs_service_account_key "$f" && basename "$(dirname "$f")"
+  done | sort -u
+}
+
+# 0 when a service account key is available to the example of folder $1, as handle_gcp_credentials resolves it:
+# GCP_KEYFILE_CONTENT (environment or secrets profile), or a service_account keyfile.json in the folder
+function gcp_service_account_key_available () {
+  local dir="$1" content
+  content="${GCP_KEYFILE_CONTENT:-$(secret_get GCP_KEYFILE_CONTENT "$(get_active_secret_profile)" 2> /dev/null || true)}"
+  [ -n "$content" ] && return 0
+  [ "$(jq -r '.type // empty' "$dir/keyfile.json" 2> /dev/null)" == "service_account" ]
+}
+
 # url from the host of the rest api of the flink jobmanager started by --enable-flink (port 18081)
 function get_flink_rest_url () {
   flink_rest_url=""
