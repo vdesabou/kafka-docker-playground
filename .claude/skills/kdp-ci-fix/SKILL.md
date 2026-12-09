@@ -200,6 +200,8 @@ Write the report (to a file when your instructions ask for one, e.g. `claude-not
 ## Other issues with the same signature
 ```
 
+Right under the `#` title, add a table of contents: a bullet list of links to every `##` section, with GitHub-style anchors (lowercase, spaces become `-`, punctuation and emoji dropped: `## Root cause` → `#root-cause`).
+
 Then show a short summary and **ask**: "Create issue `<title>` and PR, and verify it with a targeted CI run
 (`<dirs>`, `<environment>`, `<engine>`)?", with the step 8 side effects in the same question. When the user agrees,
 follow skill `kdp-contributing` (duplicate search, emoji title, labels, milestone on the issue, commit
