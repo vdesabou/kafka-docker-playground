@@ -44,17 +44,39 @@ jobs:
       matrix:
         tag: ["8.4.1"]
         playground_environment: ["plaintext", "cfk"]
+        # ☁️ removed while CI has no AWS, GCP or Azure credentials (the examples that need them would only be skipped):
+        # put them back in a 🚀 list below to run them again
+        #   ccloud/connect-migration-utility ccloud/custom-connector-connect-aws-s3-sink ccloud/fm-aws-cloudwatch-logs-source
+        #   ccloud/fm-aws-cloudwatch-metrics-sink ccloud/fm-aws-dynamodb-cdc-source ccloud/fm-aws-dynamodb-sink ccloud/fm-aws-kinesis-source
+        #   ccloud/fm-aws-lambda-sink ccloud/fm-aws-redshift-sink ccloud/fm-aws-s3-sink ccloud/fm-aws-s3-source ccloud/fm-aws-sqs-source
+        #   ccloud/fm-azure-blob-storage-sink ccloud/fm-azure-blob-storage-source ccloud/fm-azure-cognitive-search-sink ccloud/fm-azure-cosmosdb-sink
+        #   ccloud/fm-azure-cosmosdb-source ccloud/fm-azure-cosmosdb-v2-sink ccloud/fm-azure-cosmosdb-v2-source ccloud/fm-azure-data-explorer-kusto-sink
+        #   ccloud/fm-azure-data-lake-storage-gen2-sink ccloud/fm-azure-event-hubs-source ccloud/fm-azure-functions-sink ccloud/fm-azure-log-analytics-sink
+        #   ccloud/fm-azure-log-analytics-v2-sink ccloud/fm-azure-service-bus-source ccloud/fm-azure-synapse-analytics-sink ccloud/fm-debezium-gcp-spanner-source
+        #   ccloud/fm-gcp-bigquery-source ccloud/fm-gcp-bigquery-v2-sink ccloud/fm-gcp-bigtable-sink ccloud/fm-gcp-cloud-functions-gen2-sink
+        #   ccloud/fm-gcp-firestore-sink ccloud/fm-gcp-gcs-sink ccloud/fm-gcp-gcs-source ccloud/fm-gcp-pubsub-source ccloud/fm-gcp-spanner-sink
+        #   ccloud/fm-microsoft-dynamics-365-crm-source connect/connect-aws-cloudwatch-logs-source connect/connect-aws-cloudwatch-metrics-sink
+        #   connect/connect-aws-dynamodb-sink connect/connect-aws-kinesis-source connect/connect-aws-lambda-sink connect/connect-aws-redshift-sink
+        #   connect/connect-aws-s3-sink connect/connect-aws-s3-source connect/connect-aws-sqs-source connect/connect-azure-cognitive-search-sink
+        #   connect/connect-azure-cosmosdb-sink connect/connect-azure-cosmosdb-source connect/connect-azure-data-explorer-kusto-sink
+        #   connect/connect-azure-data-lake-storage-gen2-sink connect/connect-azure-event-hubs-source connect/connect-azure-functions-sink
+        #   connect/connect-azure-service-bus-source connect/connect-azure-synapse-analytics-sink connect/connect-gcp-bigquery-sink
+        #   connect/connect-gcp-bigtable-sink connect/connect-gcp-cloud-functions-sink connect/connect-gcp-firebase-sink connect/connect-gcp-firebase-source
+        #   connect/connect-gcp-gcs-sink connect/connect-gcp-gcs-source connect/connect-gcp-google-pubsub-sink connect/connect-gcp-google-pubsub-source
+        #   connect/connect-gcp-pubsub-source connect/connect-gcp-spanner-sink connect/connect-jdbc-aws-redshift-source
+        #   connect/connect-jdbc-azure-sql-entra-id-source connect/connect-jdbc-azure-synapse-analytics-source connect/connect-jdbc-gcp-bigquery-source
+        #   other/tiered-storage-with-aws
         test_list : [
                       # requiring ngrok
                       "🚀1️⃣ ccloud/fm-debezium-mysql-v2-source ccloud/fm-debezium-sqlserver-v2-source ccloud/fm-elasticsearch-sink ccloud/fm-elasticsearch-v2-sink ccloud/fm-jdbc-sqlserver-sink ccloud/fm-jdbc-sqlserver-source ccloud/fm-ibm-mq-source ccloud/fm-ibm-mq-sink ccloud/fm-jdbc-mysql-source ccloud/fm-jdbc-postgresql-sink ccloud/fm-mqtt-source ccloud/fm-mqtt-sink ccloud/fm-debezium-postgresql-v2-source ccloud/fm-jdbc-postgresql-source ccloud/fm-jdbc-ibmdb2-source ccloud/fm-chromadb-sink ccloud/fm-datastax-sink",
                       
-                      "🚀 ccloud/fm-aws-cloudwatch-logs-source ccloud/fm-aws-s3-sink ccloud/fm-aws-s3-source ccloud/fm-azure-event-hubs-source ccloud/fm-azure-service-bus-source ccloud/fm-databricks-delta-lake-sink ccloud/fm-gcp-gcs-sink ccloud/fm-gcp-gcs-source ccloud/fm-aws-dynamodb-sink ccloud/fm-azure-data-lake-storage-gen2-sink ccloud/fm-azure-functions-sink ccloud/fm-azure-synapse-analytics-sink ccloud/fm-azure-cosmosdb-sink ccloud/fm-azure-cosmosdb-v2-sink ccloud/fm-azure-cosmosdb-source ccloud/fm-azure-cosmosdb-v2-source ccloud/fully-managed-datadog-metrics-sink",
+                      "🚀 ccloud/fm-databricks-delta-lake-sink ccloud/fully-managed-datadog-metrics-sink",
 
-                      "🚀 ccloud/fm-salesforce-cdc-source ccloud/fm-salesforce-platform-events-sink ccloud/fm-salesforce-pushtopics-source ccloud/fm-salesforce-sobject-sink ccloud/fm-snowflake-sink ccloud/fm-snowflake-source ccloud/fm-gcp-pubsub-source ccloud/fm-gcp-spanner-sink ccloud/fm-aws-cloudwatch-metrics-sink ccloud/fm-gcp-bigquery-v2-sink ccloud/fm-gcp-bigquery-source ccloud/fm-github-source ccloud/fm-jira-source ccloud/fm-gcp-cloud-functions-gen2-sink ccloud/fm-gcp-bigtable-sink ccloud/fm-azure-log-analytics-sink ccloud/fm-azure-log-analytics-v2-sink ccloud/fm-azure-data-explorer-kusto-sink ccloud/fm-microsoft-dynamics-365-crm-source ccloud/fm-marketo-sink ccloud/fm-stripe-source",
+                      "🚀 ccloud/fm-salesforce-cdc-source ccloud/fm-salesforce-platform-events-sink ccloud/fm-salesforce-pushtopics-source ccloud/fm-salesforce-sobject-sink ccloud/fm-snowflake-sink ccloud/fm-snowflake-source ccloud/fm-github-source ccloud/fm-jira-source ccloud/fm-marketo-sink ccloud/fm-stripe-source",
 
-                      "🚀 ccloud/fm-aws-kinesis-source ccloud/fm-aws-redshift-sink ccloud/fm-aws-sqs-source ccloud/fm-aws-lambda-sink ccloud/fm-azure-blob-storage-sink ccloud/fm-azure-blob-storage-source ccloud/fm-azure-cognitive-search-sink ccloud/fm-mongodb-atlas-source ccloud/fm-mongodb-atlas-sink ccloud/fm-salesforce-bulkapi-source ccloud/fm-salesforce-bulkapi-2-0-source ccloud/fm-salesforce-v2-source ccloud/custom-connector-connect-aws-s3-sink",
+                      "🚀 ccloud/fm-mongodb-atlas-source ccloud/fm-mongodb-atlas-sink ccloud/fm-salesforce-bulkapi-source ccloud/fm-salesforce-bulkapi-2-0-source ccloud/fm-salesforce-v2-source",
 
-                      "🚀 ccloud/fm-datadog-metrics-sink ccloud/fm-new-relic-metrics-sink ccloud/fm-salesforce-bulkapi-2-0-sink ccloud/fm-salesforce-platform-events-source ccloud/fm-servicenow-source ccloud/fm-servicenow-v2-source ccloud/fm-servicenow-sink ccloud/fm-aws-dynamodb-cdc-source ccloud/fm-datagen-source ccloud/fm-couchbase-source ccloud/fm-couchbase-sink ccloud/fm-gcp-firestore-sink ccloud/fm-debezium-gcp-spanner-source ccloud/fm-custom-smt-http-v2-sink ccloud/fm-custom-smt-jdbc-mysql-sink ccloud/flink-sql-kafka ccloud/stream-catalog ccloud/tableflow ccloud/stream-sharing",
+                      "🚀 ccloud/fm-datadog-metrics-sink ccloud/fm-new-relic-metrics-sink ccloud/fm-salesforce-bulkapi-2-0-sink ccloud/fm-salesforce-platform-events-source ccloud/fm-servicenow-source ccloud/fm-servicenow-v2-source ccloud/fm-servicenow-sink ccloud/fm-datagen-source ccloud/fm-couchbase-source ccloud/fm-couchbase-sink ccloud/fm-custom-smt-http-v2-sink ccloud/fm-custom-smt-jdbc-mysql-sink ccloud/flink-sql-kafka ccloud/stream-catalog ccloud/tableflow ccloud/stream-sharing",
 
                       "🚀 connect/connect-servicenow-sink connect/connect-servicenow-source connect/connect-datagen-source",
                       "🚀 connect/connect-salesforce-bulkapi-sink connect/connect-salesforce-bulkapi-source connect/connect-salesforce-pushtopics-source connect/connect-salesforce-sobject-sink connect/connect-salesforce-cdc-source connect/connect-salesforce-platform-events-sink connect/connect-salesforce-platform-events-source",
@@ -69,26 +91,26 @@ jobs:
                       "🚀 connect/connect-jdbc-oracle19-source connect/connect-jdbc-oracle19-sink connect/connect-jms-oracle19-sink connect/connect-jms-oracle19-source",
                       "🚀 connect/connect-jdbc-oracle21-source connect/connect-jdbc-oracle21-sink connect/connect-jms-oracle21-sink connect/connect-jms-oracle21-source",
                       "🚀 connect/connect-rabbitmq-source connect/connect-redis-sink connect/connect-replicator connect/connect-sftp-source connect/connect-solace-sink connect/connect-solace-source",
-                      "🚀 connect/connect-aws-cloudwatch-logs-source connect/connect-aws-cloudwatch-metrics-sink connect/connect-aws-dynamodb-sink connect/connect-aws-kinesis-source connect/connect-aws-lambda-sink connect/connect-aws-redshift-sink connect/connect-jdbc-aws-redshift-source connect/connect-sftp-sink",
-                      "🚀 connect/connect-gcp-bigquery-sink connect/connect-jdbc-gcp-bigquery-source connect/connect-gcp-cloud-functions-sink connect/connect-vertica-sink connect/connect-prometheus-sink connect/connect-aws-sqs-source connect/connect-aws-s3-sink connect/connect-aws-s3-source connect/connect-databricks-delta-lake-sink",
-                      "🚀 connect/connect-gcp-pubsub-source connect/connect-gcp-google-pubsub-source connect/connect-gcp-google-pubsub-sink connect/connect-gcp-gcs-sink connect/connect-gcp-gcs-source connect/connect-gcp-bigtable-sink connect/connect-kudu-sink",
-                      "🚀 connect/connect-azure-data-lake-storage-gen2-sink connect/connect-azure-event-hubs-source connect/connect-azure-cognitive-search-sink connect/connect-azure-functions-sink connect/connect-azure-service-bus-source connect/connect-azure-blob-storage-source connect/connect-azure-data-explorer-kusto-sink",
-                      "🚀 connect/connect-rabbitmq-sink connect/connect-jira-source connect/connect-github-source connect/connect-pivotal-gemfire-sink connect/connect-azure-blob-storage-sink connect/connect-azure-synapse-analytics-sink connect/connect-jdbc-azure-synapse-analytics-source connect/connect-jdbc-azure-sql-entra-id-source connect/connect-http-source",
+                      "🚀 connect/connect-sftp-sink",
+                      "🚀 connect/connect-vertica-sink connect/connect-prometheus-sink connect/connect-databricks-delta-lake-sink",
+                      "🚀 connect/connect-kudu-sink",
+                      "🚀 connect/connect-azure-blob-storage-source",
+                      "🚀 connect/connect-rabbitmq-sink connect/connect-jira-source connect/connect-github-source connect/connect-pivotal-gemfire-sink connect/connect-azure-blob-storage-sink connect/connect-http-source",
                       "🚀 connect/connect-http-sink connect/connect-csfle connect/connect-plugin-versions connect/connect-iceberg-sink connect/connect-clickhouse-sink connect/connect-testing-smt connect/connect-appdynamics-metrics-sink",
                       "🚀 multi-data-center/replicator-connect",
                       "🚀 multi-data-center/replicator-executable",
                       "🚀 multi-data-center/confluent-gateway",
-                      "🚀 multi-data-center/mirrormaker2 connect/connect-pagerduty-sink connect/connect-zendesk-source connect/connect-datadog-metrics-sink connect/connect-gcp-spanner-sink connect/connect-gcp-firebase-source connect/connect-gcp-firebase-sink",
-                      "🚀 other/filebeat-to-kafka other/rest-proxy-security-plugin other/tiered-storage-with-aws other/write-logs-to-files other/write-logs-to-topic other/audit-logs schema-registry/multiple-event-types-in-topic schema-registry/explicit-topic-subject-associations other/broker-schema-validation other/schema-registry-security-plugin multi-data-center/cluster-linking multi-data-center/schema-linking other/secrets-management other/connect-secret-registry other/connect-config-providers other/schema-format-protobuf other/schema-format-json-schema other/schema-format-avro other/client-dotnet",
+                      "🚀 multi-data-center/mirrormaker2 connect/connect-pagerduty-sink connect/connect-zendesk-source connect/connect-datadog-metrics-sink",
+                      "🚀 other/filebeat-to-kafka other/rest-proxy-security-plugin other/write-logs-to-files other/write-logs-to-topic other/audit-logs schema-registry/multiple-event-types-in-topic schema-registry/explicit-topic-subject-associations other/broker-schema-validation other/schema-registry-security-plugin multi-data-center/cluster-linking multi-data-center/schema-linking other/secrets-management other/connect-secret-registry other/connect-config-providers other/schema-format-protobuf other/schema-format-json-schema other/schema-format-avro other/client-dotnet",
                       "🚀 ksqldb/aggregate-last-events-by-customer ksqldb/benchmarking-scenarios ksqldb/composite-pkey-materialized-table ksqldb/foreign-key-table-table-join ksqldb/handle-empty-array-explode ksqldb/handle-null-value-coalesce ksqldb/hopping-windows ksqldb/json-schema-required-default-value ksqldb/manage-deserialization-errors ksqldb/many-many-join ksqldb/materialized-view ksqldb/multi-join ksqldb/nested-json ksqldb/protobuf-without-schema-registry ksqldb/quickstart-example ksqldb/rekey-stream-with-value ksqldb/schema-evolution ksqldb/schema-inference-with-id ksqldb/session-windows ksqldb/simple-example-vanilla-producer ksqldb/stream-stream-join ksqldb/stream-table-join-timestamp-based-join-failure ksqldb/stream-table-join ksqldb/table-table-join ksqldb/tombstone-propagated-table ksqldb/tumbling-windows ksqldb/udf-logging",
                       "🚀 rest-proxy/quickstart-example rest-proxy/reset-offset-consumer-group other/recover-from-schema-hard-deletion other/http-proxy-schema-registry other/rbac-with-sr-basic-auth-acl other/rbac-with-anonymous-sr other/create-topic-policy schema-registry/data-contracts schema-registry/kafka-avro-console-producer other/ldap-authorizer-with-ldap-failover",
-                      "🚀 ccloud/rest-proxy-security-plugin ccloud/schema-registry-security-plugin ccloud/audit-log-connector ccloud/connect-migration-utility ccloud/client-dotnet ccloud/client-rust ccloud/replicator ccloud/mirrormaker2 ccloud/client-switchover",
+                      "🚀 ccloud/rest-proxy-security-plugin ccloud/schema-registry-security-plugin ccloud/audit-log-connector ccloud/client-dotnet ccloud/client-rust ccloud/replicator ccloud/mirrormaker2 ccloud/client-switchover",
                       "🚀 other/client-c other/client-go other/client-java other/client-javascript other/client-kafkajs other/client-python",
                       "🚀 ccloud/client-c ccloud/client-go ccloud/client-java ccloud/client-javascript ccloud/client-kafkajs ccloud/client-python",
                       "🚀 connect/connect-cdc-oracle19-source connect/connect-cdc-xstream-oracle19-source",
                       "🚀 connect/connect-cdc-oracle21-source",
                       "🚀 connect/connect-jms-weblogic-sink connect/connect-jms-weblogic-source",
-                      "🚀 connect/connect-azure-cosmosdb-source connect/connect-azure-cosmosdb-sink connect/connect-jdbc-cockroachdb-source connect/connect-jdbc-ibmdb2-source connect/connect-jdbc-ibmdb2-sink connect/connect-jdbc-sybase-source connect/connect-jdbc-sybase-sink",
+                      "🚀 connect/connect-jdbc-cockroachdb-source connect/connect-jdbc-ibmdb2-source connect/connect-jdbc-ibmdb2-sink connect/connect-jdbc-sybase-source connect/connect-jdbc-sybase-sink",
                       "🚀 environment/plaintext environment/ansible environment/ansible-sasl-ssl environment/2way-ssl environment/kerberos environment/ldap-authorizer-sasl-plain environment/ldap-sasl-plain environment/mdc-kerberos environment/mdc-plaintext environment/mdc-sasl-plain environment/rbac-sasl-plain environment/rbac-oauth environment/sasl-oauthbearer environment/sasl-plain environment/sasl-scram environment/sasl-ssl environment/ssl_kerberos connect/connect-snowflake-sink",
                       "🚀 other/syslog-logstash-ksqldb connect/connect-jdbc-snowflake-sink connect/connect-filestream-source connect/connect-filestream-sink connect/connect-filepulse-source connect/connect-jdbc-mariadb-source connect/connect-jdbc-mariadb-sink other/confluent-log-redactor-plugin",
                       "🚀 other/cp-ansible-day2",
