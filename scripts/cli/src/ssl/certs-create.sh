@@ -77,6 +77,10 @@ EOF
     openssl x509 -inform der -in /tmp/${container}.der -out /tmp/${container}.certificate.pem $maybe_provider
     keytool -importkeystore -srckeystore /tmp/kafka.${container}.keystore.jks -destkeystore /tmp/${container}.keystore.p12 -deststoretype PKCS12 -deststorepass confluent -srcstorepass confluent -noprompt
     openssl pkcs12 -in /tmp/${container}.keystore.p12 -nodes -nocerts -out /tmp/${container}.key -passin pass:confluent $maybe_provider $maybe_nomacver
+    # OpenSSL 3 writes the unencrypted key with mode 600: once the folder is chowned to the host user, a container
+    # running as another user (appuser of the CP images) can't read the mounted file on Linux (other/pem-keystores:
+    # "cat: /etc/kafka/secrets/connect.key: Permission denied"). Throwaway test keys, readable like the JKS files
+    chmod 644 /tmp/${container}.key
 
 
     cacerts_path="$(readlink -f /usr/bin/java | sed "s:bin/java::")lib/security/cacerts"
