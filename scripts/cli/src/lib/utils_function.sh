@@ -8276,6 +8276,30 @@ function salesforce_get_shared_jwt_keystore () {
   (cd "$target_dir" && get_3rdparty_file "salesforce-confluent.keystore.jks") >&2
 }
 
+# The CI results (one file per test, CP version and connector version, written by scripts/run-tests.sh) live in the
+# ci/ folder of the ci-results branch of the repository: public, one commit without history, pushed by the
+# "Publish CI results" job of ci.yml. Downloads them to <dir>/ci/ (no git, no token: the tarball of the current commit).
+# Returns 1 when the branch can't be read (not created yet, network).
+#
+#   ci_results_download "$tmp_dir"
+CI_RESULTS_REPOSITORY="vdesabou/kafka-docker-playground"
+CI_RESULTS_BRANCH="ci-results"
+function ci_results_download () {
+  local dir="$1" sha
+  mkdir -p "$dir/ci"
+  # the commit first: a tarball URL with the commit id is never a stale cached copy of the branch
+  sha=$(git ls-remote "https://github.com/${CI_RESULTS_REPOSITORY}.git" "refs/heads/${CI_RESULTS_BRANCH}" 2> /dev/null | awk '{ print $1 }')
+  if [ -z "$sha" ]
+  then
+    return 1
+  fi
+  curl -fsSL --retry 3 --retry-all-errors "https://codeload.github.com/${CI_RESULTS_REPOSITORY}/tar.gz/${sha}" -o "$dir/ci-results.tar.gz" \
+    && tar -xzf "$dir/ci-results.tar.gz" -C "$dir" --strip-components=1
+  local ret=$?
+  rm -f "$dir/ci-results.tar.gz"
+  return $ret
+}
+
 # Sanitizes, in place, the output of a CI run before it leaves the job (S3, then the comments of the 🔥 GitHub issues):
 # the values of the CI secrets (GitHub masks them in the job logs only), the secret-looking values, hostnames and emails
 # are redacted, IPs, LDAP DNs and hashes are kept. Fails, leaving the file as it is, when python3 or the sanitizer fail: the caller must not

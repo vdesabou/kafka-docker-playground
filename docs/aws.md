@@ -241,8 +241,6 @@ CI has no AWS credentials: no access key is stored, and no login step runs. So i
 - every example that calls `handle_aws_credentials` exits 111 (skipped): `CI_AWS_EXAMPLES_ENABLED` is `false` in
   ci.yml whenever the job has no `AWS_ACCESS_KEY_ID`
 - an example that needs a file from the S3 bucket (`get_3rdparty_file`) or the Oracle prebuilt image exits 111 too
-- "Update README" and "Close the 🔥 issues" are skipped: the CI results live in the S3 bucket, so the other tests run
-  without result tracking
 - `playground cloud-resources cleanup` skips AWS (and Azure without a login) and still cleans up Confluent Cloud
 
 The AWS example folders are also out of the 🚀 lists of `ci.yml` for now (kept in a comment above `test_list`): put

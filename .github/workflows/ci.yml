@@ -30,6 +30,11 @@ on:
           - docker
           - podman
         default: 'docker'
+      force_run:
+        description: 'run the tests even if they already ran with the same versions (their previous results are ignored, see playground force-ci)'
+        required: false
+        type: boolean
+        default: false
 
 jobs:
   build:
@@ -259,6 +264,9 @@ jobs:
           export PATH=$PATH:$GITHUB_WORKSPACE/scripts/cli
           bash scripts/run-tests.sh "${{ matrix.test_list }}" "${{ matrix.tag }}" "${{ matrix.playground_environment }}"
         env:
+          # the results and outputs of the tests, uploaded below then merged into the ci-results branch by publish-ci-results
+          CI_RESULTS_OUTBOX: /tmp/ci-results-outbox
+          CI_FORCE_RUN: ${{ github.event.inputs.force_run == 'true' }}
           S3_PROVIDER_INTEGRATION_ID: ${{ vars.S3_PROVIDER_INTEGRATION_ID}}
           AWS_PROVIDER_INTEGRATION_ID: ${{ vars.AWS_PROVIDER_INTEGRATION_ID}}
           GCP_PROVIDER_INTEGRATION_ID: ${{ vars.GCP_PROVIDER_INTEGRATION_ID}}
@@ -404,6 +412,27 @@ jobs:
           path: /tmp/connector-configs/
           if-no-files-found: ignore
           retention-days: 3
+
+      # one line per test (published to the ci-results branch by publish-ci-results)
+      - name: Upload CI results
+        if: always() && env.SKIP_JOB != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-results-${{ github.job }}-${{ strategy.job-index }}
+          path: /tmp/ci-results-outbox/ci/
+          if-no-files-found: ignore
+          retention-days: 3
+
+      # the sanitized outputs (sanitize_ci_log), pasted by update-readme in the 🔥 issues of the failed tests: it reads
+      # them from the run of each failed result, so they are kept as long as allowed
+      - name: Upload CI outputs
+        if: always() && env.SKIP_JOB != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-output-${{ github.job }}-${{ strategy.job-index }}
+          path: /tmp/ci-results-outbox/ci_output/
+          if-no-files-found: ignore
+          retention-days: 90
 
   execute_one_test:
     if: ${{ github.event.inputs.test_name != '' }}
@@ -553,6 +582,9 @@ jobs:
           export PATH=$PATH:$GITHUB_WORKSPACE/scripts/cli
           bash scripts/run-tests.sh "${{ matrix.test_list }}" "${{ matrix.tag }}" "${{ matrix.playground_environment }}"
         env:
+          # the results and outputs of the tests, uploaded below then merged into the ci-results branch by publish-ci-results
+          CI_RESULTS_OUTBOX: /tmp/ci-results-outbox
+          CI_FORCE_RUN: ${{ github.event.inputs.force_run == 'true' }}
           S3_PROVIDER_INTEGRATION_ID: ${{ vars.S3_PROVIDER_INTEGRATION_ID}}
           AWS_PROVIDER_INTEGRATION_ID: ${{ vars.AWS_PROVIDER_INTEGRATION_ID}}
           GCP_PROVIDER_INTEGRATION_ID: ${{ vars.GCP_PROVIDER_INTEGRATION_ID}}
@@ -699,6 +731,27 @@ jobs:
           if-no-files-found: ignore
           retention-days: 3
 
+      # one line per test (published to the ci-results branch by publish-ci-results)
+      - name: Upload CI results
+        if: always() && env.SKIP_JOB != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-results-${{ github.job }}-${{ strategy.job-index }}
+          path: /tmp/ci-results-outbox/ci/
+          if-no-files-found: ignore
+          retention-days: 3
+
+      # the sanitized outputs (sanitize_ci_log), pasted by update-readme in the 🔥 issues of the failed tests: it reads
+      # them from the run of each failed result, so they are kept as long as allowed
+      - name: Upload CI outputs
+        if: always() && env.SKIP_JOB != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-output-${{ github.job }}-${{ strategy.job-index }}
+          path: /tmp/ci-results-outbox/ci_output/
+          if-no-files-found: ignore
+          retention-days: 90
+
   post-build-cleanup:
     name: Cleanup resources
     runs-on: ubuntu-latest
@@ -799,7 +852,7 @@ jobs:
     permissions:
       contents: read
     if: ${{ always() && github.event.inputs.test_name != '' }}
-    needs: [execute_one_test]
+    needs: [execute_one_test, publish-ci-results]
     steps:
       - name: Checkout code
         uses: actions/checkout@v5
@@ -808,8 +861,6 @@ jobs:
           fetch-depth: 0
 
       - name: Close the 🔥 issues of the tests fixed by this run
-        # the CI results are in S3: without AWS credentials, no test would look fixed
-        if: env.AWS_ACCESS_KEY_ID != ''
         run: |
           cd ./scripts/cli
           # never creates, comments or edits an issue: a failure here is often a fix branch being tried
@@ -817,7 +868,6 @@ jobs:
         env:
           TEST_NAME: ${{ github.event.inputs.test_name }}
           GH_TOKEN: ${{ secrets.CI_GITHUB_TOKEN }}
-          AWS_REGION: ${{ vars.AWS_REGION}}
 
   post-build:
     # runs in parallel with post-build-cleanup, they don't depend on each other
@@ -826,7 +876,7 @@ jobs:
     permissions:
       contents: read
     if: ${{ always() && github.event.inputs.test_name == '' }}
-    needs: [build, execute_one_test]
+    needs: [build, execute_one_test, publish-ci-results]
     steps:
       - name: Checkout code
         uses: actions/checkout@v5
@@ -864,21 +914,122 @@ jobs:
           ./playground update-docs
 
       - name: Update README
-        # the CI results are in S3: without AWS credentials, update-readme would see no result at all (🔥 issues, content.md)
-        if: env.AWS_ACCESS_KEY_ID != ''
+        # reads the ci-results branch (published by publish-ci-results), and the outputs of the failed tests from the
+        # ci-output-* artifacts of their runs (gh run download)
         run: |
           cd ./scripts/cli
           ./playground update-readme --tags "8.4.1"
-          
+
         env:
           GH_TOKEN: ${{ secrets.CI_GITHUB_TOKEN }}
-          AWS_REGION: ${{ vars.AWS_REGION}}
 
       # publishes docs/ (hand-written pages + the pages generated above) to the repository serving kafka-docker-playground.io
       - name: Pushes docs
         env:
           API_TOKEN_GITHUB: ${{ secrets.DOCS_GITHUB_TOKEN }}
         run: ./scripts/publish-docs.sh "updating with latest versions"
+
+  publish-ci-results:
+    # merges the result files uploaded by the test jobs (ci-results-* artifacts) into the ci-results branch: one commit
+    # without history, force-pushed, read by run-tests.sh (a test that already ran is skipped) and update-readme
+    # (content.md, badges, 🔥 issues). No secret but GITHUB_TOKEN and GITGUARDIAN_API_KEY, runs no example; only files
+    # in the result format can be committed. Two runs publishing at the same time: the push of the second one is rejected
+    # (--force-with-lease) and it merges again over the branch the first one pushed (no concurrency group: a third
+    # run would cancel the pending job of the second one, and its results would be lost)
+    name: Publish CI results
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    if: ${{ always() }}
+    needs: [build, execute_one_test]
+    steps:
+      - name: Download CI results
+        uses: actions/download-artifact@v4
+        with:
+          pattern: ci-results-*
+          path: /tmp/ci-results-artifacts
+
+      - name: Check and merge CI results
+        env:
+          GITGUARDIAN_API_KEY: ${{ secrets.GITGUARDIAN_API_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          shopt -s nullglob
+          new=/tmp/ci-results-new
+          mkdir -p "$new"
+          # a file that is not a result is left out (the job fails at the end), the valid results are still published
+          invalid=0
+          for file in /tmp/ci-results-artifacts/*/*
+          do
+            name=$(basename "$file")
+            # <TAG>-<test folder>-<connector version>-<script>[-cfk…][-podman], one line:
+            # <connector path>|<epoch>|<status>|<run id>|<fingerprint>
+            if [ ! -f "$file" ] || [ -L "$file" ] || ! [[ "$name" =~ ^[0-9][A-Za-z0-9._+-]*$ ]] || [ "$(wc -c < "$file")" -gt 512 ] \
+              || [ "$(wc -l < "$file")" -ne 1 ] \
+              || ! grep -qE '^[A-Za-z0-9._-]*\|[0-9]+\|(success|failure|skipped|known_issue#907)\|[0-9]*\|[0-9a-f]*$' "$file"
+            then
+              echo "::error::$file is not a CI result file, left out"
+              invalid=1
+              continue
+            fi
+            cp "$file" "$new/$name"
+          done
+          count=$(find "$new" -type f | wc -l | tr -d " ")
+          if [ "$count" -eq 0 ]
+          then
+            echo "No CI result in this run"
+            exit $invalid
+          fi
+          echo "$count CI result files"
+          if [ -n "$GITGUARDIAN_API_KEY" ]
+          then
+            pipx install ggshield==1.57.0
+            ggshield secret scan path --recursive --yes "$new"
+          else
+            echo "::warning::GITGUARDIAN_API_KEY is not set: CI results published without a secret scan"
+          fi
+          repo_url="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          for attempt in 1 2 3 4 5
+          do
+            rm -rf /tmp/ci-results-branch
+            git init -q /tmp/ci-results-branch
+            cd /tmp/ci-results-branch
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            lease=""
+            if git fetch -q --depth 1 "$repo_url" refs/heads/ci-results
+            then
+              lease=$(git rev-parse FETCH_HEAD)
+              git read-tree FETCH_HEAD
+              git checkout-index -a
+            fi
+            mkdir -p ci
+            cp "$new"/* ci/
+            {
+              echo "# CI results of kafka-docker-playground"
+              echo
+              echo "Written by the \"Publish CI results\" job of \`.github/workflows/ci.yml\`: one file per test, CP version and connector"
+              echo "version in \`ci/\`, read by \`scripts/run-tests.sh\` and \`playground update-readme\`. One commit, force-pushed after each"
+              echo "CI run: don't commit here."
+            } > README.md
+            git add -A ci README.md
+            if [ -n "$lease" ] && [ "$(git write-tree)" == "$(git rev-parse "FETCH_HEAD^{tree}")" ]
+            then
+              echo "CI results unchanged"
+              exit $invalid
+            fi
+            git commit -q -m "CI results of run ${GITHUB_RUN_ID}"
+            if git push -q --force-with-lease="refs/heads/ci-results:${lease}" "$repo_url" HEAD:refs/heads/ci-results
+            then
+              echo "✅ $count CI result files published to the ci-results branch"
+              exit $invalid
+            fi
+            echo "push rejected (attempt $attempt/5): merging again over the latest ci-results branch"
+            cd /tmp
+            sleep $((attempt * 5))
+          done
+          exit 1
 
   update-connector-configs:
     # commits the parameter references (config-<class>.txt|json) uploaded by the test jobs, on master only. No

@@ -224,8 +224,9 @@ the run links as unchecked boxes in the PR body. Then tick them, or say what fai
 - `run-tests.sh` always reruns a test whose last result is `failure`, or when what it runs changed since its last
   result (fingerprint of the script and the files of its folder it uses: a README, `config-<class>.*`, a comment or
   another script of the folder don't count). A regression run on a test that last **passed** and did not change is skipped
-  (`✅ Skipping as test … has already been executed successfully`): maintainers remove its result first with
-  `playground force-ci <pattern> --force` (`<pattern>`: the S3 file name with `/` as `-`). Never `force-ci --all`.
+  (`✅ Skipping as test … has already been executed successfully`): start that run with
+  `playground force-ci "<dir>" --ref <fix-branch> [--environment <env>] [--container-engine podman]` instead (the
+  `force_run` input of `ci.yml`: the previous results of those tests are ignored).
 
 ```bash
 gh workflow run ci.yml --repo vdesabou/kafka-docker-playground --ref <fix-branch> \
@@ -235,7 +236,7 @@ gh run list --repo vdesabou/kafka-docker-playground --workflow ci.yml --branch <
 
 Side effects to mention in the question:
 
-- the result is uploaded to `s3://kafka-docker-playground/ci/`, the bucket that feeds the badges
+- the result is published to the `ci-results` branch, which feeds the badges and the website
 - a ccloud test shares the cluster with the nightly runs
 
 Wait for it with a background `gh run watch <run-id> --repo vdesabou/kafka-docker-playground --exit-status` (do

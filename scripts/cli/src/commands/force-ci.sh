@@ -1,36 +1,14 @@
-filename="${args[filename]}"
-all="${args[--all]}"
-force="${args[--force]}"
+tests="${args[tests]}"
+ref="${args[--ref]}"
+environment="${args[--environment]}"
+engine="${args[--container-engine]}"
 
-if [[ -n "$all" ]]
+log "🔁 starting ci.yml on $ref with test_name \"$tests\" ($environment, $engine), ignoring the previous results of these tests"
+if ! gh workflow run ci.yml --repo "$CI_RESULTS_REPOSITORY" --ref "$ref" \
+    -f test_name="$tests" -f playground_environment="$environment" -f container_engine="$engine" -f force_run=true
 then
-    log "removing all ci files in s3://kafka-docker-playground/ci/"
-    check_if_continue
-    aws s3 rm --only-show-errors s3://kafka-docker-playground/ci/ --recursive --region us-east-1
-    exit 0
+    logerror "❌ could not start ci.yml on $ref (gh logged in with write access to $CI_RESULTS_REPOSITORY?)"
+    exit 1
 fi
-
-
-if [[ -n "$force" ]]
-then
-    GITHUB_RUN_NUMBER=1
-fi
-
-if [[ -n "$filename" ]]
-then
-    log "checking if file exists in s3://kafka-docker-playground/ci/ containing '$filename' in its name"
-    files=$(aws s3 ls s3://kafka-docker-playground/ci/ --region us-east-1 | grep "$filename" | awk '{print $4}')
-
-    if [[ -n "$files" ]]; then
-        log "file(s) found: $files. Deleting..."
-        for file in $files
-        do
-            log "deleting $file"
-            check_if_continue
-            aws s3 rm "s3://kafka-docker-playground/ci/$file" --only-show-errors --region us-east-1
-        done
-        log "file(s) deleted successfully."
-    else
-        log "no file found containing '$filename' in its name."
-    fi
-fi
+sleep 5
+gh run list --repo "$CI_RESULTS_REPOSITORY" --workflow ci.yml --branch "$ref" --event workflow_dispatch --limit 1 --json url -q '.[0].url'
