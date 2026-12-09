@@ -711,6 +711,22 @@ KNOWN_CAUSES = [
                "default) ended: brokers slow or unreachable, or bursts larger than the producer sends in that time. The "
                "records are sent again after a restart (duplicates): look at the producer errors around it, then raise "
                "offset.flush.timeout.ms or tune producer.override.batch.size / linger.ms"},
+    # OffsetUtils.processPartitionKey (Apache Kafka 3.5+, KIP-875) logs it at WARN for every record of an offsets topic
+    # whose key is not ["<connector>", {partition}]. Each offset store reads the whole topic and keeps every record in a
+    # HashMap whatever the key: a source connector with offsets.storage.topic set to a topic of business records (or
+    # of another tool) gets one store for the connector and one per task, each a full copy of that topic in the heap.
+    # Seen as hundreds of thousands of lines in a few seconds, then GC stalls, failed probes and OutOfMemoryError
+    {"name": "foreign_offsets_topic", "severity": "high", "category": "Connect Issues",
+     "pattern": r"Ignoring offset partition key with ",
+     "title": "🗃️ Offsets topic holds records that are not Connect offsets",
+     "advice": "the offsets topic read by a source connector holds records whose key is not a Connect offset key "
+               "[\"<connector>\", {partition}]: most often the connector sets offsets.storage.topic to a topic of "
+               "business records. Connect keeps every record of that topic in the heap anyway, once for the connector and "
+               "once per task (consumers connector-consumer-<connector>), and reads it again at each restart: heap "
+               "pressure, long GC pauses, failed probes, OutOfMemoryError. Look for offsets.storage.topic in the connector "
+               "configs (Stopping KafkaBasedLog for topic <name> in the log names the topic). To move a connector to the "
+               "worker offsets topic: stop it, save GET /connectors/<name>/offsets, remove offsets.storage.topic from its "
+               "config, write the offsets back with PATCH /connectors/<name>/offsets, then resume it"},
     # group membership lost or moving: a member joined or left, a session timeout, the coordinator moved
     {"name": "group_rebalance", "severity": "medium", "category": "Kafka Issues",
      "pattern": r"RebalanceInProgressException|UnknownMemberIdException|REBALANCE_IN_PROGRESS|UNKNOWN_MEMBER_ID"
@@ -881,7 +897,7 @@ _SEVERITY_RANK = {"critical": 0, "high": 1, "medium": 2, "low": 3}
 # order of the known causes in the log report (its verdict and findings follow it), the other titles come after, in
 # declaration order
 HINT_ORDER = [
-    "💥 OutOfMemoryError", "🪞 Secret registry: duplicate URLs, Connect does not start", "🚫 Connect worker failed to start",
+    "💥 OutOfMemoryError", "🗃️ Offsets topic holds records that are not Connect offsets", "🪞 Secret registry: duplicate URLs, Connect does not start", "🚫 Connect worker failed to start",
     "🪪 Data folder of another node (node.id / broker.id mismatch)", "👯 Two brokers with the same node.id / broker.id",
     "🆔 Cluster id mismatch", "🧱 KRaft storage not formatted", "🗳️ KRaft quorum not configured",
     "📣 Advertised listener already used by another broker", "🦓 ZooKeeper configuration invalid", "🚪 Port already in use",

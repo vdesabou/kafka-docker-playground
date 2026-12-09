@@ -3268,6 +3268,24 @@ def test_cluster_startup_known_causes():
     check("a KRaft quorum error keeps its cause", "🗳️ KRaft quorum error" in got, got)
 
 
+def test_foreign_offsets_topic_known_cause():
+    """a source connector whose offsets.storage.topic holds business records (string keys): OffsetUtils logs a WARN per
+    record and per store (connector and each task), hundreds of thousands of lines, nothing at ERROR before the
+    OutOfMemoryError. A known cause, so the summary names it instead of leaving the flood unexplained"""
+    body = ("[2026-11-20 09:12:01,101] WARN [orders-jdbc-source|worker] Ignoring offset partition key with an unexpected format. Expected type: java.util.List, actual type: java.lang.String (org.apache.kafka.connect.storage.OffsetUtils:101)\n"
+            "[2026-11-20 09:12:01,102] WARN [orders-jdbc-source|task-0] Ignoring offset partition key with an unexpected format. Expected type: java.util.List, actual type: java.lang.String (org.apache.kafka.connect.storage.OffsetUtils:101)\n"
+            "[2026-11-20 09:12:01,103] WARN [customers-jdbc-source|worker] Ignoring offset partition key with an unexpected format for the second element in the partition key list. Expected type: java.util.Map, actual type: null (org.apache.kafka.connect.storage.OffsetUtils:112)")
+    text = ("@@PGFILE@@|connect.log|100|0|3|2026-11-20T09:00:00|2026-11-20T10:00:00\n"
+            f"@@PGREC@@|WARN|3|10|12|2026-11-20T09:12:01|2026-11-20T09:12:01\n{body}\n@@PGTS@@|2026-11-20T09:12:01\n")
+    with tempfile.TemporaryDirectory() as tmp:
+        res = log_report.analyze(log_report.parse_records(records_file(tmp, text)))
+    titles = [h["title"] for h in res["known_causes"]]
+    check("known cause", "🗃️ Offsets topic holds records that are not Connect offsets" in titles, titles)
+    hint = next(h for h in res["known_causes"] if h["title"].startswith("🗃️"))
+    check("advice names the property", "offsets.storage.topic" in hint["advice"], hint["advice"])
+    check("advice gives the way out", "PATCH /connectors/<name>/offsets" in hint["advice"], hint["advice"])
+
+
 def test_broker_quota_throttled_known_cause():
     """a Kafka client over a client quota: its NetworkClient logs "Connection to node N is throttled" at WARN, nothing
     fails. A known cause that points at the quotas, not the 🚦 of the external systems (HTTP 429)"""
