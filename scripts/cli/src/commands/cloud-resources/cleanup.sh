@@ -632,7 +632,7 @@ function cleanup_salesforce () {
 
     # Same keystore every Salesforce example mounts into connect for the JWT_BEARER grant.
     keystore_dir=$(mktemp -d)
-    (cd "$keystore_dir" && get_3rdparty_file "salesforce-confluent.keystore.jks")
+    salesforce_get_shared_jwt_keystore "$keystore_dir"
     SALESFORCE_JWT_KEYSTORE="$keystore_dir/salesforce-confluent.keystore.jks"
     if [ ! -f "$SALESFORCE_JWT_KEYSTORE" ]
     then

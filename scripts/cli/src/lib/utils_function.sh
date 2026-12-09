@@ -8253,6 +8253,29 @@ function salesforce_sync_user_keystore () {
   fi
 }
 
+# Writes the shared Salesforce JWT keystore to <dir>/salesforce-confluent.keystore.jks: from
+# SALESFORCE_JWT_KEYSTORE_BASE64 when it is set (a GitHub Actions secret of CI),
+# else from the S3 bucket (Confluent employees with AWS credentials). Logs go to stderr: callers use command
+# substitution. The caller checks the file is there.
+function salesforce_get_shared_jwt_keystore () {
+  local target_dir="$1"
+  local keystore_path="$target_dir/salesforce-confluent.keystore.jks"
+
+  # a previous aborted run may have left a directory at this path (docker bind mount of a missing file)
+  rm -rf "$keystore_path"
+  if [ -n "$SALESFORCE_JWT_KEYSTORE_BASE64" ]
+  then
+    if printf '%s' "$SALESFORCE_JWT_KEYSTORE_BASE64" | tr -d ' \r\n' | base64 --decode > "$keystore_path" 2> /dev/null && [ -s "$keystore_path" ]
+    then
+      log "🔐 Salesforce JWT keystore written from SALESFORCE_JWT_KEYSTORE_BASE64" >&2
+      return 0
+    fi
+    rm -f "$keystore_path"
+    logwarn "⚠️ SALESFORCE_JWT_KEYSTORE_BASE64 is not valid base64, trying the S3 bucket" >&2
+  fi
+  (cd "$target_dir" && get_3rdparty_file "salesforce-confluent.keystore.jks") >&2
+}
+
 # Sanitizes, in place, the output of a CI run before it leaves the job (S3, then the comments of the 🔥 GitHub issues):
 # the values of the CI secrets (GitHub masks them in the job logs only), the secret-looking values, hostnames and emails
 # are redacted, IPs, LDAP DNs and hashes are kept. Fails, leaving the file as it is, when python3 or the sanitizer fail: the caller must not
