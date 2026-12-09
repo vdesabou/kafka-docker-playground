@@ -637,25 +637,4 @@ The record field to be used as timestamp by the timestamp extractor.
 	 - Importance: MEDIUM
 	 - Required: false
 
-==========================
-null
-==========================
-🔘 key.converter.converter.type
-
-How this converter will be used.
-
-	 - Type: STRING
-	 - Default: null
-	 - Importance: LOW
-	 - Required: true
-
-🔘 key.converter.converter.encoding
-
-The name of the Java character set to use for encoding strings as byte arrays.
-
-	 - Type: STRING
-	 - Default: UTF-8
-	 - Importance: HIGH
-	 - Required: false
-
 

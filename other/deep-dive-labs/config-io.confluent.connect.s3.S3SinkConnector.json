@@ -15,8 +15,6 @@
     "format.class": "",
     "headers.format.class": "io.confluent.connect.s3.format.avro.AvroFormat",
     "json.decimal.format": "BASE64",
-    "key.converter.converter.encoding": "UTF-8",
-    "key.converter.converter.type": "",
     "keys.format.class": "io.confluent.connect.s3.format.avro.AvroFormat",
     "locale": "",
     "max.files.scan.limit": "100",

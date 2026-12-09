@@ -1,0 +1,632 @@
+==========================
+Connection
+==========================
+🔘 neo4j.uri
+
+Type: List<String>;
+Description: Neo4j URI to connect to. Multiple URIs can be specified.
+
+	 - Type: LIST
+	 - Default: null
+	 - Importance: HIGH
+	 - Required: true
+
+🔘 neo4j.database
+
+Type: String;
+Description: Neo4j database name to connect to. Recommended to be specified explicitly.
+
+	 - Type: STRING
+	 - Default: 
+	 - Importance: HIGH
+	 - Required: false
+
+🔘 neo4j.authentication.type
+
+Type: String;
+Description: Authentication provider to use: `none`, `basic`, `kerberos`, `bearer`, `custom`, `oidc`, or the name of a custom provider. Case-insensitive. Every `neo4j.authentication.<type>.<parameter>` setting is passed to the provider as `<parameter>`. In these settings, `<type>` is case-sensitive and must be the provider name exactly as the provider registers it, for example `oidc`, not `OIDC`.
+
+	 - Type: STRING
+	 - Default: basic
+	 - Importance: HIGH
+	 - Required: false
+
+🔘 neo4j.authentication.basic.username
+
+Type: String;
+Description: Username to authenticate with.
+
+	 - Type: STRING
+	 - Default: 
+	 - Importance: HIGH
+	 - Required: false
+
+🔘 neo4j.authentication.basic.password
+
+Type: Password;
+Description: Password to authenticate with.
+
+	 - Type: PASSWORD
+	 - Default: [hidden]
+	 - Importance: HIGH
+	 - Required: false
+
+🔘 neo4j.authentication.basic.realm
+
+Type: String;
+Description: Authentication realm to authenticate with, leave empty for default.
+
+	 - Type: STRING
+	 - Default: 
+	 - Importance: LOW
+	 - Required: false
+
+🔘 neo4j.authentication.kerberos.ticket
+
+Type: Password;
+Description: Kerberos ticket to establish connection with.
+
+	 - Type: PASSWORD
+	 - Default: [hidden]
+	 - Importance: HIGH
+	 - Required: false
+
+🔘 neo4j.authentication.bearer.token
+
+Type: Password;
+Description: Bearer token to establish connection with.
+
+	 - Type: PASSWORD
+	 - Default: [hidden]
+	 - Importance: HIGH
+	 - Required: false
+
+🔘 neo4j.authentication.custom.scheme
+
+Type: String;
+Description: Custom authentication scheme to establish connection with.
+
+	 - Type: STRING
+	 - Default: 
+	 - Importance: HIGH
+	 - Required: false
+
+🔘 neo4j.authentication.custom.principal
+
+Type: String;
+Description: Custom principal to establish connection with.
+
+	 - Type: STRING
+	 - Default: 
+	 - Importance: HIGH
+	 - Required: false
+
+🔘 neo4j.authentication.custom.credentials
+
+Type: Password;
+Description: Custom credential to authenticate with.
+
+	 - Type: PASSWORD
+	 - Default: [hidden]
+	 - Importance: HIGH
+	 - Required: false
+
+🔘 neo4j.authentication.custom.realm
+
+Type: String;
+Description: Custom authentication realm to authenticate with, set as required by your custom authentication provider.
+
+	 - Type: STRING
+	 - Default: 
+	 - Importance: HIGH
+	 - Required: false
+
+🔘 neo4j.authentication.oidc.issuer
+
+Type: String;
+Description: OIDC issuer URL. The token endpoint is discovered from `{issuer}/.well-known/openid-configuration`. One of `issuer`, `discoveryUrl` or `tokenEndpoint` is required.
+
+	 - Type: STRING
+	 - Default: 
+	 - Importance: HIGH
+	 - Required: false
+
+🔘 neo4j.authentication.oidc.discoveryUrl
+
+Type: String;
+Description: OIDC discovery document URL, given directly instead of `issuer`.
+
+	 - Type: STRING
+	 - Default: 
+	 - Importance: MEDIUM
+	 - Required: false
+
+🔘 neo4j.authentication.oidc.tokenEndpoint
+
+Type: String;
+Description: OAuth 2.0 token endpoint URL, given directly. Skips discovery.
+
+	 - Type: STRING
+	 - Default: 
+	 - Importance: MEDIUM
+	 - Required: false
+
+🔘 neo4j.authentication.oidc.clientId
+
+Type: String;
+Description: Client identifier. Required unless `clientAuthMethod` is `none`.
+
+	 - Type: STRING
+	 - Default: 
+	 - Importance: HIGH
+	 - Required: false
+
+🔘 neo4j.authentication.oidc.clientSecret
+
+Type: Password;
+Description: Client secret.
+
+	 - Type: PASSWORD
+	 - Default: [hidden]
+	 - Importance: HIGH
+	 - Required: false
+
+🔘 neo4j.authentication.oidc.clientSecretFile
+
+Type: String;
+Description: File holding the client secret, instead of `clientSecret`. Re-read on every token request.
+
+	 - Type: STRING
+	 - Default: 
+	 - Importance: MEDIUM
+	 - Required: false
+
+🔘 neo4j.authentication.oidc.clientAuthMethod
+
+Type: Enum[client_secret_basic, client_secret_post, private_key_jwt, none];
+Description: How the client authenticates to the token endpoint. Defaults to `client_secret_basic`.
+
+	 - Type: STRING
+	 - Default: 
+	 - Importance: MEDIUM
+	 - Required: false
+
+🔘 neo4j.authentication.oidc.grantType
+
+Type: Enum[client_credentials, password, refresh_token, jwt_bearer, token_exchange];
+Description: OAuth 2.0 grant to obtain tokens with. Defaults to `client_credentials`.
+
+	 - Type: STRING
+	 - Default: 
+	 - Importance: MEDIUM
+	 - Required: false
+
+🔘 neo4j.authentication.oidc.scope
+
+Type: String;
+Description: Space-separated scopes to request.
+
+	 - Type: STRING
+	 - Default: 
+	 - Importance: MEDIUM
+	 - Required: false
+
+🔘 neo4j.authentication.oidc.audience
+
+Type: String;
+Description: Audience to request the token for.
+
+	 - Type: STRING
+	 - Default: 
+	 - Importance: MEDIUM
+	 - Required: false
+
+🔘 neo4j.authentication.oidc.profile
+
+Type: String;
+Description: Name of a defaults bundle for a well-known identity provider: `google`, `okta` or `entra`.
+
+	 - Type: STRING
+	 - Default: 
+	 - Importance: MEDIUM
+	 - Required: false
+
+🔘 neo4j.authentication.oidc.privateKeyFile
+
+Type: String;
+Description: PKCS#8 private key file, PEM or DER, for `private_key_jwt` client authentication and the `jwt_bearer` grant.
+
+	 - Type: STRING
+	 - Default: 
+	 - Importance: LOW
+	 - Required: false
+
+🔘 neo4j.authentication.oidc.privateKeyId
+
+Type: String;
+Description: Key identifier (`kid`) of the signed JWT.
+
+	 - Type: STRING
+	 - Default: 
+	 - Importance: LOW
+	 - Required: false
+
+🔘 neo4j.authentication.oidc.username
+
+Type: String;
+Description: Resource owner username, for the `password` grant.
+
+	 - Type: STRING
+	 - Default: 
+	 - Importance: LOW
+	 - Required: false
+
+🔘 neo4j.authentication.oidc.password
+
+Type: Password;
+Description: Resource owner password, for the `password` grant.
+
+	 - Type: PASSWORD
+	 - Default: [hidden]
+	 - Importance: LOW
+	 - Required: false
+
+🔘 neo4j.authentication.oidc.refreshToken
+
+Type: Password;
+Description: Initial refresh token, for the `refresh_token` grant.
+
+	 - Type: PASSWORD
+	 - Default: [hidden]
+	 - Importance: LOW
+	 - Required: false
+
+🔘 neo4j.authentication.oidc.trustStorePassword
+
+Type: Password;
+Description: Password of `trustStoreFile`, the trust store used for TLS connections to the identity provider.
+
+	 - Type: PASSWORD
+	 - Default: [hidden]
+	 - Importance: LOW
+	 - Required: false
+
+==========================
+Connection TLS
+==========================
+🔘 neo4j.security.encrypted
+
+Type: Boolean;
+Description: Whether encryption is enabled. Only applicable when `bolt` or `neo4j` schemes are used inside `neo4j.uri`.
+
+	 - Type: STRING
+	 - Default: false
+	 - Importance: LOW
+	 - Required: false
+
+🔘 neo4j.security.trust-strategy
+
+Type: Enum[TRUST_ALL_CERTIFICATES, TRUST_CUSTOM_CA_SIGNED_CERTIFICATES, TRUST_SYSTEM_CA_SIGNED_CERTIFICATES];
+Description: Trust strategy to use for TLS connections.
+
+	 - Type: STRING
+	 - Default: TRUST_SYSTEM_CA_SIGNED_CERTIFICATES
+	 - Importance: LOW
+	 - Required: false
+
+🔘 neo4j.security.hostname-verification-enabled
+
+Type: Boolean
+;Description: Whether hostname verification is enabled during TLS handshake.
+
+	 - Type: STRING
+	 - Default: true
+	 - Importance: LOW
+	 - Required: false
+
+🔘 neo4j.security.cert-files
+
+Type: List<File>;
+Description: List of files that contain X509 certificates of CAs to trust.
+
+	 - Type: LIST
+	 - Default: 
+	 - Importance: LOW
+	 - Required: false
+
+==========================
+Connection Advanced
+==========================
+🔘 neo4j.connection-timeout
+
+Type: Duration;
+Description: TCP connection timeout (valid units are: `ms`, `s`, `m`, `h` and `d`; default unit is `s`).
+
+	 - Type: STRING
+	 - Default: 30s
+	 - Importance: LOW
+	 - Required: false
+
+🔘 neo4j.pool.max-connection-pool-size
+
+Type: Integer;
+Description: Maximum number of connections to keep in the connection pool.
+
+	 - Type: INT
+	 - Default: 100
+	 - Importance: LOW
+	 - Required: false
+
+🔘 neo4j.pool.connection-acquisition-timeout
+
+Type: Duration;
+Description: Maximum duration to wait for acquiring a connection from the connection pool (valid units are: `ms`, `s`, `m`, `h` and `d`; default unit is `s`).
+
+	 - Type: STRING
+	 - Default: 1m
+	 - Importance: LOW
+	 - Required: false
+
+🔘 neo4j.pool.max-connection-lifetime
+
+Type: Duration;
+Description: Duration after which a connection is dropped from the connection pool (valid units are: ``ms`, `s`, `m`, `h` and `d`; default unit is `s`).
+
+	 - Type: STRING
+	 - Default: 1h
+	 - Importance: LOW
+	 - Required: false
+
+🔘 neo4j.pool.idle-time-before-connection-test
+
+Type: Duration;
+Description: Duration after which idle connections are tested for liveness (valid units are: `ms`, `s`, `m`, `h` and `d`; default unit is `s`).
+
+	 - Type: STRING
+	 - Default: 
+	 - Importance: LOW
+	 - Required: false
+
+🔘 neo4j.max-retry-time
+
+Type: Duration;
+Description: Maximum duration to retry a transaction.
+
+	 - Type: STRING
+	 - Default: 30s
+	 - Importance: LOW
+	 - Required: false
+
+==========================
+Connector
+==========================
+🔘 neo4j.cdc.source-id.topics
+
+Type: List<String>;
+Description: The topic(s) that contain CDC events generated by a Source instance of this connector using `CDC` source strategy.
+
+	 - Type: LIST
+	 - Default: 
+	 - Importance: MEDIUM
+	 - Required: false
+
+🔘 neo4j.cdc.schema.topics
+
+Type: List<String>;
+Description: The topic(s) that contain CDC events generated by a Source instance of this connector using `CDC` source strategy.
+
+	 - Type: LIST
+	 - Default: 
+	 - Importance: MEDIUM
+	 - Required: false
+
+==========================
+Connector Advanced
+==========================
+🔘 neo4j.cdc.strict-mode
+
+Type: Boolean;
+Description: Whether CDC events must find the entities they target. When enabled, an event that creates a duplicate, or updates, deletes or relates entities that are missing, fails the task instead of being skipped silently, and the whole batch is rolled back. Requires exactly-once semantics (`neo4j.eos-offset-label`), and applies to the `CDC Schema` and `CDC Source Id` strategies only.
+
+	 - Type: STRING
+	 - Default: false
+	 - Importance: MEDIUM
+	 - Required: false
+
+==========================
+Connector
+==========================
+🔘 neo4j.cud.topics
+
+Type: List<String>;
+Description: The topic(s) that that contain CUD events.
+
+	 - Type: LIST
+	 - Default: 
+	 - Importance: MEDIUM
+	 - Required: false
+
+==========================
+Connector Advanced
+==========================
+🔘 neo4j.batch-size
+
+Type: Integer;
+Description: Maximum number of messages processed per transaction per topic.
+
+	 - Type: INT
+	 - Default: 1000
+	 - Importance: MEDIUM
+	 - Required: false
+
+🔘 neo4j.batch-timeout
+
+Type: Duration;
+Description: Maximum amount of time a batch is allowed to be processed (valid units are: `ms`, `s`, `m`, `h` and `d`; default unit is `s`).
+
+	 - Type: STRING
+	 - Default: 0s
+	 - Importance: MEDIUM
+	 - Required: false
+
+🔘 neo4j.eos-offset-label
+
+Type: String;
+Description: The label name attached to the nodes used to store offsets to achieve exactly-once semantics. This label needs to have a single node key constraint on the 'strategy', 'topic' and 'partition' properties.
+
+	 - Type: STRING
+	 - Default: 
+	 - Importance: HIGH
+	 - Required: false
+
+🔘 neo4j.eos-offset-auto-constraint
+
+Type: Boolean;
+Description: Wheter to create applicable constraint for exactly-once semantic's node label. Related to config option `neo4j.eos-offset-label`. You must have the constraint in-place for exactly-once semantic, use this option for convenience.
+
+	 - Type: STRING
+	 - Default: false
+	 - Importance: HIGH
+	 - Required: false
+
+🔘 neo4j.max-batched-queries
+
+Type: Integer;
+Description: Maximum number of combined queries to be executed when processing events.
+
+	 - Type: INT
+	 - Default: 50
+	 - Importance: LOW
+	 - Required: false
+
+🔘 neo4j.cdc.source-id.label-name
+
+Type: String;
+Description: The label name attached to the nodes managed by the `CDC Source Id` strategy.
+
+	 - Type: STRING
+	 - Default: SourceEvent
+	 - Importance: LOW
+	 - Required: false
+
+🔘 neo4j.cdc.source-id.property-name
+
+Type: String;
+Description: The id property name attached to the nodes managed by the `CDC Source Id` strategy.
+
+	 - Type: STRING
+	 - Default: sourceId
+	 - Importance: LOW
+	 - Required: false
+
+🔘 neo4j.cypher.bind-timestamp-as
+
+Type: String;
+Description: Under what name message timestamp will be bound in user provided Cypher statements.
+
+	 - Type: STRING
+	 - Default: __timestamp
+	 - Importance: MEDIUM
+	 - Required: false
+
+🔘 neo4j.cypher.bind-header-as
+
+Type: String;
+Description: Under what name message header will be bound in user provided Cypher statements.
+
+	 - Type: STRING
+	 - Default: __header
+	 - Importance: LOW
+	 - Required: false
+
+🔘 neo4j.cypher.bind-key-as
+
+Type: String;
+Description: Under what name message key will be bound in user provided Cypher statements.
+
+	 - Type: STRING
+	 - Default: __key
+	 - Importance: LOW
+	 - Required: false
+
+🔘 neo4j.cypher.bind-value-as
+
+Type: String;
+Description: Under what name message value will be bound in user provided Cypher statements.
+
+	 - Type: STRING
+	 - Default: __value
+	 - Importance: LOW
+	 - Required: false
+
+🔘 neo4j.cypher.bind-value-as-event
+
+Type: Boolean;
+Description: Whether message value will be bound as 'event' in user provided Cypher statements for backward compatibility.
+
+	 - Type: STRING
+	 - Default: true
+	 - Importance: LOW
+	 - Required: false
+
+🔘 neo4j.pattern.bind-timestamp-as
+
+Type: String;
+Description: Under what name message timestamp will be bound in patterns.
+
+	 - Type: STRING
+	 - Default: __timestamp
+	 - Importance: LOW
+	 - Required: false
+
+🔘 neo4j.pattern.bind-header-as
+
+Type: String;
+Description: Under what name message header will be bound in patterns.
+
+	 - Type: STRING
+	 - Default: __header
+	 - Importance: LOW
+	 - Required: false
+
+🔘 neo4j.pattern.bind-key-as
+
+Type: String;
+Description: Under what name message key will be bound in patterns.
+
+	 - Type: STRING
+	 - Default: __key
+	 - Importance: LOW
+	 - Required: false
+
+🔘 neo4j.pattern.bind-value-as
+
+Type: String;
+Description: Under what name message value will be bound in patterns.
+
+	 - Type: STRING
+	 - Default: __value
+	 - Importance: LOW
+	 - Required: false
+
+🔘 neo4j.pattern.merge-node-properties
+
+Type: Boolean;
+Description: Whether to merge incoming properties with existing properties of nodes (when using `Node Pattern` strategy) or relationship start and end nodes (when using `Relationship Pattern` strategy).
+
+	 - Type: STRING
+	 - Default: false
+	 - Importance: LOW
+	 - Required: false
+
+🔘 neo4j.pattern.merge-relationship-properties
+
+Type: Boolean;
+Description: Whether to merge incoming properties with existing properties of relationships (when using `Relationship Pattern` strategy).
+
+	 - Type: STRING
+	 - Default: false
+	 - Importance: LOW
+	 - Required: false
+
+
