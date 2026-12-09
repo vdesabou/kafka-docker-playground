@@ -218,7 +218,7 @@ The GitHub issue is automatically closed when all results for a test are ok:
 
 > [!TIP]
 > * When a 🔥 issue has the label `CI ignore ⏭️`, CI skips the test until the issue is closed.
-> * To re-run a single test, start the CI workflow (`workflow_dispatch`) with the `test_name` input (and optionally `playground_environment`), after `playground force-ci <test>` has deleted its last stored result (otherwise CI skips a test that already ran with the same versions). A run started with `test_name` only closes the 🔥 issues of the tests it fixed: it never opens or comments an issue.
+> * To re-run a single test, start the CI workflow (`workflow_dispatch`) with the `test_name` input (and optionally `playground_environment`), and the `force_run` input (maintainers: `playground force-ci <test>`) when the test already ran with the same versions and did not change (otherwise CI skips it). A run started with `test_name` only closes the 🔥 issues of the tests it fixed: it never opens or comments an issue.
 
 CI results are displayed in **[Content](/content.md)** section:
 

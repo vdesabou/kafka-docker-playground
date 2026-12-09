@@ -51,7 +51,7 @@ jobs:
           cd ./scripts/cli
           ./playground update-docs
 
-      # content.md, from the results of the last CI runs (S3): on workflow_dispatch, or when its template or its generator
+      # content.md, from the results of the last CI runs (ci-results branch): on workflow_dispatch, or when its template or its generator
       # changed (introduction.md, the home page, is built by 'playground update-docs' above: no CI results needed). Otherwise they are left as published by the nightly CI (publish-docs.sh never deletes a generated page)
       # "changed" since the commit of the last successful run of this workflow, not only in this push: a run cancelled by a
       # later merge (concurrency) did not publish its templates, and the diff of the later push alone does not have them
@@ -89,16 +89,15 @@ jobs:
           fi
 
       # --skip-gh-issues: only the nightly CI creates, comments and closes the 🔥 issues
-      # the CI results are in S3: without AWS credentials, update-readme would see no result at all
+      # the CI results are read from the ci-results branch
       - name: Update README
-        if: steps.readme.outputs.run == 'true' && env.AWS_ACCESS_KEY_ID != ''
+        if: steps.readme.outputs.run == 'true'
         run: |
           tag=$(grep '# default tag' scripts/utils.sh | sed -E 's/.*TAG=([^ ]+).*/\1/')
           cd ./scripts/cli
           ./playground update-readme --tags "$tag" --skip-gh-issues
         env:
           GH_TOKEN: ${{ secrets.CI_GITHUB_TOKEN }}
-          AWS_REGION: ${{ vars.AWS_REGION}}
 
       # publishes docs/ (hand-written pages + the pages generated above) to the repository serving kafka-docker-playground.io
       - name: Pushes docs

@@ -11,8 +11,8 @@ then
   tags=$(grep '# default tag' "${root_folder}/scripts/utils.sh" | sed -E 's/.*TAG=([^ ]+).*/\1/')
   log "💯 --tags not set, using the default tag ${tags}"
 fi
-# only the files of these CP versions are downloaded from s3://kafka-docker-playground/ (names start with <tag>-)
-s3_include_args=(--exclude "*")
+# only the result files of these CP versions are used (names start with <tag>-)
+result_patterns=()
 # with --tests, only the files of these tests (<tag>-<test folder with / replaced by ->-...)
 only_tests=$(echo "$only_tests" | tr ' ' '\n' | sed -e 's|/*$||' -e '/^$/d' | tr '\n' ' ')
 for image_version in $tags
@@ -21,10 +21,10 @@ do
   then
     for only_test in $only_tests
     do
-      s3_include_args+=(--include "${image_version}-$(echo "$only_test" | sed 's/\//-/g')-*")
+      result_patterns+=("${image_version}-$(echo "$only_test" | sed 's/\//-/g')-*")
     done
   else
-    s3_include_args+=(--include "${image_version}-*")
+    result_patterns+=("${image_version}-*")
   fi
 done
 if [ -n "$close_fixed_issues_only" ]
@@ -52,24 +52,52 @@ gh_msg_file=$tmp_dir/gh.txt
 gh_msg_file_intro=$tmp_dir/gh_intro.txt
 gh_msg_file_final=$tmp_dir/gh_final.txt
 
-cp $content_template_file $content_file
-
 get_connector_versions_from_hub $tmp_dir/README.txt
 
 ci_folder="$tmp_dir/ci"
-log "Getting ci result files (${tags})"
-rm -rf "$ci_folder"
+log "Getting ci result files (${tags}) from the $CI_RESULTS_BRANCH branch"
+rm -rf "$ci_folder" "$tmp_dir/ci-results"
 mkdir -p "$ci_folder"
-aws s3 cp --only-show-errors s3://kafka-docker-playground/ci/ "${ci_folder}/" --recursive --no-progress --region us-east-1 "${s3_include_args[@]}"
+if ! ci_results_download "$tmp_dir/ci-results"
+then
+  # without the results, every test would look never run (content.md) and no 🔥 issue would be right
+  logerror "❌ the CI results could not be read from the $CI_RESULTS_BRANCH branch of $CI_RESULTS_REPOSITORY"
+  exit 1
+fi
+for pattern in "${result_patterns[@]}"
+do
+  find "$tmp_dir/ci-results/ci" -maxdepth 1 -type f -name "$pattern" -exec cp {} "$ci_folder/" \;
+done
+
+# only now: without the results, content.md is left as it is
+cp $content_template_file $content_file
 
 ci_output_folder="$tmp_dir/ci_output"
 rm -rf "$ci_output_folder"
 mkdir -p "$ci_output_folder"
-# the output logs only go into the body of the 🔥 GitHub issues
+# the output logs only go into the body of the 🔥 GitHub issues: the ci-output-* artifacts of the run that wrote each
+# failed result (4th field), kept 90 days
 if [ -z "$skip_gh_issues" ] && [ -z "$close_fixed_issues_only" ]
 then
-  log "Getting ci output log files (${tags})"
-  aws s3 cp --only-show-errors s3://kafka-docker-playground/ci_output/ "${ci_output_folder}/" --recursive --no-progress --region us-east-1 "${s3_include_args[@]}"
+  log "Getting ci output log files of the failed tests (${tags}) from the artifacts of their runs"
+  for ci_file in "$ci_folder"/*
+  do
+    [ -f "$ci_file" ] || continue
+    last_line=$(tail -1 "$ci_file")
+    [ "$(echo "$last_line" | cut -d "|" -f 3)" == "failure" ] || continue
+    output_run_id=$(echo "$last_line" | cut -d "|" -f 4)
+    [[ "$output_run_id" =~ ^[0-9]+$ ]] || continue
+    if [ ! -d "$tmp_dir/ci_output_runs/$output_run_id" ]
+    then
+      mkdir -p "$tmp_dir/ci_output_runs/$output_run_id"
+      if ! gh run download "$output_run_id" --repo "$CI_RESULTS_REPOSITORY" --pattern 'ci-output-*' --dir "$tmp_dir/ci_output_runs/$output_run_id" > /dev/null 2>&1
+      then
+        logwarn "⚠️ no ci-output artifact for run $output_run_id (expired after 90 days?): the 🔥 issues of its failures have no output"
+      fi
+    fi
+    # one directory per artifact (job) of that run
+    find "$tmp_dir/ci_output_runs/$output_run_id" -type f -name "$(basename "$ci_file").log" -exec cp {} "$ci_output_folder/" \; 2> /dev/null
+  done
 else
   log "⏭️ --skip-gh-issues: not getting ci output log files (only used in GitHub issues)"
 fi
@@ -350,8 +378,6 @@ do
         if [ "$html_url" = "" ] || [ "$html_url" = "null" ]
         then
           logerror "Could not retrieve job url! FIXTHIS: NOT Forcing re-run for next time..."
-          # s3_file="s3://kafka-docker-playground/ci/${image_version}-${testdir}-${version}-${script_name}"
-          # aws s3 rm $s3_file --region us-east-1
         fi
       else
         logerror "result_file: ${ci_file} does not exist !"

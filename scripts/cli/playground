@@ -85,7 +85,7 @@ playground_usage() {
   [[ -n "${PLAYGROUND_SHOW_PRIVATE:-}" ]] && printf "  %s   Return some completion for predefined schemas\n" "$(green "get-predefined-schemas")                    "
   [[ -n "${PLAYGROUND_SHOW_PRIVATE:-}" ]] && printf "  %s   \n" "$(green "update-cache-versions")                     "
   [[ -n "${PLAYGROUND_SHOW_PRIVATE:-}" ]] && printf "  %s   \n" "$(green "update-readme")                             "
-  [[ -n "${PLAYGROUND_SHOW_PRIVATE:-}" ]] && printf "  %s   \n" "$(green "force-ci")                                  "
+  [[ -n "${PLAYGROUND_SHOW_PRIVATE:-}" ]] && printf "  %s   🔁 Run CI on tests even if they already ran with the same versions\n" "$(green "force-ci")                                  "
   [[ -n "${PLAYGROUND_SHOW_PRIVATE:-}" ]] && printf "  %s   \n" "$(green "start-ci")                                  "
   [[ -n "${PLAYGROUND_SHOW_PRIVATE:-}" ]] && printf "  %s   \n" "$(green "update-docs")                               "
   [[ -n "${PLAYGROUND_SHOW_PRIVATE:-}" ]] && printf "  %s   \n" "$(green "bashly-reload")                             "
@@ -1796,7 +1796,7 @@ playground_update_readme_usage() {
     # :command.usage_flags
     # :flag.usage
     printf "  %s\n" "$(magenta "--tags TAGS")"
-    printf "    💯 list of CP versions (space separated) to compute the badges for: only\n    their CI files are downloaded from S3 (default: the default tag of\n    scripts/utils.sh)\n"
+    printf "    💯 list of CP versions (space separated) to compute the badges for: only\n    their CI result files are used (default: the default tag of\n    scripts/utils.sh)\n"
     echo
 
     # :flag.usage
@@ -1842,10 +1842,15 @@ playground_update_readme_usage() {
 
 # :command.usage
 playground_force_ci_usage() {
-  printf "playground force-ci\n\n"
+  if [[ -n $long_usage ]]; then
+    printf "playground force-ci\n\n"
+    printf "  🔁 Run CI on tests even if they already ran with the same versions\n  \n  Starts ci.yml (workflow_dispatch) with test_name and force_run: run-tests.sh\n  ignores the previous results of these tests (ci-results branch), so a test\n  that last passed and did not change runs again. Maintainers only (gh logged\n  in with write access to the repository).\n\n"
+  else
+    printf "playground force-ci - 🔁 Run CI on tests even if they already ran with the same versions\n\n"
+  fi
 
   printf "%s\n" "$(bold "== Usage ==")"
-  printf "  playground force-ci [FILENAME] [OPTIONS]\n"
+  printf "  playground force-ci TESTS [OPTIONS]\n"
   printf "  playground force-ci --help | -h\n"
   echo
 
@@ -1856,13 +1861,22 @@ playground_force_ci_usage() {
 
     # :command.usage_flags
     # :flag.usage
-    printf "  %s\n" "$(magenta "--all")"
-    printf "\n"
+    printf "  %s\n" "$(magenta "--ref REF")"
+    printf "    branch to run, a fix branch for example\n"
+    printf "    %s\n" "Default: master"
     echo
 
     # :flag.usage
-    printf "  %s\n" "$(magenta "--force")"
-    printf "\n"
+    printf "  %s\n" "$(magenta "--environment ENVIRONMENT")"
+    printf "    playground_environment input of ci.yml (plaintext, cfk…)\n"
+    printf "    %s\n" "Default: plaintext"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--container-engine ENGINE")"
+    printf "    container_engine input of ci.yml\n"
+    printf "    %s\n" "Allowed: docker, podman"
+    printf "    %s\n" "Default: docker"
     echo
 
     # :command.usage_fixed_flags
@@ -1874,8 +1888,13 @@ playground_force_ci_usage() {
     printf "%s\n" "$(bold "== Arguments ==")"
 
     # :argument.usage
-    printf "  %s\n" "$(blue "FILENAME")"
-    printf "    pattern of file to remove. A confirmation will be asked\n"
+    printf "  %s\n" "$(blue "TESTS")"
+    printf "    test folder(s), space separated (example \"connect/connect-http-sink\n    ccloud/fm-aws-s3-sink\")\n"
+    echo
+
+    # :command.usage_examples
+    printf "%s\n" "$(bold "Examples")"
+    printf "  playground force-ci connect/connect-http-sink --ref fix-1234-http-sink\n"
     echo
 
   fi
@@ -59028,6 +59047,30 @@ function salesforce_get_shared_jwt_keystore () {
   (cd "$target_dir" && get_3rdparty_file "salesforce-confluent.keystore.jks") >&2
 }
 
+# The CI results (one file per test, CP version and connector version, written by scripts/run-tests.sh) live in the
+# ci/ folder of the ci-results branch of the repository: public, one commit without history, pushed by the
+# "Publish CI results" job of ci.yml. Downloads them to <dir>/ci/ (no git, no token: the tarball of the current commit).
+# Returns 1 when the branch can't be read (not created yet, network).
+#
+#   ci_results_download "$tmp_dir"
+CI_RESULTS_REPOSITORY="vdesabou/kafka-docker-playground"
+CI_RESULTS_BRANCH="ci-results"
+function ci_results_download () {
+  local dir="$1" sha
+  mkdir -p "$dir/ci"
+  # the commit first: a tarball URL with the commit id is never a stale cached copy of the branch
+  sha=$(git ls-remote "https://github.com/${CI_RESULTS_REPOSITORY}.git" "refs/heads/${CI_RESULTS_BRANCH}" 2> /dev/null | awk '{ print $1 }')
+  if [ -z "$sha" ]
+  then
+    return 1
+  fi
+  curl -fsSL --retry 3 --retry-all-errors "https://codeload.github.com/${CI_RESULTS_REPOSITORY}/tar.gz/${sha}" -o "$dir/ci-results.tar.gz" \
+    && tar -xzf "$dir/ci-results.tar.gz" -C "$dir" --strip-components=1
+  local ret=$?
+  rm -f "$dir/ci-results.tar.gz"
+  return $ret
+}
+
 # Sanitizes, in place, the output of a CI run before it leaves the job (S3, then the comments of the 🔥 GitHub issues):
 # the values of the CI secrets (GitHub masks them in the job logs only), the secret-looking values, hostnames and emails
 # are redacted, IPs, LDAP DNs and hashes are kept. Fails, leaving the file as it is, when python3 or the sanitizer fail: the caller must not
@@ -61081,8 +61124,8 @@ playground_update_readme_command() {
     tags=$(grep '# default tag' "${root_folder}/scripts/utils.sh" | sed -E 's/.*TAG=([^ ]+).*/\1/')
     log "💯 --tags not set, using the default tag ${tags}"
   fi
-  # only the files of these CP versions are downloaded from s3://kafka-docker-playground/ (names start with <tag>-)
-  s3_include_args=(--exclude "*")
+  # only the result files of these CP versions are used (names start with <tag>-)
+  result_patterns=()
   # with --tests, only the files of these tests (<tag>-<test folder with / replaced by ->-...)
   only_tests=$(echo "$only_tests" | tr ' ' '\n' | sed -e 's|/*$||' -e '/^$/d' | tr '\n' ' ')
   for image_version in $tags
@@ -61091,10 +61134,10 @@ playground_update_readme_command() {
     then
       for only_test in $only_tests
       do
-        s3_include_args+=(--include "${image_version}-$(echo "$only_test" | sed 's/\//-/g')-*")
+        result_patterns+=("${image_version}-$(echo "$only_test" | sed 's/\//-/g')-*")
       done
     else
-      s3_include_args+=(--include "${image_version}-*")
+      result_patterns+=("${image_version}-*")
     fi
   done
   if [ -n "$close_fixed_issues_only" ]
@@ -61122,24 +61165,52 @@ playground_update_readme_command() {
   gh_msg_file_intro=$tmp_dir/gh_intro.txt
   gh_msg_file_final=$tmp_dir/gh_final.txt
 
-  cp $content_template_file $content_file
-
   get_connector_versions_from_hub $tmp_dir/README.txt
 
   ci_folder="$tmp_dir/ci"
-  log "Getting ci result files (${tags})"
-  rm -rf "$ci_folder"
+  log "Getting ci result files (${tags}) from the $CI_RESULTS_BRANCH branch"
+  rm -rf "$ci_folder" "$tmp_dir/ci-results"
   mkdir -p "$ci_folder"
-  aws s3 cp --only-show-errors s3://kafka-docker-playground/ci/ "${ci_folder}/" --recursive --no-progress --region us-east-1 "${s3_include_args[@]}"
+  if ! ci_results_download "$tmp_dir/ci-results"
+  then
+    # without the results, every test would look never run (content.md) and no 🔥 issue would be right
+    logerror "❌ the CI results could not be read from the $CI_RESULTS_BRANCH branch of $CI_RESULTS_REPOSITORY"
+    exit 1
+  fi
+  for pattern in "${result_patterns[@]}"
+  do
+    find "$tmp_dir/ci-results/ci" -maxdepth 1 -type f -name "$pattern" -exec cp {} "$ci_folder/" \;
+  done
+
+  # only now: without the results, content.md is left as it is
+  cp $content_template_file $content_file
 
   ci_output_folder="$tmp_dir/ci_output"
   rm -rf "$ci_output_folder"
   mkdir -p "$ci_output_folder"
-  # the output logs only go into the body of the 🔥 GitHub issues
+  # the output logs only go into the body of the 🔥 GitHub issues: the ci-output-* artifacts of the run that wrote each
+  # failed result (4th field), kept 90 days
   if [ -z "$skip_gh_issues" ] && [ -z "$close_fixed_issues_only" ]
   then
-    log "Getting ci output log files (${tags})"
-    aws s3 cp --only-show-errors s3://kafka-docker-playground/ci_output/ "${ci_output_folder}/" --recursive --no-progress --region us-east-1 "${s3_include_args[@]}"
+    log "Getting ci output log files of the failed tests (${tags}) from the artifacts of their runs"
+    for ci_file in "$ci_folder"/*
+    do
+      [ -f "$ci_file" ] || continue
+      last_line=$(tail -1 "$ci_file")
+      [ "$(echo "$last_line" | cut -d "|" -f 3)" == "failure" ] || continue
+      output_run_id=$(echo "$last_line" | cut -d "|" -f 4)
+      [[ "$output_run_id" =~ ^[0-9]+$ ]] || continue
+      if [ ! -d "$tmp_dir/ci_output_runs/$output_run_id" ]
+      then
+        mkdir -p "$tmp_dir/ci_output_runs/$output_run_id"
+        if ! gh run download "$output_run_id" --repo "$CI_RESULTS_REPOSITORY" --pattern 'ci-output-*' --dir "$tmp_dir/ci_output_runs/$output_run_id" > /dev/null 2>&1
+        then
+          logwarn "⚠️ no ci-output artifact for run $output_run_id (expired after 90 days?): the 🔥 issues of its failures have no output"
+        fi
+      fi
+      # one directory per artifact (job) of that run
+      find "$tmp_dir/ci_output_runs/$output_run_id" -type f -name "$(basename "$ci_file").log" -exec cp {} "$ci_output_folder/" \; 2> /dev/null
+    done
   else
     log "⏭️ --skip-gh-issues: not getting ci output log files (only used in GitHub issues)"
   fi
@@ -61420,8 +61491,6 @@ playground_update_readme_command() {
           if [ "$html_url" = "" ] || [ "$html_url" = "null" ]
           then
             logerror "Could not retrieve job url! FIXTHIS: NOT Forcing re-run for next time..."
-            # s3_file="s3://kafka-docker-playground/ci/${image_version}-${testdir}-${version}-${script_name}"
-            # aws s3 rm $s3_file --region us-east-1
           fi
         else
           logerror "result_file: ${ci_file} does not exist !"
@@ -61783,41 +61852,21 @@ playground_update_readme_command() {
 playground_force_ci_command() {
 
   # src/commands/force-ci.sh
-  filename="${args[filename]}"
-  all="${args[--all]}"
-  force="${args[--force]}"
+  tests="${args[tests]}"
+  ref="${args[--ref]}"
+  environment="${args[--environment]}"
+  engine="${args[--container-engine]}"
 
-  if [[ -n "$all" ]]
+  log "🔁 starting ci.yml on $ref with test_name \"$tests\" ($environment, $engine), ignoring the previous results of these tests"
+  if ! gh workflow run ci.yml --repo "$CI_RESULTS_REPOSITORY" --ref "$ref" \
+      -f test_name="$tests" -f playground_environment="$environment" -f container_engine="$engine" -f force_run=true
   then
-      log "removing all ci files in s3://kafka-docker-playground/ci/"
-      check_if_continue
-      aws s3 rm --only-show-errors s3://kafka-docker-playground/ci/ --recursive --region us-east-1
-      exit 0
+      logerror "❌ could not start ci.yml on $ref (gh logged in with write access to $CI_RESULTS_REPOSITORY?)"
+      exit 1
   fi
+  sleep 5
+  gh run list --repo "$CI_RESULTS_REPOSITORY" --workflow ci.yml --branch "$ref" --event workflow_dispatch --limit 1 --json url -q '.[0].url'
 
-  if [[ -n "$force" ]]
-  then
-      GITHUB_RUN_NUMBER=1
-  fi
-
-  if [[ -n "$filename" ]]
-  then
-      log "checking if file exists in s3://kafka-docker-playground/ci/ containing '$filename' in its name"
-      files=$(aws s3 ls s3://kafka-docker-playground/ci/ --region us-east-1 | grep "$filename" | awk '{print $4}')
-
-      if [[ -n "$files" ]]; then
-          log "file(s) found: $files. Deleting..."
-          for file in $files
-          do
-              log "deleting $file"
-              check_if_continue
-              aws s3 rm "s3://kafka-docker-playground/ci/$file" --only-show-errors --region us-east-1
-          done
-          log "file(s) deleted successfully."
-      else
-          log "no file found containing '$filename' in its name."
-      fi
-  fi
 }
 
 # :command.function
@@ -127982,19 +128031,45 @@ playground_force_ci_parse_requirements() {
     key="$1"
     case "$key" in
       # :flag.case
-      --all)
+      --ref)
 
-        # :flag.case_no_arg
-        args['--all']=1
-        shift
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--ref']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--ref requires an argument: --ref REF" >&2
+          exit 1
+        fi
         ;;
 
       # :flag.case
-      --force)
+      --environment)
 
-        # :flag.case_no_arg
-        args['--force']=1
-        shift
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--environment']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--environment requires an argument: --environment ENVIRONMENT" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --container-engine)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--container-engine']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--container-engine requires an argument: --container-engine ENGINE" >&2
+          exit 1
+        fi
         ;;
 
       --)
@@ -128004,8 +128079,8 @@ playground_force_ci_parse_requirements() {
           # :command.parse_requirements_case
           # :command.parse_requirements_case_simple
           # :argument.case
-          if [[ -z ${args['filename']+x} ]]; then
-            args['filename']=$1
+          if [[ -z ${args['tests']+x} ]]; then
+            args['tests']=$1
             shift
           else
             printf "invalid argument: %s\n" "$key" >&2
@@ -128025,8 +128100,8 @@ playground_force_ci_parse_requirements() {
         # :command.parse_requirements_case
         # :command.parse_requirements_case_simple
         # :argument.case
-        if [[ -z ${args['filename']+x} ]]; then
-          args['filename']=$1
+        if [[ -z ${args['tests']+x} ]]; then
+          args['tests']=$1
           shift
         else
           printf "invalid argument: %s\n" "$key" >&2
@@ -128037,6 +128112,27 @@ playground_force_ci_parse_requirements() {
 
     esac
   done
+
+  # :command.required_args_filter
+  if [[ -z ${args['tests']+x} ]]; then
+    printf "missing required argument: TESTS\nusage: playground force-ci TESTS [OPTIONS]\n" >&2
+    # :command.examples_on_error
+    printf "examples:\n" >&2
+    printf "  playground force-ci connect/connect-http-sink --ref fix-1234-http-sink\n" >&2
+
+    exit 1
+  fi
+
+  # :command.default_assignments
+  [[ -n ${args['--ref']:-} ]] || args['--ref']="master"
+  [[ -n ${args['--environment']:-} ]] || args['--environment']="plaintext"
+  [[ -n ${args['--container-engine']:-} ]] || args['--container-engine']="docker"
+
+  # :command.whitelist_filter
+  if [[ ${args['--container-engine']:-} ]] && [[ ! ${args['--container-engine']:-} =~ ^(docker|podman)$ ]]; then
+    printf "%s\n" "--container-engine must be one of: docker, podman" >&2
+    exit 1
+  fi
 
 }
 
@@ -203472,15 +203568,40 @@ playground_force_ci_completion() {
         completion_blocked_flags["--help"]=1
         shift
         ;;
-      --all)
-        completion_blocked_flags["--all"]=1
-
+      --ref)
         shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--ref"]=1
+
         ;;
-      --force)
-        completion_blocked_flags["--force"]=1
-
+      --environment)
         shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--environment"]=1
+
+        ;;
+      --container-engine)
+        shift
+        if [[ $# -eq 0 ]]; then
+          local -a completion_values=(
+            "docker"
+            "podman"
+          )
+          completion_candidates "$completion_current" "${completion_values[@]}"
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--container-engine"]=1
+
         ;;
       *)
         if [[ $completion_arg_index -ge 1 ]]; then
@@ -203495,8 +203616,9 @@ playground_force_ci_completion() {
 
   if [[ $completion_current == -* ]]; then
     completion_flag_candidates --help "$completion_current" --help -h
-    completion_flag_candidates --all "$completion_current" --all
-    completion_flag_candidates --force "$completion_current" --force
+    completion_flag_candidates --ref "$completion_current" --ref
+    completion_flag_candidates --environment "$completion_current" --environment
+    completion_flag_candidates --container-engine "$completion_current" --container-engine
   fi
 
 }

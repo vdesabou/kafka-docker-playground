@@ -10,7 +10,7 @@ flags:
     validate: not_empty
     arg: tags
     help: |-
-      💯 list of CP versions (space separated) to compute the badges for: only their CI files are downloaded from S3 (default: the default tag of scripts/utils.sh)
+      💯 list of CP versions (space separated) to compute the badges for: only their CI result files are used (default: the default tag of scripts/utils.sh)
   - long: --generate-for-kb
     required: false
   - long: --skip-gh-issues

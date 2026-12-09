@@ -72,7 +72,7 @@ function duration_of() {
     fi
 }
 
-# name of the S3 result file of a script: <TAG>-<testdir>-<connector tag>-<script>[-cfk…][-podman]
+# name of the result file of a script: <TAG>-<testdir>-<connector tag>-<script>[-cfk…][-podman]
 # (results of cfk and podman runs must neither overwrite nor be reused for the plaintext docker results)
 function result_file_name() {
     local connector_tag="$1"
@@ -154,7 +154,7 @@ function test_dependency_entries() {
     printf '%s\n' "${selected[@]}" | LC_ALL=C sort -u
 }
 
-# fingerprint of what a test runs (see test_dependency_entries), stored in its S3 result: the test re-runs when it changes.
+# fingerprint of what a test runs (see test_dependency_entries), stored in its result: the test re-runs when it changes.
 # Full-line comments, blank lines and trailing spaces don't count: a comment or a reformatting does not re-run it.
 # Run from the folder of the test.
 function test_fingerprint() {
@@ -202,22 +202,28 @@ fi
 
 playground config container-kill-all-before-run true
 
-# the CI results live in s3://kafka-docker-playground: without AWS credentials (CI with no cloud login, or a local run
-# without them), every S3 call is skipped instead of failing with a red error per test
-ci_s3_available=true
-if [ -z "$AWS_ACCESS_KEY_ID" ] && [ -z "$AWS_PROFILE" ] && [ ! -s "$HOME/.aws/credentials" ]
+# the previous results are read from the ci-results branch (see ci_results_download). The new ones are written to
+# CI_RESULTS_OUTBOX (ci/ and ci_output/), uploaded as artifacts by ci.yml then merged into the branch by its
+# "Publish CI results" job: without CI_RESULTS_OUTBOX (a local run), they are not stored
+ci_results_dir=$(mktemp -d -t pg-ci-results-XXXXXXXXXX)
+if ! ci_results_download "$ci_results_dir"
 then
-    logwarn "⏭️ no AWS credentials: the CI results are not read from or written to s3://kafka-docker-playground"
-    ci_s3_available=false
+    logwarn "⚠️ the previous CI results could not be read from the $CI_RESULTS_BRANCH branch: every test runs"
 fi
-function ci_s3 () {
-    [ "$ci_s3_available" == "true" ] || return 1
-    aws "$@"
+if [ -z "$CI_RESULTS_OUTBOX" ]
+then
+    logwarn "⏭️ CI_RESULTS_OUTBOX is not set: the results of this run are not stored"
+fi
+# a run started with force_run (playground force-ci): the previous results of the tests are ignored
+if [ "$CI_FORCE_RUN" == "true" ]
+then
+    log "🔁 CI_FORCE_RUN: the tests run even if they already ran with the same versions"
+fi
+# ci_result_store <file> <ci|ci_output>
+function ci_result_store () {
+    [ -n "$CI_RESULTS_OUTBOX" ] || return 1
+    mkdir -p "$CI_RESULTS_OUTBOX/$2" && cp "$1" "$CI_RESULTS_OUTBOX/$2/"
 }
-
-# list prior results for this tag once, instead of one aws s3 ls per test
-# if empty (listing failed or no result yet), fall back to aws s3 ls per test
-s3_existing_results=$(ci_s3 s3 ls "s3://kafka-docker-playground/ci/$TAG-" --region us-east-1 2>/dev/null | awk '{print $NF}')
 
 # list open GH issues and the connector versions (Confluent Hub) once, instead of once per directory
 open_issues=$(gh issue list --state open --limit 500 --json number,title 2>/dev/null)
@@ -360,7 +366,7 @@ do
             file="/tmp/$(result_file_name "" "$script")"
             rm -f $file
             echo "|$(date +%s)|skipped|$GITHUB_RUN_ID|$(test_fingerprint "$script")" > $file
-            ci_s3 s3 cp "$file" "s3://kafka-docker-playground/ci/" --region us-east-1 && log "📄 INFO: <$file> was uploaded to S3 bucket"
+            ci_result_store "$file" ci && log "📄 INFO: <$file> stored with the results of this run"
             continue
         fi
 
@@ -416,13 +422,12 @@ do
         fi
 
         file=$(result_file_name "$THE_CONNECTOR_TAG" "$script")
-        s3_file="s3://kafka-docker-playground/ci/$file"
+        result_file="$ci_results_dir/ci/$file"
         fingerprint=$(test_fingerprint "$script")
-        if [ -n "$s3_existing_results" ]
+        exists=""
+        if [ -f "$result_file" ]
         then
-            exists=$(echo "$s3_existing_results" | grep -Fx "$file")
-        else
-            exists=$(ci_s3 s3 ls $s3_file --region us-east-1)
+            exists="$file"
         fi
         # a fully managed connector runs in Confluent Cloud: the CP version (TAG) of the result file does not matter.
         # Without a result for this TAG (a new default CP version), reuse the latest result of another CP version
@@ -430,40 +435,37 @@ do
         result_tag="$TAG"
         if [ -z "$exists" ] && [[ "$dir" =~ ^ccloud/(fm-|fully-managed-|custom-connector-) ]]
         then
-            if [ -z "$s3_all_results_listed" ]
-            then
-                s3_all_results=$(ci_s3 s3 ls "s3://kafka-docker-playground/ci/" --region us-east-1 2>/dev/null)
-                s3_all_results_listed=1
-            fi
             file_without_tag="${file#"$TAG"}"
             # newest CP version first; a "skipped" result (CP version not the latest one, see above) is not a real run
-            for previous_file in $(echo "$s3_all_results" | awk -v suffix="$file_without_tag" '{ name=$NF; n=length(name)-length(suffix); if (n>0 && substr(name, n+1)==suffix && substr(name, 1, n) ~ /^[0-9]+[.][0-9]+[.][0-9]+$/) print name }' | sort -t '-' -k 1,1 -V -r)
+            for previous_file in $(ls "$ci_results_dir/ci" 2>/dev/null | awk -v suffix="$file_without_tag" '{ name=$NF; n=length(name)-length(suffix); if (n>0 && substr(name, n+1)==suffix && substr(name, 1, n) ~ /^[0-9]+[.][0-9]+[.][0-9]+$/) print name }' | sort -t '-' -k 1,1 -V -r)
             do
-                rm -f "/tmp/$previous_file"
-                ci_s3 s3 cp "s3://kafka-docker-playground/ci/$previous_file" /tmp/ --region us-east-1 > /dev/null 2>&1
-                if [ -f "/tmp/$previous_file" ] && [ "$(tail -1 "/tmp/$previous_file" | cut -d "|" -f 3)" != "skipped" ]
+                if [ "$(tail -1 "$ci_results_dir/ci/$previous_file" | cut -d "|" -f 3)" != "skipped" ]
                 then
                     log "♻️ no result with CP $TAG for fully managed connector test $dir/$script, reusing $previous_file (the CP version does not matter for a fully managed connector)"
-                    if ci_s3 s3 cp "s3://kafka-docker-playground/ci/$previous_file" "$s3_file" --region us-east-1 > /dev/null
-                    then
-                        exists="$previous_file"
-                        result_tag="${previous_file%%-*}"
-                    fi
+                    # copied under this TAG, and stored with the results of this run (for update-readme)
+                    cp "$ci_results_dir/ci/$previous_file" "$result_file"
+                    ci_result_store "$result_file" ci
+                    exists="$previous_file"
+                    result_tag="${previous_file%%-*}"
                     break
                 fi
             done
         fi
+        if [ "$CI_FORCE_RUN" == "true" ] && [ -n "$exists" ]
+        then
+            log "🔁 CI_FORCE_RUN: ignoring the previous result of $dir/$script"
+            exists=""
+        fi
         if [ -z "$exists" ]; then
-            log "$s3_file does not exist on the bucket, run the test"
-            log "no prior S3 result for $dir/$script, scheduling execution"
+            log "no previous result for $dir/$script ($file), scheduling execution"
             :
         else
             previous_fingerprint=""
             rm -f /tmp/$file
-            ci_s3 s3 cp $s3_file /tmp/ --region us-east-1
+            cp "$result_file" /tmp/
             if [ ! -f /tmp/$file ]
             then
-                logwarn "Error getting $s3_file"
+                logwarn "Error getting $result_file"
                 elapsed_time=999999999999
             else
                 last_execution_time=$(cat /tmp/$file | tail -1 | cut -d "|" -f 2)
@@ -524,33 +526,28 @@ do
                 log "####################################################"
                 log "⌛ Test with CP $TAG and connector $THE_CONNECTOR_TAG has already been executed successfully $(displaytime $elapsed_time) ago, more than 4 days ago...re-running. Test url: $html_url"
                 log "####################################################"
-                ci_s3 s3 rm $s3_file --region us-east-1
             # for couchbase tests, run tests at least every 3 weeks
             elif [[ "$dir" == "ccloud/fm-couchbase-"* ]] && [[ $elapsed_time -gt 1814400 ]]
             then
                 log "####################################################"
                 log "⌛ Test with CP $TAG and connector $THE_CONNECTOR_TAG has already been executed successfully $(displaytime $elapsed_time) ago, more than 3 weeks ago...re-running. Test url: $html_url"
                 log "####################################################"
-                ci_s3 s3 rm $s3_file --region us-east-1
             elif [[ $force_test_connector_plugin_version == 1 ]]
             then
                 log "####################################################"
                 log "🔌 Test with CP $TAG and connector $THE_CONNECTOR_TAG has already been executed successfully $(displaytime $elapsed_time) ago, but there is a new connector plugin on hub...re-running. Test url: $html_url"
                 log "####################################################"
-                ci_s3 s3 rm $s3_file --region us-east-1
             # run at least every 14 days, even with no changes
             elif [[ $elapsed_time -gt 1209600 ]]
             then
                 log "####################################################"
                 log "⌛ Test with CP $TAG and connector $THE_CONNECTOR_TAG has already been executed successfully $(displaytime $elapsed_time) ago, more than 14 days ago...re-running. Test url: $html_url"
                 log "####################################################"
-                ci_s3 s3 rm $s3_file --region us-east-1
             elif [ "$status" = "failure" ]
             then
                 log "####################################################"
                 log "🔥 Test with CP $TAG and connector $THE_CONNECTOR_TAG was failing $(displaytime $elapsed_time) ago...re-running. Test url: $html_url"
                 log "####################################################"
-                ci_s3 s3 rm $s3_file --region us-east-1
             else
                 changed=0
                 if [ -n "$previous_fingerprint" ]
@@ -577,7 +574,6 @@ do
                     log "####################################################"
                     log "🆕 Test with CP $TAG and connector $THE_CONNECTOR_TAG has already been executed successfully $(displaytime $elapsed_time) ago, but $change_reason. Test url: $html_url"
                     log "####################################################"
-                    ci_s3 s3 rm $s3_file --region us-east-1
                 else
                     log "####################################################"
                     log "✅ Skipping as test with CP $TAG and connector $THE_CONNECTOR_TAG has already been executed successfully $(displaytime $elapsed_time) ago. Test url: $html_url"
@@ -643,7 +639,7 @@ do
         fi
         if [ -f "$file" ]
         then
-            ci_s3 s3 cp "$file" "s3://kafka-docker-playground/ci/" --region us-east-1 && log "📄 INFO: <$file> was uploaded to S3 bucket in ci folder"
+            ci_result_store "$file" ci && log "📄 INFO: <$file> stored with the results of this run"
         else
             logerror "$file could not be created"
             exit 1
@@ -656,7 +652,7 @@ do
                 logerror "❌ $file_output could not be sanitized, its content is not uploaded"
                 echo "🔒 the output of this run could not be sanitized: see the logs of the GitHub Actions job" > "$file_output"
             fi
-            ci_s3 s3 cp "$file_output" "s3://kafka-docker-playground/ci_output/" --region us-east-1 && log "📄 INFO: <$file_output> was uploaded to S3 bucket in ci_output folder"
+            ci_result_store "$file_output" ci_output && log "📄 INFO: <$file_output> stored with the outputs of this run"
         else
             logerror "$file_output could not be created"
             exit 1

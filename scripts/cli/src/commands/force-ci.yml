@@ -1,10 +1,29 @@
 name: force-ci
 private: true
+help: |-
+  🔁 Run CI on tests even if they already ran with the same versions
+
+  Starts ci.yml (workflow_dispatch) with test_name and force_run: run-tests.sh
+  ignores the previous results of these tests (ci-results branch), so a test
+  that last passed and did not change runs again. Maintainers only (gh logged
+  in with write access to the repository).
 args:
-- name: filename
-  help: pattern of file to remove. A confirmation will be asked
+- name: tests
+  required: true
+  help: test folder(s), space separated (example "connect/connect-http-sink ccloud/fm-aws-s3-sink")
 flags:
-  - long: --all
-    required: false
-  - long: --force
-    required: false
+  - long: --ref
+    arg: ref
+    default: master
+    help: branch to run, a fix branch for example
+  - long: --environment
+    arg: environment
+    default: plaintext
+    help: playground_environment input of ci.yml (plaintext, cfk…)
+  - long: --container-engine
+    arg: engine
+    allowed: [docker, podman]
+    default: docker
+    help: container_engine input of ci.yml
+examples:
+- playground force-ci connect/connect-http-sink --ref fix-1234-http-sink
