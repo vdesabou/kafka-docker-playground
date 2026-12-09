@@ -842,8 +842,12 @@ subcommands:
         Database) and the project permissions some of them need. Each\nfailure says
         whether the API is disabled, billing is off or a role is\nmissing, and which
         examples it breaks. With ADC (no service account\nkey), it also lists the
-        examples whose connector refuses ADC.\n\nRead-only, needs neither Docker nor
-        gcloud, takes a few seconds.\n\nExits with 1 when the key can't log in."
+        examples whose connector refuses ADC.\n\nWith --example (what 'playground
+        run' does before a GCP example), a\nservice_account keyfile.json of the example
+        folder is used like the\nexample does, and only that example counts: with
+        ADC, an example whose\nconnector refuses ADC fails the check.\n\nRead-only,
+        needs neither Docker nor gcloud, takes a few seconds.\n\nExits with 1 when
+        the key can't log in, or when --example can't run with it."
       usage: playground account gcp check [OPTIONS]
       options:
       - names:
@@ -857,6 +861,10 @@ subcommands:
         argument: KEYFILE
         description: "\U0001F4C4 Service account key file to check instead of the
           stored one (e.g. an example's keyfile.json)"
+      - names:
+        - "--example"
+        argument: EXAMPLE
+        description: "\U0001F4C4 Check only what this example needs (path of its .sh)"
   - name: azure
     description: "☁️ Set up an Azure subscription for the Azure examples, and check
       it\n\n  setup   a service principal for the examples (unattended runs, CI),
@@ -933,12 +941,16 @@ subcommands:
         on it, the resource providers the examples use, and the\nresource groups your
         examples left behind. In CI only, it also checks\nthe extra service principals
         (AZURE_LOGS_*, AZURE_DATALAKE_*,\nAZURE_COGNITIVE_*) when they are set: locally
-        the examples ignore them\nand create their own Entra app.\n\nRead-only, takes
-        a few seconds. Needs az only without a service\nprincipal, never Docker.\n\nExits
-        with 1 when the login can't get a token. When your az session\nhas expired
-        (sign-in frequency of the tenant, MFA), it offers to run\naz login --tenant
-        <tenant> in an interactive terminal, then checks\nagain (playground run calls
-        this check before starting an example)."
+        the examples ignore them\nand create their own Entra app.\n\nWith --example
+        (what 'playground run' does before an Azure example),\nonly what that example
+        needs counts: the resource providers of the\nservices it creates, the RBAC
+        Administrator role when it assigns roles,\nand a service principal when its
+        connector authenticates with\nAZ_CLIENT_SECRET (your az login is not enough
+        there).\n\nRead-only, takes a few seconds. Needs az only without a service\nprincipal,
+        never Docker.\n\nExits with 1 when the login can't get a token. When your
+        az session\nhas expired (sign-in frequency of the tenant, MFA), it offers
+        to run\naz login --tenant <tenant> in an interactive terminal, then checks\nagain
+        (playground run calls this check before starting an example)."
       usage: playground account azure check [OPTIONS]
       options:
       - names:
@@ -948,6 +960,10 @@ subcommands:
         description: "\U0001F5C2️ Subscription name (stored as AZURE_SUBSCRIPTION_NAME)\n\nDefault:
           AZURE_SUBSCRIPTION_NAME (environment, then secrets store),\nelse the only
           subscription the account can see."
+      - names:
+        - "--example"
+        argument: EXAMPLE
+        description: "\U0001F4C4 Check only what this example needs (path of its .sh)"
   - name: snowflake
     description: "❄️ Set up the Snowflake account of the Snowflake examples, and check
       it\n\n  setup   validate and store the account identifier, admin user and password\n

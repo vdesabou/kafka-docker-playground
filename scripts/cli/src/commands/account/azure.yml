@@ -93,6 +93,12 @@ commands:
     AZURE_COGNITIVE_*) when they are set: locally the examples ignore them
     and create their own Entra app.
 
+    With --example (what 'playground run' does before an Azure example),
+    only what that example needs counts: the resource providers of the
+    services it creates, the RBAC Administrator role when it assigns roles,
+    and a service principal when its connector authenticates with
+    AZ_CLIENT_SECRET (your az login is not enough there).
+
     Read-only, takes a few seconds. Needs az only without a service
     principal, never Docker.
 
@@ -102,5 +108,12 @@ commands:
     again (playground run calls this check before starting an example).
   flags:
   - *azure-subscription
+  - long: --example
+    arg: example
+    required: false
+    validate: file_exists
+    help: |-
+      📄 Check only what this example needs (path of its .sh)
   examples:
   - playground account azure check
+  - playground account azure check --example connect/connect-azure-blob-storage-sink/azure-blob-storage-sink.sh

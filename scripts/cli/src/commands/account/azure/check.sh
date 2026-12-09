@@ -1,4 +1,30 @@
 subscription="${args[--subscription]}"
+example="${args[--example]}"
+example_rel=""
+if [ -n "$example" ]
+then
+    example=$(cd "$(dirname "$example")" && pwd)/$(basename "$example")
+    example_rel="${example#"$root_folder"/}"
+fi
+
+# with --example: 0 when the example uses the resource provider $1 (the az commands of its script)
+function azure_example_uses_provider () {
+    local re
+    case "$1" in
+        Microsoft.Storage) re='az (storage|functionapp)' ;;
+        Microsoft.DocumentDB) re='az cosmosdb' ;;
+        Microsoft.EventHub) re='az eventhubs' ;;
+        Microsoft.ServiceBus) re='az servicebus' ;;
+        Microsoft.Kusto) re='az kusto' ;;
+        Microsoft.Search) re='az search' ;;
+        Microsoft.Web) re='az functionapp' ;;
+        Microsoft.OperationalInsights) re='az monitor log-analytics' ;;
+        Microsoft.Insights) re='az (monitor|functionapp)' ;;
+        Microsoft.Sql) re='az (sql|synapse)' ;;
+        *) return 0 ;;
+    esac
+    grep -qE "$re" "$example"
+}
 
 GREEN='\033[0;32m'
 RED='\033[0;31m'
@@ -53,6 +79,13 @@ then
     fi
 else
     who="your account"
+    # a connector that authenticates with the service principal itself (connection.user = AZ_CLIENT_ID…)
+    if [ -n "$example" ] && grep -q '"\$AZ_CLIENT_SECRET"' "$example"
+    then
+        logerror "❌ $example_rel needs a service principal (AZ_CLIENT_ID, AZ_CLIENT_SECRET, AZ_TENANT_ID): its connector authenticates with it, your az login is not enough"
+        logerror "👉 playground account azure setup"
+        exit 1
+    fi
     if [ -n "$client_id" ] || [ -n "$client_secret" ]
     then
         logwarn "⚠️ AZ_CLIENT_ID, AZ_CLIENT_SECRET and AZ_TENANT_ID are not all set: the examples ignore them and use your az login"
@@ -156,6 +189,11 @@ if [ "$code" == "200" ]
 then
     while IFS='|' read -r role role_id why
     do
+        # with --example: the RBAC role only for an example that assigns roles
+        if [ -n "$example" ] && [ "$role" != "Contributor" ] && ! grep -q "az role assignment" "$example"
+        then
+            continue
+        fi
         case "$role" in
             Contributor) action="Microsoft.Resources/subscriptions/resourceGroups/write" ;;
             *) action="Microsoft.Authorization/roleAssignments/write" ;;
@@ -188,6 +226,10 @@ if [ "$code" == "200" ]
 then
     while IFS='|' read -r provider examples
     do
+        if [ -n "$example" ] && ! azure_example_uses_provider "$provider"
+        then
+            continue
+        fi
         state=$(jq -r --arg p "$provider" '.value[] | select(.namespace | ascii_downcase == ($p | ascii_downcase)) | .registrationState' "$azure_tmp_dir/out.json")
         if [ "$state" == "Registered" ]
         then
@@ -251,5 +293,10 @@ if [ $nb_failed -gt 0 ]
 then
     logwarn "⚠️ $nb_failed check(s) failed: the examples listed above would fail (new roles can take a few minutes to apply)"
 else
-    log "🎉 subscription $subscription is ready for the Azure examples"
+    if [ -n "$example" ]
+    then
+        log "🎉 subscription $subscription is ready for $example_rel"
+    else
+        log "🎉 subscription $subscription is ready for the Azure examples"
+    fi
 fi

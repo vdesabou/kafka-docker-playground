@@ -749,7 +749,7 @@
             },
             {
               "name": "check",
-              "description": "🩺 Check that the stored GCP key works for the GCP examples\n\nLogs in with the service account key exactly like a connector does\n(OAuth JWT bearer, key from GCP_KEYFILE_CONTENT, else\n~/.config/kafka-docker-playground/gcp-keyfile.json), explains a\nrejection, then calls each API the examples use (Cloud Storage, Pub/Sub,\nBigQuery, Spanner, Bigtable, Firestore, Cloud Functions, Dataproc,\nRealtime Database) and the project permissions some of them need. Each\nfailure says whether the API is disabled, billing is off or a role is\nmissing, and which examples it breaks. With ADC (no service account\nkey), it also lists the examples whose connector refuses ADC.\n\nRead-only, needs neither Docker nor gcloud, takes a few seconds.\n\nExits with 1 when the key can't log in.",
+              "description": "🩺 Check that the stored GCP key works for the GCP examples\n\nLogs in with the service account key exactly like a connector does\n(OAuth JWT bearer, key from GCP_KEYFILE_CONTENT, else\n~/.config/kafka-docker-playground/gcp-keyfile.json), explains a\nrejection, then calls each API the examples use (Cloud Storage, Pub/Sub,\nBigQuery, Spanner, Bigtable, Firestore, Cloud Functions, Dataproc,\nRealtime Database) and the project permissions some of them need. Each\nfailure says whether the API is disabled, billing is off or a role is\nmissing, and which examples it breaks. With ADC (no service account\nkey), it also lists the examples whose connector refuses ADC.\n\nWith --example (what 'playground run' does before a GCP example), a\nservice_account keyfile.json of the example folder is used like the\nexample does, and only that example counts: with ADC, an example whose\nconnector refuses ADC fails the check.\n\nRead-only, needs neither Docker nor gcloud, takes a few seconds.\n\nExits with 1 when the key can't log in, or when --example can't run with it.",
               "usage": "playground account gcp check [OPTIONS]",
               "options": [
                 {
@@ -766,6 +766,13 @@
                   ],
                   "argument": "KEYFILE",
                   "description": "📄 Service account key file to check instead of the stored one (e.g. an example's keyfile.json)"
+                },
+                {
+                  "names": [
+                    "--example"
+                  ],
+                  "argument": "EXAMPLE",
+                  "description": "📄 Check only what this example needs (path of its .sh)"
                 }
               ]
             }
@@ -836,7 +843,7 @@
             },
             {
               "name": "check",
-              "description": "🩺 Check that the login of the Azure examples works\n\nLogs in with AZ_CLIENT_ID, AZ_CLIENT_SECRET and AZ_TENANT_ID exactly like\nthe examples do (client credentials) when they are stored, else gets a\ntoken from your own az login, which the examples then reuse. Explains a\nrejection, then checks the subscription AZURE_SUBSCRIPTION_NAME, the roles\nof that login on it, the resource providers the examples use, and the\nresource groups your examples left behind. In CI only, it also checks\nthe extra service principals (AZURE_LOGS_*, AZURE_DATALAKE_*,\nAZURE_COGNITIVE_*) when they are set: locally the examples ignore them\nand create their own Entra app.\n\nRead-only, takes a few seconds. Needs az only without a service\nprincipal, never Docker.\n\nExits with 1 when the login can't get a token. When your az session\nhas expired (sign-in frequency of the tenant, MFA), it offers to run\naz login --tenant <tenant> in an interactive terminal, then checks\nagain (playground run calls this check before starting an example).",
+              "description": "🩺 Check that the login of the Azure examples works\n\nLogs in with AZ_CLIENT_ID, AZ_CLIENT_SECRET and AZ_TENANT_ID exactly like\nthe examples do (client credentials) when they are stored, else gets a\ntoken from your own az login, which the examples then reuse. Explains a\nrejection, then checks the subscription AZURE_SUBSCRIPTION_NAME, the roles\nof that login on it, the resource providers the examples use, and the\nresource groups your examples left behind. In CI only, it also checks\nthe extra service principals (AZURE_LOGS_*, AZURE_DATALAKE_*,\nAZURE_COGNITIVE_*) when they are set: locally the examples ignore them\nand create their own Entra app.\n\nWith --example (what 'playground run' does before an Azure example),\nonly what that example needs counts: the resource providers of the\nservices it creates, the RBAC Administrator role when it assigns roles,\nand a service principal when its connector authenticates with\nAZ_CLIENT_SECRET (your az login is not enough there).\n\nRead-only, takes a few seconds. Needs az only without a service\nprincipal, never Docker.\n\nExits with 1 when the login can't get a token. When your az session\nhas expired (sign-in frequency of the tenant, MFA), it offers to run\naz login --tenant <tenant> in an interactive terminal, then checks\nagain (playground run calls this check before starting an example).",
               "usage": "playground account azure check [OPTIONS]",
               "options": [
                 {
@@ -846,6 +853,13 @@
                   ],
                   "argument": "SUBSCRIPTION",
                   "description": "🗂️ Subscription name (stored as AZURE_SUBSCRIPTION_NAME)\n\nDefault: AZURE_SUBSCRIPTION_NAME (environment, then secrets store),\nelse the only subscription the account can see."
+                },
+                {
+                  "names": [
+                    "--example"
+                  ],
+                  "argument": "EXAMPLE",
+                  "description": "📄 Check only what this example needs (path of its .sh)"
                 }
               ]
             }

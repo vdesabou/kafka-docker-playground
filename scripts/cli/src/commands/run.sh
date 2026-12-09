@@ -1271,7 +1271,12 @@ then
 
     if [[ $test_file_rel == *"gcp"* ]]
     then
-      if [ ! -f "$test_file_directory/keyfile.json" ] && [ -z "$GCP_KEYFILE_CONTENT" ]
+      # no key, but an example that runs with ADC (self-managed BigQuery and Google Pub/Sub, the fully managed ones
+      # with a provider integration): your gcloud login is enough
+      if [ ! -f "$test_file_directory/keyfile.json" ] && [ -z "$GCP_KEYFILE_CONTENT" ] && ! gcp_example_needs_service_account_key "$test_file" && [ -f "$(gcp_adc_path)" ]
+      then
+        missing_env="${missing_env}🔑 ${GREEN}ADC $(gcp_adc_path) is present: this example runs without a service account key${NC}\n"
+      elif [ ! -f "$test_file_directory/keyfile.json" ] && [ -z "$GCP_KEYFILE_CONTENT" ]
       then
         if [ ! -f "$test_file_directory/keyfile.json" ]
         then
@@ -2279,8 +2284,11 @@ if [ -n "$account_provider" ] && [ -z "$GITHUB_RUN_NUMBER" ] && [ -z "${PG_RUN_P
 then
   log "🔑 checking the $account_provider account of the example (playground config account-check-before-run false to skip)"
   account_check_flags=()
-  # aws: only what this example needs (assume-role setup, temporary credentials refused by its connector)
-  [ "$account_provider" == "aws" ] && account_check_flags=(--example "$test_file")
+  # only what this example needs: aws (assume-role setup, temporary credentials refused by its connector), gcp (a
+  # connector that refuses ADC), azure (resource providers, roles, a connector that needs a service principal)
+  case "$account_provider" in
+    aws|gcp|azure) account_check_flags=(--example "$test_file") ;;
+  esac
   if ! playground account "$account_provider" check "${account_check_flags[@]}"
   then
     logerror "❌ the $account_provider account of $test_file_rel does not work (see above): the example would fail"

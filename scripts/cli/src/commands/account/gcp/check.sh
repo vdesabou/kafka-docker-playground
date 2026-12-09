@@ -1,5 +1,12 @@
 project="${args[--project]}"
 keyfile_arg="${args[--keyfile]}"
+example_file="${args[--example]}"
+example_rel=""
+if [ -n "$example_file" ]
+then
+    example_file=$(cd "$(dirname "$example_file")" && pwd)/$(basename "$example_file")
+    example_rel="${example_file#"$root_folder"/}"
+fi
 
 GREEN='\033[0;32m'
 RED='\033[0;31m'
@@ -33,6 +40,11 @@ else
     then
         gcp_content_to_keyfile "$content" > "$keyfile"
         key_source="GCP_KEYFILE_CONTENT"
+    elif [ -n "$example_file" ] && [ "$(jq -r '.type // empty' "$(dirname "$example_file")/keyfile.json" 2> /dev/null)" == "service_account" ]
+    then
+        # what handle_gcp_credentials of the example uses after GCP_KEYFILE_CONTENT
+        cp "$(dirname "$example_file")/keyfile.json" "$keyfile"
+        key_source="$(dirname "$example_rel")/keyfile.json"
     elif [ -f "$(gcp_user_keyfile_path)" ]
     then
         cp "$(gcp_user_keyfile_path)" "$keyfile"
@@ -54,6 +66,13 @@ if [ "$cred_type" != "service_account" ] && [ "$cred_type" != "authorized_user" 
 then
     logerror "❌ $key_source is not a valid GCP credentials file"
     logerror "   expected JSON with \"type\": \"service_account\" (SA key) or \"authorized_user\" (ADC)"
+    exit 1
+fi
+# with --example: an example whose connector refuses ADC can't run without a key
+if [ -n "$example_file" ] && [ "$cred_type" == "authorized_user" ] && gcp_example_needs_service_account_key "$example_file"
+then
+    logerror "❌ $example_rel needs a GCP service account key: its connector refuses ADC (gcloud auth application-default login)"
+    logerror "👉 playground account gcp setup (stores the key as GCP_KEYFILE_CONTENT), or put a service account keyfile.json in $(dirname "$example_rel")"
     exit 1
 fi
 if [ "$cred_type" == "service_account" ]
@@ -268,7 +287,7 @@ fi
 
 # 4. with ADC (no service account key), the examples whose connector refuses it
 key_examples=""
-if [ "$cred_type" == "authorized_user" ]
+if [ -z "$example_file" ] && [ "$cred_type" == "authorized_user" ]
 then
     key_examples=$(gcp_examples_needing_service_account_key)
     if [ -n "$key_examples" ]
@@ -282,6 +301,9 @@ echo ""
 if [ $nb_failed -gt 0 ]
 then
     logwarn "⚠️ $nb_failed check(s) failed: the examples listed above would fail (new roles can take 2 minutes to apply)"
+elif [ -n "$example_file" ]
+then
+    log "🎉 project $project is ready for $example_rel"
 elif [ -n "$key_examples" ]
 then
     log "🎉 project $project is ready for the GCP examples that run with ADC (the ones listed above need a service account key)"

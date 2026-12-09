@@ -260,6 +260,10 @@ To check another key, for example a `keyfile.json` left in an example folder:
 playground account gcp check --keyfile connect/connect-gcp-gcs-sink/keyfile.json
 ```
 
+
+`playground run` runs this check before a GCP example with `--example <its .sh>`: a `service_account` `keyfile.json`
+of the example folder is used like the example does, and only that example counts. With ADC, an example whose
+connector refuses ADC fails it (exit 1) before anything is stopped or started.
 ## 🗺️ Which example needs what
 
 | Example | Needs |
