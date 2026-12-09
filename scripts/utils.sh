@@ -854,22 +854,26 @@ function salesforce_ensure_jwt_keystore() {
   local target_dir="${1:-$PWD}"
   local keystore_path="$target_dir/salesforce-confluent.keystore.jks"
 
-  # The keystore of 'playground account salesforce setup', when there is one, wins over the shared one of
-  # the S3 bucket: the External Client App of the user's org trusts its certificate.
+  # The keystore of 'playground account salesforce setup', when there is one, wins over the shared one
+  # (SALESFORCE_JWT_KEYSTORE_BASE64, else the S3 bucket): the External Client App of the user's org trusts its certificate.
   salesforce_sync_user_keystore "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)" "$target_dir"
 
   if [ ! -f "$keystore_path" ]
   then
-    # If a previous aborted run left a directory at this path, aws s3 cp will fail
-    # with "Is a directory". Remove it so the download can proceed.
-    rm -rf "$keystore_path"
     # Keep stdout clean for command substitution callers; logs still go to stderr.
-    (cd "$target_dir" && get_3rdparty_file "salesforce-confluent.keystore.jks") >&2
+    salesforce_get_shared_jwt_keystore "$target_dir"
   fi
 
   if [ ! -f "$keystore_path" ]
   then
-    logerror "❌ $keystore_path is missing. Check README !"
+    # CI without the SALESFORCE_JWT_KEYSTORE_BASE64 secret nor AWS credentials (a fork): skip instead of failing.
+    # Called through $(...), the 111 still ends the example (set -e on the assignment)
+    if [ -n "$GITHUB_RUN_NUMBER" ]
+    then
+      logwarn "⏭️ CI has no Salesforce JWT keystore (SALESFORCE_JWT_KEYSTORE_BASE64 not set or invalid, no AWS credentials), skipping" >&2
+      exit 111
+    fi
+    logerror "❌ $keystore_path is missing. Check README !" >&2
     exit 1
   fi
 
@@ -880,7 +884,9 @@ function salesforce_get_jwt_keystore_base64() {
   local target_dir="${1:-$PWD}"
   local keystore_path=""
 
-  keystore_path=$(salesforce_ensure_jwt_keystore "$target_dir")
+  # this function runs in $(...) too, where set -e is not inherited: pass the exit code (111 skip, 1 missing) on,
+  # otherwise the example goes on with an empty keystore
+  keystore_path=$(salesforce_ensure_jwt_keystore "$target_dir") || exit $?
   base64 < "$keystore_path" | tr -d '\n'
 }
 
