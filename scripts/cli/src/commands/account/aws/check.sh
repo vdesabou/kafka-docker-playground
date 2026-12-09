@@ -9,6 +9,14 @@ then
     exit 1
 fi
 
+example="${args[--example]}"
+example_rel=""
+if [ -n "$example" ]
+then
+    example=$(cd "$(dirname "$example")" && pwd)/$(basename "$example")
+    example_rel="${example#"$root_folder"/}"
+fi
+
 aws_account_resolve_credentials
 if [ -z "$aws_key_id" ] || [ -z "$aws_secret" ]
 then
@@ -21,7 +29,23 @@ fi
 log "🔑 keys ${aws_key_id:0:8}… from $aws_key_source"
 if [ -n "$aws_token" ] || [[ "$aws_key_id" == ASIA* ]]
 then
-    logwarn "⚠️ temporary credentials (session token): fine for the self-managed examples, refused for ccloud/fm-aws-* and custom connectors"
+    if [ -n "$example" ]
+    then
+        # a fully managed connector config has no session token field: only the examples whose connector gets no AWS
+        # key (Confluent Cloud provider integration, AWS_KEYS_NOT_IN_CONNECTOR=true) run with temporary credentials
+        if [[ "$example_rel" == ccloud/* ]] && ! grep -q "AWS_KEYS_NOT_IN_CONNECTOR=true" "$example"
+        then
+            logerror "❌ temporary credentials (session token): $example_rel puts the AWS keys in its connector config, and a fully managed connector refuses a session token"
+            logerror "👉 playground account aws setup with the access key of an IAM user"
+            exit 1
+        elif [[ "$example_rel" == ccloud/* ]]
+        then
+            log "🤝 temporary credentials (session token): fine, the connector of $example_rel uses a Confluent Cloud provider integration"
+        fi
+    else
+        static_key_examples=$(grep -L "AWS_KEYS_NOT_IN_CONNECTOR=true" "$root_folder"/ccloud/fm-aws-*/*.sh 2> /dev/null | grep -v '/stop.sh$' | xargs -n1 dirname 2> /dev/null | xargs -n1 basename 2> /dev/null | sort -u | paste -sd, - | sed 's/,/, /g')
+        logwarn "⚠️ temporary credentials (session token): fine for the self-managed examples and the ccloud/fm-aws-* using a provider integration, refused for custom connectors${static_key_examples:+ and $static_key_examples (AWS keys in the connector config)}"
+    fi
 fi
 if [ -z "$aws_region" ]
 then
@@ -110,59 +134,62 @@ else
     esac
 fi
 
-# 5. the assume-role variants
-profile="$(get_active_secret_profile)"
-role_arn="$(secret_get AWS_STS_ROLE_ARN "$profile" 2> /dev/null || true)"
-second_key_id="$(secret_get AWS_ACCOUNT_WITH_ASSUME_ROLE_AWS_ACCESS_KEY_ID "$profile" 2> /dev/null || true)"
-second_secret="$(secret_get AWS_ACCOUNT_WITH_ASSUME_ROLE_AWS_SECRET_ACCESS_KEY "$profile" 2> /dev/null || true)"
-if [ -z "$role_arn" ]
+# 5. the assume-role variants (with --example: only when the example assumes AWS_STS_ROLE_ARN)
+if [ -z "$example" ] || grep -q "AWS_STS_ROLE_ARN" "$example"
 then
-    if [ -n "$aws_token" ]
+    profile="$(get_active_secret_profile)"
+    role_arn="$(secret_get AWS_STS_ROLE_ARN "$profile" 2> /dev/null || true)"
+    second_key_id="$(secret_get AWS_ACCOUNT_WITH_ASSUME_ROLE_AWS_ACCESS_KEY_ID "$profile" 2> /dev/null || true)"
+    second_secret="$(secret_get AWS_ACCOUNT_WITH_ASSUME_ROLE_AWS_SECRET_ACCESS_KEY "$profile" 2> /dev/null || true)"
+    if [ -z "$role_arn" ]
     then
-        echo -e "ℹ️  AWS_STS_ROLE_ARN is not set: only the assume-role variants need it (a role trusting your session, external id 123)        👉 playground account aws setup --assume-role, or playground secrets set AWS_STS_ROLE_ARN --value <existing role arn> --plain"
-    else
-        echo -e "ℹ️  AWS_STS_ROLE_ARN is not set: only the assume-role variants need it        👉 playground account aws setup --assume-role"
-    fi
-elif [[ ! "$role_arn" =~ ^arn:aws[a-z-]*:iam::[0-9]{12}:role/.+ ]]
-then
-    echo -e "❌ ${RED}AWS_STS_ROLE_ARN${NC} $role_arn is not a role ARN (arn:aws:iam::<account>:role/<name>)"
-    nb_failed=$((nb_failed + 1))
-elif { [ -z "$second_key_id" ] || [ -z "$second_secret" ]; } && [ -n "$aws_token" ]
-then
-    # short-lived credentials: the variants assume the role from the session itself (role chaining)
-    if out=$(aws_account_cli sts assume-role --role-arn "$role_arn" --role-session-name pg-check --external-id 123 --duration-seconds 900 2>&1)
-    then
-        echo -e "✅ ${GREEN}Assume role${NC} $role_arn from your session (role chaining) with external id 123 (like the assume-role variants with short-lived credentials)"
-    else
-        code=$(aws_account_error_code "$out")
-        echo -e "❌ ${RED}Assume role${NC} $role_arn: ${code:-failed}"
-        if [[ "$code" == "AccessDenied" ]]
+        if [ -n "$aws_token" ]
         then
-            echo "      the trust policy of the role must allow your role ($(aws_caller_role_arn "$arn" 2> /dev/null || echo "$arn")) with sts:ExternalId 123        👉 playground account aws setup --assume-role"
-        fi
-        echo "      needed by: the *assuming-iam-role* variants of the s3, dynamodb, kinesis, sqs, lambda, cloudwatch, redshift examples"
-        nb_failed=$((nb_failed + 1))
-    fi
-elif [ -z "$second_key_id" ] || [ -z "$second_secret" ]
-then
-    echo -e "❌ ${RED}Assume role${NC}: AWS_ACCOUNT_WITH_ASSUME_ROLE_AWS_ACCESS_KEY_ID / _SECRET_ACCESS_KEY are not set        👉 playground account aws setup --assume-role"
-    nb_failed=$((nb_failed + 1))
-else
-    if out=$(aws_key_id="$second_key_id" aws_secret="$second_secret" aws_token="" aws_account_cli sts assume-role --role-arn "$role_arn" --role-session-name pg-check --external-id 123 --duration-seconds 900 2>&1)
-    then
-        echo -e "✅ ${GREEN}Assume role${NC} $role_arn with the second account keys and external id 123 (like the assume-role variants)"
-    else
-        code=$(aws_account_error_code "$out")
-        echo -e "❌ ${RED}Assume role${NC} $role_arn: ${code:-failed}"
-        if [[ "$code" == "AccessDenied" ]]
-        then
-            echo "      the trust policy of the role must name the principal of the second account keys, with sts:ExternalId 123"
+            echo -e "ℹ️  AWS_STS_ROLE_ARN is not set: only the assume-role variants need it (a role trusting your session, external id 123)        👉 playground account aws setup --assume-role, or playground secrets set AWS_STS_ROLE_ARN --value <existing role arn> --plain"
         else
-            cause=$(aws_account_explain_error "$code")
-            [ -n "$cause" ] && echo "      second account keys: $cause"
+            echo -e "ℹ️  AWS_STS_ROLE_ARN is not set: only the assume-role variants need it        👉 playground account aws setup --assume-role"
         fi
-        echo "      needed by: the *assuming-iam-role* variants of the s3, dynamodb, kinesis, sqs, lambda, cloudwatch, redshift examples"
+    elif [[ ! "$role_arn" =~ ^arn:aws[a-z-]*:iam::[0-9]{12}:role/.+ ]]
+    then
+        echo -e "❌ ${RED}AWS_STS_ROLE_ARN${NC} $role_arn is not a role ARN (arn:aws:iam::<account>:role/<name>)"
         nb_failed=$((nb_failed + 1))
+    elif { [ -z "$second_key_id" ] || [ -z "$second_secret" ]; } && [ -n "$aws_token" ]
+    then
+        # short-lived credentials: the variants assume the role from the session itself (role chaining)
+        if out=$(aws_account_cli sts assume-role --role-arn "$role_arn" --role-session-name pg-check --external-id 123 --duration-seconds 900 2>&1)
+        then
+            echo -e "✅ ${GREEN}Assume role${NC} $role_arn from your session (role chaining) with external id 123 (like the assume-role variants with short-lived credentials)"
+        else
+            code=$(aws_account_error_code "$out")
+            echo -e "❌ ${RED}Assume role${NC} $role_arn: ${code:-failed}"
+            if [[ "$code" == "AccessDenied" ]]
+            then
+                echo "      the trust policy of the role must allow your role ($(aws_caller_role_arn "$arn" 2> /dev/null || echo "$arn")) with sts:ExternalId 123        👉 playground account aws setup --assume-role"
+            fi
+            echo "      needed by: the *assuming-iam-role* variants of the s3, dynamodb, kinesis, sqs, lambda, cloudwatch, redshift examples"
+            nb_failed=$((nb_failed + 1))
+        fi
+    elif [ -z "$second_key_id" ] || [ -z "$second_secret" ]
+    then
+        echo -e "❌ ${RED}Assume role${NC}: AWS_ACCOUNT_WITH_ASSUME_ROLE_AWS_ACCESS_KEY_ID / _SECRET_ACCESS_KEY are not set        👉 playground account aws setup --assume-role"
+        nb_failed=$((nb_failed + 1))
+    else
+        if out=$(aws_key_id="$second_key_id" aws_secret="$second_secret" aws_token="" aws_account_cli sts assume-role --role-arn "$role_arn" --role-session-name pg-check --external-id 123 --duration-seconds 900 2>&1)
+        then
+            echo -e "✅ ${GREEN}Assume role${NC} $role_arn with the second account keys and external id 123 (like the assume-role variants)"
+        else
+            code=$(aws_account_error_code "$out")
+            echo -e "❌ ${RED}Assume role${NC} $role_arn: ${code:-failed}"
+            if [[ "$code" == "AccessDenied" ]]
+            then
+                echo "      the trust policy of the role must name the principal of the second account keys, with sts:ExternalId 123"
+            else
+                cause=$(aws_account_explain_error "$code")
+                [ -n "$cause" ] && echo "      second account keys: $cause"
+            fi
+            echo "      needed by: the *assuming-iam-role* variants of the s3, dynamodb, kinesis, sqs, lambda, cloudwatch, redshift examples"
+            nb_failed=$((nb_failed + 1))
+        fi
     fi
 fi
 
@@ -170,6 +197,9 @@ echo ""
 if [ $nb_failed -gt 0 ]
 then
     logwarn "⚠️ $nb_failed check(s) failed: the examples listed above would fail"
+elif [ -n "$example" ]
+then
+    log "🎉 the AWS credentials are ready for $example_rel"
 else
     log "🎉 the AWS credentials are ready for the AWS examples"
 fi

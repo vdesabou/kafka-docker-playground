@@ -957,9 +957,17 @@
             },
             {
               "name": "check",
-              "description": "🩺 Check the AWS credentials of the AWS examples\n\nResolves the keys like the examples (environment or secrets store, then\n~/.aws/credentials), tells temporary credentials apart (fully managed\nconnectors refuse them), validates them (sts get-caller-identity) and the\nregion, then calls each service the examples use (S3, Kinesis, SQS,\nDynamoDB, Lambda and IAM roles, CloudWatch Logs and Metrics, Redshift,\nAthena), checks the bucket name of your examples, and, when\nAWS_STS_ROLE_ARN is set, assumes the role like the assume-role variants\ndo. Each failure says why and which examples it breaks.\n\nRead-only. Uses your aws CLI, else the amazon/aws-cli image.\n\nExits with 1 when the keys don't work.",
-              "usage": "playground account aws check",
-              "options": []
+              "description": "🩺 Check the AWS credentials of the AWS examples\n\nResolves the keys like the examples (environment or secrets store, then\n~/.aws/credentials), tells temporary credentials apart (fully managed\nconnectors without a provider integration refuse them), validates them (sts get-caller-identity) and the\nregion, then calls each service the examples use (S3, Kinesis, SQS,\nDynamoDB, Lambda and IAM roles, CloudWatch Logs and Metrics, Redshift,\nAthena), checks the bucket name of your examples, and, when\nAWS_STS_ROLE_ARN is set, assumes the role like the assume-role variants\ndo. Each failure says why and which examples it breaks.\n\nRead-only. Uses your aws CLI, else the amazon/aws-cli image.\n\nWith --example (what 'playground run' does before an AWS example), only\nwhat that example needs counts: the assume-role setup is checked for the\nassume-role variants only, and temporary credentials are refused only for\na fully managed example that puts the AWS keys in its connector config.\n\nExits with 1 when the keys don't work, or when --example can't run with them.",
+              "usage": "playground account aws check [OPTIONS]",
+              "options": [
+                {
+                  "names": [
+                    "--example"
+                  ],
+                  "argument": "EXAMPLE",
+                  "description": "📄 Check only what this example needs (path of its .sh)"
+                }
+              ]
             }
           ]
         },

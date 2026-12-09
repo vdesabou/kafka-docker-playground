@@ -977,6 +977,17 @@ then
     export FLINK_TAG=latest
 fi
 
+# a fully managed connector example (ccloud/fm-*) starts no Confluent Platform container and a stop.sh starts nothing:
+# the CP version, Control Center, Kraft and Telemetry Reporter lines below would only be noise. The variables are
+# still set (TAG is the topics.dir of some examples, the tag of the kafka client images...)
+pg_script_path="$0"
+[[ "$pg_script_path" != /* ]] && pg_script_path="$PWD/$0"
+PG_NO_CP_LOGS=""
+if [[ "$pg_script_path" == *"/ccloud/fm-"* ]] || [[ "$(basename "$pg_script_path")" == "stop.sh" ]]
+then
+  PG_NO_CP_LOGS=true
+fi
+
 # Setting up TAG environment variable
 #
 if [ -z "$TAG" ]
@@ -987,7 +998,7 @@ then
     export TAG_BASE="$TAG"
     if [ -z "$CP_KAFKA_IMAGE" ]
     then
-      if [ -z "$IGNORE_CHECK_FOR_DOCKER_COMPOSE" ] && [ -z "$DOCKER_COMPOSE_FILE_UPDATE_VERSION" ]
+      if [ -z "$IGNORE_CHECK_FOR_DOCKER_COMPOSE" ] && [ -z "$PG_NO_CP_LOGS" ] && [ -z "$DOCKER_COMPOSE_FILE_UPDATE_VERSION" ]
       then
         log "💫 Using default CP version $TAG"
         log "🎓 Use --tag option to specify different version, see https://kafka-docker-playground.io/#/how-to-use?id=🎯-for-confluent-platform-cp"
@@ -1020,10 +1031,10 @@ then
     then
       if [ ! -z "$ENABLE_LEGACY_CONTROL_CENTER" ]
       then
-        log "💠👨‍🦳 ENABLE_LEGACY_CONTROL_CENTER is set, using legacy Control Center"
+        [ -n "$PG_NO_CP_LOGS" ] || log "💠👨‍🦳 ENABLE_LEGACY_CONTROL_CENTER is set, using legacy Control Center"
         export CP_CONTROL_CENTER_IMAGE=confluentinc/cp-enterprise-control-center
       else
-        log "💠⭐ Using CP Control Center Next Gen"
+        [ -n "$PG_NO_CP_LOGS" ] || log "💠⭐ Using CP Control Center Next Gen"
         export CP_CONTROL_CENTER_IMAGE=confluentinc/cp-enterprise-control-center-next-gen
       fi
     fi
@@ -1095,7 +1106,7 @@ then
 else
     if [ -z "$CP_KAFKA_IMAGE" ]
     then
-      if [ -z "$IGNORE_CHECK_FOR_DOCKER_COMPOSE" ]
+      if [ -z "$IGNORE_CHECK_FOR_DOCKER_COMPOSE" ] && [ -z "$PG_NO_CP_LOGS" ]
       then
         log "🚀 Using specified CP version $TAG"
       fi
@@ -1118,10 +1129,10 @@ else
     then
       if [ ! -z "$ENABLE_LEGACY_CONTROL_CENTER" ]
       then
-        log "💠👨‍🦳 ENABLE_LEGACY_CONTROL_CENTER is set, using legacy Control Center"
+        [ -n "$PG_NO_CP_LOGS" ] || log "💠👨‍🦳 ENABLE_LEGACY_CONTROL_CENTER is set, using legacy Control Center"
         export CP_CONTROL_CENTER_IMAGE=confluentinc/cp-enterprise-control-center
       else
-        log "💠⭐ Using CP Control Center Next Gen"
+        [ -n "$PG_NO_CP_LOGS" ] || log "💠⭐ Using CP Control Center Next Gen"
         export CP_CONTROL_CENTER_IMAGE=confluentinc/cp-enterprise-control-center-next-gen
       fi
     fi
@@ -1696,6 +1707,7 @@ then
   done
 fi
 
+[ -n "$PG_NO_CP_LOGS" ] && KRAFT_MODE_LOGGED=true
 determine_kraft_mode
 get_ccs_or_ce_specifics
 determine_confluent_telemetry
