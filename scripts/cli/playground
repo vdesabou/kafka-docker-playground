@@ -59036,7 +59036,8 @@ function salesforce_get_shared_jwt_keystore () {
   rm -rf "$keystore_path"
   if [ -n "$SALESFORCE_JWT_KEYSTORE_BASE64" ]
   then
-    if printf '%s' "$SALESFORCE_JWT_KEYSTORE_BASE64" | tr -d ' \r\n' | base64 --decode > "$keystore_path" 2> /dev/null && [ -s "$keystore_path" ]
+    # command: the base64 function of this file runs busybox in docker, which has no --decode
+    if printf '%s' "$SALESFORCE_JWT_KEYSTORE_BASE64" | tr -d ' \r\n' | command base64 --decode > "$keystore_path" 2> /dev/null && [ -s "$keystore_path" ]
     then
       log "🔐 Salesforce JWT keystore written from SALESFORCE_JWT_KEYSTORE_BASE64" >&2
       return 0
