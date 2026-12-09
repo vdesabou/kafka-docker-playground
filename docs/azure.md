@@ -107,8 +107,8 @@ playground run -f connect/connect-azure-blob-storage-sink/azure-blob-storage-sin
 ## 🩺 When something stops working: `playground account azure check`
 
 `check` logs in with `AZ_CLIENT_ID`, `AZ_CLIENT_SECRET` and `AZ_TENANT_ID` exactly like the examples (without them:
-with your az login, see above), then checks the subscription, the roles, the resource providers, the CI service
-principals when they are set, and the resource groups your examples left behind:
+with your az login, see above), then checks the subscription, the roles, the resource providers and the resource
+groups your examples left behind:
 
 ```text
 🔑 login of service principal 02379a58-… in tenant 0893715b-… (client credentials, like the examples)
@@ -119,9 +119,6 @@ principals when they are set, and the resource groups your examples left behind:
 ✅ Microsoft.Storage
 …
 ✅ Microsoft.Sql
-✅ AZURE_LOGS_CLIENT_ID / AZURE_LOGS_CLIENT_SECRET log in (CI, log analytics v2 and kusto sinks)
-✅ AZURE_DATALAKE_CLIENT_ID / AZURE_DATALAKE_CLIENT_PASSWORD log in (CI, data lake gen2 sink)
-✅ AZURE_COGNITIVE_APP_ID / AZURE_COGNITIVE_APP_PASSWORD log in (CI, cognitive search sink)
 
 🎉 subscription COPS is ready for the Azure examples
 ```
@@ -132,7 +129,7 @@ principals when they are set, and the resource groups your examples left behind:
 | `AADSTS7000222` | the client secret has expired: `playground account azure setup --new-secret` |
 | `AADSTS700016` / `AADSTS700038` | no application with this `AZ_CLIENT_ID` in tenant `AZ_TENANT_ID`: wrong tenant, or the app was deleted |
 | `AADSTS53003` | blocked by a conditional access policy of the tenant |
-| `AADSTS70043`, `AADSTS50076` (your az login) | the session expired or the tenant wants a new interactive login: `az login` |
+| `AADSTS70043`, `AADSTS50076` (your az login) | the session expired or the tenant wants a new interactive login: `check` (and so `playground run`) offers `🔑 run az login --tenant <tenant> now? [y/N]`, then checks again |
 | `your az CLI is logged in as servicePrincipal …` | az still holds an old service principal session: `az logout --username <app id>`, then `az login` |
 | `the service principal has no role on it` | the service principal has no role on `AZURE_SUBSCRIPTION_NAME` |
 | `Role … missing on the subscription` | `setup` grants it (your account needs Owner or User Access Administrator) |
@@ -157,7 +154,7 @@ installed, not logged in, or its session expired.
 | --- | --- |
 | `AZ_CLIENT_ID`, `AZ_CLIENT_SECRET`, `AZ_TENANT_ID`, `AZURE_SUBSCRIPTION_NAME`, `AZ_USER` | `playground account azure setup` (without a service principal: only `AZURE_SUBSCRIPTION_NAME`, by hand) |
 | `AZURE_REGION` | optional (default `westeurope`) |
-| `AZURE_LOGS_*`, `AZURE_DATALAKE_*`, `AZURE_COGNITIVE_*` | CI only, set by the maintainers (`check` tests them when they are set); without their secret, the examples that need them are skipped in CI |
+| `AZURE_LOGS_*`, `AZURE_DATALAKE_*`, `AZURE_COGNITIVE_*` | CI only, set by the maintainers (`check` tests them in CI when they are set; locally the examples ignore them); without their secret, the examples that need them are skipped in CI |
 
 ## ⚙️ Options
 

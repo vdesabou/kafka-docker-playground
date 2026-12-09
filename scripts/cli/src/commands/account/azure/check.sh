@@ -86,7 +86,26 @@ else
         logerror "❌ the az login session can't get a token: $(jq -r '.error_description' "$azure_tmp_dir/token.out" 2> /dev/null || echo "$out")"
         cause=$(azure_explain_login_error "$out")
         logerror "   ${cause:-run az login again}"
-        exit 1
+        # an expired session (sign-in frequency, MFA): offer to log in again, then check again
+        answer=""
+        if [[ -z "$cause" || "$cause" == *"run az login"* ]] && [ -t 0 ] && [ -z "$GITHUB_RUN_NUMBER" ] && ! is_agent_session
+        then
+            read -r -p "🔑 run az login --tenant $tenant now? [y/N] " answer < /dev/tty
+        fi
+        if [[ "$answer" != "y" && "$answer" != "Y" ]]
+        then
+            exit 1
+        fi
+        if ! az login --tenant "$tenant" -o none
+        then
+            logerror "❌ az login failed"
+            exit 1
+        fi
+        if ! azure_cli_token > "$azure_tmp_dir/token.out"
+        then
+            logerror "❌ the az login session still can't get a token: $(jq -r '.error_description' "$azure_tmp_dir/token.out" 2> /dev/null || cat "$azure_tmp_dir/token.out")"
+            exit 1
+        fi
     fi
 fi
 oid=$(azure_jwt_claim "$azure_access_token" oid)
@@ -186,8 +205,9 @@ else
     echo -e "⚠️ ${YELLOW}Resource providers${NC}: can't list them (HTTP $code)"
 fi
 
-# 5. the extra service principals CI uses instead of creating Entra apps (only read when GITHUB_RUN_NUMBER is set)
-for pair in "AZURE_LOGS_CLIENT_ID|AZURE_LOGS_CLIENT_SECRET|log analytics v2 and kusto sinks" \
+# 5. the extra service principals CI uses instead of creating Entra apps: the examples only read them when
+# GITHUB_RUN_NUMBER is set (locally they create their own Entra app), so they are only checked there
+[ -n "$GITHUB_RUN_NUMBER" ] && for pair in "AZURE_LOGS_CLIENT_ID|AZURE_LOGS_CLIENT_SECRET|log analytics v2 and kusto sinks" \
             "AZURE_DATALAKE_CLIENT_ID|AZURE_DATALAKE_CLIENT_PASSWORD|data lake gen2 sink" \
             "AZURE_COGNITIVE_APP_ID|AZURE_COGNITIVE_APP_PASSWORD|cognitive search sink"
 do
@@ -203,12 +223,12 @@ do
     fi
     if out=$(azure_sp_token "$tenant" "$id_value" "$secret_value")
     then
-        echo -e "✅ ${GREEN}$id_var${NC} / $secret_var log in (CI, $examples)"
+        echo -e "✅ ${GREEN}$id_var${NC} / $secret_var log in ($examples)"
     else
         echo -e "❌ ${RED}$id_var${NC} / $secret_var: $(echo "$out" | jq -r '.error_description' 2> /dev/null | cut -c1-120)"
         cause=$(azure_explain_login_error "$out")
         [ -n "$cause" ] && echo "      ${cause//AZ_CLIENT_SECRET/$secret_var}"
-        echo "      needed by: $examples, in CI only (locally the examples create their own Entra app)"
+        echo "      needed by: $examples"
         nb_failed=$((nb_failed + 1))
     fi
 done
