@@ -199,12 +199,16 @@ setup:
 | `ExpiredToken` | temporary credentials expired |
 | `<Service>: AccessDenied…` | the IAM user lacks a permission on that service: the line lists the examples it breaks |
 | `EndpointConnectionError` | `AWS_REGION` is not a valid region |
-| `temporary credentials (session token)` | fine for self-managed examples and `ccloud/fm-aws-*` (provider integration), refused for custom connectors |
+| `temporary credentials (session token)` | fine for self-managed examples and `ccloud/fm-aws-*` (provider integration), refused for custom connectors and for the fully managed examples that still put the AWS keys in the connector config (CloudWatch Metrics sink, Redshift sink) |
 | `Bucket pgbucket<user> belongs to another AWS account` | bucket names are global: run the S3 examples with another `USER` |
 | `Bucket … exists in <region>, not in <AWS_REGION>` | the S3 examples expect it in `AWS_REGION`: delete it or change the region |
 | `Assume role …: AccessDenied` | the trust policy of the role must name the principal of the second account keys, with `sts:ExternalId` `123` |
 
-Exit code 1 means the keys don't work.
+`playground run` runs this check before an AWS example with `--example <its .sh>`: only what that example needs
+counts. The assume-role setup is checked for the assume-role variants only, and temporary credentials stop the run
+before anything starts when the example puts the AWS keys in a fully managed connector config.
+
+Exit code 1 means the keys don't work, or the example given with `--example` can't run with them.
 
 ## 🗺️ Which example needs what
 

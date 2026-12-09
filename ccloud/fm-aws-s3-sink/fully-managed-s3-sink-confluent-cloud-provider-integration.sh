@@ -29,25 +29,23 @@ AWS_BUCKET_NAME=pg-bucket-${USER}
 AWS_BUCKET_NAME=${AWS_BUCKET_NAME//[-.]/}
 
 
-log "Empty bucket <$AWS_BUCKET_NAME/$TAG>, if required"
+log "Creating bucket <$AWS_BUCKET_NAME>, if required"
 set +e
-if [ "$AWS_REGION" == "us-east-1" ]
+# the bucket stays from one run to the next: create it only the first time
+if ! aws s3api head-bucket --bucket $AWS_BUCKET_NAME --region $AWS_REGION > /dev/null 2>&1
 then
-    aws s3api create-bucket --bucket $AWS_BUCKET_NAME --region $AWS_REGION
-    aws s3api put-bucket-tagging --bucket $AWS_BUCKET_NAME --tagging "TagSet=[{Key=cflt_managed_by,Value=user},{Key=cflt_managed_id,Value=$USER}]"
-else
-    aws s3api create-bucket --bucket $AWS_BUCKET_NAME --region $AWS_REGION --create-bucket-configuration LocationConstraint=$AWS_REGION
+    if [ "$AWS_REGION" == "us-east-1" ]
+    then
+        aws s3api create-bucket --bucket $AWS_BUCKET_NAME --region $AWS_REGION
+    else
+        aws s3api create-bucket --bucket $AWS_BUCKET_NAME --region $AWS_REGION --create-bucket-configuration LocationConstraint=$AWS_REGION
+    fi
     aws s3api put-bucket-tagging --bucket $AWS_BUCKET_NAME --tagging "TagSet=[{Key=cflt_managed_by,Value=user},{Key=cflt_managed_id,Value=$USER}]"
 fi
 set -e
 log "Empty bucket <$AWS_BUCKET_NAME>, if required"
 set +e
 aws s3 rm s3://$AWS_BUCKET_NAME/$TAG --recursive --region $AWS_REGION
-set -e
-
-log "Creating s3-topic topic in Confluent Cloud (auto.create.topics.enable=false)"
-set +e
-playground topic create --topic s3-topic
 set -e
 
 log "Sending messages to topic s3-topic"

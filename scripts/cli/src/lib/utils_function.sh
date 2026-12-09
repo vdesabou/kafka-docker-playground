@@ -935,17 +935,17 @@ function determine_confluent_telemetry() {
 
   if [[ $CP_KAFKA_IMAGE == *"cp-kafka" ]] || [[ $CP_CONNECT_IMAGE == *"cp-kafka-"* ]]
   then
-    logwarn "📡 Confluent Telemetry Reporter (proactive support) is not enabled as community images are used"
+    [ -n "$PG_NO_CP_LOGS" ] || logwarn "📡 Confluent Telemetry Reporter (proactive support) is not enabled as community images are used"
     return
   fi
 
   if ! version_gt $TAG_BASE "5.9.99"
   then
-    logwarn "📡 Confluent Telemetry Reporter (proactive support) is not enabled as it requires CP version >= 6.0"
+    [ -n "$PG_NO_CP_LOGS" ] || logwarn "📡 Confluent Telemetry Reporter (proactive support) is not enabled as it requires CP version >= 6.0"
     return
   fi
 
-  log "📡 Enabling Confluent Telemetry Reporter (proactive support) as CONFLUENT_CLOUD_API_KEY and CONFLUENT_CLOUD_API_SECRET environment variables are set"
+  [ -n "$PG_NO_CP_LOGS" ] || log "📡 Enabling Confluent Telemetry Reporter (proactive support) as CONFLUENT_CLOUD_API_KEY and CONFLUENT_CLOUD_API_SECRET environment variables are set"
   export TELEMETRY_DOCKER_COMPOSE_FILE_OVERRIDE="-f ${DIR_UTILS}/../environment/plaintext/docker-compose-telemetry.yml"
   if [ "$ENABLE_KRAFT" == "true" ]
   then

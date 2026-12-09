@@ -4784,13 +4784,13 @@ playground_account_aws_setup_usage() {
 playground_account_aws_check_usage() {
   if [[ -n $long_usage ]]; then
     printf "playground account aws check\n\n"
-    printf "  🩺 Check the AWS credentials of the AWS examples\n  \n  Resolves the keys like the examples (environment or secrets store, then\n  ~/.aws/credentials), tells temporary credentials apart (fully managed\n  connectors refuse them), validates them (sts get-caller-identity) and the\n  region, then calls each service the examples use (S3, Kinesis, SQS,\n  DynamoDB, Lambda and IAM roles, CloudWatch Logs and Metrics, Redshift,\n  Athena), checks the bucket name of your examples, and, when\n  AWS_STS_ROLE_ARN is set, assumes the role like the assume-role variants\n  do. Each failure says why and which examples it breaks.\n  \n  Read-only. Uses your aws CLI, else the amazon/aws-cli image.\n  \n  Exits with 1 when the keys don't work.\n\n"
+    printf "  🩺 Check the AWS credentials of the AWS examples\n  \n  Resolves the keys like the examples (environment or secrets store, then\n  ~/.aws/credentials), tells temporary credentials apart (fully managed\n  connectors without a provider integration refuse them), validates them (sts\n  get-caller-identity) and the\n  region, then calls each service the examples use (S3, Kinesis, SQS,\n  DynamoDB, Lambda and IAM roles, CloudWatch Logs and Metrics, Redshift,\n  Athena), checks the bucket name of your examples, and, when\n  AWS_STS_ROLE_ARN is set, assumes the role like the assume-role variants\n  do. Each failure says why and which examples it breaks.\n  \n  Read-only. Uses your aws CLI, else the amazon/aws-cli image.\n  \n  With --example (what 'playground run' does before an AWS example), only\n  what that example needs counts: the assume-role setup is checked for the\n  assume-role variants only, and temporary credentials are refused only for\n  a fully managed example that puts the AWS keys in its connector config.\n  \n  Exits with 1 when the keys don't work, or when --example can't run with them.\n\n"
   else
     printf "playground account aws check - 🩺 Check the AWS credentials of the AWS examples\n\n"
   fi
 
   printf "%s\n" "$(bold "== Usage ==")"
-  printf "  playground account aws check\n"
+  printf "  playground account aws check [OPTIONS]\n"
   printf "  playground account aws check --help | -h\n"
   echo
 
@@ -4798,6 +4798,12 @@ playground_account_aws_check_usage() {
   if [[ -n "$long_usage" ]]; then
     # :command.usage_options
     printf "%s\n" "$(bold "== Options ==")"
+
+    # :command.usage_flags
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--example EXAMPLE")"
+    printf "    📄 Check only what this example needs (path of its .sh)\n"
+    echo
 
     # :command.usage_fixed_flags
     printf "  %s\n" "$(magenta "--help, -h")"
@@ -4807,6 +4813,7 @@ playground_account_aws_check_usage() {
     # :command.usage_examples
     printf "%s\n" "$(bold "Examples")"
     printf "  playground account aws check\n"
+    printf "  playground account aws check --example\n  ccloud/fm-aws-s3-sink/fully-managed-s3-sink.sh\n"
     echo
 
   fi
@@ -51760,17 +51767,17 @@ function determine_confluent_telemetry() {
 
   if [[ $CP_KAFKA_IMAGE == *"cp-kafka" ]] || [[ $CP_CONNECT_IMAGE == *"cp-kafka-"* ]]
   then
-    logwarn "📡 Confluent Telemetry Reporter (proactive support) is not enabled as community images are used"
+    [ -n "$PG_NO_CP_LOGS" ] || logwarn "📡 Confluent Telemetry Reporter (proactive support) is not enabled as community images are used"
     return
   fi
 
   if ! version_gt $TAG_BASE "5.9.99"
   then
-    logwarn "📡 Confluent Telemetry Reporter (proactive support) is not enabled as it requires CP version >= 6.0"
+    [ -n "$PG_NO_CP_LOGS" ] || logwarn "📡 Confluent Telemetry Reporter (proactive support) is not enabled as it requires CP version >= 6.0"
     return
   fi
 
-  log "📡 Enabling Confluent Telemetry Reporter (proactive support) as CONFLUENT_CLOUD_API_KEY and CONFLUENT_CLOUD_API_SECRET environment variables are set"
+  [ -n "$PG_NO_CP_LOGS" ] || log "📡 Enabling Confluent Telemetry Reporter (proactive support) as CONFLUENT_CLOUD_API_KEY and CONFLUENT_CLOUD_API_SECRET environment variables are set"
   export TELEMETRY_DOCKER_COMPOSE_FILE_OVERRIDE="-f ${DIR_UTILS}/../environment/plaintext/docker-compose-telemetry.yml"
   if [ "$ENABLE_KRAFT" == "true" ]
   then
@@ -66295,6 +66302,14 @@ playground_account_aws_check_command() {
       exit 1
   fi
 
+  example="${args[--example]}"
+  example_rel=""
+  if [ -n "$example" ]
+  then
+      example=$(cd "$(dirname "$example")" && pwd)/$(basename "$example")
+      example_rel="${example#"$root_folder"/}"
+  fi
+
   aws_account_resolve_credentials
   if [ -z "$aws_key_id" ] || [ -z "$aws_secret" ]
   then
@@ -66307,7 +66322,23 @@ playground_account_aws_check_command() {
   log "🔑 keys ${aws_key_id:0:8}… from $aws_key_source"
   if [ -n "$aws_token" ] || [[ "$aws_key_id" == ASIA* ]]
   then
-      logwarn "⚠️ temporary credentials (session token): fine for the self-managed examples, refused for ccloud/fm-aws-* and custom connectors"
+      if [ -n "$example" ]
+      then
+          # a fully managed connector config has no session token field: only the examples whose connector gets no AWS
+          # key (Confluent Cloud provider integration, AWS_KEYS_NOT_IN_CONNECTOR=true) run with temporary credentials
+          if [[ "$example_rel" == ccloud/* ]] && ! grep -q "AWS_KEYS_NOT_IN_CONNECTOR=true" "$example"
+          then
+              logerror "❌ temporary credentials (session token): $example_rel puts the AWS keys in its connector config, and a fully managed connector refuses a session token"
+              logerror "👉 playground account aws setup with the access key of an IAM user"
+              exit 1
+          elif [[ "$example_rel" == ccloud/* ]]
+          then
+              log "🤝 temporary credentials (session token): fine, the connector of $example_rel uses a Confluent Cloud provider integration"
+          fi
+      else
+          static_key_examples=$(grep -L "AWS_KEYS_NOT_IN_CONNECTOR=true" "$root_folder"/ccloud/fm-aws-*/*.sh 2> /dev/null | grep -v '/stop.sh$' | xargs -n1 dirname 2> /dev/null | xargs -n1 basename 2> /dev/null | sort -u | paste -sd, - | sed 's/,/, /g')
+          logwarn "⚠️ temporary credentials (session token): fine for the self-managed examples and the ccloud/fm-aws-* using a provider integration, refused for custom connectors${static_key_examples:+ and $static_key_examples (AWS keys in the connector config)}"
+      fi
   fi
   if [ -z "$aws_region" ]
   then
@@ -66396,59 +66427,62 @@ playground_account_aws_check_command() {
       esac
   fi
 
-  # 5. the assume-role variants
-  profile="$(get_active_secret_profile)"
-  role_arn="$(secret_get AWS_STS_ROLE_ARN "$profile" 2> /dev/null || true)"
-  second_key_id="$(secret_get AWS_ACCOUNT_WITH_ASSUME_ROLE_AWS_ACCESS_KEY_ID "$profile" 2> /dev/null || true)"
-  second_secret="$(secret_get AWS_ACCOUNT_WITH_ASSUME_ROLE_AWS_SECRET_ACCESS_KEY "$profile" 2> /dev/null || true)"
-  if [ -z "$role_arn" ]
+  # 5. the assume-role variants (with --example: only when the example assumes AWS_STS_ROLE_ARN)
+  if [ -z "$example" ] || grep -q "AWS_STS_ROLE_ARN" "$example"
   then
-      if [ -n "$aws_token" ]
+      profile="$(get_active_secret_profile)"
+      role_arn="$(secret_get AWS_STS_ROLE_ARN "$profile" 2> /dev/null || true)"
+      second_key_id="$(secret_get AWS_ACCOUNT_WITH_ASSUME_ROLE_AWS_ACCESS_KEY_ID "$profile" 2> /dev/null || true)"
+      second_secret="$(secret_get AWS_ACCOUNT_WITH_ASSUME_ROLE_AWS_SECRET_ACCESS_KEY "$profile" 2> /dev/null || true)"
+      if [ -z "$role_arn" ]
       then
-          echo -e "ℹ️  AWS_STS_ROLE_ARN is not set: only the assume-role variants need it (a role trusting your session, external id 123)        👉 playground account aws setup --assume-role, or playground secrets set AWS_STS_ROLE_ARN --value <existing role arn> --plain"
-      else
-          echo -e "ℹ️  AWS_STS_ROLE_ARN is not set: only the assume-role variants need it        👉 playground account aws setup --assume-role"
-      fi
-  elif [[ ! "$role_arn" =~ ^arn:aws[a-z-]*:iam::[0-9]{12}:role/.+ ]]
-  then
-      echo -e "❌ ${RED}AWS_STS_ROLE_ARN${NC} $role_arn is not a role ARN (arn:aws:iam::<account>:role/<name>)"
-      nb_failed=$((nb_failed + 1))
-  elif { [ -z "$second_key_id" ] || [ -z "$second_secret" ]; } && [ -n "$aws_token" ]
-  then
-      # short-lived credentials: the variants assume the role from the session itself (role chaining)
-      if out=$(aws_account_cli sts assume-role --role-arn "$role_arn" --role-session-name pg-check --external-id 123 --duration-seconds 900 2>&1)
-      then
-          echo -e "✅ ${GREEN}Assume role${NC} $role_arn from your session (role chaining) with external id 123 (like the assume-role variants with short-lived credentials)"
-      else
-          code=$(aws_account_error_code "$out")
-          echo -e "❌ ${RED}Assume role${NC} $role_arn: ${code:-failed}"
-          if [[ "$code" == "AccessDenied" ]]
+          if [ -n "$aws_token" ]
           then
-              echo "      the trust policy of the role must allow your role ($(aws_caller_role_arn "$arn" 2> /dev/null || echo "$arn")) with sts:ExternalId 123        👉 playground account aws setup --assume-role"
-          fi
-          echo "      needed by: the *assuming-iam-role* variants of the s3, dynamodb, kinesis, sqs, lambda, cloudwatch, redshift examples"
-          nb_failed=$((nb_failed + 1))
-      fi
-  elif [ -z "$second_key_id" ] || [ -z "$second_secret" ]
-  then
-      echo -e "❌ ${RED}Assume role${NC}: AWS_ACCOUNT_WITH_ASSUME_ROLE_AWS_ACCESS_KEY_ID / _SECRET_ACCESS_KEY are not set        👉 playground account aws setup --assume-role"
-      nb_failed=$((nb_failed + 1))
-  else
-      if out=$(aws_key_id="$second_key_id" aws_secret="$second_secret" aws_token="" aws_account_cli sts assume-role --role-arn "$role_arn" --role-session-name pg-check --external-id 123 --duration-seconds 900 2>&1)
-      then
-          echo -e "✅ ${GREEN}Assume role${NC} $role_arn with the second account keys and external id 123 (like the assume-role variants)"
-      else
-          code=$(aws_account_error_code "$out")
-          echo -e "❌ ${RED}Assume role${NC} $role_arn: ${code:-failed}"
-          if [[ "$code" == "AccessDenied" ]]
-          then
-              echo "      the trust policy of the role must name the principal of the second account keys, with sts:ExternalId 123"
+              echo -e "ℹ️  AWS_STS_ROLE_ARN is not set: only the assume-role variants need it (a role trusting your session, external id 123)        👉 playground account aws setup --assume-role, or playground secrets set AWS_STS_ROLE_ARN --value <existing role arn> --plain"
           else
-              cause=$(aws_account_explain_error "$code")
-              [ -n "$cause" ] && echo "      second account keys: $cause"
+              echo -e "ℹ️  AWS_STS_ROLE_ARN is not set: only the assume-role variants need it        👉 playground account aws setup --assume-role"
           fi
-          echo "      needed by: the *assuming-iam-role* variants of the s3, dynamodb, kinesis, sqs, lambda, cloudwatch, redshift examples"
+      elif [[ ! "$role_arn" =~ ^arn:aws[a-z-]*:iam::[0-9]{12}:role/.+ ]]
+      then
+          echo -e "❌ ${RED}AWS_STS_ROLE_ARN${NC} $role_arn is not a role ARN (arn:aws:iam::<account>:role/<name>)"
           nb_failed=$((nb_failed + 1))
+      elif { [ -z "$second_key_id" ] || [ -z "$second_secret" ]; } && [ -n "$aws_token" ]
+      then
+          # short-lived credentials: the variants assume the role from the session itself (role chaining)
+          if out=$(aws_account_cli sts assume-role --role-arn "$role_arn" --role-session-name pg-check --external-id 123 --duration-seconds 900 2>&1)
+          then
+              echo -e "✅ ${GREEN}Assume role${NC} $role_arn from your session (role chaining) with external id 123 (like the assume-role variants with short-lived credentials)"
+          else
+              code=$(aws_account_error_code "$out")
+              echo -e "❌ ${RED}Assume role${NC} $role_arn: ${code:-failed}"
+              if [[ "$code" == "AccessDenied" ]]
+              then
+                  echo "      the trust policy of the role must allow your role ($(aws_caller_role_arn "$arn" 2> /dev/null || echo "$arn")) with sts:ExternalId 123        👉 playground account aws setup --assume-role"
+              fi
+              echo "      needed by: the *assuming-iam-role* variants of the s3, dynamodb, kinesis, sqs, lambda, cloudwatch, redshift examples"
+              nb_failed=$((nb_failed + 1))
+          fi
+      elif [ -z "$second_key_id" ] || [ -z "$second_secret" ]
+      then
+          echo -e "❌ ${RED}Assume role${NC}: AWS_ACCOUNT_WITH_ASSUME_ROLE_AWS_ACCESS_KEY_ID / _SECRET_ACCESS_KEY are not set        👉 playground account aws setup --assume-role"
+          nb_failed=$((nb_failed + 1))
+      else
+          if out=$(aws_key_id="$second_key_id" aws_secret="$second_secret" aws_token="" aws_account_cli sts assume-role --role-arn "$role_arn" --role-session-name pg-check --external-id 123 --duration-seconds 900 2>&1)
+          then
+              echo -e "✅ ${GREEN}Assume role${NC} $role_arn with the second account keys and external id 123 (like the assume-role variants)"
+          else
+              code=$(aws_account_error_code "$out")
+              echo -e "❌ ${RED}Assume role${NC} $role_arn: ${code:-failed}"
+              if [[ "$code" == "AccessDenied" ]]
+              then
+                  echo "      the trust policy of the role must name the principal of the second account keys, with sts:ExternalId 123"
+              else
+                  cause=$(aws_account_explain_error "$code")
+                  [ -n "$cause" ] && echo "      second account keys: $cause"
+              fi
+              echo "      needed by: the *assuming-iam-role* variants of the s3, dynamodb, kinesis, sqs, lambda, cloudwatch, redshift examples"
+              nb_failed=$((nb_failed + 1))
+          fi
       fi
   fi
 
@@ -66456,6 +66490,9 @@ playground_account_aws_check_command() {
   if [ $nb_failed -gt 0 ]
   then
       logwarn "⚠️ $nb_failed check(s) failed: the examples listed above would fail"
+  elif [ -n "$example" ]
+  then
+      log "🎉 the AWS credentials are ready for $example_rel"
   else
       log "🎉 the AWS credentials are ready for the AWS examples"
   fi
@@ -71761,7 +71798,10 @@ playground_run_command() {
   if [ -n "$account_provider" ] && [ -z "$GITHUB_RUN_NUMBER" ] && [ -z "${PG_RUN_PRINT_FLAGS_AND_EXIT:-}" ] && [ "$(playground config get account-check-before-run)" != "false" ]
   then
     log "🔑 checking the $account_provider account of the example (playground config account-check-before-run false to skip)"
-    if ! playground account "$account_provider" check
+    account_check_flags=()
+    # aws: only what this example needs (assume-role setup, temporary credentials refused by its connector)
+    [ "$account_provider" == "aws" ] && account_check_flags=(--example "$test_file")
+    if ! playground account "$account_provider" check "${account_check_flags[@]}"
     then
       logerror "❌ the $account_provider account of $test_file_rel does not work (see above): the example would fail"
       logerror "👉 playground account $account_provider setup, or run without this check: playground config account-check-before-run false"
@@ -134791,6 +134831,19 @@ playground_account_aws_check_parse_requirements() {
   while [[ $# -gt 0 ]]; do
     key="$1"
     case "$key" in
+      # :flag.case
+      --example)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--example']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--example requires an argument: --example EXAMPLE" >&2
+          exit 1
+        fi
+        ;;
 
       --)
         shift
@@ -134820,6 +134873,16 @@ playground_account_aws_check_parse_requirements() {
 
     esac
   done
+
+  # :command.validations
+  # :flag.validations
+  if [[ -v args['--example'] ]]; then
+    validation_output="$(validate_file_exists "${args['--example']:-}")"
+    if [[ -n "${validation_output}" ]]; then
+      printf "validation error in %s:\n%s\n" "--example EXAMPLE" "$validation_output" >&2
+      exit 1
+    fi
+  fi
 
 }
 
@@ -206725,6 +206788,16 @@ playground_account_aws_check_completion() {
         completion_blocked_flags["--help"]=1
         shift
         ;;
+      --example)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--example"]=1
+
+        ;;
       *)
         return
         ;;
@@ -206733,6 +206806,7 @@ playground_account_aws_check_completion() {
 
   if [[ $completion_current == -* ]]; then
     completion_flag_candidates --help "$completion_current" --help -h
+    completion_flag_candidates --example "$completion_current" --example
   fi
 
 }

@@ -2278,7 +2278,10 @@ account_provider=$(example_account_provider "$test_file" || true)
 if [ -n "$account_provider" ] && [ -z "$GITHUB_RUN_NUMBER" ] && [ -z "${PG_RUN_PRINT_FLAGS_AND_EXIT:-}" ] && [ "$(playground config get account-check-before-run)" != "false" ]
 then
   log "🔑 checking the $account_provider account of the example (playground config account-check-before-run false to skip)"
-  if ! playground account "$account_provider" check
+  account_check_flags=()
+  # aws: only what this example needs (assume-role setup, temporary credentials refused by its connector)
+  [ "$account_provider" == "aws" ] && account_check_flags=(--example "$test_file")
+  if ! playground account "$account_provider" check "${account_check_flags[@]}"
   then
     logerror "❌ the $account_provider account of $test_file_rel does not work (see above): the example would fail"
     logerror "👉 playground account $account_provider setup, or run without this check: playground config account-check-before-run false"
