@@ -12,12 +12,6 @@ then
      exit 111
 fi
 
-if [ -z "$GCP_PROJECT" ]
-then
-     logerror "GCP_PROJECT is not set. Export it as environment variable or pass it as argument"
-     exit 1
-fi
-
 cd ../../connect/connect-gcp-google-pubsub-source
 
 if [ ! -f ${DIR}/pubsub-group-kafka-connector-1.3.3.jar ]
@@ -35,20 +29,7 @@ then
      wget -q https://repo1.maven.org/maven2/io/grpc/grpc-rls/1.75.0/grpc-rls-1.75.0.jar
 fi
 
-GCP_KEYFILE="${PWD}/keyfile.json"
-if [ ! -f ${GCP_KEYFILE} ] && [ -z "$GCP_KEYFILE_CONTENT" ]
-then
-     logerror "❌ either the file ${GCP_KEYFILE} is not present or environment variable GCP_KEYFILE_CONTENT is not set!"
-     exit 1
-else
-    if [ -f ${GCP_KEYFILE} ]
-    then
-        GCP_KEYFILE_CONTENT=$(cat keyfile.json | jq -aRs . | sed 's/^"//' | sed 's/"$//')
-    else
-        log "Creating ${GCP_KEYFILE} based on environment variable GCP_KEYFILE_CONTENT"
-        echo -e "$GCP_KEYFILE_CONTENT" | sed 's/\\"/"/g' > ${GCP_KEYFILE}
-    fi
-fi
+handle_gcp_credentials
 cd -
 
 cd ../../connect/connect-gcp-google-pubsub-source
@@ -65,10 +46,7 @@ PLAYGROUND_ENVIRONMENT=${PLAYGROUND_ENVIRONMENT:-"plaintext"}
 playground start-environment --environment "${PLAYGROUND_ENVIRONMENT}" --docker-compose-override-file "${PWD}/docker-compose.plaintext.yml"
 
 log "Doing gsutil authentication"
-set +e
-docker rm -f gcloud-config
-set -e
-docker run -i -v ${GCP_KEYFILE}:/tmp/keyfile.json --name gcloud-config google/cloud-sdk:latest gcloud auth activate-service-account --project ${GCP_PROJECT} --key-file /tmp/keyfile.json
+gcp_gcloud_config_container
 
 if [ ! -z "$TAG" ]
 then

@@ -4,4 +4,6 @@ services:
     volumes:
         - ../../connect/connect-gcp-bigquery-sink/keyfile.json:/tmp/keyfile.json:ro
     environment:
+      # keySource APPLICATION_DEFAULT (ADC): the service account key or the copy of your ADC written by handle_gcp_credentials
+      GOOGLE_APPLICATION_CREDENTIALS: /tmp/keyfile.json
       CONNECT_PLUGIN_PATH: /usr/share/confluent-hub-components/wepay-kafka-connect-bigquery

@@ -10,6 +10,8 @@ Quickly test the [GCP Dataproc Sink](https://docs.confluent.io/current/connect/k
 ## Prerequisites
 
 > `playground account gcp setup` configures the GCP project (APIs, service account with its roles, key stored as `GCP_KEYFILE_CONTENT`: no `keyfile.json` to copy here), see [GCP examples: set up a project](https://kafka-docker-playground.io/#/gcp). `playground account gcp check` verifies it.
+>
+> 🔑 This connector loads a service account key only: an ADC file (`gcloud auth application-default login`) is refused, so without `GCP_KEYFILE_CONTENT` or a `keyfile.json` the example stops before starting anything.
 
 An active Google Cloud Platform (GCP) account with authorization to create resources.
 
