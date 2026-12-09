@@ -2221,6 +2221,43 @@ function get_3rdparty_file_from_private_release () {
   chmod a+rw "$file"
 }
 
+# Oracle prebuilt images (docker save, compressed with zstd, split in parts under the 2 GiB limit of release assets):
+# assets <image name with ':' replaced by '_'>.tar.zst.part-aa, -ab... of this release of KDP_3RDPARTY_REPO
+KDP_3RDPARTY_ORACLE_RELEASE="oracle-images"
+
+# get_oracle_image_from_private_release <image>: streams the parts into docker load (the tar never lands on disk),
+# returns 1 when there is no access, no such image or no zstd
+function get_oracle_image_from_private_release () {
+  local image="$1" token="${KDP_3RDPARTY_TOKEN:-}" prefix parts p
+  if ! command -v gh > /dev/null 2>&1 || ! command -v zstd > /dev/null 2>&1
+  then
+    return 1
+  fi
+  if [ -z "$token" ]
+  then
+    token=$(gh auth token 2> /dev/null) || return 1
+  fi
+  prefix="${image/:/_}.tar.zst.part-"
+  parts=$(GH_TOKEN="$token" gh release view "$KDP_3RDPARTY_ORACLE_RELEASE" -R "$KDP_3RDPARTY_REPO" --json assets -q '.assets[].name' 2> /dev/null | grep -F "$prefix" | sort)
+  if [ -z "$parts" ]
+  then
+    return 1
+  fi
+  log "📥 loading the Oracle prebuilt image $image from the private release of $KDP_3RDPARTY_REPO ($(echo "$parts" | wc -l | tr -d ' ') parts)"
+  if ! (
+    set -o pipefail
+    for p in $parts
+    do
+      GH_TOKEN="$token" gh release download "$KDP_3RDPARTY_ORACLE_RELEASE" -R "$KDP_3RDPARTY_REPO" -p "$p" -O - || exit 1
+    done | zstd -dcq | docker load > /dev/null
+  ) || test -z "$(docker images -q "$image")"
+  then
+    logwarn "could not load $image from the private release of $KDP_3RDPARTY_REPO"
+    return 1
+  fi
+  log "📄 image $image has been installed locally"
+}
+
 function get_3rdparty_file () {
   file="$1"
 
@@ -2486,11 +2523,14 @@ function create_or_get_oracle_image() {
   unset ORACLE_IMAGE_TO_REMOVE
 
   # CI with no AWS credentials: neither ECR nor the S3 bucket can be read, and the image can't be built without the
-  # Oracle zip of the bucket
+  # Oracle zip of the bucket. The private release is the only source
   if test -z "$(docker images -q $ORACLE_IMAGE)" && [ -n "$GITHUB_RUN_NUMBER" ] && [ -z "$AWS_ACCESS_KEY_ID" ] && [ ! -s "$HOME/.aws/credentials" ]
   then
-    logwarn "⏭️ CI has no AWS credentials: the Oracle image $ORACLE_IMAGE can't be pulled or built, skipping"
-    exit 111
+    if ! get_oracle_image_from_private_release "$ORACLE_IMAGE"
+    then
+      logwarn "⏭️ CI has no AWS credentials and the Oracle image $ORACLE_IMAGE is not in the release $KDP_3RDPARTY_ORACLE_RELEASE of $KDP_3RDPARTY_REPO (a new 01_user-setup.sh checksum must be uploaded there), skipping"
+      exit 111
+    fi
   fi
 
   if test -z "$(docker images -q $ORACLE_IMAGE)"
@@ -2500,6 +2540,12 @@ function create_or_get_oracle_image() {
     # ECR first: compressed layers (4 GB instead of the 11 GB tar), and free for the CI agents running in us-west-2
     pull_oracle_image_from_ecr "$ORACLE_IMAGE"
     set -e
+  fi
+
+  if test -z "$(docker images -q $ORACLE_IMAGE)"
+  then
+    # maintainer without ECR access (gh login)
+    get_oracle_image_from_private_release "$ORACLE_IMAGE" || true
   fi
 
   if test -z "$(docker images -q $ORACLE_IMAGE)"
