@@ -16,6 +16,10 @@ plugin_name="pg_${USER}_s3_sink"
 
 bootstrap_ccloud_environment "aws" "$AWS_REGION"
 
+# before creating the custom plugin: when the AWS credentials can't be used (exit 111 in CI without AWS credentials,
+# exit 1 with short-lived credentials), nothing is left to clean up
+handle_aws_credentials
+
 ENVIRONMENT=$(playground state get ccloud.ENVIRONMENT)
 
 set +e
@@ -80,13 +84,15 @@ function cleanup_resources {
     log "Do you want to delete the custom plugin $plugin_name ($plugin_id), plugin version $plugin_version_id and custom connector $connector_name ?"
     check_if_continue_before_cleanup
 
-    playground connector delete --connector $connector_name
+    # the connector is created at the end: an exit before that has no connector to delete
+    if [ -n "$connector_name" ]
+    then
+        playground connector delete --connector $connector_name
+    fi
     confluent ccpm plugin version delete $plugin_version_id --plugin $plugin_id --environment $ENVIRONMENT --force
     confluent ccpm plugin delete $plugin_id --environment $ENVIRONMENT --force
 }
 trap cleanup_resources EXIT
-
-handle_aws_credentials
 
 AWS_BUCKET_NAME=pg-bucket-${USER}
 AWS_BUCKET_NAME=${AWS_BUCKET_NAME//[-.]/}
