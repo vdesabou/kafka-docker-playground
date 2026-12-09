@@ -243,6 +243,9 @@ CI has no AWS credentials: no access key is stored, and no login step runs. So i
 - an example that needs a file from the S3 bucket (`get_3rdparty_file`) or the Oracle prebuilt image exits 111 too
 - `playground cloud-resources cleanup` skips AWS (and Azure without a login) and still cleans up Confluent Cloud
 
+The AWS example folders are also out of the 🚀 lists of `ci.yml` for now (kept in a comment above `test_list`): put
+a folder back in a list to run it again once CI has AWS credentials.
+
 A login step that exports `AWS_ACCESS_KEY_ID` (and the secret / session token) before these steps turns all of this
 back on. `CI_AWS_EXAMPLES_ENABLED: 'false'` stays a kill switch for credentials that may only read the bucket: the
 examples then exit 111 while `get_3rdparty_file` and the Oracle image download keep working.

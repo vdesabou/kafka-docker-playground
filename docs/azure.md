@@ -176,6 +176,9 @@ installed, not logged in, or its session expired.
 CI has no Azure login: the service principal of CI needs `AZ_CLIENT_ID`, `AZ_TENANT_ID` and `AZ_CLIENT_SECRET` in the
 environment of the test jobs, and no client secret is given to them. Every Azure example is then skipped (exit 111).
 
+The Azure example folders are also out of the 🚀 lists of `ci.yml` for now (kept in a comment above `test_list`): put
+a folder back in a list to run it again once CI has Azure credentials.
+
 | CI says | Likely cause |
 | --- | --- |
 | `⏭️ CI has no Azure login (AZ_CLIENT_ID or AZ_CLIENT_SECRET is not set), skipping` (exit 111) | the test jobs get no service principal secret: CI runs without Azure |

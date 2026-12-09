@@ -272,6 +272,9 @@ CI has no GCP credentials: no service account key is stored, and no login step r
 CI: the fully managed ones exit 111 in `handle_gcp_credentials`
 (`⏭️ CI has no GCP credentials (GCP_KEYFILE_CONTENT and GOOGLE_APPLICATION_CREDENTIALS are not set), skipping`).
 
+The GCP example folders are also out of the 🚀 lists of `ci.yml` for now (kept in a comment above `test_list`): put
+a folder back in a list to run it again once CI has GCP credentials.
+
 The Confluent self-managed GCP connectors (GCS, Spanner, Bigtable, Pub/Sub source, Firebase, Cloud Functions,
 Dataproc) and most fully managed ones load a `service_account` JSON key only, so workload identity federation, ADC and
 impersonated credentials are refused anyway; the five fully managed examples above also run keyless with the provider
