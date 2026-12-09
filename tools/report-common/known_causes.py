@@ -26,7 +26,9 @@ KILLED_TASK_PATTERN = r"Task threw an uncaught and unrecoverable exception|Task 
 KILLED_TASK_TITLE = "🧨 A connector task was killed"
 
 KNOWN_CAUSES = [
-    {"name": "oom_killed", "severity": "critical", "category": "Resource Issues",
+    # not "oom_killed": the CFK analyzer shows the name ("Oom Killed"), and a JVM OutOfMemoryError in a log is not a
+    # container OOMKilled by Kubernetes (its own k8s pattern, from the pod status and the events)
+    {"name": "out_of_memory", "severity": "critical", "category": "Resource Issues",
      "pattern": r"OOMKilled|OutOfMemoryError|Out of memory",
      "title": "💥 OutOfMemoryError",
      "advice": "the JVM ran out of heap (or metaspace / direct memory): raise -Xmx (KAFKA_HEAP_OPTS) or lower the batch "
