@@ -11,37 +11,15 @@ then
      exit 111
 fi
 
-if [ -z "$GCP_PROJECT" ]
-then
-     logerror "GCP_PROJECT is not set. Export it as environment variable or pass it as argument"
-     exit 1
-fi
-
-cd ../../connect/connect-gcp-pubsub-source
-GCP_KEYFILE="${PWD}/keyfile.json"
-if [ ! -f ${GCP_KEYFILE} ] && [ -z "$GCP_KEYFILE_CONTENT" ]
-then
-     logerror "❌ either the file ${GCP_KEYFILE} is not present or environment variable GCP_KEYFILE_CONTENT is not set!"
-     exit 1
-else 
-    if [ -f ${GCP_KEYFILE} ]
-    then
-        GCP_KEYFILE_CONTENT=$(cat keyfile.json | jq -aRs . | sed 's/^"//' | sed 's/"$//')
-    else
-        log "Creating ${GCP_KEYFILE} based on environment variable GCP_KEYFILE_CONTENT"
-        echo -e "$GCP_KEYFILE_CONTENT" | sed 's/\\"/"/g' > ${GCP_KEYFILE}
-    fi
-fi
-cd -
+# the connector loads a service_account JSON key only: ADC is refused (see the GCP page of the docs)
+GCP_CONNECTOR_NEEDS_SERVICE_ACCOUNT_KEY=true
+handle_gcp_credentials
 
 PLAYGROUND_ENVIRONMENT=${PLAYGROUND_ENVIRONMENT:-"plaintext"}
 playground start-environment --environment "${PLAYGROUND_ENVIRONMENT}" --docker-compose-override-file "${PWD}/docker-compose.plaintext.yml"
 
 log "Doing gsutil authentication"
-set +e
-docker rm -f gcloud-config
-set -e
-docker run -i -v ${GCP_KEYFILE}:/tmp/keyfile.json --name gcloud-config google/cloud-sdk:latest gcloud auth activate-service-account --project ${GCP_PROJECT} --key-file /tmp/keyfile.json
+gcp_gcloud_config_container
 
 if [ ! -z "$TAG" ]
 then

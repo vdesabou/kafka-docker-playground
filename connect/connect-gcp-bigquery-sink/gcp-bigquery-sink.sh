@@ -11,28 +11,7 @@ then
      exit 111
 fi
 
-if [ -z "$GCP_PROJECT" ]
-then
-     logerror "GCP_PROJECT is not set. Export it as environment variable or pass it as argument"
-     exit 1
-fi
-
-cd ../../connect/connect-gcp-bigquery-sink
-GCP_KEYFILE="${PWD}/keyfile.json"
-if [ ! -f ${GCP_KEYFILE} ] && [ -z "$GCP_KEYFILE_CONTENT" ]
-then
-     logerror "❌ either the file ${GCP_KEYFILE} is not present or environment variable GCP_KEYFILE_CONTENT is not set!"
-     exit 1
-else 
-    if [ -f ${GCP_KEYFILE} ]
-    then
-        GCP_KEYFILE_CONTENT=$(cat keyfile.json | jq -aRs . | sed 's/^"//' | sed 's/"$//')
-    else
-        log "Creating ${GCP_KEYFILE} based on environment variable GCP_KEYFILE_CONTENT"
-        echo -e "$GCP_KEYFILE_CONTENT" | sed 's/\\"/"/g' > ${GCP_KEYFILE}
-    fi
-fi
-cd -
+handle_gcp_credentials
 
 # unique per environment, see cloud_resource_environment_id
 DATASET=pg${USER}ds${GITHUB_RUN_NUMBER}${TAG_BASE}$(cloud_resource_environment_id)
@@ -42,10 +21,7 @@ PLAYGROUND_ENVIRONMENT=${PLAYGROUND_ENVIRONMENT:-"plaintext"}
 playground start-environment --environment "${PLAYGROUND_ENVIRONMENT}" --docker-compose-override-file "${PWD}/docker-compose.plaintext.yml"
 
 log "Doing gsutil authentication"
-set +e
-docker rm -f gcloud-config
-set -e
-docker run -i -v ${GCP_KEYFILE}:/tmp/keyfile.json --name gcloud-config google/cloud-sdk:latest gcloud auth activate-service-account --project ${GCP_PROJECT} --key-file /tmp/keyfile.json
+gcp_gcloud_config_container
 
 set +e
 log "Drop dataset $DATASET, this might fail"
@@ -66,6 +42,14 @@ function cleanup_cloud_resources {
 }
 trap cleanup_cloud_resources EXIT
 
+if [ "$GCP_CREDENTIALS_MODE" == "adc" ]
+then
+  # the connector reads GOOGLE_APPLICATION_CREDENTIALS (docker-compose.plaintext.yml): your gcloud login, no key
+  BIGQUERY_CREDENTIALS_CONFIG='"keySource" : "APPLICATION_DEFAULT"'
+else
+  BIGQUERY_CREDENTIALS_CONFIG='"keyfile" : "/tmp/keyfile.json"'
+fi
+
 log "Creating GCP BigQuery Sink connector"
 playground connector create-or-update --connector gcp-bigquery-sink  << EOF
 {
@@ -76,7 +60,7 @@ playground connector create-or-update --connector gcp-bigquery-sink  << EOF
     "autoCreateTables" : "true",
     "defaultDataset" : "$DATASET",
     "project" : "$GCP_PROJECT",
-    "keyfile" : "/tmp/keyfile.json"
+    $BIGQUERY_CREDENTIALS_CONFIG
 }
 EOF
 

@@ -177,6 +177,41 @@ A service account has one provider integration per Confluent Cloud environment: 
 fully managed GCP connectors (Spanner, Bigtable, Firestore, Cloud Functions, Debezium Spanner) have no provider
 integration option and still need a key.
 
+## 🔑 Self-managed examples without a key: ADC
+
+`connect-gcp-bigquery-sink`, `connect-gcp-google-pubsub-sink` and `connect-gcp-google-pubsub-source` also run with only
+your gcloud login: `handle_gcp_credentials` copies your ADC file (`gcloud auth application-default login`) to the
+`keyfile.json` of the example, mounted in the connect container, and the `gcloud` / `bq` commands of the example use a
+short-lived access token from it. A service account key, when you have one, still wins.
+
+| Example | The connector config with ADC |
+| --- | --- |
+| `connect-gcp-bigquery-sink` | `"keySource": "APPLICATION_DEFAULT"` instead of `"keyfile"`, `GOOGLE_APPLICATION_CREDENTIALS=/tmp/keyfile.json` in the connect container |
+| `connect-gcp-google-pubsub-sink` / `-source` | unchanged: Google's connector reads `gcp.credentials.file.path` with `GoogleCredentials.fromStream`, which accepts an ADC file |
+
+```bash
+gcloud auth application-default login
+playground secrets set GCP_PROJECT --value <project id> --plain
+playground run -f connect/connect-gcp-bigquery-sink/gcp-bigquery-sink.sh
+```
+
+The connector then runs as you, with your own permissions, not as a service account.
+
+The other self-managed examples (GCS sink and source, Spanner, Bigtable, Confluent's Pub/Sub source, Firebase, Cloud
+Functions, Dataproc) need a service account key: these connectors load their credentials with `GcpCredentials` of
+connect-utils, which only accepts a `service_account` JSON key (it was added against SSRF through a malicious
+`token_uri`). An ADC file is refused by the connector:
+
+```text
+Error reading credentials from stream, 'type' value 'authorized_user' not recognized. Expecting 'service_account'.
+```
+
+so with only ADC, the example stops before starting anything:
+
+```text
+❌ ADC (authorized_user) is not supported by this connector: it loads a service_account JSON key only
+```
+
 ## 🩺 When something stops working: `playground account gcp check`
 
 `check` logs in with the key exactly like a connector does (OAuth JWT bearer). It then calls each API the examples
@@ -277,10 +312,11 @@ a folder back in a list to run it again once CI has GCP credentials.
 
 The Confluent self-managed GCP connectors (GCS, Spanner, Bigtable, Pub/Sub source, Firebase, Cloud Functions,
 Dataproc) and most fully managed ones load a `service_account` JSON key only, so workload identity federation, ADC and
-impersonated credentials are refused anyway; the five fully managed examples above also run keyless with the provider
-integration, from your own ADC.
+impersonated credentials are refused anyway: `run-tests.sh` skips them. The five fully managed examples above run
+keyless with the provider integration, and the BigQuery sink and Google's Pub/Sub sink and source with ADC, both from
+your own ADC.
 
-`ci.yml` doesn't pass `GCP_KEYFILE_CONTENT`, and `run-tests.sh` skips every script that uses it:
+`ci.yml` doesn't pass `GCP_KEYFILE_CONTENT`, and `run-tests.sh` skips every script that uses it or sets `GCP_CONNECTOR_NEEDS_SERVICE_ACCOUNT_KEY=true`:
 
 ```text
 ⏭ skipping gcs-sink.sh in dir connect/connect-gcp-gcs-sink: it needs a GCP service account key, GCP_KEYFILE_CONTENT is not set

@@ -341,7 +341,8 @@ do
 
         # the GCP examples need a service account key, which CI no longer has (no static keys; the Confluent GCP
         # connectors and the fully managed ones accept no keyless credentials): skip them instead of failing
-        if [ -z "$GCP_KEYFILE_CONTENT" ] && grep -q "GCP_KEYFILE_CONTENT" "$script"
+        # (GCP_CONNECTOR_NEEDS_SERVICE_ACCOUNT_KEY=true: a self-managed connector that refuses ADC)
+        if [ -z "$GCP_KEYFILE_CONTENT" ] && grep -qE "GCP_KEYFILE_CONTENT|GCP_CONNECTOR_NEEDS_SERVICE_ACCOUNT_KEY=true" "$script"
         then
             log "####################################################"
             log "⏭ skipping $script in dir $dir: it needs a GCP service account key, GCP_KEYFILE_CONTENT is not set"

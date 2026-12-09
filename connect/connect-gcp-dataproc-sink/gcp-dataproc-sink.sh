@@ -9,38 +9,17 @@ logerror "Connector must be deployed on a VM on same GCP subnet as the Dataproc 
 exit 1
 
 
-cd ../../connect/connect-gcp-cloud-functions-sink
-GCP_KEYFILE="${PWD}/keyfile.json"
-if [ ! -f ${GCP_KEYFILE} ] && [ -z "$GCP_KEYFILE_CONTENT" ]
-then
-     logerror "❌ either the file ${GCP_KEYFILE} is not present or environment variable GCP_KEYFILE_CONTENT is not set!"
-     exit 1
-else 
-    if [ -f ${GCP_KEYFILE} ]
-    then
-        GCP_KEYFILE_CONTENT=$(cat keyfile.json | jq -aRs . | sed 's/^"//' | sed 's/"$//')
-    else
-        log "Creating ${GCP_KEYFILE} based on environment variable GCP_KEYFILE_CONTENT"
-        echo -e "$GCP_KEYFILE_CONTENT" | sed 's/\\"/"/g' > ${GCP_KEYFILE}
-    fi
-fi
-cd -
+# the connector loads a service_account JSON key only: ADC is refused (see the GCP page of the docs)
+GCP_CONNECTOR_NEEDS_SERVICE_ACCOUNT_KEY=true
+handle_gcp_credentials
 
-if [ -z "$GCP_PROJECT" ]
-then
-     logerror "GCP_PROJECT is not set. Export it as environment variable or pass it as argument"
-     exit 1
-fi
 CLUSTER_NAME=${2:-playground-cluster}
 
 PLAYGROUND_ENVIRONMENT=${PLAYGROUND_ENVIRONMENT:-"plaintext"}
 playground start-environment --environment "${PLAYGROUND_ENVIRONMENT}" --docker-compose-override-file "${PWD}/docker-compose.plaintext.yml"
 
 log "Doing gsutil authentication"
-set +e
-docker rm -f gcloud-config
-set -e
-docker run -i -v ${GCP_KEYFILE}:/tmp/keyfile.json --name gcloud-config google/cloud-sdk:latest gcloud auth activate-service-account --project ${GCP_PROJECT} --key-file /tmp/keyfile.json
+gcp_gcloud_config_container
 
 
 log "Creating Dataproc cluster $CLUSTER_NAME"

@@ -7486,6 +7486,9 @@ function gcp_adc_path () {
 #    an external_account file (workload identity federation) set in GOOGLE_APPLICATION_CREDENTIALS
 # A fully managed example whose connector never gets the key (provider integration, ccloud_gcp_connector_auth) sets
 # GCP_KEYS_NOT_IN_CONNECTOR=true first: it then runs with ADC.
+# A self-managed example whose connector loads a service_account key only (GcpCredentials of connect-utils: GCS,
+# Spanner, Bigtable, Pub/Sub source, Firebase, Cloud Functions, Dataproc) sets GCP_CONNECTOR_NEEDS_SERVICE_ACCOUNT_KEY=true
+# first: with ADC only, it stops before starting anything (exit 111 in CI).
 function handle_gcp_credentials () {
   local example_keyfile="${DIR}/keyfile.json"
   local adc_path adc_type connector_type
@@ -7517,6 +7520,18 @@ function handle_gcp_credentials () {
   then
     adc_type=$(jq -r '.type // empty' "$adc_path" 2> /dev/null)
     connector_type=$(playground state get run.connector_type 2> /dev/null)
+    if [ "${GCP_CONNECTOR_NEEDS_SERVICE_ACCOUNT_KEY:-false}" == "true" ]
+    then
+      if [ -n "$GITHUB_RUN_NUMBER" ]
+      then
+        logwarn "⏭️ CI has no GCP service account key, and this connector needs one, skipping"
+        exit 111
+      fi
+      logerror "❌ ADC ($adc_type) is not supported by this connector: it loads a service_account JSON key only"
+      logerror "   (an authorized_user or external_account file is refused, see the GCP page of the docs)"
+      logerror "👉 GCP_KEYFILE_CONTENT (a service account key, playground account gcp setup) is needed for this example"
+      exit 1
+    fi
     if { [ "$connector_type" == "$CONNECTOR_TYPE_FULLY_MANAGED" ] || [ "$connector_type" == "$CONNECTOR_TYPE_CUSTOM" ]; } && [ "${GCP_KEYS_NOT_IN_CONNECTOR:-false}" != "true" ]
     then
       if [ -n "$GITHUB_RUN_NUMBER" ]

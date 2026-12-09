@@ -7,6 +7,8 @@ Quickly test the [GCP BigQuery Sink](https://docs.confluent.io/kafka-connectors/
 ## Prerequisites
 
 > `playground account gcp setup` configures the GCP project (APIs, service account with its roles, key stored as `GCP_KEYFILE_CONTENT`: no `keyfile.json` to copy here), see [GCP examples: set up a project](https://kafka-docker-playground.io/#/gcp). `playground account gcp check` verifies it.
+>
+> 🔑 No service account key? The example also runs with only your gcloud login (`gcloud auth application-default login`, ADC): `keySource` is `APPLICATION_DEFAULT` instead of `keyfile`, and the connector reads `GOOGLE_APPLICATION_CREDENTIALS`. The connector then runs with your own permissions.
 
 An active Google Cloud Platform (GCP) account with authorization to create resources.
 

@@ -7,6 +7,8 @@ Quickly test the [Google Cloud Pub/Sub Group Kafka Connector](https://github.com
 ## Prerequisites
 
 > `playground account gcp setup` configures the GCP project (APIs, service account with its roles, key stored as `GCP_KEYFILE_CONTENT`: no `keyfile.json` to copy here), see [GCP examples: set up a project](https://kafka-docker-playground.io/#/gcp). `playground account gcp check` verifies it.
+>
+> 🔑 No service account key? The example also runs with only your gcloud login (`gcloud auth application-default login`, ADC): `gcp.credentials.file.path` points to a copy of your ADC file, which Google's connector accepts. The connector then runs with your own permissions.
 
 * Active Google Cloud Platform (GCP) account with authorization to create resources
 * A service account key, either saved as `keyfile.json` in this folder or provided through `GCP_KEYFILE_CONTENT` (see [Service account setup](#service-account-setup))
