@@ -2186,6 +2186,41 @@ function get_3rdparty_file_public_url () {
   esac
 }
 
+# vendor-licensed 3rd-party files (no public download, no Confluent IP) are assets of the release "3rdparty" of this
+# private repository. CI reads it with KDP_3RDPARTY_TOKEN (a fine-grained token: this repository only, contents
+# read-only), the maintainer with their gh login. Anybody else has no access: the caller falls back to the S3 bucket
+KDP_3RDPARTY_REPO="vdesabou/kafka-docker-playground-3rdparty"
+KDP_3RDPARTY_RELEASE="3rdparty"
+
+# get_3rdparty_file_from_private_release <file>: downloads <file> in the current folder, returns 1 (silently) when
+# there is no access or no such asset
+function get_3rdparty_file_from_private_release () {
+  local file="$1" token="${KDP_3RDPARTY_TOKEN:-}"
+  if ! command -v gh > /dev/null 2>&1
+  then
+    return 1
+  fi
+  if [ -z "$token" ]
+  then
+    token=$(gh auth token 2> /dev/null) || return 1
+  fi
+  # never GH_TOKEN for the whole job: CI's other gh calls must keep GITHUB_TOKEN
+  if ! GH_TOKEN="$token" gh release view "$KDP_3RDPARTY_RELEASE" -R "$KDP_3RDPARTY_REPO" --json assets -q '.assets[].name' 2> /dev/null | grep -qxF "$file"
+  then
+    return 1
+  fi
+  log "📥 downloading $file from the private release of $KDP_3RDPARTY_REPO"
+  rm -f "$file.tmp"
+  if ! GH_TOKEN="$token" gh release download "$KDP_3RDPARTY_RELEASE" -R "$KDP_3RDPARTY_REPO" -p "$file" -O "$file.tmp" > /dev/null 2>&1
+  then
+    rm -f "$file.tmp"
+    logwarn "could not download $file from the private release of $KDP_3RDPARTY_REPO"
+    return 1
+  fi
+  mv "$file.tmp" "$file"
+  chmod a+rw "$file"
+}
+
 function get_3rdparty_file () {
   file="$1"
 
@@ -2212,6 +2247,12 @@ function get_3rdparty_file () {
     return
   fi
 
+  # vendor-licensed files with no public download: release of a private repository, readable by CI and the maintainer
+  if get_3rdparty_file_from_private_release "$file"
+  then
+    return
+  fi
+
   folder="3rdparty"
   if [[ "$file" == *repro* ]]
   then
@@ -2224,10 +2265,10 @@ function get_3rdparty_file () {
   then
     if [ "${FUNCNAME[1]}" == "main" ]
     then
-      logwarn "⏭️ CI has no AWS credentials: $file can't be downloaded from the S3 bucket, skipping"
+      logwarn "⏭️ CI has no AWS credentials: $file is not a public download nor in the private release, and can't be downloaded from the S3 bucket, skipping"
       exit 111
     fi
-    logwarn "CI has no AWS credentials: $file can't be downloaded from the S3 bucket"
+    logwarn "CI has no AWS credentials: $file is not a public download nor in the private release, and can't be downloaded from the S3 bucket"
     return
   fi
 
