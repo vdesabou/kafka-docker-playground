@@ -864,12 +864,26 @@ function salesforce_ensure_jwt_keystore() {
     # with "Is a directory". Remove it so the download can proceed.
     rm -rf "$keystore_path"
     # Keep stdout clean for command substitution callers; logs still go to stderr.
-    (cd "$target_dir" && get_3rdparty_file "salesforce-confluent.keystore.jks") >&2
+    # The download may exit 111 (skip) through handle_aws_credentials: keep that code, a subshell would lose it
+    local download_rc=0
+    (cd "$target_dir" && get_3rdparty_file "salesforce-confluent.keystore.jks") >&2 || download_rc=$?
+    if [ $download_rc -eq 111 ]
+    then
+      exit 111
+    fi
   fi
 
   if [ ! -f "$keystore_path" ]
   then
-    logerror "❌ $keystore_path is missing. Check README !"
+    # CI without AWS credentials can't download the shared keystore of the S3 bucket: skip the example. get_3rdparty_file
+    # only skips when an example calls it directly, here it just returns. Logs go to stderr: the callers capture or
+    # discard stdout
+    if [ -n "$GITHUB_RUN_NUMBER" ] && [ -z "$AWS_ACCESS_KEY_ID" ] && [ ! -s "$HOME/.aws/credentials" ]
+    then
+      logwarn "⏭️ CI has no AWS credentials: the Salesforce JWT keystore can't be downloaded from the S3 bucket, skipping" >&2
+      exit 111
+    fi
+    logerror "❌ $keystore_path is missing. Check README !" >&2
     exit 1
   fi
 
@@ -880,7 +894,9 @@ function salesforce_get_jwt_keystore_base64() {
   local target_dir="${1:-$PWD}"
   local keystore_path=""
 
-  keystore_path=$(salesforce_ensure_jwt_keystore "$target_dir")
+  # called as base64_truststore=$(salesforce_get_jwt_keystore_base64 ...): exit with the code of
+  # salesforce_ensure_jwt_keystore (111 = skip), instead of encoding its error message as a file name
+  keystore_path=$(salesforce_ensure_jwt_keystore "$target_dir") || exit $?
   base64 < "$keystore_path" | tr -d '\n'
 }
 
