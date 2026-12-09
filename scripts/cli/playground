@@ -4385,7 +4385,7 @@ playground_account_gcp_setup_usage() {
 playground_account_gcp_check_usage() {
   if [[ -n $long_usage ]]; then
     printf "playground account gcp check\n\n"
-    printf "  🩺 Check that the stored GCP key works for the GCP examples\n  \n  Logs in with the service account key exactly like a connector does\n  (OAuth JWT bearer, key from GCP_KEYFILE_CONTENT, else\n  ~/.config/kafka-docker-playground/gcp-keyfile.json), explains a\n  rejection, then calls each API the examples use (Cloud Storage, Pub/Sub,\n  BigQuery, Spanner, Bigtable, Firestore, Cloud Functions, Dataproc,\n  Realtime Database) and the project permissions some of them need. Each\n  failure says whether the API is disabled, billing is off or a role is\n  missing, and which examples it breaks.\n  \n  Read-only, needs neither Docker nor gcloud, takes a few seconds.\n  \n  Exits with 1 when the key can't log in.\n\n"
+    printf "  🩺 Check that the stored GCP key works for the GCP examples\n  \n  Logs in with the service account key exactly like a connector does\n  (OAuth JWT bearer, key from GCP_KEYFILE_CONTENT, else\n  ~/.config/kafka-docker-playground/gcp-keyfile.json), explains a\n  rejection, then calls each API the examples use (Cloud Storage, Pub/Sub,\n  BigQuery, Spanner, Bigtable, Firestore, Cloud Functions, Dataproc,\n  Realtime Database) and the project permissions some of them need. Each\n  failure says whether the API is disabled, billing is off or a role is\n  missing, and which examples it breaks. With ADC (no service account\n  key), it also lists the examples whose connector refuses ADC.\n  \n  Read-only, needs neither Docker nor gcloud, takes a few seconds.\n  \n  Exits with 1 when the key can't log in.\n\n"
   else
     printf "playground account gcp check - 🩺 Check that the stored GCP key works for the GCP examples\n\n"
   fi
@@ -45102,6 +45102,33 @@ function example_account_provider () {
   esac
 }
 
+# 0 when the GCP example $1 only runs with a service account key: its connector refuses ADC
+# (GCP_CONNECTOR_NEEDS_SERVICE_ACCOUNT_KEY=true), or it still reads GCP_KEYFILE_CONTENT without handle_gcp_credentials
+function gcp_example_needs_service_account_key () {
+  local file="$1"
+  grep -q "GCP_CONNECTOR_NEEDS_SERVICE_ACCOUNT_KEY=true" "$file" 2> /dev/null && return 0
+  grep -q "GCP_KEYFILE_CONTENT" "$file" 2> /dev/null && ! grep -q "handle_gcp_credentials" "$file" 2> /dev/null
+}
+
+# the GCP examples (folder names) that only run with a service account key, see gcp_example_needs_service_account_key
+function gcp_examples_needing_service_account_key () {
+  local f
+  for f in "$root_folder"/connect/*gcp*/*.sh "$root_folder"/ccloud/*gcp*/*.sh
+  do
+    [[ "$f" == */stop.sh ]] && continue
+    gcp_example_needs_service_account_key "$f" && basename "$(dirname "$f")"
+  done | sort -u
+}
+
+# 0 when a service account key is available to the example of folder $1, as handle_gcp_credentials resolves it:
+# GCP_KEYFILE_CONTENT (environment or secrets profile), or a service_account keyfile.json in the folder
+function gcp_service_account_key_available () {
+  local dir="$1" content
+  content="${GCP_KEYFILE_CONTENT:-$(secret_get GCP_KEYFILE_CONTENT "$(get_active_secret_profile)" 2> /dev/null || true)}"
+  [ -n "$content" ] && return 0
+  [ "$(jq -r '.type // empty' "$dir/keyfile.json" 2> /dev/null)" == "service_account" ]
+}
+
 # url from the host of the rest api of the flink jobmanager started by --enable-flink (port 18081)
 function get_flink_rest_url () {
   flink_rest_url=""
@@ -65153,10 +65180,25 @@ playground_account_gcp_check_command() {
       echo -e "⚠️ ${YELLOW}Project IAM${NC}: can't test the project permissions (HTTP $code ${message})"
   fi
 
+  # 4. with ADC (no service account key), the examples whose connector refuses it
+  key_examples=""
+  if [ "$cred_type" == "authorized_user" ]
+  then
+      key_examples=$(gcp_examples_needing_service_account_key)
+      if [ -n "$key_examples" ]
+      then
+          echo -e "⚠️ ${YELLOW}ADC, no service account key${NC}: $(echo "$key_examples" | wc -l | tr -d ' ') examples need one (their connector refuses ADC), they stop before starting anything        👉 playground account gcp setup"
+          echo "      $(echo "$key_examples" | tr '\n' ' ')"
+      fi
+  fi
+
   echo ""
   if [ $nb_failed -gt 0 ]
   then
       logwarn "⚠️ $nb_failed check(s) failed: the examples listed above would fail (new roles can take 2 minutes to apply)"
+  elif [ -n "$key_examples" ]
+  then
+      log "🎉 project $project is ready for the GCP examples that run with ADC (the ones listed above need a service account key)"
   else
       log "🎉 project $project is ready for the GCP examples"
   fi
@@ -71725,6 +71767,15 @@ playground_run_command() {
       logerror "👉 playground account $account_provider setup, or run without this check: playground config account-check-before-run false"
       exit 1
     fi
+  fi
+
+  # 🔑 a GCP example whose connector refuses ADC (service account key only), and no key: stop now, before the running
+  # environment is stopped and the connector is installed (handle_gcp_credentials would only stop it after that)
+  if [ "$account_provider" == "gcp" ] && [ -z "$GITHUB_RUN_NUMBER" ] && [ -z "${PG_RUN_PRINT_FLAGS_AND_EXIT:-}" ] && gcp_example_needs_service_account_key "$test_file" && ! gcp_service_account_key_available "$(dirname "$test_file")"
+  then
+    logerror "❌ $test_file_rel needs a GCP service account key: its connector refuses ADC (gcloud auth application-default login)"
+    logerror "👉 playground account gcp setup (stores the key as GCP_KEYFILE_CONTENT), or put a service account keyfile.json in $(dirname "$test_file_rel")"
+    exit 1
   fi
 
   #

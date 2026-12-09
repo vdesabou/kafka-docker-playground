@@ -2286,6 +2286,15 @@ then
   fi
 fi
 
+# 🔑 a GCP example whose connector refuses ADC (service account key only), and no key: stop now, before the running
+# environment is stopped and the connector is installed (handle_gcp_credentials would only stop it after that)
+if [ "$account_provider" == "gcp" ] && [ -z "$GITHUB_RUN_NUMBER" ] && [ -z "${PG_RUN_PRINT_FLAGS_AND_EXIT:-}" ] && gcp_example_needs_service_account_key "$test_file" && ! gcp_service_account_key_available "$(dirname "$test_file")"
+then
+  logerror "❌ $test_file_rel needs a GCP service account key: its connector refuses ADC (gcloud auth application-default login)"
+  logerror "👉 playground account gcp setup (stores the key as GCP_KEYFILE_CONTENT), or put a service account keyfile.json in $(dirname "$test_file_rel")"
+  exit 1
+fi
+
 #
 # 💀 Only now that the example is really started (the interactive menu was not
 # cancelled), stop or kill what the previous run left behind

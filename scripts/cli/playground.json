@@ -749,7 +749,7 @@
             },
             {
               "name": "check",
-              "description": "🩺 Check that the stored GCP key works for the GCP examples\n\nLogs in with the service account key exactly like a connector does\n(OAuth JWT bearer, key from GCP_KEYFILE_CONTENT, else\n~/.config/kafka-docker-playground/gcp-keyfile.json), explains a\nrejection, then calls each API the examples use (Cloud Storage, Pub/Sub,\nBigQuery, Spanner, Bigtable, Firestore, Cloud Functions, Dataproc,\nRealtime Database) and the project permissions some of them need. Each\nfailure says whether the API is disabled, billing is off or a role is\nmissing, and which examples it breaks.\n\nRead-only, needs neither Docker nor gcloud, takes a few seconds.\n\nExits with 1 when the key can't log in.",
+              "description": "🩺 Check that the stored GCP key works for the GCP examples\n\nLogs in with the service account key exactly like a connector does\n(OAuth JWT bearer, key from GCP_KEYFILE_CONTENT, else\n~/.config/kafka-docker-playground/gcp-keyfile.json), explains a\nrejection, then calls each API the examples use (Cloud Storage, Pub/Sub,\nBigQuery, Spanner, Bigtable, Firestore, Cloud Functions, Dataproc,\nRealtime Database) and the project permissions some of them need. Each\nfailure says whether the API is disabled, billing is off or a role is\nmissing, and which examples it breaks. With ADC (no service account\nkey), it also lists the examples whose connector refuses ADC.\n\nRead-only, needs neither Docker nor gcloud, takes a few seconds.\n\nExits with 1 when the key can't log in.",
               "usage": "playground account gcp check [OPTIONS]",
               "options": [
                 {

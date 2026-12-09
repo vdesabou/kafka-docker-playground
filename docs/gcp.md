@@ -206,10 +206,12 @@ connect-utils, which only accepts a `service_account` JSON key (it was added aga
 Error reading credentials from stream, 'type' value 'authorized_user' not recognized. Expecting 'service_account'.
 ```
 
-so with only ADC, the example stops before starting anything:
+so with only ADC, `playground account gcp check` lists them, and `playground run` refuses them before stopping the
+running example or installing anything (the same goes for the fully managed examples that still need a key):
 
 ```text
-❌ ADC (authorized_user) is not supported by this connector: it loads a service_account JSON key only
+⚠️ ADC, no service account key: 15 examples need one (their connector refuses ADC), they stop before starting anything        👉 playground account gcp setup
+❌ connect/connect-gcp-gcs-sink/gcs-sink.sh needs a GCP service account key: its connector refuses ADC (gcloud auth application-default login)
 ```
 
 ## 🩺 When something stops working: `playground account gcp check`
