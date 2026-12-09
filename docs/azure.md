@@ -123,6 +123,11 @@ groups your examples left behind:
 🎉 subscription COPS is ready for the Azure examples
 ```
 
+`playground run` runs this check before an Azure example with `--example <its .sh>`: only the resource providers of
+the services it creates and, when it assigns roles, the RBAC Administrator role count. An example whose connector
+authenticates with the service principal itself (`connect-jdbc-azure-sql-entra-id-source`) fails it without one: your
+az login is not enough there.
+
 | `check` says | Likely cause |
 | --- | --- |
 | `AADSTS7000215: Invalid client secret provided` | `AZ_CLIENT_SECRET` is wrong, or the secret **ID** was stored instead of its value |

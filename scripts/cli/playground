@@ -4385,7 +4385,7 @@ playground_account_gcp_setup_usage() {
 playground_account_gcp_check_usage() {
   if [[ -n $long_usage ]]; then
     printf "playground account gcp check\n\n"
-    printf "  🩺 Check that the stored GCP key works for the GCP examples\n  \n  Logs in with the service account key exactly like a connector does\n  (OAuth JWT bearer, key from GCP_KEYFILE_CONTENT, else\n  ~/.config/kafka-docker-playground/gcp-keyfile.json), explains a\n  rejection, then calls each API the examples use (Cloud Storage, Pub/Sub,\n  BigQuery, Spanner, Bigtable, Firestore, Cloud Functions, Dataproc,\n  Realtime Database) and the project permissions some of them need. Each\n  failure says whether the API is disabled, billing is off or a role is\n  missing, and which examples it breaks. With ADC (no service account\n  key), it also lists the examples whose connector refuses ADC.\n  \n  Read-only, needs neither Docker nor gcloud, takes a few seconds.\n  \n  Exits with 1 when the key can't log in.\n\n"
+    printf "  🩺 Check that the stored GCP key works for the GCP examples\n  \n  Logs in with the service account key exactly like a connector does\n  (OAuth JWT bearer, key from GCP_KEYFILE_CONTENT, else\n  ~/.config/kafka-docker-playground/gcp-keyfile.json), explains a\n  rejection, then calls each API the examples use (Cloud Storage, Pub/Sub,\n  BigQuery, Spanner, Bigtable, Firestore, Cloud Functions, Dataproc,\n  Realtime Database) and the project permissions some of them need. Each\n  failure says whether the API is disabled, billing is off or a role is\n  missing, and which examples it breaks. With ADC (no service account\n  key), it also lists the examples whose connector refuses ADC.\n  \n  With --example (what 'playground run' does before a GCP example), a\n  service_account keyfile.json of the example folder is used like the\n  example does, and only that example counts: with ADC, an example whose\n  connector refuses ADC fails the check.\n  \n  Read-only, needs neither Docker nor gcloud, takes a few seconds.\n  \n  Exits with 1 when the key can't log in, or when --example can't run with it.\n\n"
   else
     printf "playground account gcp check - 🩺 Check that the stored GCP key works for the GCP examples\n\n"
   fi
@@ -4411,6 +4411,11 @@ playground_account_gcp_check_usage() {
     printf "    📄 Service account key file to check instead of the stored one (e.g. an\n    example's keyfile.json)\n"
     echo
 
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--example EXAMPLE")"
+    printf "    📄 Check only what this example needs (path of its .sh)\n"
+    echo
+
     # :command.usage_fixed_flags
     printf "  %s\n" "$(magenta "--help, -h")"
     printf "    Show this help\n"
@@ -4419,6 +4424,7 @@ playground_account_gcp_check_usage() {
     # :command.usage_examples
     printf "%s\n" "$(bold "Examples")"
     printf "  playground account gcp check\n"
+    printf "  playground account gcp check --example\n  ccloud/fm-gcp-gcs-sink/fully-managed-gcs-sink.sh\n"
     printf "  playground account gcp check --keyfile\n  connect/connect-gcp-gcs-sink/keyfile.json\n"
     echo
 
@@ -4531,7 +4537,7 @@ playground_account_azure_setup_usage() {
 playground_account_azure_check_usage() {
   if [[ -n $long_usage ]]; then
     printf "playground account azure check\n\n"
-    printf "  🩺 Check that the login of the Azure examples works\n  \n  Logs in with AZ_CLIENT_ID, AZ_CLIENT_SECRET and AZ_TENANT_ID exactly like\n  the examples do (client credentials) when they are stored, else gets a\n  token from your own az login, which the examples then reuse. Explains a\n  rejection, then checks the subscription AZURE_SUBSCRIPTION_NAME, the roles\n  of that login on it, the resource providers the examples use, and the\n  resource groups your examples left behind. In CI only, it also checks\n  the extra service principals (AZURE_LOGS_*, AZURE_DATALAKE_*,\n  AZURE_COGNITIVE_*) when they are set: locally the examples ignore them\n  and create their own Entra app.\n  \n  Read-only, takes a few seconds. Needs az only without a service\n  principal, never Docker.\n  \n  Exits with 1 when the login can't get a token. When your az session\n  has expired (sign-in frequency of the tenant, MFA), it offers to run\n  az login --tenant <tenant> in an interactive terminal, then checks\n  again (playground run calls this check before starting an example).\n\n"
+    printf "  🩺 Check that the login of the Azure examples works\n  \n  Logs in with AZ_CLIENT_ID, AZ_CLIENT_SECRET and AZ_TENANT_ID exactly like\n  the examples do (client credentials) when they are stored, else gets a\n  token from your own az login, which the examples then reuse. Explains a\n  rejection, then checks the subscription AZURE_SUBSCRIPTION_NAME, the roles\n  of that login on it, the resource providers the examples use, and the\n  resource groups your examples left behind. In CI only, it also checks\n  the extra service principals (AZURE_LOGS_*, AZURE_DATALAKE_*,\n  AZURE_COGNITIVE_*) when they are set: locally the examples ignore them\n  and create their own Entra app.\n  \n  With --example (what 'playground run' does before an Azure example),\n  only what that example needs counts: the resource providers of the\n  services it creates, the RBAC Administrator role when it assigns roles,\n  and a service principal when its connector authenticates with\n  AZ_CLIENT_SECRET (your az login is not enough there).\n  \n  Read-only, takes a few seconds. Needs az only without a service\n  principal, never Docker.\n  \n  Exits with 1 when the login can't get a token. When your az session\n  has expired (sign-in frequency of the tenant, MFA), it offers to run\n  az login --tenant <tenant> in an interactive terminal, then checks\n  again (playground run calls this check before starting an example).\n\n"
   else
     printf "playground account azure check - 🩺 Check that the login of the Azure examples works\n\n"
   fi
@@ -4552,6 +4558,11 @@ playground_account_azure_check_usage() {
     printf "    🗂️ Subscription name (stored as AZURE_SUBSCRIPTION_NAME)\n    \n    Default: AZURE_SUBSCRIPTION_NAME (environment, then secrets store),\n    else the only subscription the account can see.\n"
     echo
 
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--example EXAMPLE")"
+    printf "    📄 Check only what this example needs (path of its .sh)\n"
+    echo
+
     # :command.usage_fixed_flags
     printf "  %s\n" "$(magenta "--help, -h")"
     printf "    Show this help\n"
@@ -4560,6 +4571,7 @@ playground_account_azure_check_usage() {
     # :command.usage_examples
     printf "%s\n" "$(bold "Examples")"
     printf "  playground account azure check\n"
+    printf "  playground account azure check --example\n  connect/connect-azure-blob-storage-sink/azure-blob-storage-sink.sh\n"
     echo
 
   fi
@@ -64921,6 +64933,13 @@ playground_account_gcp_check_command() {
   # src/commands/account/gcp/check.sh
   project="${args[--project]}"
   keyfile_arg="${args[--keyfile]}"
+  example_file="${args[--example]}"
+  example_rel=""
+  if [ -n "$example_file" ]
+  then
+      example_file=$(cd "$(dirname "$example_file")" && pwd)/$(basename "$example_file")
+      example_rel="${example_file#"$root_folder"/}"
+  fi
 
   GREEN='\033[0;32m'
   RED='\033[0;31m'
@@ -64954,6 +64973,11 @@ playground_account_gcp_check_command() {
       then
           gcp_content_to_keyfile "$content" > "$keyfile"
           key_source="GCP_KEYFILE_CONTENT"
+      elif [ -n "$example_file" ] && [ "$(jq -r '.type // empty' "$(dirname "$example_file")/keyfile.json" 2> /dev/null)" == "service_account" ]
+      then
+          # what handle_gcp_credentials of the example uses after GCP_KEYFILE_CONTENT
+          cp "$(dirname "$example_file")/keyfile.json" "$keyfile"
+          key_source="$(dirname "$example_rel")/keyfile.json"
       elif [ -f "$(gcp_user_keyfile_path)" ]
       then
           cp "$(gcp_user_keyfile_path)" "$keyfile"
@@ -64975,6 +64999,13 @@ playground_account_gcp_check_command() {
   then
       logerror "❌ $key_source is not a valid GCP credentials file"
       logerror "   expected JSON with \"type\": \"service_account\" (SA key) or \"authorized_user\" (ADC)"
+      exit 1
+  fi
+  # with --example: an example whose connector refuses ADC can't run without a key
+  if [ -n "$example_file" ] && [ "$cred_type" == "authorized_user" ] && gcp_example_needs_service_account_key "$example_file"
+  then
+      logerror "❌ $example_rel needs a GCP service account key: its connector refuses ADC (gcloud auth application-default login)"
+      logerror "👉 playground account gcp setup (stores the key as GCP_KEYFILE_CONTENT), or put a service account keyfile.json in $(dirname "$example_rel")"
       exit 1
   fi
   if [ "$cred_type" == "service_account" ]
@@ -65189,7 +65220,7 @@ playground_account_gcp_check_command() {
 
   # 4. with ADC (no service account key), the examples whose connector refuses it
   key_examples=""
-  if [ "$cred_type" == "authorized_user" ]
+  if [ -z "$example_file" ] && [ "$cred_type" == "authorized_user" ]
   then
       key_examples=$(gcp_examples_needing_service_account_key)
       if [ -n "$key_examples" ]
@@ -65203,6 +65234,9 @@ playground_account_gcp_check_command() {
   if [ $nb_failed -gt 0 ]
   then
       logwarn "⚠️ $nb_failed check(s) failed: the examples listed above would fail (new roles can take 2 minutes to apply)"
+  elif [ -n "$example_file" ]
+  then
+      log "🎉 project $project is ready for $example_rel"
   elif [ -n "$key_examples" ]
   then
       log "🎉 project $project is ready for the GCP examples that run with ADC (the ones listed above need a service account key)"
@@ -65510,6 +65544,32 @@ playground_account_azure_check_command() {
 
   # src/commands/account/azure/check.sh
   subscription="${args[--subscription]}"
+  example="${args[--example]}"
+  example_rel=""
+  if [ -n "$example" ]
+  then
+      example=$(cd "$(dirname "$example")" && pwd)/$(basename "$example")
+      example_rel="${example#"$root_folder"/}"
+  fi
+
+  # with --example: 0 when the example uses the resource provider $1 (the az commands of its script)
+  function azure_example_uses_provider () {
+      local re
+      case "$1" in
+          Microsoft.Storage) re='az (storage|functionapp)' ;;
+          Microsoft.DocumentDB) re='az cosmosdb' ;;
+          Microsoft.EventHub) re='az eventhubs' ;;
+          Microsoft.ServiceBus) re='az servicebus' ;;
+          Microsoft.Kusto) re='az kusto' ;;
+          Microsoft.Search) re='az search' ;;
+          Microsoft.Web) re='az functionapp' ;;
+          Microsoft.OperationalInsights) re='az monitor log-analytics' ;;
+          Microsoft.Insights) re='az (monitor|functionapp)' ;;
+          Microsoft.Sql) re='az (sql|synapse)' ;;
+          *) return 0 ;;
+      esac
+      grep -qE "$re" "$example"
+  }
 
   GREEN='\033[0;32m'
   RED='\033[0;31m'
@@ -65564,6 +65624,13 @@ playground_account_azure_check_command() {
       fi
   else
       who="your account"
+      # a connector that authenticates with the service principal itself (connection.user = AZ_CLIENT_ID…)
+      if [ -n "$example" ] && grep -q '"\$AZ_CLIENT_SECRET"' "$example"
+      then
+          logerror "❌ $example_rel needs a service principal (AZ_CLIENT_ID, AZ_CLIENT_SECRET, AZ_TENANT_ID): its connector authenticates with it, your az login is not enough"
+          logerror "👉 playground account azure setup"
+          exit 1
+      fi
       if [ -n "$client_id" ] || [ -n "$client_secret" ]
       then
           logwarn "⚠️ AZ_CLIENT_ID, AZ_CLIENT_SECRET and AZ_TENANT_ID are not all set: the examples ignore them and use your az login"
@@ -65667,6 +65734,11 @@ playground_account_azure_check_command() {
   then
       while IFS='|' read -r role role_id why
       do
+          # with --example: the RBAC role only for an example that assigns roles
+          if [ -n "$example" ] && [ "$role" != "Contributor" ] && ! grep -q "az role assignment" "$example"
+          then
+              continue
+          fi
           case "$role" in
               Contributor) action="Microsoft.Resources/subscriptions/resourceGroups/write" ;;
               *) action="Microsoft.Authorization/roleAssignments/write" ;;
@@ -65699,6 +65771,10 @@ playground_account_azure_check_command() {
   then
       while IFS='|' read -r provider examples
       do
+          if [ -n "$example" ] && ! azure_example_uses_provider "$provider"
+          then
+              continue
+          fi
           state=$(jq -r --arg p "$provider" '.value[] | select(.namespace | ascii_downcase == ($p | ascii_downcase)) | .registrationState' "$azure_tmp_dir/out.json")
           if [ "$state" == "Registered" ]
           then
@@ -65762,7 +65838,12 @@ playground_account_azure_check_command() {
   then
       logwarn "⚠️ $nb_failed check(s) failed: the examples listed above would fail (new roles can take a few minutes to apply)"
   else
-      log "🎉 subscription $subscription is ready for the Azure examples"
+      if [ -n "$example" ]
+      then
+          log "🎉 subscription $subscription is ready for $example_rel"
+      else
+          log "🎉 subscription $subscription is ready for the Azure examples"
+      fi
   fi
 
 }
@@ -70791,7 +70872,12 @@ playground_run_command() {
 
       if [[ $test_file_rel == *"gcp"* ]]
       then
-        if [ ! -f "$test_file_directory/keyfile.json" ] && [ -z "$GCP_KEYFILE_CONTENT" ]
+        # no key, but an example that runs with ADC (self-managed BigQuery and Google Pub/Sub, the fully managed ones
+        # with a provider integration): your gcloud login is enough
+        if [ ! -f "$test_file_directory/keyfile.json" ] && [ -z "$GCP_KEYFILE_CONTENT" ] && ! gcp_example_needs_service_account_key "$test_file" && [ -f "$(gcp_adc_path)" ]
+        then
+          missing_env="${missing_env}🔑 ${GREEN}ADC $(gcp_adc_path) is present: this example runs without a service account key${NC}\n"
+        elif [ ! -f "$test_file_directory/keyfile.json" ] && [ -z "$GCP_KEYFILE_CONTENT" ]
         then
           if [ ! -f "$test_file_directory/keyfile.json" ]
           then
@@ -71799,8 +71885,11 @@ playground_run_command() {
   then
     log "🔑 checking the $account_provider account of the example (playground config account-check-before-run false to skip)"
     account_check_flags=()
-    # aws: only what this example needs (assume-role setup, temporary credentials refused by its connector)
-    [ "$account_provider" == "aws" ] && account_check_flags=(--example "$test_file")
+    # only what this example needs: aws (assume-role setup, temporary credentials refused by its connector), gcp (a
+    # connector that refuses ADC), azure (resource providers, roles, a connector that needs a service principal)
+    case "$account_provider" in
+      aws|gcp|azure) account_check_flags=(--example "$test_file") ;;
+    esac
     if ! playground account "$account_provider" check "${account_check_flags[@]}"
     then
       logerror "❌ the $account_provider account of $test_file_rel does not work (see above): the example would fail"
@@ -133992,6 +134081,20 @@ playground_account_gcp_check_parse_requirements() {
         fi
         ;;
 
+      # :flag.case
+      --example)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--example']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--example requires an argument: --example EXAMPLE" >&2
+          exit 1
+        fi
+        ;;
+
       --)
         shift
         while [[ $# -gt 0 ]]; do
@@ -134027,6 +134130,15 @@ playground_account_gcp_check_parse_requirements() {
     validation_output="$(validate_file_exists "${args['--keyfile']:-}")"
     if [[ -n "${validation_output}" ]]; then
       printf "validation error in %s:\n%s\n" "--keyfile KEYFILE" "$validation_output" >&2
+      exit 1
+    fi
+  fi
+
+  # :flag.validations
+  if [[ -v args['--example'] ]]; then
+    validation_output="$(validate_file_exists "${args['--example']:-}")"
+    if [[ -n "${validation_output}" ]]; then
+      printf "validation error in %s:\n%s\n" "--example EXAMPLE" "$validation_output" >&2
       exit 1
     fi
   fi
@@ -134298,6 +134410,20 @@ playground_account_azure_check_parse_requirements() {
         fi
         ;;
 
+      # :flag.case
+      --example)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--example']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--example requires an argument: --example EXAMPLE" >&2
+          exit 1
+        fi
+        ;;
+
       --)
         shift
         while [[ $# -gt 0 ]]; do
@@ -134326,6 +134452,16 @@ playground_account_azure_check_parse_requirements() {
 
     esac
   done
+
+  # :command.validations
+  # :flag.validations
+  if [[ -v args['--example'] ]]; then
+    validation_output="$(validate_file_exists "${args['--example']:-}")"
+    if [[ -n "${validation_output}" ]]; then
+      printf "validation error in %s:\n%s\n" "--example EXAMPLE" "$validation_output" >&2
+      exit 1
+    fi
+  fi
 
 }
 
@@ -206388,6 +206524,16 @@ playground_account_gcp_check_completion() {
         completion_blocked_flags["--keyfile"]=1
 
         ;;
+      --example)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--example"]=1
+
+        ;;
       *)
         return
         ;;
@@ -206398,6 +206544,7 @@ playground_account_gcp_check_completion() {
     completion_flag_candidates --help "$completion_current" --help -h
     completion_flag_candidates --project "$completion_current" --project -p
     completion_flag_candidates --keyfile "$completion_current" --keyfile
+    completion_flag_candidates --example "$completion_current" --example
   fi
 
 }
@@ -206537,6 +206684,16 @@ playground_account_azure_check_completion() {
         completion_blocked_flags["--subscription"]=1
 
         ;;
+      --example)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--example"]=1
+
+        ;;
       *)
         return
         ;;
@@ -206546,6 +206703,7 @@ playground_account_azure_check_completion() {
   if [[ $completion_current == -* ]]; then
     completion_flag_candidates --help "$completion_current" --help -h
     completion_flag_candidates --subscription "$completion_current" --subscription -s
+    completion_flag_candidates --example "$completion_current" --example
   fi
 
 }
