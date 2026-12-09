@@ -87,10 +87,11 @@ commands:
     the examples do (client credentials) when they are stored, else gets a
     token from your own az login, which the examples then reuse. Explains a
     rejection, then checks the subscription AZURE_SUBSCRIPTION_NAME, the roles
-    of that login on it, the resource providers the examples use, the extra
-    service principals of the CI (AZURE_LOGS_*, AZURE_DATALAKE_*,
-    AZURE_COGNITIVE_*) when they are set, and the resource groups your
-    examples left behind.
+    of that login on it, the resource providers the examples use, and the
+    resource groups your examples left behind. In CI only, it also checks
+    the extra service principals (AZURE_LOGS_*, AZURE_DATALAKE_*,
+    AZURE_COGNITIVE_*) when they are set: locally the examples ignore them
+    and create their own Entra app.
 
     Read-only, takes a few seconds. Needs az only without a service
     principal, never Docker.

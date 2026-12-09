@@ -107,8 +107,8 @@ playground run -f connect/connect-azure-blob-storage-sink/azure-blob-storage-sin
 ## 🩺 When something stops working: `playground account azure check`
 
 `check` logs in with `AZ_CLIENT_ID`, `AZ_CLIENT_SECRET` and `AZ_TENANT_ID` exactly like the examples (without them:
-with your az login, see above), then checks the subscription, the roles, the resource providers, the CI service
-principals when they are set, and the resource groups your examples left behind:
+with your az login, see above), then checks the subscription, the roles, the resource providers and the resource
+groups your examples left behind:
 
 ```text
 🔑 login of service principal 02379a58-… in tenant 0893715b-… (client credentials, like the examples)
@@ -119,9 +119,6 @@ principals when they are set, and the resource groups your examples left behind:
 ✅ Microsoft.Storage
 …
 ✅ Microsoft.Sql
-✅ AZURE_LOGS_CLIENT_ID / AZURE_LOGS_CLIENT_SECRET log in (CI, log analytics v2 and kusto sinks)
-✅ AZURE_DATALAKE_CLIENT_ID / AZURE_DATALAKE_CLIENT_PASSWORD log in (CI, data lake gen2 sink)
-✅ AZURE_COGNITIVE_APP_ID / AZURE_COGNITIVE_APP_PASSWORD log in (CI, cognitive search sink)
 
 🎉 subscription COPS is ready for the Azure examples
 ```
@@ -157,7 +154,7 @@ installed, not logged in, or its session expired.
 | --- | --- |
 | `AZ_CLIENT_ID`, `AZ_CLIENT_SECRET`, `AZ_TENANT_ID`, `AZURE_SUBSCRIPTION_NAME`, `AZ_USER` | `playground account azure setup` (without a service principal: only `AZURE_SUBSCRIPTION_NAME`, by hand) |
 | `AZURE_REGION` | optional (default `westeurope`) |
-| `AZURE_LOGS_*`, `AZURE_DATALAKE_*`, `AZURE_COGNITIVE_*` | CI only, set by the maintainers (`check` tests them when they are set); without their secret, the examples that need them are skipped in CI |
+| `AZURE_LOGS_*`, `AZURE_DATALAKE_*`, `AZURE_COGNITIVE_*` | CI only, set by the maintainers (`check` tests them in CI when they are set; locally the examples ignore them); without their secret, the examples that need them are skipped in CI |
 
 ## ⚙️ Options
 

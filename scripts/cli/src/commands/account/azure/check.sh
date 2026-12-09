@@ -205,8 +205,9 @@ else
     echo -e "⚠️ ${YELLOW}Resource providers${NC}: can't list them (HTTP $code)"
 fi
 
-# 5. the extra service principals CI uses instead of creating Entra apps (only read when GITHUB_RUN_NUMBER is set)
-for pair in "AZURE_LOGS_CLIENT_ID|AZURE_LOGS_CLIENT_SECRET|log analytics v2 and kusto sinks" \
+# 5. the extra service principals CI uses instead of creating Entra apps: the examples only read them when
+# GITHUB_RUN_NUMBER is set (locally they create their own Entra app), so they are only checked there
+[ -n "$GITHUB_RUN_NUMBER" ] && for pair in "AZURE_LOGS_CLIENT_ID|AZURE_LOGS_CLIENT_SECRET|log analytics v2 and kusto sinks" \
             "AZURE_DATALAKE_CLIENT_ID|AZURE_DATALAKE_CLIENT_PASSWORD|data lake gen2 sink" \
             "AZURE_COGNITIVE_APP_ID|AZURE_COGNITIVE_APP_PASSWORD|cognitive search sink"
 do
@@ -222,12 +223,12 @@ do
     fi
     if out=$(azure_sp_token "$tenant" "$id_value" "$secret_value")
     then
-        echo -e "✅ ${GREEN}$id_var${NC} / $secret_var log in (CI, $examples)"
+        echo -e "✅ ${GREEN}$id_var${NC} / $secret_var log in ($examples)"
     else
         echo -e "❌ ${RED}$id_var${NC} / $secret_var: $(echo "$out" | jq -r '.error_description' 2> /dev/null | cut -c1-120)"
         cause=$(azure_explain_login_error "$out")
         [ -n "$cause" ] && echo "      ${cause//AZ_CLIENT_SECRET/$secret_var}"
-        echo "      needed by: $examples, in CI only (locally the examples create their own Entra app)"
+        echo "      needed by: $examples"
         nb_failed=$((nb_failed + 1))
     fi
 done
