@@ -53017,12 +53017,42 @@ function add_packet_loss() {
     playground debug degrade-traffic --container "$1" --destination "$2" --loss "$3" --action start
 }
 
+# public vendor download of a 3rd-party file, when there is one (same content as the copy in the S3 bucket)
+function get_3rdparty_file_public_url () {
+  case "$1" in
+    # IBM MQ classes for JMS and the JMS 2.0 api: the two jars the examples took from IBM-MQ-Install-Java-All.jar (9.3.4.0)
+    com.ibm.mq.allclient.jar) echo "https://repo1.maven.org/maven2/com/ibm/mq/com.ibm.mq.allclient/9.3.4.0/com.ibm.mq.allclient-9.3.4.0.jar" ;;
+    jms.jar) echo "https://repo1.maven.org/maven2/javax/jms/javax.jms-api/2.0.1/javax.jms-api-2.0.1.jar" ;;
+    ojdbc8.jar) echo "https://repo1.maven.org/maven2/com/oracle/database/jdbc/ojdbc8/12.2.0.1/ojdbc8-12.2.0.1.jar" ;;
+    # Oracle Instant Client Basic 19.25 (no login needed)
+    instantclient_19_25_x86.zip) echo "https://download.oracle.com/otn_software/linux/instantclient/1925000/instantclient-basic-linux.x64-19.25.0.0.0dbru.zip" ;;
+    instantclient_19_25_arm64.zip) echo "https://download.oracle.com/otn_software/linux/instantclient/1925000/instantclient-basic-linux.arm64-19.25.0.0.0dbru.zip" ;;
+  esac
+}
+
 function get_3rdparty_file () {
   file="$1"
 
   if [ -f $file ]
   then
     log "$file already present, skipping"
+    return
+  fi
+
+  # a public vendor download needs neither the S3 bucket nor aws credentials
+  local public_url
+  public_url=$(get_3rdparty_file_public_url "$file")
+  if [ -n "$public_url" ]
+  then
+    log "📥 downloading $file from $public_url"
+    if ! curl -fsSL --retry 3 -o "$file.tmp" "$public_url"
+    then
+      rm -f "$file.tmp"
+      logerror "❌ could not download $file from $public_url"
+      return 1
+    fi
+    mv "$file.tmp" "$file"
+    chmod a+rw "$file"
     return
   fi
 

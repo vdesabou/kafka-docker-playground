@@ -87,8 +87,8 @@ What the CDC examples have in common:
   pushed to ECR for the next runs), else built from `oracle/docker-images` with the database zip you downloaded
   (`LINUX.X64_193000_db_home.zip`, about 10 minutes the first time). The database is ready when its log says
   `DATABASE IS READY TO USE` (the scripts wait up to 600 s for it). Give Docker a big disk (96 GB is known to work).
-- **The XStream examples also need the Oracle Instant Client** (`instantclient_19_25_x86.zip` or `_arm64.zip`, from
-  S3 or downloaded by hand): `ojdbc8.jar`, `xstreams.jar` and the libraries are copied into the connector plugin
+- **The XStream examples also need the Oracle Instant Client** (`instantclient_19_25_x86.zip` or `_arm64.zip`,
+  downloaded from Oracle's public Instant Client links): `ojdbc8.jar`, `xstreams.jar` and the libraries are copied into the connector plugin
   folder, `LD_LIBRARY_PATH` points to them, and `libaio` / `libnsl` are installed in the `connect` container.
 - **The database setup is in the script**, as `sqlplus` heredocs run with `playground db sql` (as `sys AS SYSDBA` by
   default, `--user` / `--password` / `--database ORCLPDB1` for the connector user or the pluggable database):

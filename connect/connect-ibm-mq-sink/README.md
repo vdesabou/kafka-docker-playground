@@ -8,9 +8,7 @@ IBM MQ runs with the Docker [image](https://github.com/ibm-messaging/mq-containe
 
 ## Prerequisites
 
-Download [IBM-MQ-Install-Java-All.jar](https://ibm.biz/mq92javaclient) (for example `9.3.4.0-IBM-MQ-Install-Java-All.jar`) and save it as `./IBM-MQ-Install-Java-All.jar` in this folder (it must be downloaded manually to accept the license agreement). The scripts extract `com.ibm.mq.allclient.jar` and `jms.jar` from it and add them to the connector `lib` folder.
-
-![IBM download page](Screenshot1.png)
+None: on the first run, the scripts download the IBM MQ classes for JMS ([`com.ibm.mq:com.ibm.mq.allclient:9.3.4.0`](https://central.sonatype.com/artifact/com.ibm.mq/com.ibm.mq.allclient/9.3.4.0)) as `com.ibm.mq.allclient.jar` and the JMS 2.0 API ([`javax.jms:javax.jms-api:2.0.1`](https://central.sonatype.com/artifact/javax.jms/javax.jms-api/2.0.1)) as `jms.jar` from Maven Central into this folder, and add them to the connector `lib` folder. The IBM MQ client is published by IBM under the [IBM International Program License Agreement](https://www14.software.ibm.com/cgi-bin/weblap/lap.pl?li_formnum=L-CNQA-A6QGAQ) (it is one of the IBM MQ redistributable components): by running the example you accept it. To use another IBM MQ client version, put your own `com.ibm.mq.allclient.jar` in this folder: an existing file is not downloaded again.
 
 N.B: if you're a Confluent employee, please check this [link](https://confluent.slack.com/archives/C0116NM415F/p1636391410032900).
 
@@ -31,7 +29,7 @@ playground run -f ibm-mq-sink.sh
 
 ## What the script does
 
-1. Extracts the IBM MQ client jars from `IBM-MQ-Install-Java-All.jar` (first run only) and copies them to the connector.
+1. Downloads the IBM MQ client jars from Maven Central (first run only) and copies them to the connector.
 2. For SSL/mTLS variants: generates certificates with `playground tools cert create` and configures TLS on channel `DEV.APP.SVRCONN` (mTLS also sets `SSLCAUTH(REQUIRED)` and refreshes security).
 3. For the EOS variant: creates the exclusive local queue `KAFKA.OFFSETS.QUEUE` and grants user `app` access to it.
 4. Produces 1 message to topic `sink-messages`.

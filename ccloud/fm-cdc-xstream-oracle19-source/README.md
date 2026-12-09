@@ -26,7 +26,7 @@ The first time you run the script, it builds the docker image `oracle/database:1
 
 ![Docker image disk](Screenshot1.png)
 
-For `fully-managed-cdc-xstream-oracle19-ssl-wallet.sh`, the Oracle Instant Client 19.25 zip (`instantclient_19_25_arm64.zip` or `instantclient_19_25_x86.zip`) is fetched automatically for Confluent employees; otherwise download it from [Oracle](https://www.oracle.com/in/database/technologies/instant-client/downloads.html) into this folder.
+For `fully-managed-cdc-xstream-oracle19-ssl-wallet.sh`, the Oracle Instant Client 19.25 zip (`instantclient_19_25_arm64.zip` or `instantclient_19_25_x86.zip`) is downloaded automatically from [Oracle](https://www.oracle.com/database/technologies/instant-client/downloads.html) (direct link, no login needed, [Oracle Free Use Terms and Conditions](https://www.oracle.com/downloads/licenses/oracle-free-license.html)).
 
 ## How to run
 

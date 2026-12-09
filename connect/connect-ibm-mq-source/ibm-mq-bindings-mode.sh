@@ -15,30 +15,9 @@ log "🔔 This example is using bindings mode, which means that the connector is
 logwarn "🔔 CP version is hardcoded to 8.1.0 and connnector version is hardcoded to 13.0.5 in the Dockerfile, if you want to use different versions, you will need to build your own image and update the docker-compose file accordingly"
 
 cd ../../connect/connect-ibm-mq-source
-get_3rdparty_file "IBM-MQ-Install-Java-All.jar"
-
-if [ ! -f ${PWD}/IBM-MQ-Install-Java-All.jar ]
-then
-     # not running with github actions
-     logerror "❌ ${PWD}/IBM-MQ-Install-Java-All.jar is missing. It must be downloaded manually in order to acknowledge user agreement"
-     exit 1
-fi
-
-if [ ! -f ${PWD}/com.ibm.mq.allclient.jar ]
-then
-     # install deps
-     log "Getting com.ibm.mq.allclient.jar and jms.jar from IBM-MQ-Install-Java-All.jar"
-     if [[ "$OSTYPE" == "darwin"* ]]
-     then
-          # workaround for issue on linux, see https://github.com/vdesabou/kafka-docker-playground/issues/851#issuecomment-821151962
-          rm -rf ${PWD}/install/
-     else
-          sudo rm -rf ${PWD}/install/
-     fi
-     docker run --quiet --rm -v ${PWD}/IBM-MQ-Install-Java-All.jar:/tmp/IBM-MQ-Install-Java-All.jar -v ${PWD}/install:/tmp/install eclipse-temurin:8 java -jar /tmp/IBM-MQ-Install-Java-All.jar --acceptLicense /tmp/install
-     cp ${PWD}/install/wmq/JavaSE/lib/jms.jar ${PWD}/
-     cp ${PWD}/install/wmq/JavaSE/lib/com.ibm.mq.allclient.jar ${PWD}/
-fi
+# IBM MQ classes for JMS and the JMS 2.0 api, from Maven Central
+get_3rdparty_file "com.ibm.mq.allclient.jar"
+get_3rdparty_file "jms.jar"
 cd -
 
 # make sure control-center is not disabled
