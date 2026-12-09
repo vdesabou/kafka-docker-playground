@@ -5,28 +5,13 @@ DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" >/dev/null && pwd )"
 source ${DIR}/../../scripts/utils.sh
 
 SALESFORCE_USERNAME=${SALESFORCE_USERNAME:-$1}
-SALESFORCE_PASSWORD=${SALESFORCE_PASSWORD:-$2}
-SALESFORCE_CONSUMER_KEY=${SALESFORCE_CONSUMER_KEY:-${SALESFORCE_CONSUMER_KEY_WITH_JWT:-$3}}
-SALESFORCE_CONSUMER_PASSWORD=${SALESFORCE_CONSUMER_PASSWORD:-$4}
-SALESFORCE_SECURITY_TOKEN=${SALESFORCE_SECURITY_TOKEN:-$5}
+SALESFORCE_CONSUMER_KEY_WITH_JWT=${SALESFORCE_CONSUMER_KEY_WITH_JWT:-$2}
 SALESFORCE_INSTANCE=${SALESFORCE_INSTANCE:-"https://login.salesforce.com"}
 
 
 if [ -z "$SALESFORCE_USERNAME" ]
 then
      logerror "SALESFORCE_USERNAME is not set. Export it as environment variable or pass it as argument"
-     exit 1
-fi
-
-if [ -z "$SALESFORCE_PASSWORD" ]
-then
-     logerror "SALESFORCE_PASSWORD is not set. Export it as environment variable or pass it as argument"
-     exit 1
-fi
-
-if [ -z "$SALESFORCE_SECURITY_TOKEN" ]
-then
-     logerror "SALESFORCE_SECURITY_TOKEN is not set. Export it as environment variable or pass it as argument"
      exit 1
 fi
 
@@ -55,6 +40,9 @@ set +e
 playground connector delete --connector $connector_name > /dev/null 2>&1
 set -e
 
+# the connector logs in with the JWT bearer flow, like the sfdx CLI below (Salesforce retires the username-password flow)
+base64_truststore=$(salesforce_get_jwt_keystore_base64 "$PWD")
+
 TODAY=$(date -u '+%Y-%m-%d')
 log "Creating fully managed connector"
 playground connector create-or-update --connector $connector_name << EOF
@@ -65,12 +53,12 @@ playground connector create-or-update --connector $connector_name << EOF
      "kafka.api.key": "$CLOUD_KEY",
      "kafka.api.secret": "$CLOUD_SECRET",
      "kafka.topic": "sfdc-bulkapi-leads",
+     "salesforce.grant.type": "JWT_BEARER",
      "salesforce.instance" : "$SALESFORCE_INSTANCE",
      "salesforce.username": "$SALESFORCE_USERNAME",
-     "salesforce.password": "$SALESFORCE_PASSWORD",
-     "salesforce.password.token": "$SALESFORCE_SECURITY_TOKEN",
-     "salesforce.consumer.key": "$SALESFORCE_CONSUMER_KEY",
-     "salesforce.consumer.secret": "$SALESFORCE_CONSUMER_PASSWORD",
+     "salesforce.consumer.key": "$SALESFORCE_CONSUMER_KEY_WITH_JWT",
+     "salesforce.jwt.keystore.file": "data:text/plain;base64,$base64_truststore",
+     "salesforce.jwt.keystore.password": "confluent",
      "salesforce.since": "$TODAY",
      "salesforce.object" : "Lead",
      "output.data.format": "JSON",
