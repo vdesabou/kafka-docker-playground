@@ -185,6 +185,12 @@ EOF
 else
     log "Creating Snowflake Sink connector with Iceberg integration and with connector version v4+ (see https://docs.snowflake.com/en/user-guide/kafka-connector/migrate-v3-to-v4)"
     log "snowpipe streaming is used by default for v4+ connector"
+    # 4.4.0 renamed jvm.proxy.host/port to snowflake.https.proxy.host/port and rejects the old names
+    PROXY_PREFIX="snowflake.https.proxy"
+    if [ ! -z "$CONNECTOR_TAG" ] && ! version_gt $CONNECTOR_TAG "4.3.99"
+    then
+        PROXY_PREFIX="jvm.proxy"
+    fi
 playground connector create-or-update --connector snowflake-sink  << EOF
 {
     "connector.class": "com.snowflake.kafka.connector.SnowflakeStreamingSinkConnector",
@@ -201,8 +207,8 @@ playground connector create-or-update --connector snowflake-sink  << EOF
     "value.converter": "io.confluent.connect.avro.AvroConverter",
     "value.converter.schema.registry.url": "$SCHEMA_REGISTRY_URL",
 
-    "jvm.proxy.host": "squid",
-    "jvm.proxy.port": "3128",
+    "$PROXY_PREFIX.host": "squid",
+    "$PROXY_PREFIX.port": "3128",
 
     "snowflake.validation": "client_side",
     "snowflake.role.name": "$PLAYGROUND_CONNECTOR_ROLE",
