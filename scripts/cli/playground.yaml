@@ -933,7 +933,10 @@ subcommands:
         of the CI (AZURE_LOGS_*, AZURE_DATALAKE_*,\nAZURE_COGNITIVE_*) when they are
         set, and the resource groups your\nexamples left behind.\n\nRead-only, takes
         a few seconds. Needs az only without a service\nprincipal, never Docker.\n\nExits
-        with 1 when the login can't get a token."
+        with 1 when the login can't get a token. When your az session\nhas expired
+        (sign-in frequency of the tenant, MFA), it offers to run\naz login --tenant
+        <tenant> in an interactive terminal, then checks\nagain (playground run calls
+        this check before starting an example)."
       usage: playground account azure check [OPTIONS]
       options:
       - names:

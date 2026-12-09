@@ -86,7 +86,26 @@ else
         logerror "❌ the az login session can't get a token: $(jq -r '.error_description' "$azure_tmp_dir/token.out" 2> /dev/null || echo "$out")"
         cause=$(azure_explain_login_error "$out")
         logerror "   ${cause:-run az login again}"
-        exit 1
+        # an expired session (sign-in frequency, MFA): offer to log in again, then check again
+        answer=""
+        if [[ -z "$cause" || "$cause" == *"run az login"* ]] && [ -t 0 ] && [ -z "$GITHUB_RUN_NUMBER" ] && ! is_agent_session
+        then
+            read -r -p "🔑 run az login --tenant $tenant now? [y/N] " answer < /dev/tty
+        fi
+        if [[ "$answer" != "y" && "$answer" != "Y" ]]
+        then
+            exit 1
+        fi
+        if ! az login --tenant "$tenant" -o none
+        then
+            logerror "❌ az login failed"
+            exit 1
+        fi
+        if ! azure_cli_token > "$azure_tmp_dir/token.out"
+        then
+            logerror "❌ the az login session still can't get a token: $(jq -r '.error_description' "$azure_tmp_dir/token.out" 2> /dev/null || cat "$azure_tmp_dir/token.out")"
+            exit 1
+        fi
     fi
 fi
 oid=$(azure_jwt_claim "$azure_access_token" oid)

@@ -132,7 +132,7 @@ principals when they are set, and the resource groups your examples left behind:
 | `AADSTS7000222` | the client secret has expired: `playground account azure setup --new-secret` |
 | `AADSTS700016` / `AADSTS700038` | no application with this `AZ_CLIENT_ID` in tenant `AZ_TENANT_ID`: wrong tenant, or the app was deleted |
 | `AADSTS53003` | blocked by a conditional access policy of the tenant |
-| `AADSTS70043`, `AADSTS50076` (your az login) | the session expired or the tenant wants a new interactive login: `az login` |
+| `AADSTS70043`, `AADSTS50076` (your az login) | the session expired or the tenant wants a new interactive login: `check` (and so `playground run`) offers `🔑 run az login --tenant <tenant> now? [y/N]`, then checks again |
 | `your az CLI is logged in as servicePrincipal …` | az still holds an old service principal session: `az logout --username <app id>`, then `az login` |
 | `the service principal has no role on it` | the service principal has no role on `AZURE_SUBSCRIPTION_NAME` |
 | `Role … missing on the subscription` | `setup` grants it (your account needs Owner or User Access Administrator) |

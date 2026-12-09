@@ -95,7 +95,10 @@ commands:
     Read-only, takes a few seconds. Needs az only without a service
     principal, never Docker.
 
-    Exits with 1 when the login can't get a token.
+    Exits with 1 when the login can't get a token. When your az session
+    has expired (sign-in frequency of the tenant, MFA), it offers to run
+    az login --tenant <tenant> in an interactive terminal, then checks
+    again (playground run calls this check before starting an example).
   flags:
   - *azure-subscription
   examples:
