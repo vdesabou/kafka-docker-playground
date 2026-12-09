@@ -1934,7 +1934,12 @@ then
     # what was redacted (same key as the JSON of cfk-analysis), and the analysis of each CFK bundle
     # --json-sections applies to the keys added here too (want)
     jq_want='def want(k): ($sections == "") or ($sections | split(",") | map(gsub("^ +| +$"; "")) | any(.[]; . == k));'
-    jq --arg sections "$json_sections" --argjson redaction "$redaction" --argjson streams "$streams_json" --argjson overview "$overview_json" "$jq_want"' . + (if want("redaction_summary") then {redaction_summary: $redaction} else {} end) + (if $streams != null and want("kafka_streams") then {kafka_streams: $streams} else {} end) + (if $overview != null and want("overview") then {overview: $overview} else {} end)' "$tmp_dir/logs.json" > "$tmp_dir/logs-redacted.json"
+    # through files, not --argjson: the overview of a large bundle is bigger than the argument list allows (jq: Argument
+    # list too long, and the --compare of that bundle was left out)
+    printf '%s\n' "$redaction" > "$tmp_dir/json-redaction.json"
+    printf '%s\n' "$streams_json" > "$tmp_dir/json-streams.json"
+    printf '%s\n' "$overview_json" > "$tmp_dir/json-overview.json"
+    jq --arg sections "$json_sections" --slurpfile redaction "$tmp_dir/json-redaction.json" --slurpfile streams "$tmp_dir/json-streams.json" --slurpfile overview "$tmp_dir/json-overview.json" "$jq_want"' . + (if want("redaction_summary") then {redaction_summary: $redaction[0]} else {} end) + (if $streams[0] != null and want("kafka_streams") then {kafka_streams: $streams[0]} else {} end) + (if $overview[0] != null and want("overview") then {overview: $overview[0]} else {} end)' "$tmp_dir/logs.json" > "$tmp_dir/logs-redacted.json"
     if [ -n "$cfk_only" ] && [ ${#cfk_json_files[@]} -eq 1 ] && [ ${#cfk_bundles[@]} -eq 1 ]
     then
         # one CFK bundle: its JSON as before, the log analysis of its pod logs in .log_analysis
