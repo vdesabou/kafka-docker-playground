@@ -38,7 +38,7 @@ playground run -f snowflake-sink.sh
 | Script | Description |
 | --- | --- |
 | `snowflake-sink.sh` | Basic example (Snowpipe for connector < 4.0, `SnowflakeStreamingSinkConnector` with Snowpipe Streaming for 4.0+) |
-| `snowflake-sink-proxy.sh` | Same, through a squid proxy (`jvm.proxy.host=squid`, `jvm.proxy.port=3128`) |
+| `snowflake-sink-proxy.sh` | Same, through a squid proxy (`snowflake.https.proxy.host=squid`, `snowflake.https.proxy.port=3128`; `jvm.proxy.host` / `jvm.proxy.port` before connector 4.4.0) |
 | `snowflake-sink-snowpipe-streaming.sh` | Snowpipe Streaming (`snowflake.ingestion.method=SNOWPIPE_STREAMING`) with schematization |
 | `snowflake-sink-snowpipe-streaming-iceberg.sh` | Snowpipe Streaming into a Snowflake-managed Iceberg table (`snowflake.streaming.iceberg.enabled=true`, account default external volume) |
 | `snowflake-sink-snowpipe-streaming-iceberg-ext-volume.sh` | Snowpipe Streaming into an Iceberg table stored in an S3 bucket through an external volume (creates the S3 bucket and an IAM role for Snowflake) |
