@@ -4,7 +4,7 @@
 
 Quickly test the [Salesforce Bulk API Source](https://docs.confluent.io/cloud/current/connectors/cc-salesforce-bulk-api-source.html) fully managed connector.
 
-The connector authenticates with username, password, security token and the consumer key/secret of a connected app. The sfdx CLI, used to create test data, logs in with the JWT Bearer flow.
+The connector and the sfdx CLI (used to create test data) both log in with the JWT Bearer flow (`salesforce.grant.type` `JWT_BEARER`): Salesforce is retiring the username-password flow.
 
 ## Prerequisites
 
@@ -19,11 +19,7 @@ See [Confluent Cloud examples](https://kafka-docker-playground.io/#/how-to-use?i
 | Variable | Description |
 | --- | --- |
 | `SALESFORCE_USERNAME` | Salesforce username |
-| `SALESFORCE_PASSWORD` | Salesforce password |
-| `SALESFORCE_SECURITY_TOKEN` | Salesforce security token |
-| `SALESFORCE_CONSUMER_KEY_WITH_JWT` | Consumer key of the External Client App with JWT Bearer flow enabled (used by the sfdx CLI) |
-| `SALESFORCE_CONSUMER_KEY` | Optional, consumer key used by the connector, defaults to `SALESFORCE_CONSUMER_KEY_WITH_JWT` |
-| `SALESFORCE_CONSUMER_PASSWORD` | Consumer secret of the app used by the connector |
+| `SALESFORCE_CONSUMER_KEY_WITH_JWT` | Consumer key of the External Client App with JWT Bearer flow enabled (used by the connector and the sfdx CLI) |
 | `SALESFORCE_INSTANCE` | Optional, defaults to `https://login.salesforce.com` |
 
 ## How to run
@@ -34,7 +30,7 @@ playground run -f fully-managed-salesforce-bulkapi-source.sh
 
 | Script | Description |
 | --- | --- |
-| `fully-managed-salesforce-bulkapi-source.sh` | `Lead` object, JSON output, password authentication |
+| `fully-managed-salesforce-bulkapi-source.sh` | `Lead` object, JSON output, JWT Bearer authentication |
 
 ## What the script does
 
@@ -48,10 +44,6 @@ playground run -f fully-managed-salesforce-bulkapi-source.sh
 
 1. Register a test account on the [Salesforce developer portal](https://developer.salesforce.com/signup/).
 2. Create an External Client App with the OAuth JWT Bearer flow, following [OAuth with JWT Bearer Flow](https://github.com/vdesabou/kafka-docker-playground/tree/master/connect/connect-salesforce-cdc-source#oauth-with-jwt-bearer-flow). Its consumer key is `SALESFORCE_CONSUMER_KEY_WITH_JWT`.
-3. Get your security token from *Settings* -> *My Personal Information* -> *Reset My Security Token*:
-
-![security token](Screenshot1.png)
-
 ## Benchmark
 
 [`benchmark-load.bash`](benchmark-load.bash) is the load of the self-managed example [`connect-salesforce-bulkapi-source`](../../connect/connect-salesforce-bulkapi-source/README.md#benchmark): it loads Leads created with one Bulk API job for [`playground connector benchmark`](https://kafka-docker-playground.io/#/playground%20connector%20benchmark). Run the example, answer `n` when it asks to delete the connector, then:
