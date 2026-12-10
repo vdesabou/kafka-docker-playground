@@ -2034,7 +2034,10 @@ metadata:
 spec:
 EOF
 
-    if [[ "$pod_name" == "rest" ]]
+    # no service links (the <SERVICE>_PORT_<n>_TCP... variables Kubernetes injects for every Service of the namespace):
+    # images that read their config from prefixed variables take them as settings. The neo4j image turns every NEO4J_*
+    # variable into a setting and stops on the one of its own Service ("No declared setting with name: PORT.7687.TCP.PORT")
+    if [[ "$pod_name" == "rest" ]] || [[ "$pod_name" == "neo4j" ]]
     then
       cat >> "$output_file" << EOF
   enableServiceLinks: false
