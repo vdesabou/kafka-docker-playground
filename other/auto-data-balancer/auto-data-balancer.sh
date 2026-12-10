@@ -27,7 +27,9 @@ log "Waiting 60 seconds for the Confluent Metrics Reporter to publish the sizes 
 sleep 60
 
 log "🚀 confluent-rebalancer execute: the plan, then the moves, with a replication throttle of 1 MB/s"
-playground container exec -c broker --command "confluent-rebalancer execute --bootstrap-server broker:9092 --metrics-bootstrap-server broker:9092 --topics orders --throttle 1000000 --force --verbose"
+# the 3 brokers keep their log dirs on the disk of this machine: the default --min-free-volume-space-percentage (20)
+# measures that disk, and a laptop or CI runner with less than 20% free makes the rebalancer move nothing
+playground container exec -c broker --command "confluent-rebalancer execute --bootstrap-server broker:9092 --metrics-bootstrap-server broker:9092 --topics orders --throttle 1000000 --min-free-volume-space-percentage 1 --force --verbose"
 
 log "⏳ confluent-rebalancer status until the moves are done"
 MAX_WAIT=300

@@ -18,7 +18,7 @@ On the plaintext environment with 3 brokers (CP 8, KRaft):
    as on a cluster that grew from 2 to 3 brokers. 30 MB of records.
 2. Waits for the Confluent Metrics Reporter (enabled with Confluent Server images) to publish the sizes of the partitions
    in `_confluent-metrics`, which the rebalancer reads.
-3. `confluent-rebalancer execute --topics orders --throttle 1000000 --force --verbose`: the plan per broker (leaders,
+3. `confluent-rebalancer execute --topics orders --throttle 1000000 --min-free-volume-space-percentage 1 --force --verbose`: the plan per broker (leaders,
    replicas, size before -> after), then the reassignment starts.
 
    ```
@@ -42,6 +42,9 @@ Good to know:
   of the topics) is only removed by a `status` or `finish` run after the moves complete: a rebalance started and never
   followed keeps replication throttled.
 * `--remove-broker-ids <ids>` moves every replica away from brokers to decommission them.
+* `--min-free-volume-space-percentage` (default `20`): the rebalancer moves nothing that would leave a broker with less
+  free space on its log dir volume (`You are about to move 0 replica(s)`). The brokers of the playground share the
+  disk of your machine, so the example sets it to `1`: with the default, a disk more than 80% full makes the example fail.
 * Self-Balancing Clusters (`confluent.balancer.enable=true`) and Auto Data Balancer must not run on the same cluster.
 
 ## How to run
