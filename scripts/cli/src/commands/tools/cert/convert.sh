@@ -35,7 +35,10 @@ then
     env_args+=(-e "KEY=key-$(basename "$key")")
 fi
 
-docker_cmd=(docker run --rm -u0 -v "$tmp_dir:/work" "${env_args[@]}" "${CP_CONNECT_IMAGE}:${CP_CONNECT_TAG}" bash /work/cert-convert.sh)
+# the files of /work/out are written by root, and openssl writes a private key with mode 600: they are given back to the
+# host user, otherwise on Linux the cp below can't read the key (Docker Desktop on macOS hides this) and the trap can't
+# remove them. stdout carries the records, so chown must stay silent
+docker_cmd=(docker run --rm -u0 -v "$tmp_dir:/work" "${env_args[@]}" "${CP_CONNECT_IMAGE}:${CP_CONNECT_TAG}" bash -c 'bash /work/cert-convert.sh; rc=$?; chown -R "$1" /work/out > /dev/null 2>&1; exit $rc' _ "$(id -u):$(id -g)")
 if [[ -n "$verbose" ]]
 then
     log_verbose_command "$(printf '%s ' "${docker_cmd[@]}" | sed -E 's/(PASSWORD=)[^ ]+/\1*****/g')"
@@ -75,7 +78,12 @@ do
         logerror "❌ $output_folder/$name exists already: not replaced (pass --force, or --output-folder)"
         continue
     fi
-    cp "$tmp_dir/out/$name" "$output_folder/$name"
+    if ! cp "$tmp_dir/out/$name" "$output_folder/$name"
+    then
+        logerror "❌ could not copy $name to $output_folder"
+        errors="${errors:+$errors$'\n'}could not copy $name"
+        continue
+    fi
     written+=("$output_folder/$name")
     log "✅ $output_folder/$name"
     printf '   %s\n' "$what"
