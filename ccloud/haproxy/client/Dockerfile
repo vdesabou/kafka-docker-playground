@@ -1,8 +1,10 @@
-ARG TAG
-FROM confluentinc/cp-kafkacat:${TAG}
+FROM ubuntu:24.04
 
-USER root
-RUN yum -y update && yum install -y iptables bind-utils net-tools
-# How to install tcpdump on UBI8
-RUN curl http://mirror.centos.org/centos/8/AppStream/x86_64/os/Packages/tcpdump-4.9.3-1.el8.x86_64.rpm -o tcpdump-4.9.3-1.el8.x86_64.rpm && rpm -Uvh tcpdump-4.9.3-1.el8.x86_64.rpm
-CMD sleep infinity
+# kcat (librdkafka), curl, openssl and nc to test the endpoints, iptables to block the direct route,
+# tcpdump to capture the traffic, dnsutils for dig/nslookup
+RUN apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+       kcat curl openssl netcat-openbsd iptables tcpdump dnsutils ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+CMD ["sleep", "infinity"]

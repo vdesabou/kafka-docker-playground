@@ -111,7 +111,7 @@ jobs:
                       "🚀 rest-proxy/quickstart-example rest-proxy/reset-offset-consumer-group other/recover-from-schema-hard-deletion other/http-proxy-schema-registry other/rbac-with-sr-basic-auth-acl other/rbac-with-anonymous-sr other/create-topic-policy schema-registry/data-contracts schema-registry/kafka-avro-console-producer other/ldap-authorizer-with-ldap-failover",
                       "🚀 ccloud/rest-proxy-security-plugin ccloud/schema-registry-security-plugin ccloud/audit-log-connector ccloud/client-dotnet ccloud/client-rust ccloud/replicator ccloud/mirrormaker2 ccloud/client-switchover",
                       "🚀 other/client-c other/client-go other/client-java other/client-javascript other/client-kafkajs other/client-python",
-                      "🚀 ccloud/client-c ccloud/client-go ccloud/client-java ccloud/client-javascript ccloud/client-kafkajs ccloud/client-python",
+                      "🚀 ccloud/client-c ccloud/client-go ccloud/client-java ccloud/client-javascript ccloud/client-kafkajs ccloud/client-python ccloud/haproxy",
                       "🚀 connect/connect-cdc-oracle19-source connect/connect-cdc-xstream-oracle19-source",
                       "🚀 connect/connect-cdc-oracle21-source",
                       "🚀 connect/connect-jms-weblogic-sink connect/connect-jms-weblogic-source",

@@ -595,7 +595,7 @@ Using Multi-Data-Center setup with 🇺🇸 and 🇪🇺 clusters
 
 ### 🌐 Confluent Cloud infra
 
-- 🔰 [Confluent Cloud Networking](https://github.com/vdesabou/kafka-docker-playground/tree/master/ccloud/haproxy) using HAProxy ![not tested](https://img.shields.io/badge/CI-not%20tested!-violet)
+- 🔰 [Confluent Cloud Networking](https://github.com/vdesabou/kafka-docker-playground/tree/master/ccloud/haproxy) through an HAProxy SNI passthrough proxy :ccloud/haproxy:
 
 ## 👾 Other Playgrounds
 
