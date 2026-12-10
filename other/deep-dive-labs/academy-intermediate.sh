@@ -114,7 +114,18 @@ lab_expect_contains "❌ topic orders already has 4 partition(s): a topic can on
 # the metadata refresh (metadata.max.age.ms, 5 minutes), then a rebalance that waits for the put() of task 0
 wait_for_output 720 "3 🟢 RUNNING connect:8083 orders-3" playground connector tasks --connector http-sink
 lab_expect_contains "0 🟢 RUNNING connect:8083 orders-0"
-lab_run playground topic get-offsets --topic orders
+# the producer of the model sees the new partitions at its own metadata refresh (metadata.max.age.ms, 5 minutes), which
+# can come after the one of the sink consumer: until then it still writes only to partition 0 ("3 0 0 0")
+offsets_start=$SECONDS
+while true
+do
+    lab_run playground topic get-offsets --topic orders
+    if ! grep -qF -- "$(lab_squeeze "3 0 0 0")" <<< "$(lab_squeeze "$LAB_OUTPUT")" || [ $((SECONDS - offsets_start)) -ge 360 ]
+    then
+        break
+    fi
+    sleep 15
+done
 lab_expect_contains "PARTITION EARLIEST LATEST RECORDS"
 lab_expect_not_contains "3 0 0 0" "new orders land in partition 3"
 lab_run playground connector create-or-update --connector http-sink << EOF
