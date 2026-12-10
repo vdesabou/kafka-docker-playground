@@ -15,7 +15,7 @@ cd ../../connect/connect-jdbc-mysql-sink
 if [ ! -f ${PWD}/mysql-connector-j-8.4.0.jar ]
 then
      log "Downloading mysql-connector-j-8.4.0.jar"
-     wget -q https://repo1.maven.org/maven2/com/mysql/mysql-connector-j/8.4.0/mysql-connector-j-8.4.0.jar
+     curl -fsSL --retry 3 -O https://repo1.maven.org/maven2/com/mysql/mysql-connector-j/8.4.0/mysql-connector-j-8.4.0.jar
 fi
 cd -
 

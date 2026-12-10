@@ -37,7 +37,7 @@ cd ../../connect/connect-solace-sink
 if [ ! -f ${DIR}/sol-jms-${SOLACE_JMS_VERSION}.jar ]
 then
      log "Downloading sol-jms-${SOLACE_JMS_VERSION}.jar"
-     wget -q https://repo1.maven.org/maven2/com/solacesystems/sol-jms/${SOLACE_JMS_VERSION}/sol-jms-${SOLACE_JMS_VERSION}.jar
+     curl -fsSL --retry 3 -O https://repo1.maven.org/maven2/com/solacesystems/sol-jms/${SOLACE_JMS_VERSION}/sol-jms-${SOLACE_JMS_VERSION}.jar
 fi
 cd -
 

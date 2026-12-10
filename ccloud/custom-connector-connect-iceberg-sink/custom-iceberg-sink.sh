@@ -9,7 +9,7 @@ cd ../../ccloud/custom-connector-connect-iceberg-sink
 if [ ! -f iceberg-iceberg-kafka-connect-$ICEBERG_VERSION.zip ]
 then
     log "Downloading iceberg-iceberg-kafka-connect-$ICEBERG_VERSION.zip from confluent hub"
-    wget -q https://hub-downloads.confluent.io/api/plugins/iceberg/iceberg-kafka-connect/versions/$ICEBERG_VERSION/iceberg-iceberg-kafka-connect-$ICEBERG_VERSION.zip
+    curl -fsSL --retry 3 -O https://hub-downloads.confluent.io/api/plugins/iceberg/iceberg-kafka-connect/versions/$ICEBERG_VERSION/iceberg-iceberg-kafka-connect-$ICEBERG_VERSION.zip
 fi
 
 plugin_name="pg_${USER}_apache_iceberg_sink"

@@ -19,7 +19,7 @@ cd ../../connect/connect-jdbc-databricks-source
 if [ ! -f ${PWD}/DatabricksJDBC42.jar ]
 then
      log "Downloading DatabricksJDBC42.jar "
-     wget -q https://databricks-bi-artifacts.s3.us-east-2.amazonaws.com/simbaspark-drivers/jdbc/2.7.3/DatabricksJDBC42-2.7.3.1010.zip
+     curl -fsSL --retry 3 -O https://databricks-bi-artifacts.s3.us-east-2.amazonaws.com/simbaspark-drivers/jdbc/2.7.3/DatabricksJDBC42-2.7.3.1010.zip
      unzip DatabricksJDBC42-2.7.3.1010.zip -d lib
      mv lib/DatabricksJDBC-2.7.3.1010/DatabricksJDBC42.jar .
      rm -rf DatabricksJDBC42-2.7.3.1010.zip 

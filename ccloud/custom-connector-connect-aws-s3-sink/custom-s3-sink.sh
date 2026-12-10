@@ -9,7 +9,7 @@ cd ../../ccloud/custom-connector-connect-aws-s3-sink
 if [ ! -f confluentinc-kafka-connect-s3-$S3_VERSION.zip ]
 then
     log "Downloading confluentinc-kafka-connect-s3-$S3_VERSION.zip from confluent hub"
-    wget -q https://d2p6pa21dvn84.cloudfront.net/api/plugins/confluentinc/kafka-connect-s3/versions/$S3_VERSION/confluentinc-kafka-connect-s3-$S3_VERSION.zip
+    curl -fsSL --retry 3 -O https://d2p6pa21dvn84.cloudfront.net/api/plugins/confluentinc/kafka-connect-s3/versions/$S3_VERSION/confluentinc-kafka-connect-s3-$S3_VERSION.zip
 fi
 
 plugin_name="pg_${USER}_s3_sink"
