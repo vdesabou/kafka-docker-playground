@@ -23,7 +23,7 @@ same region and an access key allowed on it, run `playground account databricks 
 | --- | --- | --- |
 | A **Databricks workspace on AWS** with a **SQL warehouse** | the examples run their SQL and the connector writes through it | a trial works; SQL Warehouses → a 2X-Small (serverless) with auto stop |
 | A **personal access token** | the examples and the connector log in with it | Settings → Developer → Access tokens |
-| An **S3 bucket** and an **access key** allowed on it | the Delta Lake sink stages its files there, then `COPY INTO` the table | any bucket; the region goes to `DATABRICKS_AWS_BUCKET_REGION` |
+| An **S3 bucket** and AWS credentials allowed on it | the Delta Lake sink stages its files there, then `COPY INTO` the table | any bucket; the region goes to `DATABRICKS_AWS_BUCKET_REGION`. An access key (`DATABRICKS_AWS_STAGING_S3_*`), or for the self-managed example your own AWS credentials, SSO included (see *Without static access keys* below) |
 | **Grants** for the principal of the token | `CREATE TABLE` in `workspace.default`, `READ FILES` on the external location of the bucket | `setup` prints the statements |
 | `curl`, `jq`; the aws CLI or Docker | REST API; the bucket check | |
 
@@ -77,7 +77,9 @@ playground run -f connect/connect-databricks-delta-lake-sink/databricks-delta-la
 | `HTTP 403` (other) | an IP access list of the workspace, or token usage restricted |
 | `no workspace answers at this host` | wrong `DATABRICKS_SERVER_HOSTNAME`: the host of the workspace URL |
 | `SQL warehouse …: HTTP 400 … not a valid endpoint id` | wrong `DATABRICKS_HTTP_PATH`: `setup` takes it from the warehouse |
-| `Staging bucket … is not in <region>` / `does not exist` / `access denied` | fix `DATABRICKS_AWS_BUCKET_REGION`, the bucket name, or the staging keys |
+| `Staging bucket … is not in <region>` / `does not exist` / `access denied` | fix `DATABRICKS_AWS_BUCKET_REGION`, the bucket name, or give the identity it names s3 access to the bucket |
+| `Staging bucket …: … rejected by AWS (InvalidClientTokenId: …)` | the access key was deleted or rotated (or a session expired): new keys, or remove the staging keys to use your AWS credentials |
+| `Staging bucket …: no staging keys and no AWS credentials (aws CLI: …)` | not logged in to AWS in this shell (SSO session expired, no `assume`): `aws sso login` or `assume <profile>`, or store staging keys |
 | `DATABRICKS_HOST not set` | the JDBC examples read `DATABRICKS_HOST`: `setup` stores it |
 
 `check` never starts the warehouse. When the examples start it, a workspace whose trial or plan has ended answers
@@ -99,8 +101,24 @@ playground run -f connect/connect-databricks-delta-lake-sink/databricks-delta-la
 | `--token <token>` | the personal access token (asked for without echo when missing) |
 | `--warehouse <name or id>` | the SQL warehouse; default the only one, else the stored one |
 | `--bucket`, `--bucket-region` | the S3 staging bucket |
-| `--staging-access-key-id`, `--staging-secret-access-key` | the AWS keys allowed on it |
+| `--staging-access-key-id`, `--staging-secret-access-key` | the AWS keys allowed on it; left empty, the bucket is checked with your AWS credentials |
 | `--no-store` | print the export commands instead of storing the values |
+
+## 🔏 Without static access keys
+
+When the AWS account no longer allows IAM users with long-lived access keys, leave `DATABRICKS_AWS_STAGING_S3_*` unset
+(`playground secrets unset DATABRICKS_AWS_STAGING_S3_ACCESS_KEY_ID`, same for `_SECRET_ACCESS_KEY`). The self-managed
+example then:
+
+1. takes your AWS credentials like the AWS examples (environment, secrets store, or the first profile of
+   `~/.aws/credentials`, session token included: see [AWS examples](/aws.md)) and mounts them in the connect container;
+2. sends empty `staging.s3.access.key.id` / `staging.s3.secret.access.key`: the S3 writer embedded in the connector then
+   uses the default AWS credentials chain, which reads that file.
+
+Your SSO role needs `s3:ListBucket`, `s3:GetBucketLocation`, `s3:GetObject`, `s3:PutObject` and `s3:DeleteObject` on
+the bucket. `COPY INTO` is not affected: Databricks reads the bucket through its external location. Short-lived
+credentials expire (usually after 1 to 12 hours): fine for a run, not for a connector left running.
+`fm-databricks-delta-lake-sink` still needs an access key: a fully managed connector has no session token field.
 
 ## 💡 Good to know
 

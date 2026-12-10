@@ -43,16 +43,35 @@ then
      exit 1
 fi
 
-if [ -z "$DATABRICKS_AWS_STAGING_S3_ACCESS_KEY_ID" ]
+# without staging keys (an AWS account that no longer allows long-lived IAM access keys), the connector writes to the
+# staging bucket with your AWS credentials, session token included: empty staging keys make the S3 sink embedded in
+# the connector use the default AWS credentials chain, which reads the credentials file mounted in the connect
+# container (docker-compose.plaintext.yml). COPY INTO is not affected: Databricks reads the bucket through its
+# external location
+# the staging keys are optional: get_optional_env_vars (utils_function.sh) loads them from the secrets store, without
+# the mandatory "<NAME> is not set. Export it…" message that would make playground run refuse to start without them
+if [ -z "$DATABRICKS_AWS_STAGING_S3_ACCESS_KEY_ID" ] || [ -z "$DATABRICKS_AWS_STAGING_S3_SECRET_ACCESS_KEY" ]
 then
-     logerror "DATABRICKS_AWS_STAGING_S3_ACCESS_KEY_ID is not set. Export it as environment variable or pass it as argument"
-     exit 1
-fi
-
-if [ -z "$DATABRICKS_AWS_STAGING_S3_SECRET_ACCESS_KEY" ]
-then
-     logerror "DATABRICKS_AWS_STAGING_S3_SECRET_ACCESS_KEY is not set. Export it as environment variable or pass it as argument"
-     exit 1
+     log "🔏 no staging keys: the connector writes to s3://$DATABRICKS_AWS_BUCKET_NAME with your AWS credentials (short-lived ones included)"
+     # an AWS_PROFILE resolved by the aws CLI only (SSO, Granted credential_process): export it for handle_aws_credentials
+     # (command aws: the binary, not the aws() function of utils_function.sh, which runs the CLI in a container)
+     if [ -z "$AWS_ACCESS_KEY_ID" ] && command -v aws > /dev/null
+     then
+          if aws_cli_env=$(command aws configure export-credentials --format env 2> /tmp/aws-export-credentials.err) && [ -n "$aws_cli_env" ]
+          then
+               log "🔏 using the credentials the aws CLI resolves${AWS_PROFILE:+ for profile $AWS_PROFILE}"
+               eval "$aws_cli_env"
+          elif ! grep -q "^aws_access_key_id *= *[^ ]" "$HOME/.aws/credentials" 2> /dev/null
+          then
+               # without this, handle_aws_credentials writes an empty key file and the task fails later with InvalidAccessKeyId
+               logerror "❌ no staging keys and no AWS credentials: $(grep -v '^[[:space:]]*$' /tmp/aws-export-credentials.err | sed 's/^aws: \[ERROR\]: //' | head -1)"
+               logerror "👉 log in to AWS in this shell (aws sso login, or assume <profile> with Granted), or set DATABRICKS_AWS_STAGING_S3_ACCESS_KEY_ID / DATABRICKS_AWS_STAGING_S3_SECRET_ACCESS_KEY"
+               exit 1
+          fi
+     fi
+     handle_aws_credentials
+     DATABRICKS_AWS_STAGING_S3_ACCESS_KEY_ID=""
+     DATABRICKS_AWS_STAGING_S3_SECRET_ACCESS_KEY=""
 fi
 
 if [ -z "$DATABRICKS_SERVER_HOSTNAME" ]
@@ -141,9 +160,13 @@ then
 fi
 set +e
 (
-     export AWS_ACCESS_KEY_ID="$DATABRICKS_AWS_STAGING_S3_ACCESS_KEY_ID"
-     export AWS_SECRET_ACCESS_KEY="$DATABRICKS_AWS_STAGING_S3_SECRET_ACCESS_KEY"
-     export AWS_SESSION_TOKEN=""
+     # with the credentials the connector wrote with: the staging keys, or else your AWS credentials (already exported)
+     if [ -n "$DATABRICKS_AWS_STAGING_S3_ACCESS_KEY_ID" ]
+     then
+          export AWS_ACCESS_KEY_ID="$DATABRICKS_AWS_STAGING_S3_ACCESS_KEY_ID"
+          export AWS_SECRET_ACCESS_KEY="$DATABRICKS_AWS_STAGING_S3_SECRET_ACCESS_KEY"
+          export AWS_SESSION_TOKEN=""
+     fi
      aws s3 rm "s3://${DATABRICKS_AWS_BUCKET_NAME}/topics/${DATABRICKS_TOPIC}/" --recursive --region $DATABRICKS_AWS_BUCKET_REGION
 )
 set -e

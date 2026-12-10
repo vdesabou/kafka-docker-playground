@@ -93,15 +93,41 @@ log "🏭 SQL warehouse $(echo "$warehouse" | jq -r '.name') ($warehouse_id, $(e
 # 3. the S3 staging bucket of the Delta Lake sink
 [[ -n "$bucket" ]] || bucket=$(databricks_setup_value DATABRICKS_AWS_BUCKET_NAME "🪣 S3 staging bucket of the Delta Lake sink")
 [[ -n "$bucket_region" ]] || bucket_region=$(databricks_setup_value DATABRICKS_AWS_BUCKET_REGION "🌍 its region")
-[[ -n "$staging_key_id" ]] || staging_key_id=$(databricks_setup_value DATABRICKS_AWS_STAGING_S3_ACCESS_KEY_ID "🔑 access key id allowed on the bucket")
-[[ -n "$staging_secret" ]] || staging_secret=$(databricks_setup_value DATABRICKS_AWS_STAGING_S3_SECRET_ACCESS_KEY "🔐 its secret access key" silent)
+[[ -n "$staging_key_id" ]] || staging_key_id=$(databricks_setup_value DATABRICKS_AWS_STAGING_S3_ACCESS_KEY_ID "🔑 access key id allowed on the bucket (empty: the self-managed example uses your AWS credentials, SSO included)")
+if [[ -n "$staging_key_id" ]]
+then
+    [[ -n "$staging_secret" ]] || staging_secret=$(databricks_setup_value DATABRICKS_AWS_STAGING_S3_SECRET_ACCESS_KEY "🔐 its secret access key" silent)
+fi
+# without staging keys (no long-lived IAM access keys allowed): the bucket is checked with the AWS credentials of the
+# examples, which the self-managed example passes to the connector
+if [[ -n "$staging_key_id" ]] && [[ -n "$staging_secret" ]]
+then
+    staging_with="the staging keys"
+    check_key_id="$staging_key_id"
+    check_secret="$staging_secret"
+    check_token=""
+else
+    staging_key_id=""
+    staging_secret=""
+    aws_account_resolve_credentials with-cli
+    staging_with="your AWS credentials ($aws_key_source${aws_token:+, short-lived})"
+    check_key_id="$aws_key_id"
+    check_secret="$aws_secret"
+    check_token="$aws_token"
+    if [ -z "$check_key_id" ] || [ -z "$check_secret" ]
+    then
+        logerror "❌ no staging keys and no AWS credentials (environment, secrets store, ~/.aws/credentials, aws CLI${aws_cli_error:+: $aws_cli_error}): nothing stored"
+        logerror "👉 log in to AWS in this shell (aws sso login, or assume <profile> with Granted), or pass --staging-access-key-id / --staging-secret-access-key"
+        exit 1
+    fi
+fi
 if type -P aws > /dev/null 2>&1 || docker info > /dev/null 2>&1
 then
-    if out=$(aws_key_id="$staging_key_id" aws_secret="$staging_secret" aws_token="" aws_region="$bucket_region" aws_account_cli s3api head-bucket --bucket "$bucket" 2>&1)
+    if out=$(aws_key_id="$check_key_id" aws_secret="$check_secret" aws_token="$check_token" aws_region="$bucket_region" aws_account_cli s3api head-bucket --bucket "$bucket" 2>&1)
     then
-        log "✅ staging bucket $bucket ($bucket_region) reachable with the staging keys"
+        log "✅ staging bucket $bucket ($bucket_region) reachable with $staging_with"
     else
-        logerror "❌ staging bucket $bucket: $(echo "$out" | grep -v '^$' | head -1) (wrong region, missing bucket, or keys not allowed): nothing stored"
+        logerror "❌ staging bucket $bucket: $(echo "$out" | grep -v '^$' | head -1) (wrong region, missing bucket, or $staging_with not allowed): nothing stored"
         exit 1
     fi
 else
@@ -127,9 +153,14 @@ else
     playground secrets set DATABRICKS_TOKEN --value "$databricks_token" --secret
     playground secrets set DATABRICKS_AWS_BUCKET_NAME --value "$bucket" --plain
     playground secrets set DATABRICKS_AWS_BUCKET_REGION --value "$bucket_region" --plain
-    playground secrets set DATABRICKS_AWS_STAGING_S3_ACCESS_KEY_ID --value "$staging_key_id" --secret
-    playground secrets set DATABRICKS_AWS_STAGING_S3_SECRET_ACCESS_KEY --value "$staging_secret" --secret
-    log "💾 stored DATABRICKS_SERVER_HOSTNAME, DATABRICKS_HOST, DATABRICKS_HTTP_PATH, DATABRICKS_TOKEN, DATABRICKS_AWS_BUCKET_NAME, DATABRICKS_AWS_BUCKET_REGION and DATABRICKS_AWS_STAGING_S3_*"
+    if [[ -n "$staging_key_id" ]]
+    then
+        playground secrets set DATABRICKS_AWS_STAGING_S3_ACCESS_KEY_ID --value "$staging_key_id" --secret
+        playground secrets set DATABRICKS_AWS_STAGING_S3_SECRET_ACCESS_KEY --value "$staging_secret" --secret
+        log "💾 stored DATABRICKS_SERVER_HOSTNAME, DATABRICKS_HOST, DATABRICKS_HTTP_PATH, DATABRICKS_TOKEN, DATABRICKS_AWS_BUCKET_NAME, DATABRICKS_AWS_BUCKET_REGION and DATABRICKS_AWS_STAGING_S3_*"
+    else
+        log "💾 stored DATABRICKS_SERVER_HOSTNAME, DATABRICKS_HOST, DATABRICKS_HTTP_PATH, DATABRICKS_TOKEN, DATABRICKS_AWS_BUCKET_NAME and DATABRICKS_AWS_BUCKET_REGION (no staging keys: the self-managed example uses your AWS credentials; fm-databricks-delta-lake-sink still needs DATABRICKS_AWS_STAGING_S3_*)"
+    fi
 fi
 
 log "🔏 the Delta Lake sink also needs these grants for $principal (run them in a SQL editor of the workspace):"
