@@ -17,18 +17,25 @@ You need an active Google Cloud Platform (GCP) account with authorization to cre
 | Variable | Description |
 | --- | --- |
 | `GCP_PROJECT` | GCP project id (required) |
-| `GCP_KEYFILE_CONTENT` | Service account key content, only needed if `keyfile.json` is not present in this folder |
+| `GCP_KEYFILE_CONTENT` | Optional: service account key content (or `keyfile.json` in this folder). Without it, the example uses your gcloud login (`gcloud auth application-default login`) |
 | `GCP_FIRESTORE_USER_CREDS` | Optional: name of the Firestore user credential to create (default `pg<user>fmfirestore`) |
 | `GCP_FIRESTORE_CONNECTION_PASSWORD` | Optional: use this password instead of creating/rotating the Firestore user credential |
 | `GCP_FIRESTORE_IAM_PROPAGATION_WAIT_SECONDS` | Optional: wait after granting the IAM role (default `60`) |
+| `GCP_FIRESTORE_USER_CREDS_MAX_ATTEMPTS` | Optional: attempts to create the Firestore user credential, 15 seconds apart (default `6`): Firestore can answer `ABORTED` right after the database is created |
 
-GCP credentials: place the service account key as `keyfile.json` in this folder, or export `GCP_KEYFILE_CONTENT`, generated with:
+GCP credentials: no service account key is needed. The connector logs in to Firestore with a Firestore user credential
+(username / password) that the example creates, and the `gcloud` commands of the example use a short-lived access token
+from your gcloud login:
 
 ```bash
-GCP_KEYFILE_CONTENT=$(cat keyfile.json | jq -aRs . | sed 's/^"//' | sed 's/"$//')
+gcloud auth application-default login
+playground secrets set GCP_PROJECT --value <project id> --plain
+playground account gcp check
 ```
 
-Service account permissions:
+A service account key (`GCP_KEYFILE_CONTENT`, or `keyfile.json` in this folder) is still used when you have one.
+
+Permissions of your account (or of the service account):
 
 * add the permissions listed [here](https://docs.cloud.google.com/firestore/mongodb-compatibility/docs/create-databases#permissions)
 * add the `Project IAM Admin` role, needed to grant `roles/datastore.user` to the Firestore user
