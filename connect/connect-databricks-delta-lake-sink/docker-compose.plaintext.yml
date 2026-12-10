@@ -2,5 +2,8 @@
 services:
 
   connect:
+    volumes:
+      # without staging keys, the connector reads its AWS credentials from this file (handle_aws_credentials)
+      - ${AWS_CREDENTIALS_FILE_NAME:-/dev/null}:$CONNECT_CONTAINER_HOME_DIR/.aws/credentials
     environment:
       CONNECT_PLUGIN_PATH: /usr/share/confluent-hub-components/confluentinc-kafka-connect-databricks-delta-lake

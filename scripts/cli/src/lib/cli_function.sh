@@ -11990,6 +11990,27 @@ function aws_account_resolve_credentials () {
     fi
     aws_key_source="first profile [$aws_file_profile] of $HOME/.aws/credentials"
   fi
+  # $1 = with-cli: last, what the aws CLI itself resolves (an AWS_PROFILE with SSO or a Granted credential_process),
+  # for the callers whose example exports it (connect-databricks-delta-lake-sink without staging keys)
+  if [ "${1:-}" == "with-cli" ] && { [ -z "$aws_key_id" ] || [ -z "$aws_secret" ]; } && type -P aws > /dev/null 2>&1
+  then
+    local cli_creds cli_err_file
+    cli_err_file=$(mktemp)
+    # the binary, not the aws() function of utils_function.sh: it runs the CLI in a container, without the profile.
+    # aws_cli_error keeps why it gave nothing (not logged in, SSO session expired) for the caller's message
+    aws_cli_error=""
+    if cli_creds=$("$(type -P aws)" configure export-credentials --format process 2> "$cli_err_file") && [ -n "$cli_creds" ]
+    then
+      aws_key_id=$(echo "$cli_creds" | jq -r '.AccessKeyId // empty')
+      aws_secret=$(echo "$cli_creds" | jq -r '.SecretAccessKey // empty')
+      aws_token=$(echo "$cli_creds" | jq -r '.SessionToken // empty')
+      aws_key_source="the aws CLI${AWS_PROFILE:+ (profile $AWS_PROFILE)}"
+    else
+      aws_cli_error=$(grep -v '^[[:space:]]*$' "$cli_err_file" | sed 's/^aws: \[ERROR\]: //' | head -1)
+      aws_cli_error="${aws_cli_error:-no credentials found}"
+    fi
+    rm -f "$cli_err_file"
+  fi
   if [ -z "$aws_region" ]
   then
     aws_region=$(env -u AWS_PROFILE "$(type -P aws 2> /dev/null || echo false)" configure get region 2> /dev/null | tr -d '\r') || true

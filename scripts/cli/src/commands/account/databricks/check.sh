@@ -105,19 +105,49 @@ then
     echo -e "⚠️ ${YELLOW}DATABRICKS_HOST${NC} not set: needed by connect-jdbc-databricks-sink / -source        👉 playground account databricks setup"
 fi
 
-# 4. the S3 staging bucket of the Delta Lake sink, with the staging keys (like the connector)
-if [ -z "$bucket" ] || [ -z "$bucket_region" ] || [ -z "$staging_key_id" ] || [ -z "$staging_secret" ]
+# 4. the S3 staging bucket of the Delta Lake sink, with the credentials the connector will use: the staging keys, or
+# without them (the self-managed example only) the AWS credentials of the examples, short-lived ones included
+staging_with=""
+if [ -n "$staging_key_id" ] && [ -n "$staging_secret" ]
 then
-    echo -e "❌ ${RED}Staging bucket${NC}: DATABRICKS_AWS_BUCKET_NAME / _REGION / DATABRICKS_AWS_STAGING_S3_* not all set        👉 playground account databricks setup"
+    staging_with="the staging keys"
+    check_key_id="$staging_key_id"
+    check_secret="$staging_secret"
+    check_token=""
+elif [ -n "$bucket" ]
+then
+    aws_account_resolve_credentials with-cli
+    if [ -n "$aws_key_id" ] && [ -n "$aws_secret" ]
+    then
+        staging_with="your AWS credentials ($aws_key_source${aws_token:+, short-lived}), no staging keys"
+        check_key_id="$aws_key_id"
+        check_secret="$aws_secret"
+        check_token="$aws_token"
+    fi
+fi
+if [ -z "$bucket" ] || [ -z "$bucket_region" ]
+then
+    echo -e "❌ ${RED}Staging bucket${NC}: DATABRICKS_AWS_BUCKET_NAME / DATABRICKS_AWS_BUCKET_REGION not set        👉 playground account databricks setup"
+    echo "      needed by: connect-databricks-delta-lake-sink, fm-databricks-delta-lake-sink"
+    nb_failed=$((nb_failed + 1))
+elif [ -z "$staging_with" ]
+then
+    # no staging keys, and no AWS credentials: most often not logged in (SSO session expired, no 'assume' in this shell)
+    echo -e "❌ ${RED}Staging bucket${NC} $bucket: no staging keys and no AWS credentials${aws_cli_error:+ (aws CLI${AWS_PROFILE:+, profile $AWS_PROFILE}: $aws_cli_error)}"
+    echo "      👉 log in to AWS in this shell (aws sso login, or assume <profile> with Granted), or store DATABRICKS_AWS_STAGING_S3_* with playground account databricks setup"
     echo "      needed by: connect-databricks-delta-lake-sink, fm-databricks-delta-lake-sink"
     nb_failed=$((nb_failed + 1))
 elif ! type -P aws > /dev/null 2>&1 && ! docker info > /dev/null 2>&1
 then
     echo -e "⚠️ ${YELLOW}Staging bucket${NC} $bucket: not checked (neither the aws CLI nor docker)"
 else
-    if out=$(aws_key_id="$staging_key_id" aws_secret="$staging_secret" aws_token="" aws_region="$bucket_region" aws_account_cli s3api head-bucket --bucket "$bucket" 2>&1)
+    if out=$(aws_key_id="$check_key_id" aws_secret="$check_secret" aws_token="$check_token" aws_region="$bucket_region" aws_account_cli s3api head-bucket --bucket "$bucket" 2>&1)
     then
-        echo -e "✅ ${GREEN}Staging bucket${NC} $bucket ($bucket_region) reachable with the staging keys"
+        echo -e "✅ ${GREEN}Staging bucket${NC} $bucket ($bucket_region) reachable with $staging_with"
+        if [ -z "$staging_key_id" ] || [ -z "$staging_secret" ]
+        then
+            echo "      the self-managed example passes them to the connector (empty staging keys); fm-databricks-delta-lake-sink still needs DATABRICKS_AWS_STAGING_S3_*"
+        fi
     else
         code=$(aws_account_error_code "$out")
         if echo "$out" | grep -q "(301)"
@@ -126,9 +156,18 @@ else
         elif echo "$out" | grep -q "(404)"
         then
             echo -e "❌ ${RED}Staging bucket${NC} $bucket does not exist"
-        elif echo "$out" | grep -q "(403)"
+        elif echo "$out" | grep -q "(403)\|(400)"
         then
-            echo -e "❌ ${RED}Staging bucket${NC} $bucket: access denied for the staging keys (wrong keys, or no s3 permission on the bucket)"
+            # 403, or 400 for an invalid or expired session token
+            # head-bucket only says 403: ask STS whether the key itself is valid
+            sts_out=$(aws_key_id="$check_key_id" aws_secret="$check_secret" aws_token="$check_token" aws_region="$bucket_region" aws_account_cli sts get-caller-identity 2>&1) || true
+            sts_code=$(aws_account_error_code "$sts_out")
+            if [ -n "$sts_code" ]
+            then
+                echo -e "❌ ${RED}Staging bucket${NC} $bucket: $staging_with rejected by AWS ($sts_code: $(aws_account_explain_error "$sts_code"))"
+            else
+                echo -e "❌ ${RED}Staging bucket${NC} $bucket: access denied for $staging_with ($(echo "$sts_out" | jq -r '.Arn // empty' 2> /dev/null) has no s3 permission on the bucket)"
+            fi
         else
             echo -e "❌ ${RED}Staging bucket${NC} $bucket: ${code:-$(echo "$out" | head -1)}"
         fi

@@ -7054,6 +7054,12 @@ function get_optional_env_vars () {
       echo "AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_REGION"
     fi
 
+    # the Delta Lake sink without static keys: it writes to the staging bucket with your AWS credentials
+    if grep -q "DATABRICKS_AWS_STAGING_S3_ACCESS_KEY_ID" "$test_file"
+    then
+      echo "DATABRICKS_AWS_STAGING_S3_ACCESS_KEY_ID DATABRICKS_AWS_STAGING_S3_SECRET_ACCESS_KEY"
+    fi
+
     # the assume-role variants, set up by 'playground account aws setup --assume-role'
     if grep -q "AWS_STS_ROLE_ARN" "$test_file"
     then
