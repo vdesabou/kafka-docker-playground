@@ -1599,9 +1599,10 @@ function generate_extra_pods_from_compose_override() {
       }
 
       if (section == "ports") {
-        if ($0 ~ /^      -[[:space:]]*/) {
+        # items indented under "ports:" (6 spaces) or at its level (4 spaces, valid YAML too: connect-neo4j-sink)
+        if ($0 ~ /^    (  )?-[[:space:]]*/) {
           p=$0
-          sub(/^      -[[:space:]]*/, "", p)
+          sub(/^    (  )?-[[:space:]]*/, "", p)
           p=trim(unquote(trim(p)))
           if (p != "") {
             ports[++ports_count]=p
