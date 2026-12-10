@@ -76,7 +76,7 @@ ci_output_folder="$tmp_dir/ci_output"
 rm -rf "$ci_output_folder"
 mkdir -p "$ci_output_folder"
 # the output logs only go into the body of the 🔥 GitHub issues: the ci-output-* artifacts of the run that wrote each
-# failed result (4th field), kept 90 days
+# failed result (4th field), kept 30 days (repository retention setting)
 if [ -z "$skip_gh_issues" ] && [ -z "$close_fixed_issues_only" ]
 then
   log "Getting ci output log files of the failed tests (${tags}) from the artifacts of their runs"
@@ -92,7 +92,7 @@ then
       mkdir -p "$tmp_dir/ci_output_runs/$output_run_id"
       if ! gh run download "$output_run_id" --repo "$CI_RESULTS_REPOSITORY" --pattern 'ci-output-*' --dir "$tmp_dir/ci_output_runs/$output_run_id" > /dev/null 2>&1
       then
-        logwarn "⚠️ no ci-output artifact for run $output_run_id (expired after 90 days?): the 🔥 issues of its failures have no output"
+        logwarn "⚠️ no ci-output artifact for run $output_run_id (expired after 30 days?): the 🔥 issues of its failures have no output"
       fi
     fi
     # one directory per artifact (job) of that run

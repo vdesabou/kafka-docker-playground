@@ -238,7 +238,7 @@ echo "   🕐 run of $run_date on commit ${head_sha:0:9}"
 # the full log: 'gh run view --log' truncates long jobs
 if ! gh api --allow-escape-sequences "repos/$repo/actions/jobs/$job_id/logs" > "$tmp_dir/job.log" 2> "$tmp_dir/error.log"
 then
-    logerror "❌ could not download the log of job $job_id (logs are kept 90 days)"
+    logerror "❌ could not download the log of job $job_id (logs are kept 30 days)"
     cat "$tmp_dir/error.log"
     exit 1
 fi
