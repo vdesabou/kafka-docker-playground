@@ -112,11 +112,24 @@ EOF
 
 sleep 15
 
-log "The configuration kept by the worker still holds the references, not the secrets:"
-for connector in http-env http-directory http-vault
+# the REST API (GET /connectors/<name>/config) masks password values ("connection.password": "••••"), references
+# included: the connect-configs topic is where the worker keeps the configurations as they were submitted
+log "The configuration kept by the worker (topic connect-configs) still holds the references, not the secrets:"
+playground topic consume --topic connect-configs --grep 'connection.password' > /tmp/connect-configs.log 2>&1
+grep -oE '"connection.password":"[^"]*"' /tmp/connect-configs.log | sort -u
+for reference in '${env:HTTP_BASIC_AUTH_PASSWORD}' '${directory:/secrets:http-basic-auth-password}' '${vault:secret/connect:http-basic-auth-password}'
 do
-     playground connector show-config --connector $connector | grep -E "env:|directory:|vault:"
+     if ! grep -qF "\"connection.password\":\"$reference\"" /tmp/connect-configs.log
+     then
+          logerror "❌ reference $reference not found in the connect-configs topic"
+          exit 1
+     fi
 done
+if grep -qF '"connection.password":"password"' /tmp/connect-configs.log
+then
+     logerror "❌ the secret itself was written to the connect-configs topic"
+     exit 1
+fi
 
 log "The 9 messages reached the HTTP endpoint, so the three references resolved to the right password"
 curl -s admin:password@localhost:9083/api/messages | jq '. | length' > /tmp/result.log 2>&1

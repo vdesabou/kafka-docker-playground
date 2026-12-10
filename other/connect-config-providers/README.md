@@ -29,7 +29,7 @@ Plaintext environment only: the providers are declared on the `connect` containe
 3. Starts the plaintext environment with a `vault` container (dev mode) and `http-service-basic-auth`, an HTTP endpoint protected with basic authentication (`admin` / `password`).
 4. Writes the secret in Vault: `vault kv put secret/connect http-basic-auth-password=password`.
 5. Creates three HTTP Sink connectors, identical except for the way `connection.password` is resolved, one per provider.
-6. Checks that the configuration kept by the worker still holds the `${...}` references, and that the 9 records reached the HTTP endpoint — which they only can if the three references resolved to the right password, since the endpoint answers `401` otherwise.
+6. Checks that the configuration kept by the worker (the `connect-configs` topic) still holds the `${...}` references and not the password (the REST API can't show it: `GET /connectors/<name>/config` masks password values, references included, as `"connection.password": "••••••••••••"`), and that the 9 records reached the HTTP endpoint — which they only can if the three references resolved to the right password, since the endpoint answers `401` otherwise.
 
 ## The worker configuration
 
