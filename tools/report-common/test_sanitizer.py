@@ -314,6 +314,43 @@ def test_kerberos_principals():
     check("host without a dot kept", "zookeeper/localhost@<REALM-2>" in out, out)
 
 
+def test_workflow_secrets_and_identifiers():
+    """--workflow-secrets: the secrets and the vars that identify an account or a resource, not the other vars"""
+    import tempfile
+    from sanitizer import workflow_secrets
+    workflow = ("        env:\n"
+                "          CLUSTER_CREDS: ${{ secrets.CLUSTER_CREDS}}\n"
+                "          ENVIRONMENT: ${{ vars.ENVIRONMENT}}\n"
+                "          GCP_CLUSTER_NAME: ${{ vars.GCP_CLUSTER_NAME}}\n"
+                "          AZ_TENANT_ID: ${{ vars.AZ_TENANT_ID }}\n"
+                "          AWS_STS_ROLE_ARN: ${{ vars.AWS_STS_ROLE_ARN}}\n"
+                "          GCP_CLUSTER_REGION: ${{ vars.GCP_CLUSTER_REGION}}\n")
+    env = {"CLUSTER_CREDS": "ABCDEFGH12345678:s3cr3tValue", "ENVIRONMENT": "env-abc123",
+           "GCP_CLUSTER_NAME": "pg-someone-gcp", "AZ_TENANT_ID": "0f1e2d3c-aaaa-bbbb-cccc-123456789abc",
+           "AWS_STS_ROLE_ARN": "arn:aws:iam::123456789012:role/some-role", "GCP_CLUSTER_REGION": "europe-west2"}
+    saved = {k: os.environ.get(k) for k in env}
+    os.environ.update(env)
+    try:
+        with tempfile.NamedTemporaryFile("w", suffix=".yml", delete=False) as f:
+            f.write(workflow)
+        secrets = workflow_secrets(f.name)
+    finally:
+        os.unlink(f.name)
+        for k, v in saved.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+    out = DataSanitizer(keep=("ips", "ldap-dns", "hashes"), known_secrets=secrets).sanitize_text(
+        "🌐 ENVIRONMENT is set with env-abc123, forcing the cluster pg-someone-gcp to be used ! tenant "
+        "0f1e2d3c-aaaa-bbbb-cccc-123456789abc role arn:aws:iam::123456789012:role/some-role region europe-west2")
+    for name, value in env.items():
+        if name == "GCP_CLUSTER_REGION":
+            check("region kept", value in out, out)
+        else:
+            check(f"{name} redacted", value not in out, out)
+
+
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]
     failed = 0

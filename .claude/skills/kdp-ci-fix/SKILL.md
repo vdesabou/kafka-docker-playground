@@ -54,8 +54,9 @@ It also prints the run date and commit (`headSha`: was a recent fix already incl
 only when you need more than its output.
 
 1. Each CI-generated comment (and the body) is one failing occurrence. Its header line gives
-   `CP <tag> 🔢 Connector v<x> (📅 release date …) 🕐 <date> 📄 <script> 🔗 <job url>`, and the log sits in
-   `<code>`. Several scripts can be listed (`👍` passed, `🔥` failed). Human comments ("Root cause: #x, fix in #y")
+   `CP <tag> 🔢 Connector v<x> (📅 release date …) 🕐 <date> 📄 <script> 🔗 <job url>`, followed by the
+   `playground get-ci-result … --logs` command (older issues embed the log in `<code>` instead: the issues are
+   public, the log stays behind the job link). Several scripts can be listed (`👍` passed, `🔥` failed). Human comments ("Root cause: #x, fix in #y")
    are interleaved, so take the latest comment **that has a job URL**:
 
    ```bash

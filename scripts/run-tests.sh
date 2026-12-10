@@ -22,6 +22,9 @@ SKIP_MAYBE_CREATE_IMAGE=true
 DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" >/dev/null && pwd )"
 source ${DIR}/../scripts/utils.sh
 
+# the job logs are public: mask the environment / cluster names and the account ids of the CI variables
+ci_mask_identifiers
+
 # results of a podman run are stored with a -podman suffix, like -cfk: they must neither
 # overwrite nor be reused for the docker results that drive the README badges
 container_engine=$(get_container_engine)
@@ -647,7 +650,7 @@ do
         fi
         if [ -f "$file_output" ]
         then
-            # pasted in the 🔥 GitHub issue by update-readme: the CI secrets are in the environment of this job only
+            # uploaded to the ci-results branch (public): the CI secrets and variables are in the environment of this job only
             if ! sanitize_ci_log "$file_output"
             then
                 logerror "❌ $file_output could not be sanitized, its content is not uploaded"

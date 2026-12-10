@@ -28,6 +28,11 @@ issue and deliver it as a pull request linked to that issue.
   - no customer names or data (hostnames, topics, connector names, log lines): synthetic values only
   - no paths to local notes (`claude-notes/…`) or links to private repositories (`reproduction-models`)
 
+  - no root-cause verdict on a Confluent product (connector, Confluent Platform, Confluent Cloud): describe the
+    symptom and the playground change ("pin `metric.reporters` in the replicator example"), not "the plugin has a
+    classloading bug". A product defect is tracked internally, and `known issue 🔖` is not used for one in a new
+    issue
+
   Give the motivation in neutral terms ("static cloud keys are being phased out in favour of SSO") and use
   placeholders (`<account id>`). Check the text for these before `gh issue create`, `gh pr create`, `git commit`
   or `gh … comment`. Editing it afterwards is not enough: GitHub keeps every earlier version in the edit history.
