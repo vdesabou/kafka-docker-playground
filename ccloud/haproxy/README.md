@@ -2,142 +2,122 @@
 
 ## Objective
 
-Implement SNI routing with HAProxy to simulate a VPC-peered Confluent Cloud cluster that must be accessed from a non-transitive VPC.
+Reach a Confluent Cloud cluster and Schema Registry through an SNI proxy, from a client that has no direct route to them: the pattern used when the client sits in a network without a (transitive) route to a privately networked cluster, and a proxy in a network that has one forwards the traffic.
 
-Two containers are started, `haproxy` and `client`:
+Two containers are started, `haproxy` and `haproxy-client`:
 
-* Using `iptables`, traffic between `client` and the Confluent Cloud bootstrap server and brokers (and optionally the REST and Schema Registry endpoints) is blocked.
-* `haproxy` routes all `9092` (and `443`) traffic to the corresponding Confluent Cloud endpoint, based on the TLS SNI.
+* In `haproxy-client`, `iptables` rejects all TCP `9092` and `443` traffic that does not go to HAProxy, and the Confluent Cloud names resolve to the HAProxy IP address.
+* `haproxy` is a generic SNI passthrough ([`haproxy/haproxy.cfg`](haproxy/haproxy.cfg)): it reads the server name (SNI) of the TLS ClientHello, resolves that name with its own DNS and forwards the raw TCP stream to it, on the port the client connected to. TLS is not terminated (the client sees the Confluent Cloud certificate), there is no list of brokers to maintain, and only `*.confluent.cloud` names are forwarded.
 
-![Diagram](diagram.png)
+```mermaid
+flowchart LR
+    subgraph c[haproxy-client]
+        k[kcat / curl]
+    end
+    subgraph h[haproxy]
+        p[SNI passthrough<br/>:9092 and :443]
+    end
+    subgraph cc[Confluent Cloud]
+        b[bootstrap and brokers :9092<br/>Kafka REST :443]
+        sr[Schema Registry :443]
+    end
+    k -- "*.confluent.cloud resolved to HAProxy" --> p
+    p -- "SNI name, same port" --> b
+    p --> sr
+    k -. "direct route rejected by iptables" .-x cc
+```
+
+The cluster itself is a public one: `iptables` simulates the missing route, so the example runs with any Confluent Cloud cluster.
 
 ## Prerequisites
 
-A Confluent Cloud cluster with a Kafka API key. This example does not use `bootstrap_ccloud_environment`: pass the endpoints and credentials with the variables below.
-
-| Variable | Description |
-| --- | --- |
-| `PKC_ENDPOINT` | Bootstrap server **without** port (e.g. `pkc-xxxxx.eu-west-2.aws.confluent.cloud`) |
-| `CLOUD_KEY` | Kafka API key |
-| `CLOUD_SECRET` | Kafka API secret |
-| `PKAC_ENDPOINT` | Optional, REST endpoint without `https://` (e.g. `pkac-xxxxx.eu-west-2.aws.confluent.cloud`) |
-| `SCHEMA_REGISTRY_ENDPOINT` | Optional, Schema Registry endpoint without `https://` (e.g. `psrc-xxxxx.eu-central-1.aws.confluent.cloud`) |
-| `SCHEMA_REGISTRY_BASIC_AUTH_USER_INFO` | Required when `SCHEMA_REGISTRY_ENDPOINT` is set: `<SR API KEY>:<SR API SECRET>` |
+See [Confluent Cloud examples](https://kafka-docker-playground.io/#/how-to-use?id=%f0%9f%8c%a4%ef%b8%8f-confluent-cloud-examples).
 
 ## How to run
 
 ```bash
-export PKC_ENDPOINT=pkc-xxxxx.eu-west-2.aws.confluent.cloud
-export CLOUD_KEY=<api key>
-export CLOUD_SECRET=<api secret>
-# optional
-export PKAC_ENDPOINT=pkac-xxxxx.eu-west-2.aws.confluent.cloud
-export SCHEMA_REGISTRY_ENDPOINT=psrc-xxxxx.eu-central-1.aws.confluent.cloud
-export SCHEMA_REGISTRY_BASIC_AUTH_USER_INFO="<SR API KEY>:<SR API SECRET>"
-
 playground run -f start.sh
 ```
 
 | Script | Description |
 | --- | --- |
-| `start.sh` | Starts `haproxy` and `client`, blocks direct traffic and verifies access to Confluent Cloud through HAProxy |
+| `start.sh` | Starts `haproxy` and `haproxy-client`, blocks the direct route, then produces and consumes records, calls the Kafka REST API and Schema Registry through HAProxy |
 
 ## What the script does
 
-1. Lists the brokers of the cluster with `kafkacat` to count them.
-2. Generates `haproxy/haproxy.cfg` from `haproxy/haproxy-template.cfg`, with one SNI ACL and backend per endpoint (bootstrap, each broker `b<N>-<PKC_ENDPOINT>`, and the optional REST and Schema Registry endpoints).
-3. Starts the `haproxy` and `client` containers.
-4. Blocks the IP addresses of all endpoints with `iptables` in `client`, and checks that the cluster (and the optional endpoints) are no longer reachable.
-5. Adds every endpoint to `/etc/hosts` of `client`, pointing to the HAProxy IP address.
-6. Verifies that the cluster is reachable through HAProxy with `nc`, `openssl s_client` and `kafkacat`, and that the optional REST (HTTP 404 on `/subjects` is expected) and Schema Registry endpoints answer through HAProxy.
+1. Bootstraps the Confluent Cloud environment and recreates topic `haproxy_<TAG>` (deleted at the end, success or failure).
+2. Starts `haproxy` (image `haproxy:3.2`) and `haproxy-client` (Ubuntu 24.04 with `kcat`, `curl`, `openssl`, `nc`, `iptables`, `tcpdump`).
+3. Blocks the direct route in `haproxy-client`, and checks that `kcat -L` and `curl` on Schema Registry now fail:
 
-## Generated HAProxy configuration
+   ```bash
+   iptables -A OUTPUT -p tcp --dport 9092 ! -d <haproxy ip> -j REJECT --reject-with tcp-reset
+   iptables -A OUTPUT -p tcp --dport 443 ! -d <haproxy ip> -j REJECT --reject-with tcp-reset
+   ```
 
-The frontend routes TCP traffic based on the SNI. Example of the generated part for a cluster with 9 brokers (abbreviated):
+4. Resolves the bootstrap server and Schema Registry to HAProxy in `/etc/hosts`, gets the broker host names from the metadata (`kcat -L`, through HAProxy) and resolves them to HAProxy too. In a real network, this is a private DNS zone with a wildcard record (`*.<region>.<cloud>.confluent.cloud`) pointing to the proxy.
+5. Checks TCP (`nc`) and TLS (`openssl s_client`, the certificate of Confluent Cloud is verified) through HAProxy, and that HAProxy refuses a TLS connection for `www.example.com`.
+6. Produces 10 records with `kcat` and consumes them back, all through HAProxy (bootstrap server and every broker).
+7. Calls the Kafka REST API of the cluster (`GET <rest endpoint>/kafka/v3/clusters/<cluster id>/topics/haproxy_<TAG>`, the REST endpoint and cluster id come from `confluent kafka cluster describe`) and Schema Registry (`/subjects`) through HAProxy.
+8. Prints the connections logged by HAProxy.
+
+## HAProxy configuration
 
 ```text
-frontend kafka
-    mode tcp
-    bind *:9092
-    bind *:443
-    log global
+resolvers docker
+    parse-resolv-conf
 
+frontend sni_passthrough
+    bind :9092
+    bind :443
     tcp-request inspect-delay 5s
-    tcp-request content accept if { req.ssl_hello_type 1 }
+    tcp-request content reject unless { req.ssl_hello_type 1 }
+    tcp-request content reject unless { req.ssl_sni -m end .confluent.cloud }
+    tcp-request content do-resolve(txn.dstip,docker,ipv4) req.ssl_sni,lower
+    tcp-request content reject unless { var(txn.dstip) -m found }
+    tcp-request content set-dst var(txn.dstip)
+    default_backend confluent_cloud
 
-    # define acl depending certificate name
-    acl is_bootstrap req.ssl_sni -i pkc-41wq6.eu-west-2.aws.confluent.cloud
-    acl is_kafka0 req.ssl_sni -i b0-pkc-41wq6.eu-west-2.aws.confluent.cloud
-    # ... one acl per broker
-    acl is_topic req.ssl_sni -i pkac-l7qj1.eu-west-2.aws.confluent.cloud
-    acl is_ccsr req.ssl_sni -i psrc-lo5k9.eu-central-1.aws.confluent.cloud
-
-    # depending name rule to route to specified backend
-    use_backend bootstrap if is_bootstrap
-    use_backend kafka0 if is_kafka0
-    # ... one use_backend per broker
-    use_backend topic if is_topic
-    use_backend ccsr if is_ccsr
-
-# backend definitions
-backend bootstrap
-    mode tcp
-    server bootstrap pkc-41wq6.eu-west-2.aws.confluent.cloud:9092 check
-backend kafka0
-    mode tcp
-    server kafka0 b0-pkc-41wq6.eu-west-2.aws.confluent.cloud:9092 check
-# ... one backend per broker
-backend topic
-    mode tcp
-    server topic pkac-l7qj1.eu-west-2.aws.confluent.cloud:443 check
-backend ccsr
-    mode tcp
-    server ccsr psrc-lo5k9.eu-central-1.aws.confluent.cloud:443 check
+backend confluent_cloud
+    server sni_target 0.0.0.0:0
 ```
+
+`server ... 0.0.0.0:0` connects to the destination set by `set-dst`, on the port of the client connection, so the same frontend serves Kafka (`9092`) and the HTTPS endpoints (`443`). In a real network, the `resolvers` section points to a DNS server that returns the private addresses of the cluster.
 
 ## Expected results
 
-Before `/etc/hosts` is updated, the cluster is not reachable from `client`:
+Before the names resolve to HAProxy, the cluster is not reachable from `haproxy-client`:
 
 ```text
-% ERROR: Failed to acquire metadata: Local: Broker transport failure
+✅ kcat cannot reach pkc-xxxxx.eu-west-3.aws.confluent.cloud:9092 directly
+✅ curl cannot reach https://psrc-xxxxx.eu-west-2.aws.confluent.cloud directly
 ```
+
+Through HAProxy (the certificate is the Confluent Cloud one, TLS is not terminated by the proxy):
 
 ```text
-curl: (7) Failed to connect to pkac-l7qj1.eu-west-2.aws.confluent.cloud port 443: Connection timed out
+✅ 12 brokers found in the metadata, resolving them to HAProxy too
+Connection to pkc-xxxxx.eu-west-3.aws.confluent.cloud (192.168.144.3) 9092 port [tcp/*] succeeded!
+subject=CN = *.global.glb.confluent.cloud
+Verify return code: 0 (ok)
+✅ TLS connection for www.example.com rejected by HAProxy
+✅ consumed 10 records through HAProxy
+topic haproxy_8.4.1: 1 partitions
+✅ Schema Registry answered through HAProxy: 97 subjects
 ```
 
-`/etc/hosts` of `client` after the update (`172.25.0.3` is the HAProxy IP address):
+HAProxy logs one line per connection. `<NOSRV> PR` is a refused connection: the `www.example.com` test, and the `nc -zv` check, which opens a TCP connection without a TLS ClientHello:
 
 ```text
-172.25.0.3 pkc-41wq6.eu-west-2.aws.confluent.cloud
-172.25.0.3 b0-pkc-41wq6.eu-west-2.aws.confluent.cloud
-172.25.0.3 b1-pkc-41wq6.eu-west-2.aws.confluent.cloud
-...
-172.25.0.3 pkac-l7qj1.eu-west-2.aws.confluent.cloud
-172.25.0.3 psrc-lo5k9.eu-central-1.aws.confluent.cloud
+192.168.144.2:49790 [10/Dec/2026:16:27:03.637] sni_passthrough confluent_cloud/sni_target 5/31/351 8733 -- 1/1/0/0/0 0/0
+192.168.144.2:49800 [10/Dec/2026:16:27:04.814] sni_passthrough sni_passthrough/<NOSRV> -1/-1/0 0 PR 2/2/0/0/0 0/0
+192.168.144.2:49814 [10/Dec/2026:16:27:04.877] sni_passthrough confluent_cloud/sni_target 2/35/107 5821 -- 1/1/0/0/0 0/0
+192.168.144.2:34714 [10/Dec/2026:16:27:05.109] sni_passthrough sni_passthrough/<NOSRV> -1/-1/2 0 PR 1/1/0/0/0 0/0
 ```
-
-Through HAProxy, `nc` connects to the HAProxy IP address and `kafkacat` lists the brokers again:
-
-```text
-Ncat: Connected to 172.25.0.3:9092.
-```
-
-```text
-Metadata for all topics (from broker -1: sasl_ssl://pkc-41wq6.eu-west-2.aws.confluent.cloud:9092/bootstrap):
- 9 brokers:
-  broker 0 at b0-pkc-41wq6.eu-west-2.aws.confluent.cloud:9092
-  broker 5 at b5-pkc-41wq6.eu-west-2.aws.confluent.cloud:9092
-  ...
-```
-
-The REST endpoint answers `{"error_code":404,"message":"HTTP 404 Not Found"}` on `/subjects` (expected), and Schema Registry returns the list of subjects.
 
 ## Troubleshooting
 
-To capture the traffic, run in the `client` container:
+To capture the traffic, run in the `haproxy-client` container:
 
 ```bash
-tcpdump -w tcpdump.pcap -i eth0 -s 0 port 9092
+tcpdump -w /tmp/tcpdump.pcap -i eth0 -s 0 port 9092 or port 443
 ```

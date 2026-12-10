@@ -2,21 +2,21 @@
 services:
 
   haproxy:
-    build:
-      context: ../../ccloud/haproxy/haproxy
+    image: haproxy:3.2
     hostname: haproxy
     container_name: haproxy
-    ports:
-      - "9092:9092"
+    # the image runs as a non-root user: allow it to bind 443
+    sysctls:
+      net.ipv4.ip_unprivileged_port_start: 0
     volumes:
-      - ../../ccloud/haproxy/haproxy/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+      - ./haproxy/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
 
-  client:
+  haproxy-client:
     build:
-      context: ../../ccloud/haproxy/client
-      args:
-        TAG: ${TAG}
-    hostname: client
-    container_name: client
-    entrypoint: ["sh", "-c", "sleep 2073600"]
-    privileged: true
+      context: ./client
+    image: vdesabou/ccloud-haproxy-client
+    hostname: haproxy-client
+    container_name: haproxy-client
+    # NET_ADMIN: iptables rules that block the direct route to Confluent Cloud
+    cap_add:
+      - NET_ADMIN
