@@ -303,6 +303,15 @@ Regular expressions matching columns to exclude from change events
 	 - Importance: MEDIUM
 	 - Required: false
 
+🔘 message.key.columns
+
+An optional, semicolon-separated list of expressions that specify the columns the connector uses as the message key for change events of the matching tables. By default, the connector uses the primary key columns, or the columns of a unique index if the table has no primary key. Each expression has the format `schemaName.tableName:columnName,columnName`, where `schemaName.tableName` and each `columnName` are case-insensitive regular expressions. Separate multiple column names with commas. Use the minimum number of columns that uniquely identify a row. Tables that do not match any expression use the default message key.
+
+	 - Type: STRING
+	 - Default: null
+	 - Importance: MEDIUM
+	 - Required: false
+
 🔘 binary.handling.mode
 
 Specify how binary (blob, binary, etc.) columns should be represented in change events, including: 'bytes' represents binary data as byte array (default); 'base64' represents binary data as base64-encoded string; 'base64-url-safe' represents binary data as base64-url-safe-encoded string; 'hex' represents binary data as hex-encoded (base16) string
@@ -492,7 +501,7 @@ A list of host/port pairs that the connector will use for establishing the initi
 
 🔘 snapshot.select.statement.overrides.data.map
 
-An optional JSON object that maps fully-qualified table identifiers to custom SELECT statements that determine which rows to include in the initial snapshot. Each identifier is of the form `schemaName.tableName`. The connector runs these statements during the initial snapshot instead of selecting all rows. It does not apply to events that the connector reads from the log during the streaming phase. Tables configured with a custom SELECT statement are read as of the statement's own execution SCN rather than the shared snapshot SCN, and are therefore not captured with the same point-in-time consistency as other tables.
+An optional JSON object that maps fully-qualified table identifiers to custom SELECT statements that determine which rows to include in the initial snapshot. Each identifier is of the form `schemaName.tableName`. The connector runs these statements during the initial snapshot instead of selecting all rows. The statements must select all of the table's key columns, whether they come from the primary key, a unique index, or `message.key.columns`. Otherwise, snapshot records do not get the correct key. It does not apply to events that the connector reads from the log during the streaming phase. Tables configured with a custom SELECT statement are read as of the statement's own execution SCN rather than the shared snapshot SCN, and are therefore not captured with the same point-in-time consistency as other tables.
 The case of object names in the fully-qualified table identifier must match exactly how they are stored in the Oracle database. Unquoted identifiers are case-insensitive and are treated as uppercase by default, whereas quoted identifiers are case-sensitive and must be enclosed in double quotes. Any double quotes inside the key or value must be escaped with a backslash.
 
 	 - Type: PASSWORD
@@ -502,7 +511,7 @@ The case of object names in the fully-qualified table identifier must match exac
 
 🔘 snapshot.select.statement.overrides
 
-An optional, comma-separated list of tables for which the connector uses custom SELECT statements to determine which rows to include in the initial snapshot. The connector runs these statements during the initial snapshot instead of selecting all rows. It does not apply to events that the connector reads from the log during the streaming phase. Tables configured with a custom SELECT statement are read as of the statement's own execution SCN rather than the shared snapshot SCN, and are therefore not captured with the same point-in-time consistency as other tables.
+An optional, comma-separated list of tables for which the connector uses custom SELECT statements to determine which rows to include in the initial snapshot. The connector runs these statements during the initial snapshot instead of selecting all rows. The statements must select all of the table's key columns, whether they come from the primary key, a unique index, or `message.key.columns`. Otherwise, snapshot records do not get the correct key. It does not apply to events that the connector reads from the log during the streaming phase. Tables configured with a custom SELECT statement are read as of the statement's own execution SCN rather than the shared snapshot SCN, and are therefore not captured with the same point-in-time consistency as other tables.
 This property works together with secondary per-table properties:
 - Main property (`snapshot.select.statement.overrides`): A comma-separated list of fully-qualified table identifiers in the format `schemaName.tableName`. This list identifies the tables for which custom snapshot SELECT statements are provided.
 - Per-table properties: For each table listed in the main property, define a property in the format `snapshot.select.statement.overrides.schemaName.tableName` that specifies the custom SELECT statement to run during the initial snapshot. If a table is listed in the main property but its secondary property is missing, the connector logs a warning and uses the default snapshot behavior for that table.
