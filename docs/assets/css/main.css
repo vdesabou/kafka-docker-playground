@@ -1176,6 +1176,24 @@ body {
     background: linear-gradient(90deg, color-mix(in srgb, var(--kdp-cyan) 16%, transparent), color-mix(in srgb, var(--kdp-cyan) 2%, transparent));
 }
 
+/* 📜 Changelog sits among the external links of "Links": no page chevron of the theme, same left alignment as them
+   (its month headings still open under it when the page is shown) */
+.sidebar-nav li > a[href="#/changelog"],
+.sidebar-nav li > a[href="/changelog"] {
+    background: transparent !important;
+    padding: var(--sidebar-nav-link-padding) !important;
+}
+
+.sidebar-nav li > a[href="#/changelog"]:hover,
+.sidebar-nav li > a[href="/changelog"]:hover {
+    background: color-mix(in srgb, var(--kdp-ice) 5%, transparent) !important;
+}
+
+.sidebar-nav li.active > a[href="#/changelog"],
+.sidebar-nav li.active > a[href="/changelog"] {
+    background: linear-gradient(90deg, color-mix(in srgb, var(--kdp-cyan) 16%, transparent), color-mix(in srgb, var(--kdp-cyan) 2%, transparent)) !important;
+}
+
 .sidebar-toggle {
     background: transparent !important;
 }
