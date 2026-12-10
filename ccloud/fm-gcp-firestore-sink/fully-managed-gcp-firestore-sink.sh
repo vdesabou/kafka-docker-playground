@@ -4,11 +4,11 @@ set -e
 DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" >/dev/null && pwd )"
 source ${DIR}/../../scripts/utils.sh
 
-if [ -z "$GCP_PROJECT" ]
-then
-     logerror "GCP_PROJECT is not set. Export it as environment variable or pass it as argument"
-     exit 1
-fi
+# the connector logs in with a Firestore user credential (username / password) that the example creates: it never
+# gets a GCP key. The gcloud commands of the example (database, user credential, IAM binding) run with a service
+# account key if one is set, else with your gcloud login (gcloud auth application-default login)
+export GCP_KEYS_NOT_IN_CONNECTOR=true
+handle_gcp_credentials
 
 GCP_FIRESTORE_DATABASE="pg${USER}fmfd${GITHUB_RUN_NUMBER}${TAG_BASE}"
 GCP_FIRESTORE_DATABASE=${GCP_FIRESTORE_DATABASE//[-.]/}
@@ -21,23 +21,6 @@ then
   GCP_FIRESTORE_CONNECTION_USER="$GCP_FIRESTORE_USER_CREDS"
 fi
 
-cd ../../ccloud/fm-gcp-firestore-sink
-GCP_KEYFILE="${PWD}/keyfile.json"
-if [ ! -f ${GCP_KEYFILE} ] && [ -z "$GCP_KEYFILE_CONTENT" ]
-then
-     logerror "❌ either the file ${GCP_KEYFILE} is not present or environment variable GCP_KEYFILE_CONTENT is not set!"
-     exit 1
-else 
-    if [ -f ${GCP_KEYFILE} ]
-    then
-        GCP_KEYFILE_CONTENT=$(cat keyfile.json | jq -aRs . | sed 's/^"//' | sed 's/"$//')
-    else
-        log "Creating ${GCP_KEYFILE} based on environment variable GCP_KEYFILE_CONTENT"
-        echo -e "$GCP_KEYFILE_CONTENT" | sed 's/\\"/"/g' > ${GCP_KEYFILE}
-    fi
-fi
-cd -
-
 bootstrap_ccloud_environment "gcp" "$GCP_FIRESTORE_REGION"
 
 set +e
@@ -47,11 +30,7 @@ playground topic create --topic products --nb-partitions 1
 set -e
 
 
-log "Doing gsutil authentication"
-set +e
-docker rm -f gcloud-config
-set -e
-docker run -i -v ${GCP_KEYFILE}:/tmp/keyfile.json --name gcloud-config google/cloud-sdk:latest gcloud auth activate-service-account --project ${GCP_PROJECT} --key-file /tmp/keyfile.json
+gcp_gcloud_config_container
 
 function create_firestore_database_with_retries {
   local max_attempts=${GCP_FIRESTORE_CREATE_MAX_ATTEMPTS:-6}
@@ -126,6 +105,34 @@ EOF
 set -e
 create_firestore_database_with_retries
 
+# set right after the database is created, so that any later failure still deletes it (with its user credential and
+# IAM binding, when they exist)
+function cleanup_cloud_resources {
+  if [ -n "$GCP_FIRESTORE_CONNECTION_PRINCIPAL" ]
+  then
+    log "Revoking Firestore read/write IAM role from principal $GCP_FIRESTORE_CONNECTION_PRINCIPAL"
+    set +e
+    docker run -i --volumes-from gcloud-config google/cloud-sdk:latest gcloud projects remove-iam-policy-binding $GCP_PROJECT \
+      --member="$GCP_FIRESTORE_CONNECTION_PRINCIPAL" \
+      --role="roles/datastore.user" --condition=None > /dev/null 2>&1
+    set -e
+  fi
+
+  log "Deleting GCP firestore user creds $GCP_FIRESTORE_CONNECTION_USER"
+  set +e
+  docker run -i --volumes-from gcloud-config google/cloud-sdk:latest gcloud firestore user-creds delete $GCP_FIRESTORE_CONNECTION_USER --database $GCP_FIRESTORE_DATABASE --project $GCP_PROJECT << EOF
+Y
+EOF
+  set -e
+
+  log "Deleting GCP firestore database $GCP_FIRESTORE_DATABASE"
+docker run -i --volumes-from gcloud-config google/cloud-sdk:latest gcloud firestore databases delete --database $GCP_FIRESTORE_DATABASE --project $GCP_PROJECT << EOF
+Y
+EOF
+  docker rm -f gcloud-config
+}
+trap cleanup_cloud_resources EXIT
+
 log "Getting Firestore MongoDB endpoint"
 GCP_FIRESTORE_CONNECTION_STRING=$(docker run -i --volumes-from gcloud-config google/cloud-sdk:latest gcloud firestore databases connection-string --database $GCP_FIRESTORE_DATABASE --project $GCP_PROJECT --auth=none)
 
@@ -154,18 +161,27 @@ fi
 if [ -z "$GCP_FIRESTORE_CONNECTION_PASSWORD" ]
 then
   log "Creating or rotating Firestore MongoDB user credential for $GCP_FIRESTORE_CONNECTION_USER"
-  set +e
-
-  docker run -i --volumes-from gcloud-config google/cloud-sdk:latest gcloud firestore user-creds describe $GCP_FIRESTORE_CONNECTION_USER --database $GCP_FIRESTORE_DATABASE --project $GCP_PROJECT > /dev/null 2>&1
-  user_creds_exists=$?
-  set -e
-
-  if [ $user_creds_exists -eq 0 ]
-  then
-    GCP_FIRESTORE_CONNECTION_PASSWORD=$(docker run -i --volumes-from gcloud-config google/cloud-sdk:latest gcloud firestore user-creds reset-password $GCP_FIRESTORE_CONNECTION_USER --database $GCP_FIRESTORE_DATABASE --project $GCP_PROJECT --format='value(securePassword)')
-  else
-    GCP_FIRESTORE_CONNECTION_PASSWORD=$(docker run -i --volumes-from gcloud-config google/cloud-sdk:latest gcloud firestore user-creds create $GCP_FIRESTORE_CONNECTION_USER --database $GCP_FIRESTORE_DATABASE --project $GCP_PROJECT --format='value(securePassword)')
-  fi
+  # right after the database is created, Firestore can answer ABORTED: The operation was aborted: retry
+  GCP_FIRESTORE_USER_CREDS_MAX_ATTEMPTS=${GCP_FIRESTORE_USER_CREDS_MAX_ATTEMPTS:-6}
+  for attempt in $(seq 1 $GCP_FIRESTORE_USER_CREDS_MAX_ATTEMPTS)
+  do
+    set +e
+    docker run -i --volumes-from gcloud-config google/cloud-sdk:latest gcloud firestore user-creds describe $GCP_FIRESTORE_CONNECTION_USER --database $GCP_FIRESTORE_DATABASE --project $GCP_PROJECT > /dev/null 2>&1
+    user_creds_exists=$?
+    if [ $user_creds_exists -eq 0 ]
+    then
+      GCP_FIRESTORE_CONNECTION_PASSWORD=$(docker run -i --volumes-from gcloud-config google/cloud-sdk:latest gcloud firestore user-creds reset-password $GCP_FIRESTORE_CONNECTION_USER --database $GCP_FIRESTORE_DATABASE --project $GCP_PROJECT --format='value(securePassword)' < /dev/null)
+    else
+      GCP_FIRESTORE_CONNECTION_PASSWORD=$(docker run -i --volumes-from gcloud-config google/cloud-sdk:latest gcloud firestore user-creds create $GCP_FIRESTORE_CONNECTION_USER --database $GCP_FIRESTORE_DATABASE --project $GCP_PROJECT --format='value(securePassword)' < /dev/null)
+    fi
+    set -e
+    if [ -n "$GCP_FIRESTORE_CONNECTION_PASSWORD" ] || [ $attempt -eq $GCP_FIRESTORE_USER_CREDS_MAX_ATTEMPTS ]
+    then
+      break
+    fi
+    logwarn "Firestore user credential not created yet (attempt $attempt/$GCP_FIRESTORE_USER_CREDS_MAX_ATTEMPTS), retrying in 15s"
+    sleep 15
+  done
 fi
 
 if [ -z "$GCP_FIRESTORE_CONNECTION_PASSWORD" ]
@@ -185,42 +201,17 @@ then
   exit 1
 fi
 
-# set before the grant, so that a failure still deletes the user credential and the database
-function cleanup_cloud_resources {
-  if [ -n "$GCP_FIRESTORE_CONNECTION_PRINCIPAL" ]
-  then
-    log "Revoking Firestore read/write IAM role from principal $GCP_FIRESTORE_CONNECTION_PRINCIPAL"
-    set +e
-    docker run -i --volumes-from gcloud-config google/cloud-sdk:latest gcloud projects remove-iam-policy-binding $GCP_PROJECT \
-      --member="$GCP_FIRESTORE_CONNECTION_PRINCIPAL" \
-      --role="roles/datastore.user" > /dev/null 2>&1
-    set -e
-  fi
-
-  log "Deleting GCP firestore user creds $GCP_FIRESTORE_CONNECTION_USER"
-  set +e
-  docker run -i --volumes-from gcloud-config google/cloud-sdk:latest gcloud firestore user-creds delete $GCP_FIRESTORE_CONNECTION_USER --database $GCP_FIRESTORE_DATABASE --project $GCP_PROJECT << EOF
-Y
-EOF
-  set -e
-
-  log "Deleting GCP firestore database $GCP_FIRESTORE_DATABASE"
-docker run -i --volumes-from gcloud-config google/cloud-sdk:latest gcloud firestore databases delete --database $GCP_FIRESTORE_DATABASE --project $GCP_PROJECT << EOF
-Y
-EOF
-  docker rm -f gcloud-config
-}
-trap cleanup_cloud_resources EXIT
-
 log "Granting Firestore read/write IAM role to principal $GCP_FIRESTORE_CONNECTION_PRINCIPAL"
 # the IAM policy of the project is shared: show why the binding fails, and retry
+# --condition=None: when the policy holds conditional bindings, gcloud refuses a binding without an explicit condition in
+# non-interactive mode ("Adding a binding without specifying a condition to a policy containing conditions is prohibited")
 MAX_ATTEMPTS=3
 for attempt in $(seq 1 $MAX_ATTEMPTS)
 do
   set +e
   output=$(docker run -i --volumes-from gcloud-config google/cloud-sdk:latest gcloud projects add-iam-policy-binding $GCP_PROJECT \
     --member="$GCP_FIRESTORE_CONNECTION_PRINCIPAL" \
-    --role="roles/datastore.user" 2>&1 < /dev/null)
+    --role="roles/datastore.user" --condition=None 2>&1 < /dev/null)
   ret=$?
   set -e
   if [ $ret -eq 0 ]

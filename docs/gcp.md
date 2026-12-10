@@ -174,8 +174,14 @@ another one), or creates it once:
 | a Confluent Cloud cluster on GCP | the examples bootstrap it in `GCP_CLUSTER_REGION` (default `europe-west2`) |
 
 A service account has one provider integration per Confluent Cloud environment: the next runs reuse it. The other
-fully managed GCP connectors (Spanner, Bigtable, Firestore, Cloud Functions, Debezium Spanner) have no provider
-integration option and still need a key.
+fully managed GCP connectors (Spanner, Bigtable, Cloud Functions, Debezium Spanner) have no provider integration option
+and still need a key.
+
+`fm-gcp-firestore-sink` runs without a key too, with no provider integration: its connector logs in to the MongoDB
+compatible endpoint of Firestore with a Firestore user credential (username / password) that the example creates. The
+example itself (database, user credential, `roles/datastore.user` binding) runs `gcloud` with a short-lived access
+token from your ADC, so your account needs `roles/datastore.owner` and the right to grant roles on the project
+(`playground account gcp check` tests both).
 
 ## 🔑 Self-managed examples without a key: ADC
 
@@ -210,7 +216,7 @@ so with only ADC, `playground account gcp check` lists them, and `playground run
 running example or installing anything (the same goes for the fully managed examples that still need a key):
 
 ```text
-⚠️ ADC, no service account key: 15 examples need one (their connector refuses ADC), they stop before starting anything        👉 playground account gcp setup
+⚠️ ADC, no service account key: 14 examples need one (their connector refuses ADC), they stop before starting anything        👉 playground account gcp setup
 ❌ connect/connect-gcp-gcs-sink/gcs-sink.sh needs a GCP service account key: its connector refuses ADC (gcloud auth application-default login)
 ```
 
