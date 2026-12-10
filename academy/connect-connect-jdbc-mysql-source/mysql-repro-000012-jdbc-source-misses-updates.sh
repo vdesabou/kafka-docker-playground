@@ -15,7 +15,7 @@ cd ../../connect/connect-jdbc-mysql-source
 if [ ! -f ${PWD}/mysql-connector-j-8.4.0.jar ]
 then
      log "Downloading mysql-connector-j-8.4.0.jar"
-     wget -q https://repo1.maven.org/maven2/com/mysql/mysql-connector-j/8.4.0/mysql-connector-j-8.4.0.jar
+     curl -fsSL --retry 3 -O https://repo1.maven.org/maven2/com/mysql/mysql-connector-j/8.4.0/mysql-connector-j-8.4.0.jar
 fi
 mkdir -p ../../confluent-hub/confluentinc-kafka-connect-jdbc/lib/
 cp mysql-connector-j-8.4.0.jar ../../confluent-hub/confluentinc-kafka-connect-jdbc/lib/mysql-connector-j-8.4.0.jar

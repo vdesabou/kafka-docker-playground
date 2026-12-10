@@ -14,7 +14,7 @@ fi
 cd ../../connect/connect-jdbc-aws-athena-source
 if [ ! -f ${PWD}/AthenaJDBC42-2.1.3.1002.jar ]
 then
-    wget -q https://downloads.athena.us-east-1.amazonaws.com/drivers/JDBC/SimbaAthenaJDBC-2.1.3.1002/AthenaJDBC42-2.1.3.1002.jar
+    curl -fsSL --retry 3 -O https://downloads.athena.us-east-1.amazonaws.com/drivers/JDBC/SimbaAthenaJDBC-2.1.3.1002/AthenaJDBC42-2.1.3.1002.jar
 fi
 cd -
 

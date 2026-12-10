@@ -6555,7 +6555,7 @@ DEBUG [http-sink|task-0] http-outgoing-0 >> Content-Type: application/json (org.
 Yes: add the `jcl-over-slf4j` bridge to the lib folder of the plugin, which is what 1.7.14 ships. The [HTTP sink example](https://github.com/vdesabou/kafka-docker-playground/blob/master/connect/connect-http-sink/http_no_auth.sh) does it for the versions before 1.7.14:
 
 ```bash
-wget -q https://repo1.maven.org/maven2/org/slf4j/jcl-over-slf4j/2.0.7/jcl-over-slf4j-2.0.7.jar
+curl -fsSL --retry 3 -O https://repo1.maven.org/maven2/org/slf4j/jcl-over-slf4j/2.0.7/jcl-over-slf4j-2.0.7.jar
 cp jcl-over-slf4j-2.0.7.jar confluent-hub/confluentinc-kafka-connect-http/lib/
 ```
 

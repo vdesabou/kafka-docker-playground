@@ -20,7 +20,7 @@ cd ../../connect/connect-jdbc-mariadb-source
 if [ ! -f ${PWD}/mariadb-java-client-3.5.11.jar ]
 then
      log "Downloading mariadb-java-client-3.5.11.jar"
-     wget -q https://repo1.maven.org/maven2/org/mariadb/jdbc/mariadb-java-client/3.5.11/mariadb-java-client-3.5.11.jar
+     curl -fsSL --retry 3 -O https://repo1.maven.org/maven2/org/mariadb/jdbc/mariadb-java-client/3.5.11/mariadb-java-client-3.5.11.jar
 fi
 cd -
 

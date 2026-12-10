@@ -16,7 +16,7 @@ then
      # install deps
      # vertica.com/client_drivers now redirects to a Rocket Software page: get the same driver version from Maven Central
      log "Getting vertica-jdbc.jar 10.0.1-0 from Maven Central"
-     wget -q -O ${DIR}/vertica-jdbc.jar.tmp https://repo1.maven.org/maven2/com/vertica/jdbc/vertica-jdbc/10.0.1-0/vertica-jdbc-10.0.1-0.jar
+     curl -fsSL --retry 3 -o ${DIR}/vertica-jdbc.jar.tmp https://repo1.maven.org/maven2/com/vertica/jdbc/vertica-jdbc/10.0.1-0/vertica-jdbc-10.0.1-0.jar
      mv ${DIR}/vertica-jdbc.jar.tmp ${DIR}/vertica-jdbc.jar
 fi
 

@@ -16,17 +16,17 @@ cd ../../connect/connect-gcp-google-pubsub-source
 
 if [ ! -f ${DIR}/pubsub-group-kafka-connector-1.3.3.jar ]
 then
-     wget -q https://repo1.maven.org/maven2/com/google/cloud/pubsub-group-kafka-connector/1.3.3/pubsub-group-kafka-connector-1.3.3.jar
+     curl -fsSL --retry 3 -O https://repo1.maven.org/maven2/com/google/cloud/pubsub-group-kafka-connector/1.3.3/pubsub-group-kafka-connector-1.3.3.jar
 fi
 
 if [ ! -f ${DIR}/grpc-netty-1.75.0.jar ]
 then
-     wget -q https://repo1.maven.org/maven2/io/grpc/grpc-netty/1.75.0/grpc-netty-1.75.0.jar
+     curl -fsSL --retry 3 -O https://repo1.maven.org/maven2/io/grpc/grpc-netty/1.75.0/grpc-netty-1.75.0.jar
 fi
 
 if [ ! -f ${DIR}/grpc-rls-1.75.0.jar ]
 then
-     wget -q https://repo1.maven.org/maven2/io/grpc/grpc-rls/1.75.0/grpc-rls-1.75.0.jar
+     curl -fsSL --retry 3 -O https://repo1.maven.org/maven2/io/grpc/grpc-rls/1.75.0/grpc-rls-1.75.0.jar
 fi
 
 handle_gcp_credentials
