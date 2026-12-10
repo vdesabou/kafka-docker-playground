@@ -67,7 +67,7 @@ issue and deliver it as a pull request linked to that issue.
 
 CI (`.github/workflows/ci.yml`) runs nightly (cron) and on `workflow_dispatch` with optional `test_name` / `playground_environment` / `container_engine` / `force_run` inputs; `playground force-ci` / `scripts/launch-github-action.sh` trigger it. CI skips a test that already ran with the same versions and did not change: to verify a fix of an example, dispatch `ci.yml` on the fix branch with `test_name`, or with `playground force-ci <test> --ref <fix-branch>` (maintainers: `force_run`, the previous results of the test are ignored).
 
-CI results: each test job stores one result line per script (`<connector path>|<epoch>|<status>|<run id>|<fingerprint>`) and its sanitized output, uploaded as `ci-results-*` / `ci-output-*` artifacts. The `publish-ci-results` job merges the results into the `ci-results` branch (one commit, no history, force-pushed; only files in the result format are accepted); `run-tests.sh` and `playground update-readme` read that branch, and `update-readme` gets the output of a failed test from the `ci-output-*` artifacts of its run (kept 90 days).
+CI results: each test job stores one result line per script (`<connector path>|<epoch>|<status>|<run id>|<fingerprint>`) and its sanitized output, uploaded as `ci-results-*` / `ci-output-*` artifacts. The `publish-ci-results` job merges the results into the `ci-results` branch (one commit, no history, force-pushed; only files in the result format are accepted); `run-tests.sh` and `playground update-readme` read that branch, and `update-readme` gets the output of a failed test from the `ci-output-*` artifacts of its run (kept 30 days, the repository retention setting).
 
 ## Docs generation
 

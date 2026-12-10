@@ -407,7 +407,7 @@ jobs:
 
       - name: Upload changed connector config files
         if: always() && env.SKIP_JOB != 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: connector-configs-${{ github.job }}-${{ strategy.job-index }}
           path: /tmp/connector-configs/
@@ -417,7 +417,7 @@ jobs:
       # one line per test (published to the ci-results branch by publish-ci-results)
       - name: Upload CI results
         if: always() && env.SKIP_JOB != 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ci-results-${{ github.job }}-${{ strategy.job-index }}
           path: /tmp/ci-results-outbox/ci/
@@ -425,15 +425,15 @@ jobs:
           retention-days: 3
 
       # the sanitized outputs (sanitize_ci_log), pasted by update-readme in the 🔥 issues of the failed tests: it reads
-      # them from the run of each failed result, so they are kept as long as allowed
+      # them from the run of each failed result, so they are kept as long as the repository retention setting allows (30 days)
       - name: Upload CI outputs
         if: always() && env.SKIP_JOB != 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ci-output-${{ github.job }}-${{ strategy.job-index }}
           path: /tmp/ci-results-outbox/ci_output/
           if-no-files-found: ignore
-          retention-days: 90
+          retention-days: 30
 
   execute_one_test:
     if: ${{ github.event.inputs.test_name != '' }}
@@ -726,7 +726,7 @@ jobs:
 
       - name: Upload changed connector config files
         if: always() && env.SKIP_JOB != 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: connector-configs-${{ github.job }}-${{ strategy.job-index }}
           path: /tmp/connector-configs/
@@ -736,7 +736,7 @@ jobs:
       # one line per test (published to the ci-results branch by publish-ci-results)
       - name: Upload CI results
         if: always() && env.SKIP_JOB != 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ci-results-${{ github.job }}-${{ strategy.job-index }}
           path: /tmp/ci-results-outbox/ci/
@@ -744,15 +744,15 @@ jobs:
           retention-days: 3
 
       # the sanitized outputs (sanitize_ci_log), pasted by update-readme in the 🔥 issues of the failed tests: it reads
-      # them from the run of each failed result, so they are kept as long as allowed
+      # them from the run of each failed result, so they are kept as long as the repository retention setting allows (30 days)
       - name: Upload CI outputs
         if: always() && env.SKIP_JOB != 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ci-output-${{ github.job }}-${{ strategy.job-index }}
           path: /tmp/ci-results-outbox/ci_output/
           if-no-files-found: ignore
-          retention-days: 90
+          retention-days: 30
 
   post-build-cleanup:
     name: Cleanup resources
@@ -946,7 +946,7 @@ jobs:
     needs: [build, execute_one_test]
     steps:
       - name: Download CI results
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: ci-results-*
           path: /tmp/ci-results-artifacts
@@ -1051,7 +1051,7 @@ jobs:
           fetch-depth: 50
 
       - name: Download changed connector config files
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: connector-configs-*
           path: /tmp/connector-configs
