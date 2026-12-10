@@ -13,9 +13,11 @@ Data Sanitizer of the log analyzers: redacts secrets, IPs, hostnames, emails and
   Lines starting with @@PG (the markers of the records file: counts, line numbers, timestamps) are kept as they are,
   except the log text of the @@PGCTX@@ (context of a record) and @@PGCFGL@@ (config) lines, sanitized.
 
-- the CI logs pasted in the 🔥 GitHub issues (run-tests.sh before the upload to S3, update-readme before the issue
-  comment, see sanitize_ci_log) keep their IPs (docker networks), LDAP DNs (test users of the ldap environments) and
-  hashes, and also lose the values of the CI secrets, which GitHub masks in the job logs only:
+- the output of the CI runs (run-tests.sh before the upload to the ci-results branch, see sanitize_ci_log) keeps its
+  IPs (docker networks), LDAP DNs (test users of the ldap environments) and hashes, and also loses the values of the CI
+  secrets, which GitHub masks in the job logs only, and of the CI variables that identify an account or a resource
+  (*ENVIRONMENT, *CLUSTER_NAME, *_ID, *_ARN, *_EMAIL: run-tests.sh masks them in the job logs with ::add-mask::, see
+  ci_mask_identifiers):
 
     python3 -I sanitizer.py --keep ips,ldap-dns,hashes --workflow-secrets .github/workflows/ci.yml < log > sanitized-log
 
@@ -585,16 +587,22 @@ KEEP_CATEGORIES = ("ips", "hostnames", "emails", "ldap-dns", "hashes")
 
 # env: VAR: ${{ secrets.NAME }} lines of a GitHub workflow
 _WORKFLOW_SECRET_RE = re.compile(r'^\s*([A-Za-z_][A-Za-z0-9_]*)\s*:\s*\$\{\{\s*secrets\.', re.MULTILINE)
+# env: VAR: ${{ vars.NAME }} lines whose variable identifies an account or a resource (environment and cluster names,
+# org / tenant / project / integration ids, role ARNs, account emails), not public either: same rule as ci_mask_identifiers
+_WORKFLOW_ID_VAR_RE = re.compile(r'^\s*([A-Za-z0-9_]*(?:ENVIRONMENT|CLUSTER_NAME|_ID|_ARN|_EMAIL))\s*:\s*\$\{\{\s*vars\.',
+                                 re.MULTILINE)
 # shorter values (true, a region…) would redact unrelated words of the logs
 _MIN_SECRET_LENGTH = 6
 
 
 def workflow_secrets(workflow: str) -> Dict[str, str]:
-    """Values of the environment variables that the workflow maps from ${{ secrets.* }} (value -> variable name):
-    the whole value, the value of each key = value line of a multi-line one (AWS credentials file) and the secret
-    strings of a JSON one (private_key of a GCP keyfile)"""
+    """Values of the environment variables that the workflow maps from ${{ secrets.* }}, or from the ${{ vars.* }}
+    that identify an account or a resource (value -> variable name): the whole value, the value of each key = value
+    line of a multi-line one (AWS credentials file) and the secret strings of a JSON one (private_key of a GCP
+    keyfile)"""
     with open(workflow, encoding="utf-8") as f:
-        names = sorted(set(_WORKFLOW_SECRET_RE.findall(f.read())))
+        workflow_text = f.read()
+    names = sorted(set(_WORKFLOW_SECRET_RE.findall(workflow_text)) | set(_WORKFLOW_ID_VAR_RE.findall(workflow_text)))
     secret_key = re.compile(_SECRET_KEY, re.IGNORECASE)
     secrets = {}
     for name in names:
@@ -624,7 +632,8 @@ def main() -> int:
                     help=f"comma-separated categories not to redact: {','.join(KEEP_CATEGORIES)} (hashes: hexadecimal "
                          "checksums, digests and ids, otherwise redacted as base64)")
     ap.add_argument("--workflow-secrets", metavar="WORKFLOW",
-                    help="also redact the values of the environment variables set from ${{ secrets.* }} in this GitHub workflow")
+                    help="also redact the values of the environment variables set from ${{ secrets.* }} in this GitHub workflow, "
+                         "and from the ${{ vars.* }} named *ENVIRONMENT, *CLUSTER_NAME, *_ID, *_ARN or *_EMAIL")
     args = ap.parse_args()
     unknown = set(args.keep) - set(KEEP_CATEGORIES)
     if unknown:

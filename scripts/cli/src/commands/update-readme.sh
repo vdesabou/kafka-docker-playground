@@ -158,10 +158,12 @@ do
   extra_labels=()
   # CI job names end with "<playground_environment>" (+ " 🦭" on podman): the same test list runs in several jobs
   job_name_end_regex=" plaintext ?$"
+  # flags of playground get-ci-result for this environment, quoted in the issues
+  gh_ci_result_flags=""
   case "$environment_suffix" in
-    -cfk)        environment_label="ci_cfk";        issue_title_suffix=" (cfk)";         extra_labels=("cfk");           job_name_end_regex=" cfk ?$" ;;
-    -podman)     environment_label="ci_podman";     issue_title_suffix=" (podman)";      extra_labels=("podman");        job_name_end_regex=" plaintext 🦭$" ;;
-    -cfk-podman) environment_label="ci_cfk_podman"; issue_title_suffix=" (cfk, podman)"; extra_labels=("cfk" "podman"); job_name_end_regex=" cfk 🦭$" ;;
+    -cfk)        environment_label="ci_cfk";        issue_title_suffix=" (cfk)";         extra_labels=("cfk");           job_name_end_regex=" cfk ?$";        gh_ci_result_flags=" --environment cfk" ;;
+    -podman)     environment_label="ci_podman";     issue_title_suffix=" (podman)";      extra_labels=("podman");        job_name_end_regex=" plaintext 🦭$"; gh_ci_result_flags=" --podman" ;;
+    -cfk-podman) environment_label="ci_cfk_podman"; issue_title_suffix=" (cfk, podman)"; extra_labels=("cfk" "podman"); job_name_end_regex=" cfk 🦭$";       gh_ci_result_flags=" --environment cfk --podman" ;;
   esac
   issue_create_labels=()
   issue_edit_labels=()
@@ -413,19 +415,8 @@ do
         TEST_FAILED_COUNT[$image_version_no_dot]=$(( ${TEST_FAILED_COUNT[$image_version_no_dot]:-0} + 1 ))
         TEST_FAILED[$image_version_no_dot]="[![CP $image_version](https://img.shields.io/badge/$nb_success/$nb_tests-CP%20$image_version-red)]($html_url)"
         echo -e "🔥 CP ${image_version}${connector_version} 🕐 ${time_day_hour} 📄 [${script_name}](https://github.com/vdesabou/kafka-docker-playground/blob/master/$test/$script_name) 🔗 $html_url\n" >> ${gh_msg_file}
-        # sanitized again here: run-tests.sh sanitizes it before the upload, but not the files uploaded before
-        if [ -f ${ci_output_file} ] && ! sanitize_ci_log "${ci_output_file}"; then
-            logerror "❌ ${ci_output_file} could not be sanitized, its logs are not added to the GitHub issue"
-            echo -e "🔒 Logs not included: they could not be sanitized\n" >> ${gh_msg_file}
-        elif [ -f ${ci_output_file} ]; then
-            echo -e "<details><summary>Logs</summary>" >> ${gh_msg_file}
-            echo -e "<pre>\n" >> ${gh_msg_file}
-            echo -e "<code>\n" >> ${gh_msg_file}
-            perl -pe 's/\e\[[0-9;]*[mGKH]//g; s/^-+$/###################################################################/' ${ci_output_file} >> ${gh_msg_file}
-            echo -e "\n</code>" >> ${gh_msg_file}
-            echo -e "</pre>\n" >> ${gh_msg_file}
-            echo -e "</details>\n" >> ${gh_msg_file}
-        fi
+        # no log in the issue (public): the job link above has it, and playground get-ci-result --logs digests it
+        echo -e "📋 \`playground get-ci-result --test $test${gh_ci_result_flags} --logs\`\n" >> ${gh_msg_file}
         log "🔥 CP $image_version 🕐 ${time_day_hour} 📄 ${script_name} 🔗 $html_url"
       elif [[ "$status" = known_issue* ]]
       then

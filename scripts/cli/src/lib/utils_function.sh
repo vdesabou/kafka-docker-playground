@@ -3040,7 +3040,7 @@ function bootstrap_ccloud_environment () {
     fi
     export PATH=$PATH:/usr/local/bin
     log "⛺ log in to Confluent Cloud"
-    confluent login --save
+    ccloud_mask_org_id confluent login --save
   fi
 
   # --no-open: the end of playground run prints the link of the HTML report
@@ -8439,10 +8439,10 @@ function ci_results_download () {
   return $ret
 }
 
-# Sanitizes, in place, the output of a CI run before it leaves the job (S3, then the comments of the 🔥 GitHub issues):
-# the values of the CI secrets (GitHub masks them in the job logs only), the secret-looking values, hostnames and emails
-# are redacted, IPs, LDAP DNs and hashes are kept. Fails, leaving the file as it is, when python3 or the sanitizer fail: the caller must not
-# share it then.
+# Sanitizes, in place, the output of a CI run before it leaves the job (the ci-results branch): the values of the CI
+# secrets (GitHub masks them in the job logs only) and of the CI variables that identify an account or a resource (see
+# ci_mask_identifiers), the secret-looking values, hostnames and emails are redacted, IPs, LDAP DNs and hashes are
+# kept. Fails, leaving the file as it is, when python3 or the sanitizer fail: the caller must not share it then.
 #
 #   sanitize_ci_log "$file_output"
 function sanitize_ci_log () {
@@ -8456,6 +8456,37 @@ function sanitize_ci_log () {
     return 1
   fi
   mv "$file.sanitized" "$file"
+}
+
+# GitHub Actions only: masks (***) in the job logs, which are public, the values of the CI variables that identify an
+# account or a resource: the ${{ vars.* }} of ci.yml named *ENVIRONMENT, *CLUSTER_NAME, *_ID, *_ARN or *_EMAIL
+# (environment and cluster names, org / tenant / project / integration ids, role ARNs, account emails). GitHub masks
+# the secrets, not the variables.
+# Same rule as _WORKFLOW_ID_VAR_RE of tools/report-common/sanitizer.py, which redacts them from the output uploaded to
+# the ci-results branch. Values shorter than 6 characters are left (a mask that short hides unrelated words).
+#
+#   ci_mask_identifiers
+function ci_mask_identifiers () {
+  [ "$GITHUB_ACTIONS" == "true" ] || return 0
+  local root name value
+  root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
+  [ -n "$root_folder" ] && root="$root_folder"
+  for name in $(grep -oE '^[[:space:]]*[A-Za-z0-9_]*(ENVIRONMENT|CLUSTER_NAME|_ID|_ARN|_EMAIL)[[:space:]]*:[[:space:]]*\$\{\{[[:space:]]*vars\.' \
+      "$root/.github/workflows/ci.yml" | sed -E 's/^[[:space:]]*([A-Za-z0-9_]+).*/\1/' | sort -u)
+  do
+    value="${!name}"
+    [ ${#value} -ge 6 ] && echo "::add-mask::$value"
+  done
+  return 0
+}
+
+# Masks the organization id that 'confluent login' prints ('Logged in as "<email>" for organization "<uuid>" ("<name>").')
+# in the output of a command, keeping its exit code:
+#
+#   ccloud_mask_org_id confluent login --save
+function ccloud_mask_org_id () {
+  "$@" 2>&1 | sed -E 's/(organization )"[0-9a-fA-F-]{36}"/\1"<ORG-ID>"/g'
+  return "${PIPESTATUS[0]}"
 }
 
 # helm chart version of a CFK version (environment/cfk/start.sh, playground cfk operator upgrade)
