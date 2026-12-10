@@ -16,7 +16,7 @@ if [ ! -z "$CONNECTOR_TAG" ] && ! version_gt $CONNECTOR_TAG "1.7.13"
 then
      if [ ! -f ${DIR}/jcl-over-slf4j-2.0.7.jar ]
      then
-          wget -q -P ${DIR} https://repo1.maven.org/maven2/org/slf4j/jcl-over-slf4j/2.0.7/jcl-over-slf4j-2.0.7.jar
+          curl -fsSL --retry 3 --output-dir ${DIR} -O https://repo1.maven.org/maven2/org/slf4j/jcl-over-slf4j/2.0.7/jcl-over-slf4j-2.0.7.jar
      fi
      mkdir -p ${DIR}/../../confluent-hub/confluentinc-kafka-connect-http/lib/
      cp ${DIR}/jcl-over-slf4j-2.0.7.jar ${DIR}/../../confluent-hub/confluentinc-kafka-connect-http/lib/

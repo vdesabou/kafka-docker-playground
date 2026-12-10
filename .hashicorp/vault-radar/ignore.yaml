@@ -33,3 +33,25 @@
     # FileConfigProvider reference ${file:/data:password}, resolved at runtime from
     # a file generated per run (random password of the throwaway pg* cluster).
     - connect/connect-aws-redshift-sink/redshift-sink-with-assuming-iam-role.sh
+
+    # HTTP Sink / HTTP Source (v1 and v2) OAuth2 examples: a commented or logged curl to the local token endpoint with
+    # 'Authorization: Basic …', the base64 of the known-placeholder client credentials of the throwaway in-container
+    # OAuth2 server (confidentialApplication:topSecret) or Keycloak client (kc-client:kc-secret).
+    - connect/connect-http-sink/http_oauth2_auth.sh
+    - connect/connect-http-v2-sink/http_v2_oauth2_auth.sh
+    - connect/connect-http-source/http-source-oauth2.sh
+    - connect/connect-http-v2-source/http-v2-source-oauth2.sh
+
+    # HTTP Source (v1 and v2) cursor pagination examples: a comment shows the shape of a response, with a truncated
+    # sample "nextPageToken" (a page cursor of the local HTTP server, not a credential).
+    - connect/connect-http-source/http-source-cursor-pagination.sh
+    - connect/connect-http-v2-source/http-v2-source-cursor-pagination.sh
+
+    # Snowflake JDBC sink / source examples: private_key_file_pwd=confluent in the JDBC URL is the passphrase of the
+    # RSA key pair the script generates on each run (openssl … -passout pass:confluent), discarded afterwards.
+    - connect/connect-jdbc-snowflake-sink/jdbc-snowflake-sink.sh
+    - connect/connect-jdbc-snowflake-source/jdbc-snowflake-source.sh
+
+    # Playground Academy page: connector configs quoted from the examples, whose JDBC URLs hold the known-placeholder
+    # credentials of the local Postgres container (user=myuser&password=mypassword).
+    - docs/academy.md
