@@ -56,7 +56,7 @@ EOF
 Waiting for the `Person` nodes, then verifying the data with `cypher-shell`:
 
 ```bash
-docker exec -i neo4j cypher-shell << 'EOF'
+playground container exec -c neo4j --command "cypher-shell" << 'EOF'
 MATCH (p:Person)-[:BELONGS_TO]->(f:Family) RETURN p.name, p.surname, p.from, f.name LIMIT 10;
 EOF
 ```

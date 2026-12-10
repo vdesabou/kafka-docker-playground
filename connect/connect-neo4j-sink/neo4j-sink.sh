@@ -54,7 +54,7 @@ CUR_WAIT=0
 nb_persons=0
 while [ "$nb_persons" -lt 1 ]
 do
-     nb_persons=$(echo "MATCH (p:Person {from: 'AVRO'}) RETURN count(p);" | docker exec -i neo4j cypher-shell --format plain 2>/dev/null | tail -1 | tr -dc '0-9')
+     nb_persons=$(echo "MATCH (p:Person {from: 'AVRO'}) RETURN count(p);" | playground --output-level ERROR container exec -c neo4j --command "cypher-shell --format plain" 2>/dev/null | tail -1 | tr -dc '0-9')
      nb_persons=${nb_persons:-0}
      if [ "$nb_persons" -lt 1 ]
      then
@@ -71,7 +71,8 @@ done
 log "✅ $nb_persons Person nodes in Neo4j"
 
 log "Verify data is present in Neo4j using cypher-shell CLI"
-docker exec -i neo4j cypher-shell > /tmp/result.log << 'EOF'
+# playground container exec: docker exec on plaintext, kubectl exec in the neo4j pod on cfk
+playground --output-level ERROR container exec -c neo4j --command "cypher-shell" > /tmp/result.log << 'EOF'
 MATCH (p:Person)-[:BELONGS_TO]->(f:Family) RETURN p.name, p.surname, p.from, f.name LIMIT 10;
 EOF
 cat /tmp/result.log
