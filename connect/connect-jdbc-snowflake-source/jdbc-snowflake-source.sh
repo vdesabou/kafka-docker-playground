@@ -11,42 +11,10 @@ then
      exit 111
 fi
 
-logwarn "Using JDBC with snowflake comes with caveats, see https://github.com/vdesabou/kafka-docker-playground/blob/084a41e82b2bb4ef0f2c98e46bd68cf2a9bf780d/connect/connect-jdbc-snowflake-source/README.md?plain=1#L8C1-L8C11"
-logwarn "the example is no longer working with CP 8.0 getting:"
+logwarn "The JDBC connector has no Snowflake dialect (generic dialect): see the Caveats section of the README"
 
-echo "
-[2025-06-18 12:17:21,116] ERROR [jdbc-snowflake-source|task-0] Failed to get current time from DB using Generic and query 'SELECT CURRENT_TIMESTAMP' (io.confluent.connect.jdbc.dialect.GenericDatabaseDialect:587)
-net.snowflake.client.jdbc.SnowflakeSQLLoggedException: JDBC driver internal error: Fail to retrieve row count for first arrow chunk: sun.misc.Unsafe or java.nio.DirectByteBuffer.<init>(long, int) not available.
-        at net.snowflake.client.jdbc.SnowflakeResultSetSerializableV1.setFirstChunkRowCountForArrow(SnowflakeResultSetSerializableV1.java:1079) ~[snowflake-jdbc-3.13.16.jar:3.13.16]
-        at net.snowflake.client.jdbc.SnowflakeResultSetSerializableV1.create(SnowflakeResultSetSerializableV1.java:562) ~[snowflake-jdbc-3.13.16.jar:3.13.16]
-        at net.snowflake.client.jdbc.SnowflakeResultSetSerializableV1.create(SnowflakeResultSetSerializableV1.java:479) ~[snowflake-jdbc-3.13.16.jar:3.13.16]
-        at net.snowflake.client.core.SFResultSetFactory.getResultSet(SFResultSetFactory.java:29) ~[snowflake-jdbc-3.13.16.jar:3.13.16]
-        at net.snowflake.client.core.SFStatement.executeQueryInternal(SFStatement.java:220) ~[snowflake-jdbc-3.13.16.jar:3.13.16]
-        at net.snowflake.client.core.SFStatement.executeQuery(SFStatement.java:135) ~[snowflake-jdbc-3.13.16.jar:3.13.16]
-        at net.snowflake.client.core.SFStatement.execute(SFStatement.java:767) ~[snowflake-jdbc-3.13.16.jar:3.13.16]
-        at net.snowflake.client.core.SFStatement.execute(SFStatement.java:677) ~[snowflake-jdbc-3.13.16.jar:3.13.16]
-        at net.snowflake.client.jdbc.SnowflakeStatementV1.executeQueryInternal(SnowflakeStatementV1.java:238) ~[snowflake-jdbc-3.13.16.jar:3.13.16]
-        at net.snowflake.client.jdbc.SnowflakeStatementV1.executeQuery(SnowflakeStatementV1.java:133) ~[snowflake-jdbc-3.13.16.jar:3.13.16]
-        at io.confluent.connect.jdbc.dialect.GenericDatabaseDialect.currentTimeOnDB(GenericDatabaseDialect.java:577) ~[kafka-connect-jdbc-10.8.4.jar:?]
-        at io.confluent.connect.jdbc.source.TimestampIncrementingTableQuerier.endTimestampValue(TimestampIncrementingTableQuerier.java:258) ~[kafka-connect-jdbc-10.8.4.jar:?]
-        at io.confluent.connect.jdbc.source.TimestampIncrementingCriteria.setQueryParametersTimestampIncrementing(TimestampIncrementingCriteria.java:147) ~[kafka-connect-jdbc-10.8.4.jar:?]
-        at io.confluent.connect.jdbc.source.TimestampIncrementingCriteria.setQueryParameters(TimestampIncrementingCriteria.java:134) ~[kafka-connect-jdbc-10.8.4.jar:?]
-        at io.confluent.connect.jdbc.source.TimestampIncrementingTableQuerier.executeQuery(TimestampIncrementingTableQuerier.java:218) ~[kafka-connect-jdbc-10.8.4.jar:?]
-        at io.confluent.connect.jdbc.source.TimestampIncrementingTableQuerier.maybeStartQuery(TimestampIncrementingTableQuerier.java:169) ~[kafka-connect-jdbc-10.8.4.jar:?]
-        at io.confluent.connect.jdbc.source.JdbcSourceTask.poll(JdbcSourceTask.java:503) ~[kafka-connect-jdbc-10.8.4.jar:?]
-        at org.apache.kafka.connect.runtime.AbstractWorkerSourceTask.poll(AbstractWorkerSourceTask.java:498) ~[connect_runtime_runtime-project.jar:?]
-        at org.apache.kafka.connect.runtime.AbstractWorkerSourceTask.execute(AbstractWorkerSourceTask.java:370) ~[connect_runtime_runtime-project.jar:?]
-        at org.apache.kafka.connect.runtime.WorkerTask.doRun(WorkerTask.java:266) ~[connect_runtime_runtime-project.jar:?]
-        at org.apache.kafka.connect.runtime.WorkerTask.run(WorkerTask.java:322) ~[connect_runtime_runtime-project.jar:?]
-        at org.apache.kafka.connect.runtime.AbstractWorkerSourceTask.run(AbstractWorkerSourceTask.java:83) ~[connect_runtime_runtime-project.jar:?]
-        at org.apache.kafka.connect.runtime.isolation.Plugins.lambda$withClassLoader$7(Plugins.java:356) ~[connect_runtime_runtime-project.jar:?]
-        at java.base/java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:572) ~[?:?]
-        at java.base/java.util.concurrent.FutureTask.run(FutureTask.java:317) ~[?:?]
-        at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1144) ~[?:?]
-        at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:642) ~[?:?]
-        at java.base/java.lang.Thread.run(Thread.java:1583) [?:?]"
-
-logwarn "upgrading driver fixes this issue, but then we get another issue with timestamp column, see below JDBC type 2014 (TIMESTAMPTZ) not currently supported"
+# version of the Snowflake JDBC driver copied in the lib folder of the JDBC connector
+SNOWFLAKE_JDBC_VERSION=${SNOWFLAKE_JDBC_VERSION:-3.28.0}
 
 # unique per script and environment, see snowflake_object_name
 PLAYGROUND_DB=$(snowflake_object_name PG_DB JDBCSRC)
@@ -55,15 +23,10 @@ PLAYGROUND_CONNECTOR_ROLE=$(snowflake_object_name PG_ROLE JDBCSRC)
 PLAYGROUND_USER=$(snowflake_object_name PG_USER JDBCSRC)
 
 cd ../../connect/connect-jdbc-snowflake-source
-if [ ! -f ${PWD}/snowflake-jdbc-3.24.2.jar ]
+if [ ! -f ${PWD}/snowflake-jdbc-${SNOWFLAKE_JDBC_VERSION}.jar ]
 then
-     # newest versions do not work well with timestamp date, getting:
-     # WARN JDBC type 2014 (TIMESTAMPIZ) not currently supported
-     log "Downloading snowflake-jdbc-3.24.2.jar"
-     curl -fsSL --retry 3 -O https://repo1.maven.org/maven2/net/snowflake/snowflake-jdbc/3.24.2/snowflake-jdbc-3.24.2.jar
-
-     # Any client driver version lower than what is listed below will be out of support as of February 1, 2024 based on the Snowflake Support policy https://go.snowflake.net/MjUyLVJGTy0yMjcAAAGWh1BWRfzuIKlEygL2SdqHsjvjZNQtWweD5pNexBO1BjoOYgzGFPj8zryM-ZcQLWuqmjI6kY4=
-     # Snowflake JDBC Driver 3.13.27
+     log "Downloading snowflake-jdbc-${SNOWFLAKE_JDBC_VERSION}.jar"
+     curl -fsSL --retry 3 -O https://repo1.maven.org/maven2/net/snowflake/snowflake-jdbc/${SNOWFLAKE_JDBC_VERSION}/snowflake-jdbc-${SNOWFLAKE_JDBC_VERSION}.jar
 fi
 cd -
 
@@ -177,7 +140,9 @@ cd ../../connect/connect-jdbc-snowflake-source
 
 # Copy JAR files to confluent-hub
 mkdir -p ../../confluent-hub/confluentinc-kafka-connect-jdbc/lib/
-cp ../../connect/connect-jdbc-snowflake-source/snowflake-jdbc-3.24.2.jar ../../confluent-hub/confluentinc-kafka-connect-jdbc/lib/snowflake-jdbc-3.24.2.jar
+# only one driver version in the lib folder
+rm -f ../../confluent-hub/confluentinc-kafka-connect-jdbc/lib/snowflake-jdbc-*.jar
+cp ../../connect/connect-jdbc-snowflake-source/snowflake-jdbc-${SNOWFLAKE_JDBC_VERSION}.jar ../../confluent-hub/confluentinc-kafka-connect-jdbc/lib/snowflake-jdbc-${SNOWFLAKE_JDBC_VERSION}.jar
 cd -
 PLAYGROUND_ENVIRONMENT=${PLAYGROUND_ENVIRONMENT:-"plaintext"}
 playground start-environment --environment "${PLAYGROUND_ENVIRONMENT}" --docker-compose-override-file "${PWD}/docker-compose.plaintext.yml"
@@ -189,7 +154,8 @@ USE DATABASE $PLAYGROUND_DB;
 USE SCHEMA MYSCHEMA;
 USE WAREHOUSE $PLAYGROUND_WAREHOUSE;
 create or replace sequence seq1;
-create or replace table FOO (id number default seq1.nextval, f1 string, update_ts timestamp default current_timestamp());
+-- TIMESTAMP_NTZ holding UTC wall clock time (sysdate() is the current UTC time as TIMESTAMP_NTZ)
+create or replace table FOO (id number default seq1.nextval, f1 string, update_ts timestamp_ntz default sysdate());
 insert into FOO (f1) values ('value1');
 insert into FOO (f1) values ('value2');
 insert into FOO (f1) values ('value3');
@@ -201,7 +167,8 @@ USE ROLE $PLAYGROUND_CONNECTOR_ROLE;
 USE DATABASE $PLAYGROUND_DB;
 USE SCHEMA MYSCHEMA;
 USE WAREHOUSE $PLAYGROUND_WAREHOUSE;
-create or replace view MYVIEWFORFOO as select id,f1, convert_timezone('UTC', update_ts) as update_ts from FOO;
+-- no convert_timezone('UTC', update_ts): with 2 arguments it returns a TIMESTAMP_TZ, reported as JDBC type 2014 (not supported by the generic dialect)
+create or replace view MYVIEWFORFOO as select id, f1, update_ts from FOO;
 EOF
 
 docker run --quiet --rm -i -e SNOWSQL_PWD="$SNOWFLAKE_PASSWORD" -e RSA_PUBLIC_KEY="$RSA_PUBLIC_KEY" kurron/snowsql --username $SNOWFLAKE_USERNAME -a $SNOWFLAKE_ACCOUNT_NAME << EOF
@@ -209,8 +176,10 @@ USE ROLE SECURITYADMIN;
 grant select on view $PLAYGROUND_DB.MYSCHEMA.MYVIEWFORFOO to role $PLAYGROUND_CONNECTOR_ROLE;
 EOF
 
-# https://docs.snowflake.com/en/user-guide/jdbc-configure.html#jdbc-driver-connection-string
-CONNECTION_URL="jdbc:snowflake://$SNOWFLAKE_ACCOUNT_NAME.snowflakecomputing.com/?warehouse=$PLAYGROUND_WAREHOUSE&db=$PLAYGROUND_DB&role=$PLAYGROUND_CONNECTOR_ROLE&schema=MYSCHEMA&user=$PLAYGROUND_USER&private_key_file=/tmp/snowflake_key.p8&private_key_file_pwd=confluent&tracing=ALL"
+# https://docs.snowflake.com/en/developer-guide/jdbc/jdbc-configure#jdbc-driver-connection-string
+# TIMEZONE=UTC: the connector binds its timestamp bounds as TIMESTAMP_LTZ, compared with the TIMESTAMP_NTZ column in the
+# session time zone (America/Los_Angeles by default): without it, rows are re-sent on every poll (or skipped east of UTC)
+CONNECTION_URL="jdbc:snowflake://$SNOWFLAKE_ACCOUNT_NAME.snowflakecomputing.com/?warehouse=$PLAYGROUND_WAREHOUSE&db=$PLAYGROUND_DB&role=$PLAYGROUND_CONNECTOR_ROLE&schema=MYSCHEMA&user=$PLAYGROUND_USER&private_key_file=/tmp/snowflake_key.p8&private_key_file_pwd=confluent&TIMEZONE=UTC"
 VIEW="$PLAYGROUND_DB.MYSCHEMA.MYVIEWFORFOO"
 
 log "Creating JDBC Snowflake Source connector"
@@ -224,6 +193,7 @@ playground connector create-or-update --connector jdbc-snowflake-source  << EOF
      "mode": "timestamp+incrementing",
      "timestamp.column.name": "UPDATE_TS",
      "incrementing.column.name": "ID",
+     "db.timezone": "UTC",
      "topic.prefix": "snowflake-",
      "validate.non.null":"false",
      "errors.log.enable": "true",
@@ -235,3 +205,25 @@ sleep 15
 
 log "Verifying topic snowflake-MYVIEWFORFOO"
 playground topic consume --topic snowflake-MYVIEWFORFOO --min-expected-messages 3 --timeout 60
+
+log "Insert a 4th row"
+docker run --quiet --rm -i -e SNOWSQL_PWD="$SNOWFLAKE_PASSWORD" kurron/snowsql --username $SNOWFLAKE_USERNAME -a $SNOWFLAKE_ACCOUNT_NAME << EOF
+USE ROLE $PLAYGROUND_CONNECTOR_ROLE;
+USE DATABASE $PLAYGROUND_DB;
+USE SCHEMA MYSCHEMA;
+USE WAREHOUSE $PLAYGROUND_WAREHOUSE;
+insert into FOO (f1) values ('value4');
+EOF
+
+# several polls (poll.interval.ms is 5 s by default): each row must be sent once
+sleep 30
+
+log "Verifying that topic snowflake-MYVIEWFORFOO has exactly 4 records (no row re-sent)"
+nb_records=$(playground topic get-number-records --topic snowflake-MYVIEWFORFOO | tail -1)
+if [ "$nb_records" != "4" ]
+then
+     logerror "❌ expected 4 records in topic snowflake-MYVIEWFORFOO, got $nb_records"
+     playground topic consume --topic snowflake-MYVIEWFORFOO --max-messages 20
+     exit 1
+fi
+log "✅ 4 records, each row sent once"
