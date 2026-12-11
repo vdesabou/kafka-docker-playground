@@ -73,7 +73,7 @@ jobs:
           MILESTONE_NUMBER: ${{ steps.milestone.outputs.number }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
         run: |
-          for i in $(seq 1 30); do
+          for _ in $(seq 1 30); do
             if [ -n "${ISSUE_NUMBER}" ]; then
               open=$(gh api "repos/${GITHUB_REPOSITORY}/issues?milestone=${MILESTONE_NUMBER}&state=open&per_page=100" --paginate --jq ".[] | select(.number == ${ISSUE_NUMBER}) | .number" | wc -l | tr -d ' ')
               echo "issue #${ISSUE_NUMBER} still listed as open in milestone ${MILESTONE_NUMBER}: ${open}"
@@ -127,17 +127,25 @@ jobs:
             ' changelog_orig.md > after_current.md
             
             # Build new changelog
-            cat before_current.md > ./docs/changelog.md
-            echo "## ${current_month}" >> ./docs/changelog.md
-            cat release_notes_formatted.md >> ./docs/changelog.md
-            cat after_current.md >> ./docs/changelog.md
+            # after_current.md starts with the next "## <month>" heading: without a blank line before it, the markdown
+            # parser of docsify keeps the last list open across the headings, and renders it loose (a gap between items)
+            {
+              cat before_current.md
+              echo "## ${current_month}"
+              cat release_notes_formatted.md
+              echo ""
+              cat after_current.md
+            } > ./docs/changelog.md
           else
             echo "Creating new month section '${current_month}'"
-            echo "# 📜 Change Log" > ./docs/changelog.md
-            echo "" >> ./docs/changelog.md
-            echo "## ${current_month}" >> ./docs/changelog.md
-            cat release_notes_formatted.md >> ./docs/changelog.md
-            cat changelog_tmp.md >> ./docs/changelog.md
+            # changelog_tmp.md starts with the blank line that follows the title of the original file
+            {
+              echo "# 📜 Change Log"
+              echo ""
+              echo "## ${current_month}"
+              cat release_notes_formatted.md
+              cat changelog_tmp.md
+            } > ./docs/changelog.md
           fi
 
       # values passed through env, not inlined in the script: in a plain YAML scalar ' #' starts a comment
