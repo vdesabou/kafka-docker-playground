@@ -57,7 +57,7 @@ jobs:
         #   ccloud/fm-azure-blob-storage-sink ccloud/fm-azure-blob-storage-source ccloud/fm-azure-cognitive-search-sink ccloud/fm-azure-cosmosdb-sink
         #   ccloud/fm-azure-cosmosdb-source ccloud/fm-azure-cosmosdb-v2-sink ccloud/fm-azure-cosmosdb-v2-source ccloud/fm-azure-data-explorer-kusto-sink
         #   ccloud/fm-azure-data-lake-storage-gen2-sink ccloud/fm-azure-event-hubs-source ccloud/fm-azure-functions-sink ccloud/fm-azure-log-analytics-sink
-        #   ccloud/fm-azure-log-analytics-v2-sink ccloud/fm-azure-service-bus-source ccloud/fm-azure-synapse-analytics-sink ccloud/fm-debezium-gcp-spanner-source
+        #   ccloud/fm-azure-log-analytics-v2-sink ccloud/fm-azure-service-bus-source ccloud/fm-azure-synapse-analytics-sink ccloud/fm-databricks-delta-lake-sink ccloud/fm-debezium-gcp-spanner-source
         #   ccloud/fm-gcp-bigquery-source ccloud/fm-gcp-bigquery-v2-sink ccloud/fm-gcp-bigtable-sink ccloud/fm-gcp-cloud-functions-gen2-sink
         #   ccloud/fm-gcp-firestore-sink ccloud/fm-gcp-gcs-sink ccloud/fm-gcp-gcs-source ccloud/fm-gcp-pubsub-source ccloud/fm-gcp-spanner-sink
         #   ccloud/fm-microsoft-dynamics-365-crm-source connect/connect-aws-cloudwatch-logs-source connect/connect-aws-cloudwatch-metrics-sink
@@ -75,8 +75,6 @@ jobs:
                       # requiring ngrok
                       "🚀1️⃣ ccloud/fm-debezium-mysql-v2-source ccloud/fm-debezium-sqlserver-v2-source ccloud/fm-elasticsearch-sink ccloud/fm-elasticsearch-v2-sink ccloud/fm-jdbc-sqlserver-sink ccloud/fm-jdbc-sqlserver-source ccloud/fm-ibm-mq-source ccloud/fm-ibm-mq-sink ccloud/fm-jdbc-mysql-source ccloud/fm-jdbc-postgresql-sink ccloud/fm-mqtt-source ccloud/fm-mqtt-sink ccloud/fm-debezium-postgresql-v2-source ccloud/fm-jdbc-postgresql-source ccloud/fm-jdbc-ibmdb2-source ccloud/fm-chromadb-sink ccloud/fm-datastax-sink",
                       
-                      "🚀 ccloud/fm-databricks-delta-lake-sink ccloud/fully-managed-datadog-metrics-sink",
-
                       "🚀 ccloud/fm-salesforce-cdc-source ccloud/fm-salesforce-platform-events-sink ccloud/fm-salesforce-pushtopics-source ccloud/fm-salesforce-sobject-sink ccloud/fm-snowflake-sink ccloud/fm-snowflake-source ccloud/fm-github-source ccloud/fm-jira-source ccloud/fm-marketo-sink ccloud/fm-stripe-source",
 
                       "🚀 ccloud/fm-mongodb-atlas-source ccloud/fm-mongodb-atlas-sink ccloud/fm-salesforce-bulkapi-source ccloud/fm-salesforce-bulkapi-2-0-source ccloud/fm-salesforce-v2-source",
@@ -358,8 +356,6 @@ jobs:
           BORE_SECRET: ${{ secrets.BORE_SECRET }}
           DATABRICKS_AWS_BUCKET_NAME: ${{ vars.DATABRICKS_AWS_BUCKET_NAME}}
           DATABRICKS_AWS_BUCKET_REGION: ${{ vars.DATABRICKS_AWS_BUCKET_REGION}}
-          DATABRICKS_AWS_STAGING_S3_ACCESS_KEY_ID: ${{ secrets.DATABRICKS_AWS_STAGING_S3_ACCESS_KEY_ID}}
-          DATABRICKS_AWS_STAGING_S3_SECRET_ACCESS_KEY: ${{ secrets.DATABRICKS_AWS_STAGING_S3_SECRET_ACCESS_KEY}}
           DATABRICKS_SERVER_HOSTNAME: ${{ vars.DATABRICKS_SERVER_HOSTNAME}}
           DATABRICKS_HTTP_PATH: ${{ vars.DATABRICKS_HTTP_PATH}}
           DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN}}
@@ -677,8 +673,6 @@ jobs:
           BORE_SECRET: ${{ secrets.BORE_SECRET }}
           DATABRICKS_AWS_BUCKET_NAME: ${{ vars.DATABRICKS_AWS_BUCKET_NAME}}
           DATABRICKS_AWS_BUCKET_REGION: ${{ vars.DATABRICKS_AWS_BUCKET_REGION}}
-          DATABRICKS_AWS_STAGING_S3_ACCESS_KEY_ID: ${{ secrets.DATABRICKS_AWS_STAGING_S3_ACCESS_KEY_ID}}
-          DATABRICKS_AWS_STAGING_S3_SECRET_ACCESS_KEY: ${{ secrets.DATABRICKS_AWS_STAGING_S3_SECRET_ACCESS_KEY}}
           DATABRICKS_SERVER_HOSTNAME: ${{ vars.DATABRICKS_SERVER_HOSTNAME}}
           DATABRICKS_HTTP_PATH: ${{ vars.DATABRICKS_HTTP_PATH}}
           DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN}}
