@@ -11,7 +11,7 @@ records that match it. Give it an exact payload and it sends that. The same comm
 
 | You give | What is sent | Serializer | Schema registered |
 | --- | --- | --- | --- |
-| an **Avro** schema (`"type": "record"`) | random records, generated with `avro-tools random` | `kafka-avro-console-producer` | yes, `<topic>-value` |
+| an **Avro** schema (`"type": "record"`) | random records, generated with `avro-tools random`, values made realistic from the field names | `kafka-avro-console-producer` | yes, `<topic>-value` |
 | a **JSON Schema** (`"type": "object"`) | random records, generated with `json-schema-faker` | `kafka-json-schema-console-producer` | yes |
 | a **Protobuf** schema (`proto3`) | random records, generated with `protobuf-faker` | `kafka-protobuf-console-producer` | yes |
 | a **datagen** schema (Avro with `arg.properties`) | JSON strings, generated with `avro-random-generator` (same generator as the Datagen source connector) | `kafka-console-producer` | **no** |
@@ -72,6 +72,22 @@ EOF
 playground topic produce -t leads --nb-messages 10 --value scripts/cli/predefined-schemas/avro/lead.avsc
 playground topic produce -t leads --nb-messages 10 --value @predefined-schemas/protobuf/customer.proto
 
+# realistic Avro values: picked from the field names, or chosen with a "faker" attribute (any faker method, with its arguments)
+playground topic produce -t bookings --nb-messages 5 << 'EOF'
+{
+  "type": "record", "name": "Booking", "namespace": "com.example",
+  "fields": [
+    {"name": "booking_id", "type": {"type": "string", "logicalType": "uuid"}},
+    {"name": "email", "type": "string"},
+    {"name": "price", "type": "double"},
+    {"name": "status", "type": "string", "faker": "helpers.arrayElement(['CONFIRMED', 'CANCELLED', 'CHECKED_IN'])"},
+    {"name": "passengers", "type": "int", "faker": "number.int({ min: 1, max: 6 })"},
+    {"name": "airport", "type": "string", "faker": "airline.airport"},
+    {"name": "seat", "type": ["null", "string"], "default": null, "faker": "airline.seat"}
+  ]
+}
+EOF
+
 # an exact payload, %g being the record number
 playground topic produce -t ticks --nb-messages 5 --value '{"tick": %g}'
 
@@ -85,13 +101,51 @@ echo '{"order_id": 1, "customer": "acme", "amount": 9.99}' | playground topic pr
 Gotchas:
 
 - **`--derive-value-schema-as` keeps the shape of your record, not its values.** It derives a schema, then generates
-  random records from it (`amount: 0.45`, not `9.99`). To send the record itself, add `--forced-value` with the same
+  random records from it (`amount: 4519.23`, not `9.99`). To send the record itself, add `--forced-value` with the same
   JSON.
 - **`--generate-only`** prints the records without sending anything. Use it to get the skeleton of a record for a
   complex schema, edit one, and send it with `--forced-value`.
 - **Raw payloads** from stdin: one JSON per line → one record per line; one multi-line JSON document → minified into a
   single record; any other text → one record per line. A line between double quotes is only taken for an Avro
   schema when it is a primitive type (`"string"`, `"long"`…): `"John","Doe"` is a raw record.
+- **Avro values are picked from the field names.** `avro-tools random` gives the structure, then each string or
+  number is replaced by a faker value that matches its name: `email` → `Nia.Legros@yahoo.com`, `city`, `country`,
+  `phone`, `url`, `*_id` → `12IIZNBQ7J`, a `uuid` logical type → a real UUID, `price` / `amount` / `balance` →
+  `1081.32`, `age` → 18 to 90, `quantity` / `*_count` → 1 to 100, `description` → a sentence; a field with no hint gets a
+  few words. A plain `id` or `count` (and any other `int` / `long` without a hint) keeps the sequence of `avro-tools`:
+  `1`, `2`, `3`… Enums, booleans, bytes, decimals, dates and timestamps are kept as generated, unless the field has a
+  `faker` attribute. The example above gives:
+
+  ```json
+  {"booking_id":"80f17400-0b7f-4aac-8607-dd0cb80d7402","email":"Jeanne83@hotmail.com","price":6523.09,"status":"CANCELLED","passengers":6,"airport":"Nadi International Airport","seat":{"string":"15D"}}
+  ```
+
+  To choose the generator of a field, add a `faker` attribute with any method of [faker](https://fakerjs.dev/api/),
+  arguments written as in its docs (nothing is evaluated: only literal arguments). The attribute is registered with
+  the schema and ignored by Avro:
+
+  | `"faker": …` | Gives |
+  | --- | --- |
+  | `"internet.email"` (or `"faker.internet.email()"`) | `Lucas.Mraz62@hotmail.com` |
+  | `"helpers.arrayElement(['NEW', 'SHIPPED', 'DELIVERED'])"` | one of the values: a status, a type, a country code… |
+  | `"number.int({ min: 1, max: 6 })"` on an `int` / `long` | `4` |
+  | `"number.float({ min: 10, max: 100, fractionDigits: 2 })"` on a `double` | `57.31` |
+  | `"string.alphanumeric({ length: 8, casing: 'upper' })"` | `K3J9Q0ZD` |
+  | `"date.soon({ days: 30 })"` on a `string` | `2026-12-25T00:02:47.129Z` |
+  | `"date.recent({ days: 30 })"` on a `timestamp-millis` / `-micros`, `date`, `time-millis` | the date, converted to the logical type (epoch millis or micros, days since epoch…) |
+  | `"number.float({ min: 1, max: 5000, fractionDigits: 2 })"` on a `decimal` (bytes or fixed) | `1352.67`, encoded with the `scale` of the schema |
+  | `"airline.airport"`, `"company.name"`, `"commerce.productName"`, `"finance.iban"`, `"vehicle.vin"` | a value of the topic (an object gives its `name`) |
+
+  Two predefined schemas are complete examples:
+  - `@predefined-schemas/avro/customer.avsc`: `faker` attributes give a full street address, a `last_sale_price`
+    decimal between 1 and 5000, a `last_sale_date` timestamp in the last 90 days and a `last_connection` date in the
+    last 30 days; the names give `first_name` / `last_name`, `count` stays a sequence.
+  - `@predefined-schemas/avro/lead.avsc` (a Salesforce Lead): `faker` attributes give its picklists (`Status`,
+    `LeadSource`, `Industry`, `Rating`, `Salutation`), an 18-character `Id` and a job `Title`, the field names do the
+    rest (`Email`, `Phone`, `City`, `PostalCode`, `Latitude`…).
+
+  A wrong method stops the rewrite: `⚠️ could not make the generated avro values realistic, sending the avro-tools values: field seat: "faker": "airline.sit" is not a faker method`
+  and the records are sent with the `avro-tools` values.
 - **Avro unions** are shown in their JSON encoding (`{"string": "Ona"}`): that's the form `--forced-value` expects
   too.
 - `--no-null` never generates `null` for optional fields (Avro and JSON Schema only, forced by `--record-size`).
@@ -347,6 +401,7 @@ playground stop
 | --- | --- |
 | "sink fails with `Unknown magic byte!`" | send raw JSON to a topic the sink reads with `AvroConverter`: `--value '{"id": %g}'` (no schema, no magic byte) |
 | "this one record breaks the connector" | `--generate-only` with the customer's schema for the skeleton, edit, then `--forced-value '<record>'` + the schema |
+| "the bug depends on the values (a status, a range, a format)" | the customer's schema with a `faker` attribute on the fields that matter: `"faker": "helpers.arrayElement(['NEW', 'CANCELLED'])"`, `"faker": "number.int({ min: 1, max: 5 })"` |
 | "the customer only gave a sample JSON" | `--derive-value-schema-as AVRO --forced-value '<sample>'` (the schema of the sample, the sample itself) |
 | "deletes are not applied / tombstones crash the sink" | `--tombstone --key '<id>'` after a few records with the same key |
 | "several event types in one topic" | one call per schema with `--value-subject-name-strategy TopicRecordNameStrategy` |
