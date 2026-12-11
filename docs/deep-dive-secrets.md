@@ -531,7 +531,9 @@ export SERVICENOW_URL='https://dev12345.service-now.com/'
 With the config key `secrets.github-repo` (`OWNER/REPO`), every `secrets set` is also pushed to that repository's
 GitHub Actions configuration, which keeps CI in sync for its maintainer. It is skipped in CI and when
 `PLAYGROUND_SECRETS_DIR` points at another store (`🐙 not pushed to <repo>: PLAYGROUND_SECRETS_DIR points at another
-store`), so a test or a demo never overwrites the real values.
+store`), so a test or a demo never overwrites the real values. `secrets unset` is the mirror: it also removes the
+name from the secrets and variables of that repository (`🐙 <NAME> removed from the GitHub Actions secrets of <repo>`),
+even when the name was no longer in the local store, under the same conditions; `--keep-github` only removes it locally.
 
 **Leaks in the repository.** Pattern based scanners don't recognise a password pasted into a reproduction model;
 `secrets scan` resolves every stored credential (8 characters or more) and greps the working tree for the values

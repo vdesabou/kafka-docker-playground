@@ -173,7 +173,7 @@
       "subcommands": [
         {
           "name": "set",
-          "description": "🔐 Store a credential\n\nWithout --value the value is prompted without echo, so it never lands in\nthe shell history.\n\nA name that looks like a credential (PASSWORD, SECRET, TOKEN, KEY, CREDS,\nPWD, PASSPHRASE, LICENSE) goes to the secure backend, anything else is\nkept as a plain variable. Use --secret or --plain to decide yourself.\n\nRun again on a name already stored to rotate it. The value is then\nupdated where the existing reference points, which is not necessarily\nthe backend currently configured.\n\n🎓 Tip: set the config key secrets.github-repo and every value stored\nhere is also pushed to that repository's GitHub Actions secrets\n(not when PLAYGROUND_SECRETS_DIR points at another store).",
+          "description": "🔐 Store a credential\n\nWithout --value the value is prompted without echo, so it never lands in\nthe shell history.\n\nA name that looks like a credential (PASSWORD, SECRET, TOKEN, KEY, CREDS,\nPWD, PASSPHRASE, LICENSE) goes to the secure backend, anything else is\nkept as a plain variable. Use --secret or --plain to decide yourself.\n\nRun again on a name already stored to rotate it. The value is then\nupdated where the existing reference points, which is not necessarily\nthe backend currently configured.\n\n🎓 Tip: set the config key secrets.github-repo and every value stored\nhere is also pushed to that repository's GitHub Actions secrets\n(not when PLAYGROUND_SECRETS_DIR points at another store), and\n'playground secrets unset' removes it from there.",
           "usage": "playground secrets set NAME [OPTIONS]",
           "options": [
             {
@@ -229,7 +229,7 @@
         },
         {
           "name": "unset",
-          "description": "🗑️ Remove a stored credential\n\nThe value goes too, not only the reference: the keychain entry is\ndeleted, the 1Password item is archived.\n\nA secret pointed at with 'playground secrets link' is left untouched,\nsince it belongs to you and not to the playground.",
+          "description": "🗑️ Remove a stored credential\n\nThe value goes too, not only the reference: the keychain entry is\ndeleted, the 1Password item is archived.\n\nA secret pointed at with 'playground secrets link' is left untouched,\nsince it belongs to you and not to the playground.\n\n🐙 When the config key secrets.github-repo is set (the repository\n'playground secrets set' pushes to), the name is also removed from the\nGitHub Actions secrets and variables of that repository, even when it\nwas no longer in the local store. Not from CI, nor when\nPLAYGROUND_SECRETS_DIR points at another store.",
           "usage": "playground secrets unset NAME [OPTIONS]",
           "options": [
             {
@@ -238,6 +238,13 @@
               ],
               "argument": "PROFILE",
               "description": "🗂️ Secrets profile to use (default is the active one)"
+            },
+            {
+              "names": [
+                "--keep-github"
+              ],
+              "argument": "",
+              "description": "🐙 Only remove it locally, leave the copy in the GitHub repository of\nsecrets.github-repo"
             }
           ],
           "aliases": [
