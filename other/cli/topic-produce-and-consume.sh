@@ -171,6 +171,9 @@ message Customer {
 }
 EOF
 
+# generated protobuf records: enum, nested messages, map, oneof, well-known types, google/type and confluent imports, bytes
+playground topic produce -t ${tp}topic-proto-generated --nb-messages 20 --value @predefined-schemas/protobuf/complex.proto
+
 playground topic produce -t ${tp}topic-jsql --nb-messages 10 << 'EOF'
 CREATE TABLE "notused"."notused" (
     "id" int PRIMARY KEY COMMENT 'faker.number.int({ min: 1, max: 1000000 })',

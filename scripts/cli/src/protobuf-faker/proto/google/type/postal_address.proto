@@ -1,0 +1,18 @@
+// Minimal copy (fields only) of the file bundled with Schema Registry, so that the protobuf generator of playground topic produce resolves the import.
+syntax = "proto3";
+
+package google.type;
+
+message PostalAddress {
+  int32 revision = 1;
+  string region_code = 2;
+  string language_code = 3;
+  string postal_code = 4;
+  string sorting_code = 5;
+  string administrative_area = 6;
+  string locality = 7;
+  string sublocality = 8;
+  repeated string address_lines = 9;
+  repeated string recipients = 10;
+  string organization = 11;
+}

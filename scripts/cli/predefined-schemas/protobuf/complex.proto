@@ -1,0 +1,56 @@
+syntax = "proto3";
+
+package com.github.vdesabou;
+
+import "google/protobuf/timestamp.proto";
+import "google/protobuf/duration.proto";
+import "google/protobuf/wrappers.proto";
+import "google/type/date.proto";
+import "google/type/money.proto";
+import "confluent/type/decimal.proto";
+
+// every kind of field the protobuf generator of playground topic produce supports
+message Order {
+    int64 id = 1;                                   // a sequence: 1, 2, 3…
+    string customer_email = 2;                      // values from the field names
+    string first_name = 3;
+    string last_name = 4;
+    string country = 5;
+    Status status = 6;                              // enum: one of the value names
+    repeated Item items = 7;                        // repeated nested message
+    map<string, int32> tags = 8;                    // map: a JSON object
+    oneof payment {                                 // oneof: only one member is set
+        string card_number = 9;
+        string iban = 10;
+    }
+    optional string note = 11;
+    google.protobuf.Timestamp created_at = 12;      // "2026-10-19T00:06:24Z"
+    google.protobuf.Duration processing_time = 13;  // "12.345s"
+    google.protobuf.StringValue coupon_code = 14;   // wrapper: a plain value
+    google.type.Date delivery_date = 15;            // google/type imports, like Schema Registry
+    google.type.Money total = 16;
+    confluent.type.Decimal discount = 17;           // decimal: base64 unscaled value, precision, scale
+    bytes signature = 18;                           // base64
+    Address shipping_address = 19;
+
+    enum Status {
+        UNKNOWN = 0;
+        ACTIVE = 1;
+        SHIPPED = 2;
+        DELIVERED = 3;
+    }
+
+    message Item {
+        string name = 1;
+        double price = 2;
+        int32 quantity = 3;
+    }
+
+    message Address {
+        string street = 1;
+        string city = 2;
+        string zip_code = 3;
+        double latitude = 4;
+        double longitude = 5;
+    }
+}

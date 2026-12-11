@@ -1,0 +1,11 @@
+// Minimal copy (fields only) of the file bundled with Schema Registry, so that the protobuf generator of playground topic produce resolves the import.
+syntax = "proto3";
+
+package confluent.type;
+
+message Decimal {
+  // big-endian two's complement of the unscaled value
+  bytes value = 1;
+  uint32 precision = 2;
+  int32 scale = 3;
+}

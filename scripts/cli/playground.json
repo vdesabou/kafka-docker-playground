@@ -8399,7 +8399,7 @@
         },
         {
           "name": "produce",
-          "description": "📤 Produce to a topic\n\nSee video tutorial https://youtu.be/mbzHCewG_XE\n\nGenerates records for you rather than making you write them. Give it\na schema, in avro, json schema or protobuf, and it registers the\nschema and produces --nb-messages records of realistic random data.\nThe topic is created if it does not exist.\n\nWith avro, the values are picked from the field names (email, phone,\ncity, country, url, uuid, price, age, description…), a plain id or\ncount stays a sequence. To choose the generator of a field, add a\nfaker attribute to it, any method of https://fakerjs.dev/api/ with its\narguments, also for decimals, dates and timestamps (see examples and\n@predefined-schemas/avro/customer.avsc):\n{\"name\": \"flight\", \"type\": \"string\", \"faker\": \"airline.flightNumber\"}\n{\"name\": \"qty\", \"type\": \"int\", \"faker\": \"number.int({ min: 1, max: 6 })\"}\n\nThree ways to say what to send:\n\n  a schema on stdin           generated data matching that schema\n  --value <predefined>        one of the bundled schemas\n  --forced-value '{...}'      your exact payload, %g being the index\n\n🎓 Tip: pipe the schema with a quoted heredoc, << 'EOF', so that the\n%g placeholders survive the shell.\n\n🍪 Deep dive: https://kafka-docker-playground.io/#/deep-dive-topic-produce\n🎬 Bite size session: https://kafka-docker-playground.io/#/sessions?id=%F0%9F%93%A8-produce-realistic-test-data",
+          "description": "📤 Produce to a topic\n\nSee video tutorial https://youtu.be/mbzHCewG_XE\n\nGenerates records for you rather than making you write them. Give it\na schema, in avro, json schema or protobuf, and it registers the\nschema and produces --nb-messages records of realistic random data.\nThe topic is created if it does not exist.\n\nWith avro and protobuf, the values are picked from the field names\n(email, phone, city, country, url, uuid, price, age, description…), a\nplain id or count stays a sequence. With protobuf, the records are the\nproto3 JSON of the first message of the schema: enums, maps, oneofs,\nwell-known types, google/type and confluent/type/decimal imports are\nsupported (see @predefined-schemas/protobuf/complex.proto).\n\nWith avro, to choose the generator of a field, add a faker attribute\nto it, any method of https://fakerjs.dev/api/ with its\narguments, also for decimals, dates and timestamps (see examples and\n@predefined-schemas/avro/customer.avsc):\n{\"name\": \"flight\", \"type\": \"string\", \"faker\": \"airline.flightNumber\"}\n{\"name\": \"qty\", \"type\": \"int\", \"faker\": \"number.int({ min: 1, max: 6 })\"}\n\nThree ways to say what to send:\n\n  a schema on stdin           generated data matching that schema\n  --value <predefined>        one of the bundled schemas\n  --forced-value '{...}'      your exact payload, %g being the index\n\n🎓 Tip: pipe the schema with a quoted heredoc, << 'EOF', so that the\n%g placeholders survive the shell.\n\n🍪 Deep dive: https://kafka-docker-playground.io/#/deep-dive-topic-produce\n🎬 Bite size session: https://kafka-docker-playground.io/#/sessions?id=%F0%9F%93%A8-produce-realistic-test-data",
           "usage": "playground topic produce [OPTIONS]",
           "options": [
             {
@@ -8421,7 +8421,7 @@
                 "--value-format"
               ],
               "argument": "VALUE-FORMAT",
-              "description": "🔮 Format of --value, instead of detecting it from its content\n\nDetection looks for keywords (proto3, \"type\": \"object\", \"_meta\", CREATE TABLE, arg.properties,\n\"type\": \"record\"), so a raw payload containing one of them is not sent as raw data:\nuse --value-format raw in that case.\n\nCannot be used with --derive-value-schema-as.\n\nAllowed values: avro, json-schema, protobuf, json, sql, datagen, raw"
+              "description": "🔮 Format of --value, instead of detecting it from its content\n\nDetection looks for keywords (proto3 or proto2, or a protobuf message declaration, \"type\": \"object\", \"_meta\", CREATE TABLE, arg.properties,\n\"type\": \"record\"), so a raw payload containing one of them is not sent as raw data:\nuse --value-format raw in that case.\n\nCannot be used with --derive-value-schema-as.\n\nAllowed values: avro, json-schema, protobuf, json, sql, datagen, raw"
             },
             {
               "names": [
@@ -8465,7 +8465,7 @@
                 "--max-nb-messages-to-generate"
               ],
               "argument": "MAX-NB-MESSAGES-TO-GENERATE",
-              "description": "🔨 Max number of different messages to generate.\n\n   - when protobuf is used, default is 50 as protobuf generation is really slow\n   - when json or sql datagen format is used, default is 1000\n   - when --record-size is set (avro, json-schema, datagen), default is 100\n   - when --nb-messages is set to -1, default is 1000 (at most)\n   - otherwise default is 100000"
+              "description": "🔨 Max number of different messages to generate.\n\n   - when json or sql datagen format is used, default is 1000\n   - when --record-size is set (avro, json-schema, protobuf, datagen), default is 100\n   - when --nb-messages is set to -1, default is 1000 (at most)\n   - otherwise default is 100000"
             },
             {
               "names": [

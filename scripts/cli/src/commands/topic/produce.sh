@@ -207,7 +207,7 @@ function identify_schema() {
     then
         log "🔮 $type schema type is set to $forced_format with --$type-format"
         schema_type=$forced_format
-    elif grep -q "proto3" $schema_file
+    elif grep -qE "proto3|proto2" $schema_file || grep -qE '^[[:space:]]*message[[:space:]]+[A-Za-z_][A-Za-z0-9_]*[[:space:]]*[{]' $schema_file
     then
         log "🔮 $type schema was identified as protobuf"
         schema_type=protobuf
@@ -913,16 +913,15 @@ function generate_data() {
     output_file=$3
     type="$4"
     input_file=""
+    # written by the protobuf generator, for --record-size
+    rm -f "$tmp_dir/record-size-path.json"
 
     if [[ -n "$max_nb_messages_to_generate" ]]
     then
         log "🔨 --max-nb-messages-to-generate is set with $max_nb_messages_to_generate (it can be slow if number is high)"
         nb_max_messages_to_generate=$max_nb_messages_to_generate
     else 
-        if [ "$schema_type" == "protobuf" ]
-        then
-            nb_max_messages_to_generate=50
-        elif [ "$schema_type" == "json" ] || [ "$schema_type" == "sql" ]
+        if [ "$schema_type" == "json" ] || [ "$schema_type" == "sql" ]
         then
             nb_max_messages_to_generate=1000
         else
@@ -1010,9 +1009,14 @@ function generate_data() {
                 fi
             ;;
             protobuf)
-                # https://github.com/JasonkayZK/mock-protobuf.js
-                # produce.sh of the repo (not the one baked in the image) keeps 32-bit integers in range
-                docker run -u0 --rm -v $tmp_dir:/tmp/ -v $schema_file:/app/schema.proto -v "${root_folder}/scripts/cli/src/protobuf-faker/produce.sh:/app/produce.sh" -e NB_MESSAGES=$nb_messages_to_generate vdesabou/protobuf-faker bash -c "bash /app/produce.sh && chown -R $(id -u $USER):$(id -g $USER) /tmp/" > $tmp_dir/out.json
+                # scripts/cli/src/protobuf-faker/generate.js of the repo (not the files baked in the image): proto3 JSON
+                # of the first message of the schema, plus the path of its first string field for --record-size
+                rm -f "$tmp_dir/record-size-path.json"
+                if ! docker run -u0 --rm -v $tmp_dir:/tmp/ -v $schema_file:/app/schema.proto -v "${root_folder}/scripts/cli/src/protobuf-faker:/app/protobuf-faker:ro" -e NB_MESSAGES=$nb_messages_to_generate -e RECORD_SIZE_PATH_FILE=/tmp/record-size-path.json vdesabou/protobuf-faker bash -c "bash /app/protobuf-faker/produce.sh; rc=\$?; chown -R $(id -u $USER):$(id -g $USER) /tmp/; exit \$rc" > $tmp_dir/out.json
+                then
+                    logerror "❌ protobuf-faker failed to generate records from the protobuf schema"
+                    exit 1
+                fi
             ;;
             raw)
                 if jq -e . >/dev/null 2>&1 <<< "$(head -1 "$schema_file")"
@@ -1078,6 +1082,12 @@ function generate_data() {
                 # full path of the first string (a nested field, the "string" branch of an avro union, an array item):
                 # only that one is replaced, with setpath, whatever the field names
                 first_string_path=$(echo "$line" | jq -c '[paths(type == "string")] | first // empty')
+                if [ "$schema_type" == "protobuf" ] && [ -f "$tmp_dir/record-size-path.json" ]
+                then
+                    # proto3 JSON writes int64, bytes, enums and timestamps as strings too: the generator gives the
+                    # first field of type string
+                    first_string_path=$(cat "$tmp_dir/record-size-path.json" 2> /dev/null)
+                fi
 
                 if [ "$first_string_path" != "" ]
                 then
