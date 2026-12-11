@@ -1,0 +1,10 @@
+{
+  "type": "record",
+  "name": "Shipping",
+  "namespace": "io.confluent.examples.shipping",
+  "fields": [
+    { "name": "city", "type": "string" },
+    { "name": "country", "type": "Country" },
+    { "name": "tracking_number", "type": ["null", "string"], "default": null }
+  ]
+}

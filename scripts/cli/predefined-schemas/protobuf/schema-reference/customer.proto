@@ -1,0 +1,13 @@
+syntax = "proto3";
+
+package io.confluent.playground;
+
+import "address.proto";
+import "email.proto";
+
+message Customer {
+  string firstName = 1;
+  string lastName = 2;
+  Address address = 3;
+  Email email = 4;
+}

@@ -1,0 +1,11 @@
+{
+  "type": "record",
+  "name": "Order",
+  "namespace": "io.confluent.examples.shipping",
+  "fields": [
+    { "name": "order_id", "type": "long" },
+    { "name": "amount", "type": "double" },
+    { "name": "shipping", "type": "io.confluent.examples.shipping.Shipping" },
+    { "name": "previous_shippings", "type": { "type": "array", "items": "io.confluent.examples.shipping.Shipping" } }
+  ]
+}

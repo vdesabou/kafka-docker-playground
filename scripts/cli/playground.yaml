@@ -9161,9 +9161,10 @@ subcommands:
       (email, phone, city, country, url, uuid, price, age,\ndescription…), with avro
       and protobuf a plain id or count stays a\nsequence. With json schema, every
       record is valid for the Schema\nRegistry validator (formats, bounds, Connect
-      annotations, oneOf,\nif/then/else on an enum…). With protobuf, the records are
-      the\nproto3 JSON of the first message of the schema: enums, maps, oneofs,\nwell-known
-      types, google/type and confluent/type/decimal imports are\nsupported (see @predefined-schemas/protobuf/complex.proto).\n\nWith
+      annotations, oneOf,\nif/then/else on an enum…, see @predefined-schemas/json-schema/complex.json).\nWith
+      protobuf, the records are the\nproto3 JSON of the first message of the schema:
+      enums, maps, oneofs,\nwell-known types, google/type and confluent/type/decimal
+      imports are\nsupported (see @predefined-schemas/protobuf/complex.proto).\n\nWith
       avro, to choose the generator of a field, add a faker attribute\nto it, any
       method of https://fakerjs.dev/api/ with its\narguments, also for decimals, dates
       and timestamps (see examples and\n@predefined-schemas/avro/customer.avsc):\n{\"name\":
@@ -9405,6 +9406,25 @@ subcommands:
       argument: ''
       description: "❌ Delete topic and associated schema/subject if applicable before
         producing data."
+    - names:
+      - "--reference"
+      argument: REFERENCE
+      description: "\U0001F587️ Schema reference: a schema used by the value schema
+        (avro, json-schema or protobuf, the same format as --value)\n\nSee docs: https://docs.confluent.io/platform/current/schema-registry/fundamentals/serdes-develop/index.html#schema-references\n\nEach
+        reference is registered in the subject named after it, which is also the name
+        of the reference:\n\n* avro: the full name (namespace.name) of the record,
+        enum or fixed, used as a type in the value schema\n\n* json-schema: its $id,
+        used in a $ref of the value schema\n\n* protobuf: the import of the value
+        schema with the same file name (import \"address.proto\" for address.proto),
+        or\nthe imports in order for a schema given inline\n\nThe value schema is
+        then produced with value.refs (registered with its references by the console
+        producer).\n\n\U0001F393 Tip: you can pass multiple references by specifying
+        --reference multiple times. A reference that uses another one\nis registered
+        with it: pass the references in dependency order.\n\n\U0001F525 You can either:\n\n*
+        Set your own schema within single quotes (see examples)\n\n* Use completion
+        to select predefined schemas (predefined-schemas/<format>/schema-reference/)
+        or use your own schema\nfile \U0001F393 Tip: use <tab> completion to trigger
+        fzf completion\n\nRepeatable: ✓ Yes"
     - names:
       - "--validate-config"
       argument: VALIDATE-CONFIG

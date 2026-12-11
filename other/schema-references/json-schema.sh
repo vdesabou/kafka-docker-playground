@@ -62,8 +62,11 @@ playground schema register --subject json-schema-alltypes-value << 'EOF'
 }
 EOF
 
+value_schema_id=$(playground --output-level ERROR schema describe --subject json-schema-alltypes-value --json | jq -r '.versions[-1].id')
+log "json-schema-alltypes-value has schema id $value_schema_id"
+
 log "Produce records to json-schema-alltypes topic"
-playground topic produce --topic json-schema-alltypes --forced-value '{"firstName":"dolor","lastName":"tempor occaecat in","address":{"street":"id","street2":"anim esse commodo sint","city":"aute aliqua in tempor","postalCode":"in consectetur laborum","countryCode":"deserunt ex"}}' --value-schema-id 3 << 'EOF'
+playground topic produce --topic json-schema-alltypes --forced-value '{"firstName":"dolor","lastName":"tempor occaecat in","address":{"street":"id","street2":"anim esse commodo sint","city":"aute aliqua in tempor","postalCode":"in consectetur laborum","countryCode":"deserunt ex"}}' --value-schema-id "$value_schema_id" << 'EOF'
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "address.schema.json",
@@ -101,4 +104,4 @@ EOF
 
 
 log "Consuming records from this topic"
-playground topic consume --topic json-schema-alltypes
+playground topic consume --topic json-schema-alltypes --min-expected-messages 1 --timeout 60

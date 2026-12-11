@@ -301,8 +301,6 @@ function copy_to_container() {
     container_files+=("$3")
 }
 
-ref_schema_file=$tmp_dir/ref_schema
-
 if [[ -n "$value_format" ]] && [[ -n "$derive_value_schema_as" ]]
 then
     logerror "❌ --value-format and --derive-value-schema-as cannot be used together"
@@ -631,88 +629,6 @@ then
     fi
 fi
 
-ref_array_schema_file=$tmp_dir/ref_array_schema
-  if [ ${#references[@]} -ne 0 ]
-  then
-    declare -a array_ref_name=()
-    i=0
-    list_file=""
-    for ref in "${references[@]}"
-    do
-        log "🖇️ ref is $ref"
-
-        if [ -f "$ref" ]
-        then
-            cp "$ref" "$ref_schema_file"
-        elif [[ $ref == @* ]]
-        then
-            # this is a predefined schema file
-            argument_schema_file=$(echo "$ref" | cut -d "@" -f 2)
-            cp "$root_folder/scripts/cli/$argument_schema_file" "$ref_schema_file"
-        else
-            echo "$ref" > "$ref_schema_file"
-        fi
-
-        cp $ref_schema_file $tmp_dir/schema_ref_$i
-        list_file="$list_file $tmp_dir/schema_ref_$i"
-
-        identify_schema "$ref_schema_file" "ref"
-        ref_schema_type=$schema_type
-
-        ref_name=$(cat $ref_schema_file | jq -r '.["$id"]')
-
-        log "🔖 registering schema reference with subject $ref_name"
-        playground schema register --subject "$ref_name" < "$ref_schema_file"
-
-        array_ref_name+=("$ref_name")
-        ((i=i+1))
-    done
-
-    jq -s '.' $list_file > $ref_array_schema_file
-
-    json_new_file=$tmp_dir/json_new_file
-    json="{\"schemaType\":\"JSON\"}"
-    content=$(cat $value_schema_file | tr -d '\n' | tr -s ' ')
-    json_new=$(echo $json | jq --arg content "$content" '. + { "schema": $content }')
-    echo "$json_new" > $json_new_file
-    references=""
-    curl_tmp_ref_schema=$tmp_dir/curl_tmp_ref_schema
-    curl_ref_array_schema_file=$tmp_dir/curl_ref_array_schema
-
-    i=0
-    list_file=""
-    for ref_name in "${array_ref_name[@]}"
-    do
-        reference="{\"name\":\"$ref_name\",\"subject\":\"$ref_name\",\"version\":1}"
-        echo "$reference" > $curl_tmp_ref_schema
-        cp $curl_tmp_ref_schema $tmp_dir/ref_$i
-        list_file="$list_file $tmp_dir/ref_$i"
-        ((i=i+1))
-    done
-
-    jq -s '.' $list_file > $curl_ref_array_schema_file
-
-    references=$(cat $curl_ref_array_schema_file | tr -d '\n' | tr -s ' ')
-
-    register_ref_array_schema=$tmp_dir/register_ref_array_schema
-
-    jq --argjson addition "$(cat $curl_ref_array_schema_file)" '. + {references: $addition}' $json_new_file > $register_ref_array_schema
-
-    log "🔖 registering schema with subject $topic-value and reference"
-    playground schema register --subject "${topic}-value" < $register_ref_array_schema
-
-    value_schema_id=$(playground schema get --subject "${topic}-value" | grep "subject" | cut -d "(" -f 2 | cut -d " " -f 2 | cut -d ")" -f 1)
-
-    if [[ "$value_schema_id" =~ ^-?[0-9]+$ ]]
-    then
-        :
-    else
-        logerror "❌ value schema id $value_schema_id is not valid"
-        exit 1
-    fi
-    
-fi
-
 if [[ ! -n "$key" ]] && [[ -n "$forced_key" ]]
 then
     # --forced-key alone: the key itself (with --key, the key schema decides how it is serialized)
@@ -898,6 +814,161 @@ then
     esac
 fi
 
+# --reference: the schemas used by the value schema. Each one is registered in the subject named after it, which is
+# also the name of the reference: the full name of an avro named type (namespace.name, used as a type in the value
+# schema), the $id of a json schema (used in a $ref), the import path of a protobuf file (import "x.proto"). A
+# reference that uses another reference is registered with it: pass the references in dependency order. The console
+# producer gets them with value.refs and registers the value schema with its references. The generators get a
+# self-contained view: the avro named types inlined, the json schemas in REFS, the .proto files at their import path.
+ref_array_schema_file=$tmp_dir/ref_array_schema
+value_generation_schema_file=$value_schema_file
+proto_refs_dir=$tmp_dir/proto_refs
+value_refs=""
+if [ ${#references[@]} -ne 0 ]
+then
+    if [[ -n "$tombstone" ]]
+    then
+        logerror "❌ --reference can't be used with --tombstone (there is no value schema)"
+        exit 1
+    fi
+    case "${value_schema_type}" in
+        avro|json-schema|protobuf)
+        ;;
+        *)
+            logerror "❌ --reference is set but the value schema is $value_schema_type: only avro, json-schema and protobuf schemas can have references"
+            exit 1
+        ;;
+    esac
+    if [[ -n "$value_schema_id" ]]
+    then
+        logerror "❌ --reference and --value-schema-id can't be used together: the schema with id $value_schema_id is sent with the references it was registered with"
+        exit 1
+    fi
+    if [[ -n "$validate" ]]
+    then
+        logerror "❌ --reference and --validate can't be used together: the validator parses the value schema alone"
+        exit 1
+    fi
+
+    # protobuf: the imports of the value schema that the Schema Registry does not provide
+    proto_imports=()
+    if [ "$value_schema_type" == "protobuf" ]
+    then
+        while IFS= read -r proto_import
+        do
+            proto_imports+=("$proto_import")
+        done < <(sed -nE 's/^[[:space:]]*import[[:space:]]+((public|weak)[[:space:]]+)?"([^"]+)".*/\3/p' "$value_schema_file" | grep -vE '^(google|confluent)/' || true)
+    fi
+
+    refs_json="[]"
+    ref_files=()
+    i=0
+    for ref in "${references[@]}"
+    do
+        ref_file=$tmp_dir/schema_ref_$i
+        ref_files+=("$ref_file")
+        ref_file_name=""
+        if [ -f "$ref" ]
+        then
+            cp "$ref" "$ref_file"
+            ref_file_name=$(basename "$ref")
+        elif [[ $ref == @* ]] || [[ $ref == *predefined-schemas/* ]]
+        then
+            # a predefined schema file
+            ref_selection=$(echo "$ref" | cut -d "@" -f 2)
+            cp "$root_folder/scripts/cli/$ref_selection" "$ref_file"
+            ref_file_name=$(basename "$ref_selection")
+        else
+            echo "$ref" > "$ref_file"
+        fi
+
+        ref_name=""
+        case "${value_schema_type}" in
+            avro)
+                ref_name=$(jq -r 'if (.name // "") == "" then empty elif (.name | contains(".")) or ((.namespace // "") == "") then .name else "\(.namespace).\(.name)" end' "$ref_file" 2> /dev/null || true)
+                if [ "$ref_name" == "" ]
+                then
+                    logerror "❌ --reference $ref: an avro reference must be a named type (record, enum or fixed), used by its full name (namespace.name) in the value schema"
+                    exit 1
+                fi
+            ;;
+            json-schema)
+                ref_name=$(jq -r '.["$id"] // empty' "$ref_file" 2> /dev/null || true)
+                if [ "$ref_name" == "" ]
+                then
+                    logerror "❌ --reference $ref: a json schema reference needs a \$id, the value of the \$ref that uses it in the value schema"
+                    exit 1
+                fi
+            ;;
+            protobuf)
+                if [ "$ref_file_name" != "" ]
+                then
+                    # a file: the import with the same file name
+                    for proto_import in "${proto_imports[@]}"
+                    do
+                        if [ "$(basename "$proto_import")" == "$ref_file_name" ]
+                        then
+                            ref_name="$proto_import"
+                            break
+                        fi
+                    done
+                else
+                    # a schema given inline: the imports in order
+                    ref_name="${proto_imports[$i]:-}"
+                fi
+                if [ "$ref_name" == "" ]
+                then
+                    logerror "❌ --reference $ref: no matching import in the value schema (imports: ${proto_imports[*]:-none}). A file is matched by its name (import \"address.proto\" for address.proto), an inline schema by the order of the imports"
+                    exit 1
+                fi
+                mkdir -p "$proto_refs_dir/$(dirname "$ref_name")"
+                cp "$ref_file" "$proto_refs_dir/$ref_name"
+            ;;
+        esac
+
+        # the references registered before that this one uses (avro: by its full or its short name)
+        ref_refs=$(echo "$refs_json" | jq -c --rawfile content "$ref_file" --arg type "$value_schema_type" '[.[] | select(.name as $n | ($content | contains("\"" + $n + "\"")) or ($type == "avro" and ($content | contains("\"" + ($n | split(".") | last) + "\""))))]')
+        ref_version=1
+        if [[ ! -n "$generate_only" ]]
+        then
+            ref_schema_type=$(echo "$value_schema_type" | sed -e 's/^avro$/AVRO/' -e 's/^json-schema$/JSON/' -e 's/^protobuf$/PROTOBUF/')
+            # a full request body (with "references", even empty): playground schema register sends it as is
+            jq -cn --arg t "$ref_schema_type" --rawfile s "$ref_file" --argjson r "$ref_refs" '{schemaType: $t, schema: $s, references: $r}' > "$ref_file.request"
+            log "🖇️ registering schema reference $ref_name in subject $ref_name$( [ "$ref_refs" != "[]" ] && echo " (it uses $(echo "$ref_refs" | jq -r 'map(.name) | join(", ")'))")"
+            set +e
+            ref_output=$(playground --output-level ERROR schema register --subject "$ref_name" < "$ref_file.request" 2>&1)
+            ref_rc=$?
+            set -e
+            ref_version=$(echo "$ref_output" | jq -r '.version // empty' 2> /dev/null || true)
+            if [ $ref_rc -ne 0 ] || ! [[ "$ref_version" =~ ^[0-9]+$ ]]
+            then
+                logerror "❌ could not register the schema reference $ref_name"
+                echo "$ref_output"
+                exit 1
+            fi
+        fi
+        refs_json=$(echo "$refs_json" | jq -c --arg n "$ref_name" --argjson v "$ref_version" '. + [{name: $n, subject: $n, version: $v}]')
+        ((i=i+1))
+    done
+    value_refs="$refs_json"
+    log "🖇️ the value schema is produced with references $value_refs"
+
+    if [ "$value_schema_type" != "protobuf" ]
+    then
+        jq -s '.' "${ref_files[@]}" > "$ref_array_schema_file"
+    fi
+    if [ "$value_schema_type" == "avro" ]
+    then
+        # avro-tools generates records from a single schema: the referenced named types are inlined
+        value_generation_schema_file=$tmp_dir/value_schema_inlined
+        if ! docker run --quiet --rm -v "$tmp_dir:/tmp/" -v "${root_folder}/scripts/cli/src/avro-faker/inline-refs.js:/app/inline-refs.js:ro" -e SCHEMA=/tmp/$(basename "$value_schema_file") -e REFS=/tmp/$(basename "$ref_array_schema_file") vdesabou/json-schema-faker node /app/inline-refs.js > "$value_generation_schema_file"
+        then
+            logerror "❌ could not inline the avro references in the value schema"
+            exit 1
+        fi
+    fi
+fi
+
 if [[ -n "$validate" ]]
 then
     if [ $nb_messages != 1 ]
@@ -1017,7 +1088,13 @@ function generate_data() {
                 # scripts/cli/src/protobuf-faker/generate.js of the repo (not the files baked in the image): proto3 JSON
                 # of the first message of the schema, plus the path of its first string field for --record-size
                 rm -f "$tmp_dir/record-size-path.json"
-                if ! docker run -u0 --rm -v $tmp_dir:/tmp/ -v $schema_file:/app/schema.proto -v "${root_folder}/scripts/cli/src/protobuf-faker:/app/protobuf-faker:ro" -e NB_MESSAGES=$nb_messages_to_generate -e RECORD_SIZE_PATH_FILE=/tmp/record-size-path.json vdesabou/protobuf-faker bash -c "bash /app/protobuf-faker/produce.sh; rc=\$?; chown -R $(id -u $USER):$(id -g $USER) /tmp/; exit \$rc" > $tmp_dir/out.json
+                # --reference: the imported .proto files, at their import path
+                proto_refs_mount=()
+                if [ "$type" == "VALUE" ] && [ -d "$proto_refs_dir" ]
+                then
+                    proto_refs_mount=(-v "$proto_refs_dir:/app/protobuf-refs:ro" -e PROTO_REFS_DIR=/app/protobuf-refs)
+                fi
+                if ! docker run -u0 --rm -v $tmp_dir:/tmp/ -v $schema_file:/app/schema.proto "${proto_refs_mount[@]}" -v "${root_folder}/scripts/cli/src/protobuf-faker:/app/protobuf-faker:ro" -e NB_MESSAGES=$nb_messages_to_generate -e RECORD_SIZE_PATH_FILE=/tmp/record-size-path.json vdesabou/protobuf-faker bash -c "bash /app/protobuf-faker/produce.sh; rc=\$?; chown -R $(id -u $USER):$(id -g $USER) /tmp/; exit \$rc" > $tmp_dir/out.json
                 then
                     logerror "❌ protobuf-faker failed to generate records from the protobuf schema"
                     exit 1
@@ -1216,7 +1293,7 @@ then
         generate_data "datagen" "$tmp_dir/original_value_datagen.avro" "$output_value_file" "VALUE"
     else
         log "✨ generating value data..."
-        generate_data "$value_schema_type" "$value_schema_file" "$output_value_file" "VALUE"
+        generate_data "$value_schema_type" "$value_generation_schema_file" "$output_value_file" "VALUE"
     fi
     
     nb_generated_messages=$(wc -l < $output_value_file)
@@ -1732,6 +1809,10 @@ then
     then
         log "🔰 --value-schema-id is set: adding $property_name value.schema.id=$value_schema_id $property_name auto.register=false $property_name use.latest.version=true"
         producer_cmd+=("$property_name" "value.schema.id=$value_schema_id" "$property_name" auto.register=false "$property_name" use.latest.version=true)
+    fi
+    if [[ -n "$value_refs" ]] && [[ ! -n "$tombstone" ]]
+    then
+        producer_cmd+=("$property_name" "value.refs=$value_refs")
     fi
     if [[ -n "$key_subject_name_strategy" ]]
     then

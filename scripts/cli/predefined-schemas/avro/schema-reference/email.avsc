@@ -1,0 +1,8 @@
+{
+  "type": "record",
+  "name": "Email",
+  "namespace": "io.confluent.playground",
+  "fields": [
+    { "name": "email", "type": "string" }
+  ]
+}

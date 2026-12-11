@@ -318,12 +318,24 @@ Gotchas:
 | Flag | Use it to reproduce |
 | --- | --- |
 | `--value-subject-name-strategy TopicRecordNameStrategy` (`RecordNameStrategy`) | several event types in one topic: registers `<topic>-<record full name>` |
+| `--reference <schema>` (repeatable) | a value schema that uses other schemas ([schema references](https://docs.confluent.io/platform/current/schema-registry/fundamentals/serdes-develop/index.html#schema-references)), Avro, JSON Schema or Protobuf: each one is registered in the subject named after it (Avro full name, JSON Schema `$id`, Protobuf import path), then the value schema is produced with `value.refs` |
 | `--compatibility BACKWARD\|FORWARD\|FULL\|NONE…` | sets the compatibility of the subject before producing: an incompatible schema then fails to register |
 | `--schema-id-in-header` | the schema id in a record header instead of the payload prefix (`HeaderSchemaIdSerializer`, CP 8.1.1+) |
 | `--validate` (+ `--validate-config enhanced.avro.schema.support=true` …) | runs one record through the Connect converter (built for the running CP version, inside the `connect` container) with these converter settings, before sending: catches schemas a sink converter will reject |
 
 - The schema is auto-registered: the same schema on two topics gets the **same id** in two subjects.
 - Avro records are produced with `avro.use.logical.type.converters=true` (dates, decimals as logical types).
+- `--reference`: pass the references in dependency order (a reference that uses another one is registered with it).
+  A Protobuf file is matched to the import with the same file name, so `import "io/kdp/money.proto"` takes
+  `--reference money.proto`. The predefined sets are in `predefined-schemas/<avro|json-schema|protobuf>/schema-reference/`:
+
+  ```bash
+  playground topic produce -t customers --nb-messages 10 --value @predefined-schemas/avro/schema-reference/customer.avsc --reference @predefined-schemas/avro/schema-reference/address.avsc --reference @predefined-schemas/avro/schema-reference/email.avsc
+  ```
+
+  The example [`other/schema-references/topic-produce-with-references.sh`](https://github.com/vdesabou/kafka-docker-playground/blob/master/other/schema-references/topic-produce-with-references.sh)
+  goes through the three formats, nested references, a new version of a reference and the Connect converters.
+
 - `--validate` needs a local `connect` container (not CFK, not Confluent Cloud) and builds a small jar with Maven the
   first time: slow once, then cached.
 
@@ -440,6 +452,7 @@ playground stop
 | "the bug depends on the values (a status, a range, a format)" | the customer's schema with a `faker` attribute on the fields that matter: `"faker": "helpers.arrayElement(['NEW', 'CANCELLED'])"`, `"faker": "number.int({ min: 1, max: 5 })"` |
 | "the customer only gave a sample JSON" | `--derive-value-schema-as AVRO --forced-value '<sample>'` (the schema of the sample, the sample itself) |
 | "deletes are not applied / tombstones crash the sink" | `--tombstone --key '<id>'` after a few records with the same key |
+| "the customer schema uses schema references" | the customer's value schema with one `--reference` per referenced schema, dependencies first |
 | "several event types in one topic" | one call per schema with `--value-subject-name-strategy TopicRecordNameStrategy` |
 | "the sink converter rejects the schema" | `--validate --validate-config <converter setting>` with the customer's schema |
 | "`RecordTooLargeException` / big documents" | `--record-size 2000000` (producer and topic limits are raised for you, the consumer or sink limits are not) |
