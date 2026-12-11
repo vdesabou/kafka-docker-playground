@@ -23,7 +23,14 @@ playground topic create --topic products-avro
 set -e
 
 log "Sending messages to topic products-avro on source OnPREM cluster"
-docker exec -i connect kafka-avro-console-producer --bootstrap-server broker:9092 --property schema.registry.url=http://schema-registry:8081 --topic products-avro --property value.schema='{"type":"record","name":"myrecord","fields":[{"name":"name","type":"string"},
+# CP 8.2+ console producer: --property is deprecated for --reader-property; JDK 25 (CP 8.3+) warns about sun.misc.Unsafe without these options
+property_name="--property"
+if version_gt $CP_CONNECT_TAG "8.1.99"
+then
+    property_name="--reader-property"
+fi
+tool_jdk_jvm_args=$(get_tool_jdk_jvm_args connect)
+docker exec -i -e KAFKA_OPTS="$tool_jdk_jvm_args" connect kafka-avro-console-producer --bootstrap-server broker:9092 $property_name schema.registry.url=http://schema-registry:8081 --topic products-avro $property_name value.schema='{"type":"record","name":"myrecord","fields":[{"name":"name","type":"string"},
 {"name":"price", "type": "float"}, {"name":"quantity", "type": "int"}]}' << EOF
 {"name": "scissors", "price": 2.75, "quantity": 3}
 {"name": "tape", "price": 0.99, "quantity": 10}
