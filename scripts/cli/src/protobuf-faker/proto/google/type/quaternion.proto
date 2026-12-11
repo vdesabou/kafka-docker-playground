@@ -1,0 +1,11 @@
+// Minimal copy (fields only) of the file bundled with Schema Registry, so that the protobuf generator of playground topic produce resolves the import.
+syntax = "proto3";
+
+package google.type;
+
+message Quaternion {
+  double x = 1;
+  double y = 2;
+  double z = 3;
+  double w = 4;
+}

@@ -1097,7 +1097,7 @@ commands:
       help: |-
         🔮 Format of --value, instead of detecting it from its content
 
-        Detection looks for keywords (proto3, "type": "object", "_meta", CREATE TABLE, arg.properties,
+        Detection looks for keywords (proto3 or proto2, or a protobuf message declaration, "type": "object", "_meta", CREATE TABLE, arg.properties,
         "type": "record"), so a raw payload containing one of them is not sent as raw data:
         use --value-format raw in that case.
 
@@ -1161,9 +1161,8 @@ commands:
       help: |-
         🔨 Max number of different messages to generate.
 
-           - when protobuf is used, default is 50 as protobuf generation is really slow
            - when json or sql datagen format is used, default is 1000
-           - when --record-size is set (avro, json-schema, datagen), default is 100
+           - when --record-size is set (avro, json-schema, protobuf, datagen), default is 100
            - when --nb-messages is set to -1, default is 1000 (at most)
            - otherwise default is 100000
     - long: --sleep-time-between-batch

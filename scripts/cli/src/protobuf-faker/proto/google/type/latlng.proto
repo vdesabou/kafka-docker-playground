@@ -1,0 +1,9 @@
+// Minimal copy (fields only) of the file bundled with Schema Registry, so that the protobuf generator of playground topic produce resolves the import.
+syntax = "proto3";
+
+package google.type;
+
+message LatLng {
+  double latitude = 1;
+  double longitude = 2;
+}

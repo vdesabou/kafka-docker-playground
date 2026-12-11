@@ -171,6 +171,42 @@ message Customer {
 }
 EOF
 
+# generated protobuf records: nested enum and message, map, oneof, well-known and google/type imports, bytes
+playground topic produce -t ${tp}topic-proto-generated --nb-messages 20 << 'EOF'
+syntax = "proto3";
+
+package com.github.vdesabou;
+
+import "google/protobuf/timestamp.proto";
+import "google/type/date.proto";
+
+message Order {
+    int64 id = 1;
+    string customer_email = 2;
+    Status status = 3;
+    repeated Item items = 4;
+    map<string, int32> tags = 5;
+    oneof payment {
+        string card_number = 6;
+        string iban = 7;
+    }
+    google.protobuf.Timestamp created_at = 8;
+    google.type.Date delivery_date = 9;
+    bytes signature = 10;
+
+    enum Status {
+        UNKNOWN = 0;
+        ACTIVE = 1;
+        SHIPPED = 2;
+    }
+    message Item {
+        string name = 1;
+        double price = 2;
+        int32 quantity = 3;
+    }
+}
+EOF
+
 playground topic produce -t ${tp}topic-jsql --nb-messages 10 << 'EOF'
 CREATE TABLE "notused"."notused" (
     "id" int PRIMARY KEY COMMENT 'faker.number.int({ min: 1, max: 1000000 })',

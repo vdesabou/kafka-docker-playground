@@ -1,0 +1,13 @@
+// Minimal copy (fields only) of the file bundled with Schema Registry, so that the protobuf generator of playground topic produce resolves the import.
+syntax = "proto3";
+
+package google.type;
+
+import "google/protobuf/wrappers.proto";
+
+message Color {
+  float red = 1;
+  float green = 2;
+  float blue = 3;
+  google.protobuf.FloatValue alpha = 4;
+}

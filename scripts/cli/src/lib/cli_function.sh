@@ -1080,7 +1080,7 @@ function sr_detect_schema_type() {
   if grep -q "\"references\"\s*:" "$schema_file"
   then
     sr_schema_type=REQUEST
-  elif grep -q "proto3\|proto2" "$schema_file"
+  elif grep -q "proto3\|proto2" "$schema_file" || grep -qE '^[[:space:]]*message[[:space:]]+[A-Za-z_][A-Za-z0-9_]*[[:space:]]*[{]' "$schema_file"
   then
     sr_schema_type=PROTOBUF
   elif grep -q "\"type\"\s*:\s*\"object\"" "$schema_file" || grep -q "\"\\\$schema\"\s*:" "$schema_file"

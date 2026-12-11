@@ -9204,11 +9204,11 @@ subcommands:
       - "--value-format"
       argument: VALUE-FORMAT
       description: "\U0001F52E Format of --value, instead of detecting it from its
-        content\n\nDetection looks for keywords (proto3, \"type\": \"object\", \"_meta\",
-        CREATE TABLE, arg.properties,\n\"type\": \"record\"), so a raw payload containing
-        one of them is not sent as raw data:\nuse --value-format raw in that case.\n\nCannot
-        be used with --derive-value-schema-as.\n\nAllowed values: avro, json-schema,
-        protobuf, json, sql, datagen, raw"
+        content\n\nDetection looks for keywords (proto3 or proto2, or a protobuf message
+        declaration, \"type\": \"object\", \"_meta\", CREATE TABLE, arg.properties,\n\"type\":
+        \"record\"), so a raw payload containing one of them is not sent as raw data:\nuse
+        --value-format raw in that case.\n\nCannot be used with --derive-value-schema-as.\n\nAllowed
+        values: avro, json-schema, protobuf, json, sql, datagen, raw"
     - names:
       - "--key-format"
       argument: KEY-FORMAT
@@ -9244,9 +9244,8 @@ subcommands:
       - "--max-nb-messages-to-generate"
       argument: MAX-NB-MESSAGES-TO-GENERATE
       description: "\U0001F528 Max number of different messages to generate.\n\n   -
-        when protobuf is used, default is 50 as protobuf generation is really slow\n
-        \  - when json or sql datagen format is used, default is 1000\n   - when --record-size
-        is set (avro, json-schema, datagen), default is 100\n   - when --nb-messages
+        when json or sql datagen format is used, default is 1000\n   - when --record-size
+        is set (avro, json-schema, protobuf, datagen), default is 100\n   - when --nb-messages
         is set to -1, default is 1000 (at most)\n   - otherwise default is 100000"
     - names:
       - "--sleep-time-between-batch"
