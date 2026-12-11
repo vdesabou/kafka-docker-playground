@@ -122,6 +122,36 @@ function refresh_open_issues () {
 function get_open_issue_number () {
   jq -r --arg title "$1" '.[] | select(.title == $title) | .number' $open_issues_file | head -1
 }
+# the part of a (sanitized) failed run output that a 🔥 issue shows, folded: the lines before the failure, then the
+# distinct ERROR/FATAL records of the run (same digest as playground get-ci-result --logs). Bounded: an issue body or
+# comment holds 65536 characters, and several CP versions of a test can fail at once
+function write_ci_failure_digest () {
+  local file="$1" clean failure_line
+  clean=$(mktemp)
+  perl -pe 's/\e\[[0-9;]*[mGKH]//g; s/\r//g' "$file" > "$clean"
+  # playground run logs "RESULT: FAILURE for <script>" once per attempt, then the container logs (display-error-all)
+  # follow: the lines before the last one are the failure of the script. None: timeout or cancelled, the end of the run
+  failure_line=$(grep -n "RESULT: FAILURE for " "$clean" | tail -1 | cut -d : -f 1)
+  echo -e "<details><summary>🔎 Failure digest (lines before the failure, ERROR/FATAL records)</summary>\n"
+  echo '````text'
+  if [ -n "$failure_line" ]
+  then
+    head -n "$failure_line" "$clean" | tail -30 | cut -c 1-400
+  else
+    echo "(no RESULT: FAILURE line: timed out or cancelled? last lines of the run)"
+    tail -30 "$clean" | cut -c 1-400
+  fi
+  echo '````'
+  echo -e "\nERROR/FATAL records of the run:\n"
+  echo '````text'
+  # the runner's own failure messages are in the last lines above, keep the causes
+  grep -v -E "has failed after [0-9]+ attempts|^playground container display-error-all$|🔥 #+$" "$clean" \
+    | summarize_log_errors 10 | sed 's/, increase --max-findings or narrow with --since$/: playground get-ci-result --logs shows them/' \
+    | head -c 15000
+  echo '````'
+  echo -e "\n</details>\n"
+  rm -f "$clean"
+}
 refresh_open_issues
 
 test_list=$(grep "🚀" ${root_folder}/.github/workflows/ci.yml | cut -d '"' -f 2 | tr '\n' ' ')
@@ -415,7 +445,15 @@ do
         TEST_FAILED_COUNT[$image_version_no_dot]=$(( ${TEST_FAILED_COUNT[$image_version_no_dot]:-0} + 1 ))
         TEST_FAILED[$image_version_no_dot]="[![CP $image_version](https://img.shields.io/badge/$nb_success/$nb_tests-CP%20$image_version-red)]($html_url)"
         echo -e "🔥 CP ${image_version}${connector_version} 🕐 ${time_day_hour} 📄 [${script_name}](https://github.com/vdesabou/kafka-docker-playground/blob/master/$test/$script_name) 🔗 $html_url\n" >> ${gh_msg_file}
-        # no log in the issue (public): the job link above has it, and playground get-ci-result --logs digests it
+        # not the whole log (public, and too long for an issue): a digest of the sanitized output, the job link above has
+        # the rest and playground get-ci-result --logs digests it with an HTML report
+        # sanitized again here: run-tests.sh sanitizes it before the upload, but not the files uploaded before
+        if [ -f ${ci_output_file} ] && ! sanitize_ci_log "${ci_output_file}"; then
+            logerror "❌ ${ci_output_file} could not be sanitized, its digest is not added to the GitHub issue"
+            echo -e "🔒 Failure digest not included: the output could not be sanitized\n" >> ${gh_msg_file}
+        elif [ -f ${ci_output_file} ]; then
+            write_ci_failure_digest "${ci_output_file}" >> ${gh_msg_file}
+        fi
         echo -e "📋 \`playground get-ci-result --test $test${gh_ci_result_flags} --logs\`\n" >> ${gh_msg_file}
         log "🔥 CP $image_version 🕐 ${time_day_hour} 📄 ${script_name} 🔗 $html_url"
       elif [[ "$status" = known_issue* ]]
