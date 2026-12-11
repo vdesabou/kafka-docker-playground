@@ -218,12 +218,17 @@ EOF
 # several polls (poll.interval.ms is 5 s by default): each row must be sent once
 sleep 30
 
-log "Verifying that topic snowflake-MYVIEWFORFOO has exactly 4 records (no row re-sent)"
-nb_records=$(playground topic get-number-records --topic snowflake-MYVIEWFORFOO | tail -1)
-if [ "$nb_records" != "4" ]
+log "Export the rows of view MYVIEWFORFOO (one json object per line, timestamps in UTC)"
+docker run --quiet --rm -i -e SNOWSQL_PWD="$SNOWFLAKE_PASSWORD" kurron/snowsql --username $SNOWFLAKE_USERNAME -a $SNOWFLAKE_ACCOUNT_NAME -o output_format=plain -o header=false -o timing=false -o friendly=false 2> /dev/null << EOF | grep '^{' | sed 's/[[:space:]]*$//' > /tmp/jdbc-snowflake-source-rows.jsonl
+alter session set TIMEZONE='UTC';
+select to_json(object_construct(*)) from $VIEW order by id;
+EOF
+nb_rows=$(wc -l < /tmp/jdbc-snowflake-source-rows.jsonl | tr -d ' ')
+if [ "$nb_rows" != "4" ]
 then
-     logerror "❌ expected 4 records in topic snowflake-MYVIEWFORFOO, got $nb_records"
-     playground topic consume --topic snowflake-MYVIEWFORFOO --max-messages 20
+     logerror "❌ expected 4 rows exported from view MYVIEWFORFOO, got $nb_rows"
      exit 1
 fi
-log "✅ 4 records, each row sent once"
+
+log "Comparing the records of topic snowflake-MYVIEWFORFOO with the rows of view MYVIEWFORFOO: lost, duplicated (a row re-sent) or different records make the example fail"
+playground connector reconcile --connector jdbc-snowflake-source --rows-file /tmp/jdbc-snowflake-source-rows.jsonl
