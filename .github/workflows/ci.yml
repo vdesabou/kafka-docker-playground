@@ -950,6 +950,10 @@ jobs:
         with:
           pattern: ci-results-*
           path: /tmp/ci-results-artifacts
+          # all the result files in one folder, whatever the number of artifacts: with v8, a pattern that matches a
+          # single artifact (a targeted run) extracts it without the <artifact name>/ folder. File names are unique
+          # (test, script, environment, engine), nothing is overwritten
+          merge-multiple: true
 
       - name: Check and merge CI results
         env:
@@ -962,7 +966,7 @@ jobs:
           mkdir -p "$new"
           # a file that is not a result is left out (the job fails at the end), the valid results are still published
           invalid=0
-          for file in /tmp/ci-results-artifacts/*/*
+          for file in /tmp/ci-results-artifacts/*
           do
             name=$(basename "$file")
             # <TAG>-<test folder>-<connector version>-<script>[-cfk…][-podman], one line:
@@ -1061,8 +1065,12 @@ jobs:
           GITGUARDIAN_API_KEY: ${{ secrets.GITGUARDIAN_API_KEY }}
         run: |
           shopt -s nullglob
-          for archive in /tmp/connector-configs/*/files.tar
+          # every archive is named files.tar (no merge-multiple): one folder per artifact, or none when the run has a
+          # single one (download-artifact v8 extracts a single matched artifact directly into path)
+          for archive in /tmp/connector-configs/files.tar /tmp/connector-configs/*/files.tar
           do
+            # the first path has no wildcard: nullglob keeps it when it doesn't exist
+            [ -f "$archive" ] || continue
             # only regular files named config-<class>.txt|json, below a folder that doesn't start with a dot
             if tar -tvf "$archive" | grep -v '^-' | grep -q .
             then
