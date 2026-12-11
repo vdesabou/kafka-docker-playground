@@ -1007,9 +1007,13 @@ commands:
        schema and produces --nb-messages records of realistic random data.
        The topic is created if it does not exist.
 
-       With avro and protobuf, the values are picked from the field names
-       (email, phone, city, country, url, uuid, price, age, description…), a
-       plain id or count stays a sequence. With protobuf, the records are the
+       With avro, json schema and protobuf, the values are picked from the
+       field names (email, phone, city, country, url, uuid, price, age,
+       description…), with avro and protobuf a plain id or count stays a
+       sequence. With json schema, every record is valid for the Schema
+       Registry validator (formats, bounds, Connect annotations, oneOf,
+       if/then/else on an enum…, see @predefined-schemas/json-schema/complex.json).
+       With protobuf, the records are the
        proto3 JSON of the first message of the schema: enums, maps, oneofs,
        well-known types, google/type and confluent/type/decimal imports are
        supported (see @predefined-schemas/protobuf/complex.proto).
@@ -1020,6 +1024,11 @@ commands:
        @predefined-schemas/avro/customer.avsc):
        {"name": "flight", "type": "string", "faker": "airline.flightNumber"}
        {"name": "qty", "type": "int", "faker": "number.int({ min: 1, max: 6 })"}
+
+       With json schema, the faker attribute is a method, or a method with its
+       arguments as a JSON array:
+       "flight": {"type": "string", "faker": "airline.flightNumber"}
+       "qty": {"type": "integer", "faker": {"number.int": [{"min": 1, "max": 6}]}}
 
        Three ways to say what to send:
 
@@ -1102,7 +1111,7 @@ commands:
       help: |-
         🔮 Format of --value, instead of detecting it from its content
 
-        Detection looks for keywords (proto3 or proto2, or a protobuf message declaration, "type": "object", "_meta", CREATE TABLE, arg.properties,
+        Detection looks for keywords (proto3 or proto2, or a protobuf message declaration, "type": "object" or "$schema", "_meta", CREATE TABLE, arg.properties,
         "type": "record"), so a raw payload containing one of them is not sent as raw data:
         use --value-format raw in that case.
 
@@ -1762,6 +1771,9 @@ commands:
           string address = 4;
       }
       EOF
+
+      # json schema: formats, bounds, oneOf, if / then / else, dependencies, $ref, uniqueItems, faker attribute…
+      playground topic produce -t topic-json-schema-complex --nb-messages 10 --value @predefined-schemas/json-schema/complex.json
 
       # protobuf: enum, nested messages, map, oneof, Timestamp, google.type.Date, decimal…
       playground topic produce -t topic-proto-complex --nb-messages 10 --value @predefined-schemas/protobuf/complex.proto

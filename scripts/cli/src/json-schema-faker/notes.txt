@@ -1,1 +1,1 @@
-docker buildx build --push --tag vdesabou/json-schema-faker:latest -o type=image --platform=linux/arm64,linux/amd64 .
+cp ../avro-faker/field-names.js . && docker buildx build --push --tag vdesabou/json-schema-faker:latest -o type=image --platform=linux/arm64,linux/amd64 . ; rm -f field-names.js
