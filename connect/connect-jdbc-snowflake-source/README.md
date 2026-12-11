@@ -4,7 +4,7 @@
 
 Quickly test the [JDBC Source](https://docs.confluent.io/kafka-connectors/jdbc/current/source-connector/overview.html) connector with Snowflake, using the Snowflake JDBC driver and key pair authentication.
 
-**Not working with CP 8.0+**: with driver `3.13.16`, the task fails with `JDBC driver internal error: Fail to retrieve row count for first arrow chunk: sun.misc.Unsafe or java.nio.DirectByteBuffer.<init>(long, int) not available.` Upgrading the driver fixes this, but then hits the `TIMESTAMPTZ` issue described in [Caveats](#caveats).
+Snowflake is not a database supported by the JDBC connector (no Snowflake dialect, driver not shipped): read [Caveats](#caveats) before using it for real.
 
 ## Prerequisites
 
@@ -31,33 +31,48 @@ export SNOWFLAKE_PASSWORD="<password>"
 playground run -f jdbc-snowflake-source.sh
 ```
 
+The Snowflake JDBC driver version is `3.28.0` by default: set `SNOWFLAKE_JDBC_VERSION` to test another one (`SNOWFLAKE_JDBC_VERSION=3.23.2 playground run -f jdbc-snowflake-source.sh`).
+
 | Script | Description |
 | --- | --- |
 | `jdbc-snowflake-source.sh` | JDBC source in `timestamp+incrementing` mode on a Snowflake view |
 
 ## What the script does
 
-1. Downloads `snowflake-jdbc-3.24.2.jar` and copies it into the JDBC connector `lib` folder.
+1. Downloads `snowflake-jdbc-<SNOWFLAKE_JDBC_VERSION>.jar` and copies it into the JDBC connector `lib` folder (removing any other `snowflake-jdbc-*.jar` there).
 2. Generates an encrypted RSA private key (`snowflake_key.p8`, PBE-SHA1-RC4-128) and its public key.
 3. With `snowsql`, (re)creates a database with schema `MYSCHEMA`, a role, an XSMALL warehouse and a user (with the RSA public key), all with names unique to your environment.
-4. Starts the environment, creates table `FOO (id, f1, update_ts)` with 3 rows, and a view `MYVIEWFORFOO` that converts `update_ts` to UTC.
-5. Creates the `jdbc-snowflake-source` connector on the view (`table.types=VIEW`, `mode=timestamp+incrementing` on `UPDATE_TS` / `ID`, `topic.prefix=snowflake-`).
-6. Verifies that 3 records land in topic `snowflake-MYVIEWFORFOO` with `playground topic consume`.
+4. Starts the environment (with `KAFKA_OPTS=--add-opens=java.base/java.nio=ALL-UNNAMED` on the connect worker), creates table `FOO (id, f1, update_ts TIMESTAMP_NTZ default sysdate())` with 3 rows, and a view `MYVIEWFORFOO` on it.
+5. Creates the `jdbc-snowflake-source` connector on the view (`table.types=VIEW`, `mode=timestamp+incrementing` on `UPDATE_TS` / `ID`, `db.timezone=UTC`, `TIMEZONE=UTC` in `connection.url`, `topic.prefix=snowflake-`).
+6. Verifies that 3 records land in topic `snowflake-MYVIEWFORFOO`, inserts a 4th row, and checks after several polls that the topic has exactly 4 records (no row re-sent).
 
 ## Caveats
 
-The JDBC connector has no specific Snowflake dialect, so the generic dialect is used, which comes with caveats:
+The JDBC connector has no Snowflake dialect, so the generic dialect is used. Checked with CP 8.4.1 (JDK 25) and JDBC connector 10.9.10 (this example), CP 7.9.5 and JDBC connector 10.9.2, and drivers 3.13.16, 3.14.4, 3.23.1, 3.23.2, 3.24.2, 3.28.0 and 4.4.2:
 
-* Recent Snowflake driver versions (for example `3.14.4`) cause issues with `TIMESTAMP` columns:
+* **Java 17 and later need `--add-opens=java.base/java.nio=ALL-UNNAMED`** in `KAFKA_OPTS` (set in `docker-compose.plaintext.yml`). The driver reads query results in the Arrow format; without this option every query fails, with drivers 3.23.1 to 4.4.2 on JDK 17 and 21:
 
   ```log
-  WARN [jdbc-snowflake|task-0] JDBC type 2014 (TIMESTAMPTZ) not currently supported (io.confluent.connect.jdbc.dialect.GenericDatabaseDialect:1204)
+  net.snowflake.client.jdbc.SnowflakeSQLException: JDBC driver internal error: exception creating result java.lang.ExceptionInInitializerError at net.snowflake.client.jdbc.internal.apache.arrow.memory.unsafe.UnsafeAllocationManager.<clinit>(UnsafeAllocationManager.java:28).
   ```
 
-  Version `3.13.16` works fine with CP 7.x (the column is probably reported as `TIMESTAMP` instead of `TIMESTAMPTZ`, which the generic dialect does not support).
+  (older drivers such as `3.13.16` fail with `Fail to retrieve row count for first arrow chunk: sun.misc.Unsafe or java.nio.DirectByteBuffer.<init>(long, int) not available.`). The other way out is the JSON result format: `&JDBC_QUERY_RESULT_FORMAT=JSON` in `connection.url` (or the `JDBC_QUERY_RESULT_FORMAT` parameter on the user or the account) works without `--add-opens`.
 
-* To make it work with timestamps, a view where each `DATE` and `TIMESTAMP` column is explicitly converted to UTC is needed, for example:
+* **Use `TIMESTAMP_NTZ` (or `TIMESTAMP_LTZ`) columns, not `TIMESTAMP_TZ`.** Since driver `3.14`, a `TIMESTAMP_TZ` column is reported as JDBC type `2014` (`TIMESTAMP_WITH_TIMEZONE`), which the generic dialect does not support: the column is left out of the records and cannot be the `timestamp.column.name`.
 
-  ```sql
-  create or replace view MYVIEWFORFOO as select id,f1,update_ts, convert_timezone('UTC', loaddate) as loaddate, convert_timezone('UTC', submitdate) as submitdate, convert_timezone('UTC', insuredbirthdate) as insuredbirthdate from FOO;
+  ```log
+  WARN JDBC type 2014 (TIMESTAMPTZ) not currently supported (io.confluent.connect.jdbc.dialect.GenericDatabaseDialect)
   ```
+
+  `convert_timezone('UTC', <column>)` with **2 arguments returns a `TIMESTAMP_TZ`**, so a view that "converts the timestamps to UTC" that way causes exactly this warning. If a conversion is needed, use the 3-argument form, which returns a `TIMESTAMP_NTZ`: `convert_timezone('<source time zone>', 'UTC', <column>)`.
+
+  | Column | Driver 3.13.16 | Driver 3.14.4 and later |
+  | --- | --- | --- |
+  | `TIMESTAMP_NTZ`, `TIMESTAMP_LTZ`, `convert_timezone('UTC', 'UTC', ts)` | 93 (`TIMESTAMP`) | 93 (`TIMESTAMP`) |
+  | `TIMESTAMP_TZ`, `convert_timezone('UTC', ts)` | 93 (`TIMESTAMP`) | 2014 (not supported) |
+
+* **Run the connector session in UTC: add `&TIMEZONE=UTC` to `connection.url`** (or set `TIMEZONE` on the connector user) and keep `db.timezone=UTC`. The connector binds the bounds of its timestamp queries as `TIMESTAMP_LTZ` (Snowflake `CLIENT_TIMESTAMP_TYPE_MAPPING` default), and Snowflake compares them with a `TIMESTAMP_NTZ` column in the session time zone (`TIMEZONE`, `America/Los_Angeles` by default). Without `TIMEZONE=UTC`, the bounds are shifted by the offset of the session time zone: with `America/Los_Angeles`, in `timestamp+incrementing` mode, the newest rows were re-sent on every poll (with a time zone east of UTC, the shift goes the other way, so rows can be skipped). The `TIMESTAMP_NTZ` values must hold UTC times (`sysdate()` rather than `current_timestamp()`, which is a `TIMESTAMP_LTZ` in the session time zone).
+
+* **Snowflake JDBC drivers `3.23.0` and `3.23.1`** fail the first connection of a worker with `java.lang.NullPointerException: Cannot invoke "java.io.File.exists()" because "this.cacheFile" is null` when the worker runs as a user without a home folder (random uid, as on OpenShift): [snowflakedb/snowflake-jdbc#2105](https://github.com/snowflakedb/snowflake-jdbc/issues/2105), fixed in `3.23.2`.
+
+* Prefer `mode=timestamp+incrementing` (with an id unique among the rows that share a timestamp) to `mode=timestamp`, and keep `connection.attempts` × `connection.backoff.ms` small: the connector opens its first connection while it starts, and while it retries, the connector has no status, cannot be restarted and does not stop (`Connector '<name>' failed to properly shut down, has become unresponsive`).
