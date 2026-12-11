@@ -53914,8 +53914,13 @@ function bootstrap_ccloud_environment () {
     ccloud_mask_org_id confluent login --save
   fi
 
-  # --no-open: the end of playground run prints the link of the HTML report
-  playground cloud-resources ccloud costs-history --no-open > /tmp/ccloud-costs-history.txt &
+  # --no-open: the end of playground run prints the link of the HTML report. Not in CI: run.sh never shows it there, and
+  # its 12 'confluent billing cost list' calls per example hit the Billing API rate limit of the shared org.
+  # stderr in the file too: otherwise the CLI's 'Error: Exceeded rate limit' lands in the middle of the example output
+  if [ -z "$GITHUB_RUN_NUMBER" ]
+  then
+    playground cloud-resources ccloud costs-history --no-open > /tmp/ccloud-costs-history.txt 2>&1 &
+  fi
 
   suggest_use_previous_example_ccloud=1
   test_file=$(playground state get run.test_file)
