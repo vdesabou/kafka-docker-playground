@@ -3106,7 +3106,7 @@ playground_secrets_usage() {
 playground_secrets_set_usage() {
   if [[ -n $long_usage ]]; then
     printf "playground secrets set\n\n"
-    printf "  🔐 Store a credential\n  \n  Without --value the value is prompted without echo, so it never lands in\n  the shell history.\n  \n  A name that looks like a credential (PASSWORD, SECRET, TOKEN, KEY, CREDS,\n  PWD, PASSPHRASE, LICENSE) goes to the secure backend, anything else is\n  kept as a plain variable. Use --secret or --plain to decide yourself.\n  \n  Run again on a name already stored to rotate it. The value is then\n  updated where the existing reference points, which is not necessarily\n  the backend currently configured.\n  \n  🎓 Tip: set the config key secrets.github-repo and every value stored\n  here is also pushed to that repository's GitHub Actions secrets\n  (not when PLAYGROUND_SECRETS_DIR points at another store).\n\n"
+    printf "  🔐 Store a credential\n  \n  Without --value the value is prompted without echo, so it never lands in\n  the shell history.\n  \n  A name that looks like a credential (PASSWORD, SECRET, TOKEN, KEY, CREDS,\n  PWD, PASSPHRASE, LICENSE) goes to the secure backend, anything else is\n  kept as a plain variable. Use --secret or --plain to decide yourself.\n  \n  Run again on a name already stored to rotate it. The value is then\n  updated where the existing reference points, which is not necessarily\n  the backend currently configured.\n  \n  🎓 Tip: set the config key secrets.github-repo and every value stored\n  here is also pushed to that repository's GitHub Actions secrets\n  (not when PLAYGROUND_SECRETS_DIR points at another store), and\n  'playground secrets unset' removes it from there.\n\n"
   else
     printf "playground secrets set - 🔐 Store a credential\n\n"
   fi
@@ -3224,7 +3224,7 @@ playground_secrets_get_usage() {
 playground_secrets_unset_usage() {
   if [[ -n $long_usage ]]; then
     printf "playground secrets unset\n\n"
-    printf "  🗑️ Remove a stored credential\n  \n  The value goes too, not only the reference: the keychain entry is\n  deleted, the 1Password item is archived.\n  \n  A secret pointed at with 'playground secrets link' is left untouched,\n  since it belongs to you and not to the playground.\n\n"
+    printf "  🗑️ Remove a stored credential\n  \n  The value goes too, not only the reference: the keychain entry is\n  deleted, the 1Password item is archived.\n  \n  A secret pointed at with 'playground secrets link' is left untouched,\n  since it belongs to you and not to the playground.\n  \n  🐙 When the config key secrets.github-repo is set (the repository\n  'playground secrets set' pushes to), the name is also removed from the\n  GitHub Actions secrets and variables of that repository, even when it\n  was no longer in the local store. Not from CI, nor when\n  PLAYGROUND_SECRETS_DIR points at another store.\n\n"
   else
     printf "playground secrets unset - 🗑️ Remove a stored credential\n\n"
   fi
@@ -3247,6 +3247,11 @@ playground_secrets_unset_usage() {
     printf "    🗂️ Secrets profile to use (default is the active one)\n"
     echo
 
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--keep-github")"
+    printf "    🐙 Only remove it locally, leave the copy in the GitHub repository of\n    secrets.github-repo\n"
+    echo
+
     # :command.usage_fixed_flags
     printf "  %s\n" "$(magenta "--help, -h")"
     printf "    Show this help\n"
@@ -3263,6 +3268,7 @@ playground_secrets_unset_usage() {
     # :command.usage_examples
     printf "%s\n" "$(bold "Examples")"
     printf "  playground secrets unset SALESFORCE_PASSWORD\n"
+    printf "  playground secrets unset SALESFORCE_PASSWORD --keep-github\n"
     echo
 
   fi
@@ -62703,8 +62709,77 @@ playground_secrets_unset_command() {
   # src/commands/secrets/unset.sh
   name="${args[name]}"
   profile="${args[--profile]:-$(get_active_secret_profile)}"
+  keep_github="${args[--keep-github]}"
 
-  secret_delete_value "$name" "$profile"
+  removed_locally=0
+  if secret_delete_value "$name" "$profile"
+  then
+      removed_locally=1
+  fi
+
+  #
+  # 🐙 The mirror of `playground secrets set`, which pushes every stored value to
+  # the repository of the config key secrets.github-repo: without this, an unset
+  # name stays in GitHub Actions and the workflows keep reading the old value
+  # (a staging key that was meant to be dropped, a rotated password…).
+  #
+  # Same conditions as the push: opt-in key, gh installed, not from CI, and not
+  # from a throwaway store (PLAYGROUND_SECRETS_DIR), whose names must never remove
+  # the real ones the workflows use.
+  #
+  # Tried even when the name was not in the local store: the GitHub copy may
+  # outlive it (removed by hand, another machine, another profile).
+  #
+  removed_from_github=0
+  github_repo=$(playground config get secrets.github-repo 2> /dev/null)
+  if [ -z "$github_repo" ]
+  then
+      :
+  elif [ -n "$keep_github" ]
+  then
+      log "🐙 --keep-github: $name is left in $github_repo"
+  elif [ -n "${PLAYGROUND_SECRETS_DIR:-}" ]
+  then
+      log "🐙 not removed from $github_repo: PLAYGROUND_SECRETS_DIR points at another store"
+  elif [ -n "$GITHUB_RUN_NUMBER" ] || ! command -v gh > /dev/null 2>&1
+  then
+      :
+  elif ! gh auth status > /dev/null 2>&1
+  then
+      logwarn "⚠️ not logged in to GitHub, $name may still be in $github_repo"
+      logwarn "👉 gh auth login, then gh secret delete $name --repo $github_repo"
+  else
+      #
+      # A name can be a secret, a variable (push-github --as auto|variable), or
+      # both after a migration: remove whatever exists.
+      #
+      for kind in secret variable
+      do
+          if ! names=$(gh "$kind" list --repo "$github_repo" --json name --jq '.[].name' 2> /dev/null)
+          then
+              logwarn "⚠️ could not list the ${kind}s of $github_repo, $name may still be there"
+              logwarn "👉 gh $kind delete $name --repo $github_repo"
+              continue
+          fi
+          if ! grep -qx "$name" <<< "$names"
+          then
+              continue
+          fi
+          if gh "$kind" delete "$name" --repo "$github_repo" > /dev/null 2>&1
+          then
+              log "🐙 $name removed from the GitHub Actions ${kind}s of $github_repo"
+              removed_from_github=1
+          else
+              logwarn "⚠️ $name could not be removed from the GitHub Actions ${kind}s of $github_repo"
+              logwarn "👉 gh $kind delete $name --repo $github_repo"
+          fi
+      done
+  fi
+
+  if [ $removed_locally -eq 0 ] && [ $removed_from_github -eq 0 ]
+  then
+      exit 1
+  fi
 
 }
 
@@ -131775,6 +131850,14 @@ playground_secrets_unset_parse_requirements() {
         fi
         ;;
 
+      # :flag.case
+      --keep-github)
+
+        # :flag.case_no_arg
+        args['--keep-github']=1
+        shift
+        ;;
+
       --)
         shift
         while [[ $# -gt 0 ]]; do
@@ -131822,6 +131905,7 @@ playground_secrets_unset_parse_requirements() {
     # :command.examples_on_error
     printf "examples:\n" >&2
     printf "  playground secrets unset SALESFORCE_PASSWORD\n" >&2
+    printf "  playground secrets unset SALESFORCE_PASSWORD --keep-github\n" >&2
 
     exit 1
   fi
@@ -205440,6 +205524,11 @@ playground_secrets_unset_completion() {
         completion_blocked_flags["--profile"]=1
 
         ;;
+      --keep-github)
+        completion_blocked_flags["--keep-github"]=1
+
+        shift
+        ;;
       *)
         if [[ $completion_arg_index -ge 1 ]]; then
           return
@@ -205454,6 +205543,7 @@ playground_secrets_unset_completion() {
   if [[ $completion_current == -* ]]; then
     completion_flag_candidates --help "$completion_current" --help -h
     completion_flag_candidates --profile "$completion_current" --profile
+    completion_flag_candidates --keep-github "$completion_current" --keep-github
   fi
 
   if [[ $completion_current != -* ]]; then

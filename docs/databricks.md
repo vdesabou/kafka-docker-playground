@@ -107,7 +107,8 @@ playground run -f connect/connect-databricks-delta-lake-sink/databricks-delta-la
 ## 🔏 Without static access keys
 
 When the AWS account no longer allows IAM users with long-lived access keys, leave `DATABRICKS_AWS_STAGING_S3_*` unset
-(`playground secrets unset DATABRICKS_AWS_STAGING_S3_ACCESS_KEY_ID`, same for `_SECRET_ACCESS_KEY`). The self-managed
+(`playground secrets unset DATABRICKS_AWS_STAGING_S3_ACCESS_KEY_ID`, same for `_SECRET_ACCESS_KEY`; with
+`secrets.github-repo` configured, this also removes them from the GitHub Actions secrets). The self-managed
 example then:
 
 1. takes your AWS credentials like the AWS examples (environment, secrets store, or the first profile of
