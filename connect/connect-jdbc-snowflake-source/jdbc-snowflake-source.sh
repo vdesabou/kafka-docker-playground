@@ -161,26 +161,11 @@ insert into FOO (f1) values ('value2');
 insert into FOO (f1) values ('value3');
 EOF
 
-log "Create a view MYVIEWFORFOO"
-docker run --quiet --rm -i -e SNOWSQL_PWD="$SNOWFLAKE_PASSWORD" -e RSA_PUBLIC_KEY="$RSA_PUBLIC_KEY" kurron/snowsql --username $SNOWFLAKE_USERNAME -a $SNOWFLAKE_ACCOUNT_NAME << EOF
-USE ROLE $PLAYGROUND_CONNECTOR_ROLE;
-USE DATABASE $PLAYGROUND_DB;
-USE SCHEMA MYSCHEMA;
-USE WAREHOUSE $PLAYGROUND_WAREHOUSE;
--- no convert_timezone('UTC', update_ts): with 2 arguments it returns a TIMESTAMP_TZ, reported as JDBC type 2014 (not supported by the generic dialect)
-create or replace view MYVIEWFORFOO as select id, f1, update_ts from FOO;
-EOF
-
-docker run --quiet --rm -i -e SNOWSQL_PWD="$SNOWFLAKE_PASSWORD" -e RSA_PUBLIC_KEY="$RSA_PUBLIC_KEY" kurron/snowsql --username $SNOWFLAKE_USERNAME -a $SNOWFLAKE_ACCOUNT_NAME << EOF
-USE ROLE SECURITYADMIN;
-grant select on view $PLAYGROUND_DB.MYSCHEMA.MYVIEWFORFOO to role $PLAYGROUND_CONNECTOR_ROLE;
-EOF
-
 # https://docs.snowflake.com/en/developer-guide/jdbc/jdbc-configure#jdbc-driver-connection-string
 # TIMEZONE=UTC: the connector binds its timestamp bounds as TIMESTAMP_LTZ, compared with the TIMESTAMP_NTZ column in the
 # session time zone (America/Los_Angeles by default): without it, rows are re-sent on every poll (or skipped east of UTC)
 CONNECTION_URL="jdbc:snowflake://$SNOWFLAKE_ACCOUNT_NAME.snowflakecomputing.com/?warehouse=$PLAYGROUND_WAREHOUSE&db=$PLAYGROUND_DB&role=$PLAYGROUND_CONNECTOR_ROLE&schema=MYSCHEMA&user=$PLAYGROUND_USER&private_key_file=/tmp/snowflake_key.p8&private_key_file_pwd=confluent&TIMEZONE=UTC"
-VIEW="$PLAYGROUND_DB.MYSCHEMA.MYVIEWFORFOO"
+TABLE="$PLAYGROUND_DB.MYSCHEMA.FOO"
 
 log "Creating JDBC Snowflake Source connector"
 playground connector create-or-update --connector jdbc-snowflake-source  << EOF
@@ -188,8 +173,7 @@ playground connector create-or-update --connector jdbc-snowflake-source  << EOF
      "connector.class": "io.confluent.connect.jdbc.JdbcSourceConnector",
      "tasks.max": "1",
      "connection.url": "$CONNECTION_URL",
-     "table.whitelist": "$VIEW",
-     "table.types": "VIEW",
+     "table.whitelist": "$TABLE",
      "mode": "timestamp+incrementing",
      "timestamp.column.name": "UPDATE_TS",
      "incrementing.column.name": "ID",
@@ -203,8 +187,8 @@ EOF
 
 sleep 15
 
-log "Verifying topic snowflake-MYVIEWFORFOO"
-playground topic consume --topic snowflake-MYVIEWFORFOO --min-expected-messages 3 --timeout 60
+log "Verifying topic snowflake-FOO"
+playground topic consume --topic snowflake-FOO --min-expected-messages 3 --timeout 60
 
 log "Insert a 4th row"
 docker run --quiet --rm -i -e SNOWSQL_PWD="$SNOWFLAKE_PASSWORD" kurron/snowsql --username $SNOWFLAKE_USERNAME -a $SNOWFLAKE_ACCOUNT_NAME << EOF
@@ -218,17 +202,17 @@ EOF
 # several polls (poll.interval.ms is 5 s by default): each row must be sent once
 sleep 30
 
-log "Export the rows of view MYVIEWFORFOO (one json object per line, timestamps in UTC)"
+log "Export the rows of table FOO (one json object per line, timestamps in UTC)"
 docker run --quiet --rm -i -e SNOWSQL_PWD="$SNOWFLAKE_PASSWORD" kurron/snowsql --username $SNOWFLAKE_USERNAME -a $SNOWFLAKE_ACCOUNT_NAME -o output_format=plain -o header=false -o timing=false -o friendly=false 2> /dev/null << EOF | grep '^{' | sed 's/[[:space:]]*$//' > /tmp/jdbc-snowflake-source-rows.jsonl
 alter session set TIMEZONE='UTC';
-select to_json(object_construct(*)) from $VIEW order by id;
+select to_json(object_construct(*)) from $TABLE order by id;
 EOF
 nb_rows=$(wc -l < /tmp/jdbc-snowflake-source-rows.jsonl | tr -d ' ')
 if [ "$nb_rows" != "4" ]
 then
-     logerror "❌ expected 4 rows exported from view MYVIEWFORFOO, got $nb_rows"
+     logerror "❌ expected 4 rows exported from table FOO, got $nb_rows"
      exit 1
 fi
 
-log "Comparing the records of topic snowflake-MYVIEWFORFOO with the rows of view MYVIEWFORFOO: lost, duplicated (a row re-sent) or different records make the example fail"
+log "Comparing the records of topic snowflake-FOO with the rows of table FOO: lost, duplicated (a row re-sent) or different records make the example fail"
 playground connector reconcile --connector jdbc-snowflake-source --rows-file /tmp/jdbc-snowflake-source-rows.jsonl
