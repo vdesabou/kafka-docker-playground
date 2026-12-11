@@ -1007,6 +1007,15 @@ commands:
        schema and produces --nb-messages records of realistic random data.
        The topic is created if it does not exist.
 
+       With avro, the values are picked from the field names (email, phone,
+       city, country, url, uuid, price, age, description…), a plain id or
+       count stays a sequence. To choose the generator of a field, add a
+       faker attribute to it, any method of https://fakerjs.dev/api/ with its
+       arguments, also for decimals, dates and timestamps (see examples and
+       @predefined-schemas/avro/customer.avsc):
+       {"name": "flight", "type": "string", "faker": "airline.flightNumber"}
+       {"name": "qty", "type": "int", "faker": "number.int({ min: 1, max: 6 })"}
+
        Three ways to say what to send:
 
          a schema on stdin           generated data matching that schema
@@ -1666,6 +1675,41 @@ commands:
         "name": "Customer",
         "namespace": "com.github.vdesabou",
         "type": "record"
+      }
+      EOF
+
+      # avro: values picked from the field names (email, city, uuid, price…)
+      # "faker": any method of https://fakerjs.dev/api/, with its arguments
+      playground topic produce -t topic-avro-faker --nb-messages 5 << 'EOF'
+      {
+        "type": "record",
+        "name": "Booking",
+        "namespace": "com.github.vdesabou",
+        "fields": [
+          {"name": "booking_id",
+           "type": {"type": "string", "logicalType": "uuid"}},
+          {"name": "email", "type": "string"},
+          {"name": "phone", "type": ["null", "string"], "default": null},
+          {"name": "city", "type": "string"},
+          {"name": "price", "type": "double"},
+          {"name": "status", "type": "string",
+           "faker": "helpers.arrayElement(['CONFIRMED', 'CANCELLED'])"},
+          {"name": "passengers", "type": "int",
+           "faker": "number.int({ min: 1, max: 6 })"},
+          {"name": "flight", "type": "string",
+           "faker": "airline.flightNumber({ addLeadingZeros: true })"},
+          {"name": "airport", "type": "string", "faker": "airline.airport"},
+          {"name": "seat", "type": ["null", "string"], "default": null,
+           "faker": "airline.seat"},
+          {"name": "fare",
+           "type": {"type": "bytes", "logicalType": "decimal",
+                    "precision": 10, "scale": 2},
+           "faker": "number.float({ min: 50, max: 2000, fractionDigits: 2 })"},
+          {"name": "booked_at",
+           "type": {"type": "long", "logicalType": "timestamp-millis"},
+           "faker": "date.recent({ days: 60 })"},
+          {"name": "comment", "type": "string", "faker": "hacker.phrase"}
+        ]
       }
       EOF
 

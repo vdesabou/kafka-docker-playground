@@ -18,14 +18,16 @@
       "type": [
         "null",
         "string"
-      ]
+      ],
+      "faker": "location.streetAddress({ useFullAddress: true })"
     },
     {
       "name": "last_sale_date",
       "type": {
         "logicalType": "timestamp-millis",
         "type": "long"
-      }
+      },
+      "faker": "date.recent({ days: 90 })"
     },
     {
       "name": "last_sale_price",
@@ -34,14 +36,16 @@
         "precision": 15,
         "scale": 2,
         "type": "bytes"
-      }
+      },
+      "faker": "number.float({ min: 1, max: 5000, fractionDigits: 2 })"
     },
     {
       "name": "last_connection",
       "type": {
         "logicalType": "date",
         "type": "int"
-      }
+      },
+      "faker": "date.recent({ days: 30 })"
     }
   ],
   "name": "Customer",

@@ -9156,7 +9156,14 @@ subcommands:
     description: "\U0001F4E4 Produce to a topic\n\nSee video tutorial https://youtu.be/mbzHCewG_XE\n\nGenerates
       records for you rather than making you write them. Give it\na schema, in avro,
       json schema or protobuf, and it registers the\nschema and produces --nb-messages
-      records of realistic random data.\nThe topic is created if it does not exist.\n\nThree
+      records of realistic random data.\nThe topic is created if it does not exist.\n\nWith
+      avro, the values are picked from the field names (email, phone,\ncity, country,
+      url, uuid, price, age, description…), a plain id or\ncount stays a sequence.
+      To choose the generator of a field, add a\nfaker attribute to it, any method
+      of https://fakerjs.dev/api/ with its\narguments, also for decimals, dates and
+      timestamps (see examples and\n@predefined-schemas/avro/customer.avsc):\n{\"name\":
+      \"flight\", \"type\": \"string\", \"faker\": \"airline.flightNumber\"}\n{\"name\":
+      \"qty\", \"type\": \"int\", \"faker\": \"number.int({ min: 1, max: 6 })\"}\n\nThree
       ways to say what to send:\n\n  a schema on stdin           generated data matching
       that schema\n  --value <predefined>        one of the bundled schemas\n  --forced-value
       '{...}'      your exact payload, %g being the index\n\n\U0001F393 Tip: pipe

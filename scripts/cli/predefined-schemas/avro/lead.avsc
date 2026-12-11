@@ -8,7 +8,8 @@
       "type": {
         "type": "string",
         "connect.doc": "Unique identifier for the object."
-      }
+      },
+      "faker": "string.alphanumeric({ length: 18 })"
     },
     {
       "name": "IsDeleted",
@@ -48,7 +49,8 @@
         "null",
         "string"
       ],
-      "default": null
+      "default": null,
+      "faker": "helpers.arrayElement(['Mr.', 'Ms.', 'Mrs.', 'Dr.', 'Prof.'])"
     },
     {
       "name": "Name",
@@ -64,7 +66,8 @@
         "null",
         "string"
       ],
-      "default": null
+      "default": null,
+      "faker": "person.jobTitle"
     },
     {
       "name": "Company",
@@ -136,7 +139,8 @@
         "null",
         "string"
       ],
-      "default": null
+      "default": null,
+      "faker": "helpers.arrayElement(['Address', 'NearAddress', 'Block', 'Street', 'ExtendedZip', 'Zip', 'Neighborhood', 'City', 'County', 'State', 'Unknown'])"
     },
     {
       "name": "Address",
@@ -152,7 +156,8 @@
                 "null",
                 "string"
               ],
-              "default": null
+              "default": null,
+              "faker": "helpers.arrayElement(['Address', 'NearAddress', 'Block', 'Street', 'ExtendedZip', 'Zip', 'Neighborhood', 'City', 'County', 'State', 'Unknown'])"
             },
             {
               "name": "State",
@@ -297,7 +302,8 @@
         "null",
         "string"
       ],
-      "default": null
+      "default": null,
+      "faker": "helpers.arrayElement(['Web', 'Phone Inquiry', 'Partner Referral', 'Purchased List', 'Other'])"
     },
     {
       "name": "Status",
@@ -305,7 +311,8 @@
         "null",
         "string"
       ],
-      "default": null
+      "default": null,
+      "faker": "helpers.arrayElement(['Open - Not Contacted', 'Working - Contacted', 'Closed - Converted', 'Closed - Not Converted'])"
     },
     {
       "name": "Industry",
@@ -313,7 +320,8 @@
         "null",
         "string"
       ],
-      "default": null
+      "default": null,
+      "faker": "helpers.arrayElement(['Agriculture', 'Banking', 'Communications', 'Consulting', 'Education', 'Electronics', 'Energy', 'Finance', 'Healthcare', 'Insurance', 'Manufacturing', 'Retail', 'Technology', 'Transportation'])"
     },
     {
       "name": "Rating",
@@ -321,7 +329,8 @@
         "null",
         "string"
       ],
-      "default": null
+      "default": null,
+      "faker": "helpers.arrayElement(['Hot', 'Warm', 'Cold'])"
     },
     {
       "name": "AnnualRevenue",
@@ -329,7 +338,8 @@
         "null",
         "string"
       ],
-      "default": null
+      "default": null,
+      "faker": "number.int({ min: 100000, max: 500000000 })"
     },
     {
       "name": "NumberOfEmployees",
@@ -337,7 +347,8 @@
         "null",
         "int"
       ],
-      "default": null
+      "default": null,
+      "faker": "number.int({ min: 1, max: 100000 })"
     },
     {
       "name": "OwnerId",
@@ -516,7 +527,8 @@
         "null",
         "string"
       ],
-      "default": null
+      "default": null,
+      "faker": "helpers.arrayElement(['Matched', 'Different', 'Acknowledged', 'NotFound', 'Inactive', 'Pending', 'SelectMatch', 'Skipped'])"
     },
     {
       "name": "CompanyDunsNumber",
@@ -524,7 +536,8 @@
         "null",
         "string"
       ],
-      "default": null
+      "default": null,
+      "faker": "string.numeric(9)"
     },
     {
       "name": "DandbCompanyId",
@@ -577,7 +590,8 @@
         "null",
         "string"
       ],
-      "default": null
+      "default": null,
+      "faker": "string.numeric(4)"
     },
     {
       "name": "ProductInterest__c",
@@ -585,7 +599,8 @@
         "null",
         "string"
       ],
-      "default": null
+      "default": null,
+      "faker": "helpers.arrayElement(['GC1000 series', 'GC3000 series', 'GC5000 series'])"
     },
     {
       "name": "Primary__c",
@@ -593,7 +608,8 @@
         "null",
         "string"
       ],
-      "default": null
+      "default": null,
+      "faker": "helpers.arrayElement(['Yes', 'No'])"
     },
     {
       "name": "CurrentGenerators__c",
@@ -601,7 +617,8 @@
         "null",
         "string"
       ],
-      "default": null
+      "default": null,
+      "faker": "company.name"
     },
     {
       "name": "NumberofLocations__c",
@@ -609,7 +626,8 @@
         "null",
         "double"
       ],
-      "default": null
+      "default": null,
+      "faker": "number.int({ min: 1, max: 50 })"
     },
     {
       "name": "CustomId__c",
@@ -625,7 +643,8 @@
         "null",
         "string"
       ],
-      "default": null
+      "default": null,
+      "faker": "helpers.arrayElement(['Lead'])"
     },
     {
       "name": "_EventType",
@@ -633,7 +652,8 @@
         "null",
         "string"
       ],
-      "default": null
+      "default": null,
+      "faker": "helpers.arrayElement(['created', 'updated', 'deleted', 'undeleted'])"
     }
   ],
   "connect.name": "io.confluent.salesforce.Lead"

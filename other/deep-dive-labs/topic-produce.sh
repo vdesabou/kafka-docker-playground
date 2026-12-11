@@ -135,4 +135,26 @@ lab_expect_equals "$(echo "$LAB_OUTPUT" | tail -1)" "3" "read_committed records 
 lab_run playground topic consume --topic lab-txn --count
 lab_expect_equals "$(echo "$LAB_OUTPUT" | tail -1)" "6" "read_uncommitted records"
 
+log "Step 9: realistic Avro values, from the field names and the faker attribute"
+lab_run playground topic produce -t lab-faker --nb-messages 3 << 'EOF'
+{
+  "type": "record", "name": "Booking", "namespace": "com.example",
+  "fields": [
+    {"name": "booking_id", "type": {"type": "string", "logicalType": "uuid"}},
+    {"name": "email", "type": "string"},
+    {"name": "status", "type": "string", "faker": "helpers.arrayElement(['CONFIRMED'])"},
+    {"name": "passengers", "type": "int", "faker": "number.int({ min: 7, max: 7 })"}
+  ]
+}
+EOF
+lab_expect_exit 0
+lab_expect_contains '"status":"CONFIRMED","passengers":7'
+lab_expect_not_contains "could not make the generated avro values realistic"
+lab_expect_equals "$(echo "$LAB_OUTPUT" | grep -c -E '"booking_id":"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}","email":"[^"@]+@[^"@]+\.[a-z]+"' || true)" "3" "records with a real uuid and email"
+lab_run playground topic produce -t lab-faker-wrong --nb-messages 1 << 'EOF'
+{ "type": "record", "name": "Seat", "fields": [ {"name": "seat", "type": "string", "faker": "airline.sit"} ] }
+EOF
+lab_expect_exit 0
+lab_expect_contains 'could not make the generated avro values realistic, sending the avro-tools values: field seat: "faker": "airline.sit" is not a faker method'
+
 log "✅ all the outputs of the page are as expected"

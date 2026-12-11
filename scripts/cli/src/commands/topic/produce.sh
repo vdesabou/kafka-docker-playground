@@ -983,6 +983,16 @@ function generate_data() {
                 schema_file_name="$(basename "${schema_file}")"
                 docker run --quiet --rm -v $tmp_dir:/tmp/ vdesabou/avro-tools random /tmp/out.avro --schema-file /tmp/$schema_file_name --count $nb_messages_to_generate --no-null "$no_null"
                 docker run --quiet --rm -v $tmp_dir:/tmp/ vdesabou/avro-tools tojson /tmp/out.avro > $tmp_dir/out.json
+                # avro-tools puts a random first name in every string ("email":"Dolores", "uuid":"Freeman") and a double
+                # between 0 and 1 in every double: replace them with faker values picked from the field name (email,
+                # phone, city, url, uuid, price, age…), the structure is kept. Best effort: the avro-tools records are
+                # sent if it fails
+                if docker run --quiet --rm -v $tmp_dir:/tmp/ -v "${root_folder}/scripts/cli/src/avro-faker/enrich.js:/app/avro-enrich.js" -e SCHEMA=/tmp/$schema_file_name -e INPUT=/tmp/out.json vdesabou/json-schema-faker node /app/avro-enrich.js > $tmp_dir/out_enriched.json 2> $tmp_dir/out_enriched.err && [ -s $tmp_dir/out_enriched.json ]
+                then
+                    mv $tmp_dir/out_enriched.json $tmp_dir/out.json
+                else
+                    logwarn "⚠️ could not make the generated avro values realistic, sending the avro-tools values: $(head -c 300 $tmp_dir/out_enriched.err)"
+                fi
             ;;
             datagen)
                 schema_file_name="$(basename "${schema_file}")"
