@@ -215,7 +215,7 @@ Gotchas:
 - **`cloud-resources ccloud costs-history` also writes an HTML report** in `/tmp/playground-cloud-costs` (`--output-dir`, `--no-open`): cost
   per month and per day (zoomable: drag over a range of days, last 7 / 30 / 90 days, click a month to see its days; the other tiles follow the selected range), per product, environment and line type, the resources still billing (a cost on each of the last 3
   days with data, with a monthly estimate) and the details of each month. `playground run` of a `ccloud` example prints its
-  link at the end (`--sample ccloud_dummy` to try it on dummy data); `cloud-resources aws|azure costs-history` write the
+  link at the end, except in CI (`--sample ccloud_dummy` to try it on dummy data); `cloud-resources aws|azure costs-history` write the
   same report for the AWS / Azure resources of the playground. When S3 costs something, the AWS one adds the Amazon S3
   details: cost and volume of each kind of S3 usage (storage, requests, retrieval fees, data sent to the Internet or to
   another region), per month and per destination, the tagged buckets (size, access logging, lifecycle) and hints
