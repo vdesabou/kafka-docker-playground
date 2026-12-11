@@ -11,6 +11,13 @@ then
      exit 111
 fi
 
+logwarn "The JDBC connector has no Snowflake dialect (generic dialect): see the Caveats section of the README"
+
+# version of the Snowflake JDBC driver copied in the lib folder of the JDBC connector
+SNOWFLAKE_JDBC_VERSION=${SNOWFLAKE_JDBC_VERSION:-3.28.0}
+# TIMEZONE of the Snowflake session of the connector: with another value than UTC, timestamps are written shifted (see the README)
+SNOWFLAKE_SESSION_TIMEZONE=${SNOWFLAKE_SESSION_TIMEZONE:-UTC}
+
 # unique per script and environment, see snowflake_object_name
 PLAYGROUND_DB=$(snowflake_object_name PG_DB JDBCSINK)
 PLAYGROUND_WAREHOUSE=$(snowflake_object_name PG_WH JDBCSINK)
@@ -18,12 +25,10 @@ PLAYGROUND_CONNECTOR_ROLE=$(snowflake_object_name PG_ROLE JDBCSINK)
 PLAYGROUND_USER=$(snowflake_object_name PG_USER JDBCSINK)
 
 cd ../../connect/connect-jdbc-snowflake-sink
-if [ ! -f ${PWD}/snowflake-jdbc-3.13.16.jar ]
+if [ ! -f ${PWD}/snowflake-jdbc-${SNOWFLAKE_JDBC_VERSION}.jar ]
 then
-     # newest versions do not work well with timestamp date, getting:
-     # WARN JDBC type 2014 (TIMESTAMPIZ) not currently supported
-     log "Downloading snowflake-jdbc-3.13.16.jar"
-     curl -fsSL --retry 3 -O https://repo1.maven.org/maven2/net/snowflake/snowflake-jdbc/3.13.16/snowflake-jdbc-3.13.16.jar
+     log "Downloading snowflake-jdbc-${SNOWFLAKE_JDBC_VERSION}.jar"
+     curl -fsSL --retry 3 -O https://repo1.maven.org/maven2/net/snowflake/snowflake-jdbc/${SNOWFLAKE_JDBC_VERSION}/snowflake-jdbc-${SNOWFLAKE_JDBC_VERSION}.jar
 fi
 cd -
 
@@ -134,7 +139,9 @@ cd ../../connect/connect-jdbc-snowflake-sink
 
 # Copy JAR files to confluent-hub
 mkdir -p ../../confluent-hub/confluentinc-kafka-connect-jdbc/lib/
-cp ../../connect/connect-jdbc-snowflake-sink/snowflake-jdbc-3.13.16.jar ../../confluent-hub/confluentinc-kafka-connect-jdbc/lib/snowflake-jdbc-3.13.16.jar
+# only one Snowflake driver in the lib folder (another example may have copied another version)
+rm -f ../../confluent-hub/confluentinc-kafka-connect-jdbc/lib/snowflake-jdbc-*.jar
+cp ../../connect/connect-jdbc-snowflake-sink/snowflake-jdbc-${SNOWFLAKE_JDBC_VERSION}.jar ../../confluent-hub/confluentinc-kafka-connect-jdbc/lib/snowflake-jdbc-${SNOWFLAKE_JDBC_VERSION}.jar
 cd -
 PLAYGROUND_ENVIRONMENT=${PLAYGROUND_ENVIRONMENT:-"plaintext"}
 playground start-environment --environment "${PLAYGROUND_ENVIRONMENT}" --docker-compose-override-file "${PWD}/docker-compose.plaintext.yml"
@@ -145,11 +152,12 @@ USE ROLE $PLAYGROUND_CONNECTOR_ROLE;
 USE DATABASE $PLAYGROUND_DB;
 USE SCHEMA PUBLIC;
 USE WAREHOUSE $PLAYGROUND_WAREHOUSE;
-create or replace table FOO (f1 string, update_ts timestamp default current_timestamp());
+create or replace table FOO (F1 string, UPDATE_TS timestamp_ntz);
 EOF
 
 log "Sending messages to topic FOO"
-playground topic produce -t FOO --nb-messages 10 --forced-value '{"F1":"value%g"}' << 'EOF'
+# UPDATE_TS is 2026-01-01T12:00:00Z in every record
+playground topic produce -t FOO --nb-messages 10 --forced-value '{"F1":"value%g","UPDATE_TS":1767268800000}' << 'EOF'
 {
   "type": "record",
   "name": "myrecord",
@@ -157,14 +165,21 @@ playground topic produce -t FOO --nb-messages 10 --forced-value '{"F1":"value%g"
     {
       "name": "F1",
       "type": "string"
+    },
+    {
+      "name": "UPDATE_TS",
+      "type": {
+        "type": "long",
+        "logicalType": "timestamp-millis"
+      }
     }
   ]
 }
 EOF
 
 # https://docs.snowflake.com/en/user-guide/jdbc-configure.html#jdbc-driver-connection-string
-CONNECTION_URL="jdbc:snowflake://$SNOWFLAKE_ACCOUNT_NAME.snowflakecomputing.com/?warehouse=$PLAYGROUND_WAREHOUSE&db=$PLAYGROUND_DB&role=$PLAYGROUND_CONNECTOR_ROLE&schema=PUBLIC&user=$PLAYGROUND_USER&private_key_file=/tmp/snowflake_key.p8&private_key_file_pwd=confluent&tracing=ALL"
-log "Creating JDBC Snowflake Sink connector"
+CONNECTION_URL="jdbc:snowflake://$SNOWFLAKE_ACCOUNT_NAME.snowflakecomputing.com/?warehouse=$PLAYGROUND_WAREHOUSE&db=$PLAYGROUND_DB&role=$PLAYGROUND_CONNECTOR_ROLE&schema=PUBLIC&user=$PLAYGROUND_USER&private_key_file=/tmp/snowflake_key.p8&private_key_file_pwd=confluent&TIMEZONE=$SNOWFLAKE_SESSION_TIMEZONE"
+log "Creating JDBC Snowflake Sink connector (session time zone $SNOWFLAKE_SESSION_TIMEZONE)"
 playground connector create-or-update --connector jdbc-snowflake-sink  << EOF
 {
      "connector.class": "io.confluent.connect.jdbc.JdbcSinkConnector",
@@ -172,6 +187,7 @@ playground connector create-or-update --connector jdbc-snowflake-sink  << EOF
      "connection.url": "$CONNECTION_URL",
      "topics": "FOO",
      "auto.create": "false",
+     "db.timezone": "UTC",
      "key.converter":"org.apache.kafka.connect.storage.StringConverter",
      "value.converter": "io.confluent.connect.avro.AvroConverter",
      "value.converter.schema.registry.url": "http://schema-registry:8081"
@@ -179,15 +195,27 @@ playground connector create-or-update --connector jdbc-snowflake-sink  << EOF
 EOF
 
 
-sleep 30
-
-log "Confirm that the messages were delivered to the Snowflake table (logged as $PLAYGROUND_USER user)"
-docker run --quiet --rm -i -e SNOWSQL_PWD='Password123!' -e RSA_PUBLIC_KEY="$RSA_PUBLIC_KEY" kurron/snowsql --username $PLAYGROUND_USER -a $SNOWFLAKE_ACCOUNT_NAME > /tmp/result.log  2>&1 <<-EOF
-USE ROLE $PLAYGROUND_CONNECTOR_ROLE;
-USE DATABASE $PLAYGROUND_DB;
-USE SCHEMA PUBLIC;
-USE WAREHOUSE $PLAYGROUND_WAREHOUSE;
-SELECT * FROM $PLAYGROUND_DB.PUBLIC.FOO;
+log "Waiting for the 10 rows in table FOO"
+nb_rows=0
+for i in $(seq 1 12)
+do
+     docker run --quiet --rm -i -e SNOWSQL_PWD="$SNOWFLAKE_PASSWORD" kurron/snowsql --username $SNOWFLAKE_USERNAME -a $SNOWFLAKE_ACCOUNT_NAME -o output_format=plain -o header=false -o timing=false -o friendly=false 2> /dev/null << EOF | grep '^{' | sed 's/[[:space:]]*$//' > /tmp/jdbc-snowflake-sink-rows.jsonl
+alter session set TIMEZONE='UTC';
+select to_json(object_construct(*)) from $PLAYGROUND_DB.PUBLIC.FOO;
 EOF
-cat /tmp/result.log
-grep "value1" /tmp/result.log
+     nb_rows=$(wc -l < /tmp/jdbc-snowflake-sink-rows.jsonl | tr -d ' ')
+     if [ "$nb_rows" = "10" ]
+     then
+          break
+     fi
+     sleep 10
+done
+if [ "$nb_rows" != "10" ]
+then
+     logerror "❌ expected 10 rows in table FOO, got $nb_rows"
+     exit 1
+fi
+cat /tmp/jdbc-snowflake-sink-rows.jsonl
+
+log "Comparing the records of topic FOO with the rows of table FOO: lost, duplicated or different records (UPDATE_TS shifted) make the example fail"
+playground connector reconcile --connector jdbc-snowflake-sink --rows-file /tmp/jdbc-snowflake-sink-rows.jsonl
