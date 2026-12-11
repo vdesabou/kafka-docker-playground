@@ -9157,11 +9157,14 @@ subcommands:
       records for you rather than making you write them. Give it\na schema, in avro,
       json schema or protobuf, and it registers the\nschema and produces --nb-messages
       records of realistic random data.\nThe topic is created if it does not exist.\n\nWith
-      avro, the values are picked from the field names (email, phone,\ncity, country,
-      url, uuid, price, age, description…), a plain id or\ncount stays a sequence.
-      To choose the generator of a field, add a\nfaker attribute to it, any method
-      of https://fakerjs.dev/api/ with its\narguments, also for decimals, dates and
-      timestamps (see examples and\n@predefined-schemas/avro/customer.avsc):\n{\"name\":
+      avro and protobuf, the values are picked from the field names\n(email, phone,
+      city, country, url, uuid, price, age, description…), a\nplain id or count stays
+      a sequence. With protobuf, the records are the\nproto3 JSON of the first message
+      of the schema: enums, maps, oneofs,\nwell-known types, google/type and confluent/type/decimal
+      imports are\nsupported (see @predefined-schemas/protobuf/complex.proto).\n\nWith
+      avro, to choose the generator of a field, add a faker attribute\nto it, any
+      method of https://fakerjs.dev/api/ with its\narguments, also for decimals, dates
+      and timestamps (see examples and\n@predefined-schemas/avro/customer.avsc):\n{\"name\":
       \"flight\", \"type\": \"string\", \"faker\": \"airline.flightNumber\"}\n{\"name\":
       \"qty\", \"type\": \"int\", \"faker\": \"number.int({ min: 1, max: 6 })\"}\n\nThree
       ways to say what to send:\n\n  a schema on stdin           generated data matching

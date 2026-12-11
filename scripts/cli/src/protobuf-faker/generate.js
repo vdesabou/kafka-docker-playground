@@ -175,10 +175,27 @@ const STREETS = ['Main Street', 'Oak Avenue', 'Pine Road', 'Maple Drive', 'Cedar
 const CURRENCIES = ['USD', 'EUR', 'GBP', 'JPY', 'CAD'];
 const COMPANIES = ['Acme Corp', 'Globex', 'Initech', 'Umbrella', 'Hooli', 'Stark Industries', 'Wayne Enterprises'];
 const STATUSES = ['ACTIVE', 'INACTIVE', 'PENDING', 'COMPLETED', 'CANCELLED'];
+const WORDS = ['order', 'customer', 'delivery', 'product', 'quality', 'service', 'payment', 'shipping', 'account',
+    'request', 'update', 'review', 'support', 'price', 'package', 'store', 'online', 'fast', 'new', 'great', 'late',
+    'early', 'damaged', 'perfect', 'please', 'call', 'before', 'after', 'with', 'the', 'and', 'for', 'was', 'is'];
+const PRODUCTS = ['Laptop', 'Headphones', 'Coffee Mug', 'Running Shoes', 'Backpack', 'Desk Lamp', 'Keyboard',
+    'Water Bottle', 'Sunglasses', 'Notebook', 'Phone Case', 'T-Shirt'];
+
+function words(min, max) {
+    const list = [];
+    for (let i = int(min, max); i > 0; i--) {
+        list.push(pick(WORDS));
+    }
+    return list.join(' ');
+}
+function sentence(min, max) {
+    const text = words(min, max);
+    return text.charAt(0).toUpperCase() + text.slice(1) + '.';
+}
 
 // string values picked from the field name (same idea as the avro generator), names compared without _ and case
 const STRING_RULES = [
-    [/e?mail/, () => Random.email()],
+    [/e?mail/, () => `${Random.first().toLowerCase()}.${Random.last().toLowerCase()}@${pick(['example.com', 'mail.com', 'test.org'])}`],
     [/firstname|givenname/, () => Random.first()],
     [/lastname|surname|familyname/, () => Random.last()],
     [/(user|login)name|username/, () => Random.first().toLowerCase() + int(1, 999)],
@@ -201,7 +218,10 @@ const STRING_RULES = [
     [/time$/, () => isoTimestamp().slice(11, 19)],
     [/color|colour/, () => Random.color()],
     [/^name$|fullname|displayname/, () => Random.name()],
-    [/description|comment|note|message|text|summary|title/, () => Random.sentence(3, 8)],
+    [/cardnumber|creditcard|^card$|^pan$/, () => '4' + Array.from({ length: 15 }, () => int(0, 9)).join('')],
+    [/iban/, () => 'FR76' + Array.from({ length: 23 }, () => int(0, 9)).join('')],
+    [/product|item|sku|article/, () => pick(PRODUCTS)],
+    [/description|comment|note|message|text|summary|title|reason/, () => sentence(3, 8)],
     [/code$/, () => Random.string("upper", 3) + String(int(100, 999))],
 ];
 
@@ -224,7 +244,7 @@ function stringValue(fieldName) {
             return generator();
         }
     }
-    return Random.word(4, 10);
+    return words(1, 2);
 }
 
 // a plain id or count field of an integer type is a sequence, like with avro
@@ -325,11 +345,11 @@ function wellKnownValue(fullName, fieldName, index) {
         case '.google.protobuf.Empty':
             return {};
         case '.google.protobuf.Struct':
-            return { name: Random.word(4, 10), count: int(0, 100), enabled: Random.boolean() };
+            return { name: pick(PRODUCTS), count: int(0, 100), enabled: Random.boolean() };
         case '.google.protobuf.Value':
-            return pick([Random.word(4, 10), int(0, 1000), Random.boolean()]);
+            return pick([pick(WORDS), int(0, 1000), Random.boolean()]);
         case '.google.protobuf.ListValue':
-            return [Random.word(4, 10), int(0, 1000)];
+            return [pick(WORDS), int(0, 1000)];
         case '.google.protobuf.FieldMask':
             return pick(['name', 'name,description', 'id,updateTime']);
         case '.google.protobuf.Any':
@@ -371,6 +391,10 @@ function fieldValue(field, index, depth) {
         }
         return messageValue(resolved, index, depth + 1);
     }
+    // the name of an Item / Product / Article message is a product name, not a person name
+    if (field.type === 'string' && /^(name|title)$/i.test(field.name) && /product|item|article|sku/i.test(field.parent.name)) {
+        return pick(PRODUCTS);
+    }
     return scalarValue(field.type, field.name, index);
 }
 
@@ -380,7 +404,7 @@ function mapKey(keyType) {
         case 'bool':
             return String(Random.boolean());
         case 'string':
-            return Random.word(3, 8);
+            return pick(WORDS) + int(1, 99);
         default:
             return String(int(0, 1000));
     }
