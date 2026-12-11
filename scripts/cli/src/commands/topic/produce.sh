@@ -211,7 +211,7 @@ function identify_schema() {
     then
         log "🔮 $type schema was identified as protobuf"
         schema_type=protobuf
-    elif grep -q "\"type\"\s*:\s*\"object\"" $schema_file
+    elif grep -q "\"type\"\s*:\s*\"object\"" $schema_file || grep -q "\"\\\$schema\"\s*:" $schema_file
     then
         log "🔮 $type schema was identified as json schema"
         schema_type=json-schema
@@ -986,7 +986,7 @@ function generate_data() {
                 # between 0 and 1 in every double: replace them with faker values picked from the field name (email,
                 # phone, city, url, uuid, price, age…), the structure is kept. Best effort: the avro-tools records are
                 # sent if it fails
-                if docker run --quiet --rm -v $tmp_dir:/tmp/ -v "${root_folder}/scripts/cli/src/avro-faker/enrich.js:/app/avro-enrich.js" -e SCHEMA=/tmp/$schema_file_name -e INPUT=/tmp/out.json vdesabou/json-schema-faker node /app/avro-enrich.js > $tmp_dir/out_enriched.json 2> $tmp_dir/out_enriched.err && [ -s $tmp_dir/out_enriched.json ]
+                if docker run --quiet --rm -v $tmp_dir:/tmp/ -v "${root_folder}/scripts/cli/src/avro-faker/enrich.js:/app/avro-enrich.js:ro" -v "${root_folder}/scripts/cli/src/avro-faker/field-names.js:/app/field-names.js:ro" -e SCHEMA=/tmp/$schema_file_name -e INPUT=/tmp/out.json vdesabou/json-schema-faker node /app/avro-enrich.js > $tmp_dir/out_enriched.json 2> $tmp_dir/out_enriched.err && [ -s $tmp_dir/out_enriched.json ]
                 then
                     mv $tmp_dir/out_enriched.json $tmp_dir/out.json
                 else
@@ -999,13 +999,18 @@ function generate_data() {
             ;;
             json-schema)
                 # https://github.com/json-schema-faker/json-schema-faker/tree/master/docs
+                # scripts/cli/src/json-schema-faker/generate.js of the repo (not the one baked in the image), with the
+                # field name rules of avro-faker/field-names.js, plus the path of a plain string field for --record-size
                 schema_file_name="$(basename "${schema_file}")"
+                refs_env=""
                 if [ -f $ref_array_schema_file ]
                 then
-                    ref_array_schema_file_name="$(basename "${ref_array_schema_file}")"
-                    docker run --quiet --rm -v $tmp_dir:/tmp/ -e NB_MESSAGES=$nb_messages_to_generate -e SCHEMA=/tmp/$schema_file_name -e REFS=/tmp/$ref_array_schema_file_name -e NO_NULL="$no_null" vdesabou/json-schema-faker > $tmp_dir/out.json
-                else
-                    docker run --quiet --rm -v $tmp_dir:/tmp/ -e NB_MESSAGES=$nb_messages_to_generate -e SCHEMA=/tmp/$schema_file_name -e NO_NULL="$no_null" vdesabou/json-schema-faker > $tmp_dir/out.json
+                    refs_env="-e REFS=/tmp/$(basename "${ref_array_schema_file}")"
+                fi
+                if ! docker run --quiet --rm -v $tmp_dir:/tmp/ -v "${root_folder}/scripts/cli/src/json-schema-faker/generate.js:/app/generate.js:ro" -v "${root_folder}/scripts/cli/src/avro-faker/field-names.js:/app/field-names.js:ro" -e NB_MESSAGES=$nb_messages_to_generate -e SCHEMA=/tmp/$schema_file_name $refs_env -e NO_NULL="$no_null" -e RECORD_SIZE_PATH_FILE=/tmp/record-size-path.json vdesabou/json-schema-faker > $tmp_dir/out.json
+                then
+                    logerror "❌ json-schema-faker failed to generate records from the json schema"
+                    exit 1
                 fi
             ;;
             protobuf)
@@ -1082,10 +1087,10 @@ function generate_data() {
                 # full path of the first string (a nested field, the "string" branch of an avro union, an array item):
                 # only that one is replaced, with setpath, whatever the field names
                 first_string_path=$(echo "$line" | jq -c '[paths(type == "string")] | first // empty')
-                if [ "$schema_type" == "protobuf" ] && [ -f "$tmp_dir/record-size-path.json" ]
+                if { [ "$schema_type" == "protobuf" ] || [ "$schema_type" == "json-schema" ]; } && [ -f "$tmp_dir/record-size-path.json" ]
                 then
-                    # proto3 JSON writes int64, bytes, enums and timestamps as strings too: the generator gives the
-                    # first field of type string
+                    # proto3 JSON writes int64, bytes, enums and timestamps as strings too, and a json schema string
+                    # can have a format, a pattern or a maxLength: the generator gives a plain string field
                     first_string_path=$(cat "$tmp_dir/record-size-path.json" 2> /dev/null)
                 fi
 
