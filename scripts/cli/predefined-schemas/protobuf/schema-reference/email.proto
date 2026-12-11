@@ -1,0 +1,7 @@
+syntax = "proto3";
+
+package io.confluent.playground;
+
+message Email {
+  string email = 1;
+}

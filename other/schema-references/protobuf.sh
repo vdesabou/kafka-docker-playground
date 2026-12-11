@@ -43,8 +43,11 @@ playground schema register --subject protobuf-alltypes-value << 'EOF'
 }
 EOF
 
+value_schema_id=$(playground --output-level ERROR schema describe --subject protobuf-alltypes-value --json | jq -r '.versions[-1].id')
+log "protobuf-alltypes-value has schema id $value_schema_id"
+
 log "Produce records to protobuf-alltypes topic"
-playground topic produce --topic protobuf-alltypes --forced-value '{"firstName":"Gupdqph.","lastName":"Ovck aobggjqdzn.","address":{"street":"Pchhblish rnsvtvwg ozjizdo.","street2":"Oyxp ybbtddn.","city":"Spqkjlihb qqsmiwufn tewcgudxt.","state":"Fwbwky yqvzcw viio fqsehza.","postalCode":"Wooxyyx slnr wmbf.","countryCode":"Ycfpnnh oknlsgup dczjgouyo edevdbuong."}}' --value-schema-id 2 << 'EOF'
+playground topic produce --topic protobuf-alltypes --forced-value '{"firstName":"Gupdqph.","lastName":"Ovck aobggjqdzn.","address":{"street":"Pchhblish rnsvtvwg ozjizdo.","street2":"Oyxp ybbtddn.","city":"Spqkjlihb qqsmiwufn tewcgudxt.","state":"Fwbwky yqvzcw viio fqsehza.","postalCode":"Wooxyyx slnr wmbf.","countryCode":"Ycfpnnh oknlsgup dczjgouyo edevdbuong."}}' --value-schema-id "$value_schema_id" << 'EOF'
 syntax = "proto3";
 
 package com.example;
@@ -60,8 +63,7 @@ EOF
 
 
 log "Consuming records from this topic"
-playground topic consume --topic protobuf-alltypes
-
+playground topic consume --topic protobuf-alltypes --min-expected-messages 1 --timeout 60
 log "Creating FileStream Sink connector"
 playground connector create-or-update --connector filestream-sink  << EOF
 {

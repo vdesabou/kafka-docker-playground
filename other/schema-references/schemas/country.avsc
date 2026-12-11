@@ -1,0 +1,6 @@
+{
+  "type": "enum",
+  "name": "Country",
+  "namespace": "io.confluent.examples.shipping",
+  "symbols": ["FR", "US", "JP", "DE", "BR"]
+}

@@ -1,0 +1,11 @@
+{
+  "type": "record",
+  "name": "Customer",
+  "namespace": "io.confluent.playground",
+  "fields": [
+    { "name": "firstName", "type": "string" },
+    { "name": "lastName", "type": "string" },
+    { "name": "address", "type": "io.confluent.playground.Address" },
+    { "name": "email", "type": "io.confluent.playground.Email" }
+  ]
+}

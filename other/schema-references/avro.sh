@@ -77,8 +77,11 @@ playground schema register --subject avro-alltypes-value << 'EOF'
 }
 EOF
 
+value_schema_id=$(playground --output-level ERROR schema describe --subject avro-alltypes-value --json | jq -r '.versions[-1].id')
+log "avro-alltypes-value has schema id $value_schema_id"
+
 log "Produce records to avro-alltypes topic"
-playground topic produce --topic avro-alltypes --forced-value '{ "io.confluent.examples.avro.Product": { "product_id": 1, "product_name" : "rice", "product_price" : 100.00 } }' --value-schema-id 3 << 'EOF'
+playground topic produce --topic avro-alltypes --forced-value '{ "io.confluent.examples.avro.Product": { "product_id": 1, "product_name" : "rice", "product_price" : 100.00 } }' --value-schema-id "$value_schema_id" << 'EOF'
 {
   "fields": [
     {
@@ -100,7 +103,7 @@ playground topic produce --topic avro-alltypes --forced-value '{ "io.confluent.e
 }
 EOF
 
-playground topic produce --topic avro-alltypes --forced-value '{ "io.confluent.examples.avro.Customer": { "customer_id": 100, "customer_name": "acme", "customer_email": "acme@google.com", "customer_address": "1 Main St" } }' --value-schema-id 3 << 'EOF'
+playground topic produce --topic avro-alltypes --forced-value '{ "io.confluent.examples.avro.Customer": { "customer_id": 100, "customer_name": "acme", "customer_email": "acme@google.com", "customer_address": "1 Main St" } }' --value-schema-id "$value_schema_id" << 'EOF'
 {
   "fields": [
     {
@@ -127,9 +130,7 @@ playground topic produce --topic avro-alltypes --forced-value '{ "io.confluent.e
 EOF
 
 log "Consuming records from this topic"
-playground topic consume --topic avro-alltypes
-
-
+playground topic consume --topic avro-alltypes --min-expected-messages 2 --timeout 60
 # simpler
 playground topic produce --topic avro-alltypes2 << 'EOF'
 [ 
@@ -178,4 +179,4 @@ playground topic produce --topic avro-alltypes2 << 'EOF'
 ]
 EOF
 log "Consuming records from this topic"
-playground topic consume --topic avro-alltypes2
+playground topic consume --topic avro-alltypes2 --min-expected-messages 1 --timeout 60

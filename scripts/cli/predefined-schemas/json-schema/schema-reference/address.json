@@ -9,13 +9,27 @@
       "type": "string"
     },
     "street2": {
-      "type": "string"
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string"
+        }
+      ]
     },
     "city": {
       "type": "string"
     },
     "state": {
-      "type": "string"
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string"
+        }
+      ]
     },
     "postalCode": {
       "type": "string"

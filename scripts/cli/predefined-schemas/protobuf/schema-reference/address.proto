@@ -1,0 +1,12 @@
+syntax = "proto3";
+
+package io.confluent.playground;
+
+message Address {
+  string street = 1;
+  string street2 = 2;
+  string city = 3;
+  string state = 4;
+  string postalCode = 5;
+  string countryCode = 6;
+}

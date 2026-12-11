@@ -1,0 +1,13 @@
+{
+  "type": "record",
+  "name": "Address",
+  "namespace": "io.confluent.playground",
+  "fields": [
+    { "name": "street", "type": "string" },
+    { "name": "street2", "type": ["null", "string"], "default": null },
+    { "name": "city", "type": "string" },
+    { "name": "state", "type": ["null", "string"], "default": null },
+    { "name": "postalCode", "type": "string" },
+    { "name": "countryCode", "type": "string" }
+  ]
+}

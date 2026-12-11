@@ -25,11 +25,13 @@ if (!schemaArg) {
 let schemaFile = path.resolve(schemaArg);
 const nbRecords = parseInt(nbArg || '1', 10);
 
-// imports: next to the schema, then the google/type and confluent files bundled with Schema Registry (proto/),
-// then the protobufjs package (google/protobuf/descriptor.proto…); google/protobuf/{timestamp,duration,…} are
-// built into protobufjs
+// imports: next to the schema, then the --reference files of playground topic produce (PROTO_REFS_DIR, each one at
+// its import path), then the google/type and confluent files bundled with Schema Registry (proto/), then the
+// protobufjs package (google/protobuf/descriptor.proto…); google/protobuf/{timestamp,duration,…} are built into
+// protobufjs
 const includeDirs = [
     path.dirname(schemaFile),
+    ...(process.env.PROTO_REFS_DIR ? [process.env.PROTO_REFS_DIR] : []),
     path.join(__dirname, 'proto'),
     path.dirname(require.resolve('protobufjs/package.json')),
 ];
