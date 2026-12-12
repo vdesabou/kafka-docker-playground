@@ -1,0 +1,1 @@
+confluentinc-kafka-connect-cassandra|1796894439|success|48497233742|91defc9f0b06c2de

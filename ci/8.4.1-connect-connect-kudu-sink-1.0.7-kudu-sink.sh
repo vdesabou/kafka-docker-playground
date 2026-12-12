@@ -1,0 +1,1 @@
+confluentinc-kafka-connect-kudu|1796894766|success|48497233742|59b022d01e552827

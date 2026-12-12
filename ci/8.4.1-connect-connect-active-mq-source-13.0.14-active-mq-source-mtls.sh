@@ -1,0 +1,1 @@
+confluentinc-kafka-connect-activemq|1796893830|success|48497233742|a6656b20c5c9b965

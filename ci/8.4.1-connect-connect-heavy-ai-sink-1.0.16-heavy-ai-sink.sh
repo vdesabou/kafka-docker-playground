@@ -1,0 +1,1 @@
+confluentinc-kafka-connect-omnisci|1796894776|success|48497233742|a14e5085768efdb2

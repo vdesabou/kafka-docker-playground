@@ -1,0 +1,1 @@
+confluentinc-kafka-connect-prometheus-metrics|1796891630|success|48497233742|0d9e175f8b5c5795

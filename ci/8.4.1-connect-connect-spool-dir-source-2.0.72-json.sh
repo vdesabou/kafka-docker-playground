@@ -1,0 +1,1 @@
+confluentinc-kafka-connect-spooldir|1796895371|success|48497233742|d9b83d64d9df7593

@@ -1,0 +1,1 @@
+confluentinc-kafka-connect-syslog|1796895820|success|48497233742|ea14ff324e9e3b57

@@ -1,0 +1,1 @@
+confluentinc-kafka-connect-rabbitmq-sink|1796889024|success|48497233742|f47f6db1aab2c986

@@ -1,0 +1,1 @@
+confluentinc-kafka-connect-mqtt|1796895625|success|48497233742|0e835d7f6ea873dc
