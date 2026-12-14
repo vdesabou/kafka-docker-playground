@@ -850,13 +850,15 @@ subcommands:
         Pub/Sub,\nBigQuery, Spanner, Bigtable, Firestore, Cloud Functions, Dataproc,\nRealtime
         Database) and the project permissions some of them need. Each\nfailure says
         whether the API is disabled, billing is off or a role is\nmissing, and which
-        examples it breaks. With ADC (no service account\nkey), it also lists the
-        examples whose connector refuses ADC.\n\nWith --example (what 'playground
-        run' does before a GCP example), a\nservice_account keyfile.json of the example
-        folder is used like the\nexample does, and only that example counts: with
-        ADC, an example whose\nconnector refuses ADC fails the check.\n\nRead-only,
-        needs neither Docker nor gcloud, takes a few seconds.\n\nExits with 1 when
-        the key can't log in, or when --example can't run with it."
+        examples it breaks. It also warns when the default\nRealtime Database is readable
+        without authentication (the firebase\nexamples don't need open rules). With
+        ADC (no service account key), it\nalso lists the examples whose connector
+        refuses ADC.\n\nWith --example (what 'playground run' does before a GCP example),
+        a\nservice_account keyfile.json of the example folder is used like the\nexample
+        does, and only that example counts: with ADC, an example whose\nconnector
+        refuses ADC fails the check.\n\nRead-only, needs neither Docker nor gcloud,
+        takes a few seconds.\n\nExits with 1 when the key can't log in, or when --example
+        can't run with it."
       usage: playground account gcp check [OPTIONS]
       options:
       - names:

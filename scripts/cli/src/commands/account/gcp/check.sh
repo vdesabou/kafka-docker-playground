@@ -246,6 +246,13 @@ then
     if [ -n "$rtdb" ]
     then
         echo "   ✅ default database $rtdb"
+        # the examples use a service account (admin access, bypasses the security rules): a database
+        # readable without authentication is never needed, and internet scanners find it quickly
+        public_code=$(curl -sS -m 15 -o /dev/null -w '%{http_code}' "${rtdb%/}/.json?shallow=true" 2> /dev/null) || public_code="000"
+        if [ "$public_code" == "200" ]
+        then
+            echo "   ⚠️ the database is readable without authentication: set its rules to {\".read\": false, \".write\": false} (Firebase console > Realtime Database > Rules), the examples don't need open rules"
+        fi
     else
         echo "   ⚠️ no default Realtime Database: create it in the Firebase console (Build > Realtime Database), needed by the firebase examples"
     fi
