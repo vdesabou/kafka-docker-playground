@@ -79,7 +79,7 @@ playground run -f connect/connect-servicenow-source/servicenow-source.sh
 | --- | --- |
 | `Instance hibernating` | unused for a while: the examples wake it up when `SERVICENOW_DEVELOPER_*` are set, or `setup`, or **Manage my instance** on developer.servicenow.com |
 | `Instance waking up (gateway error)` | it is coming back: a minute or two |
-| `Login: HTTP 401 for admin` | wrong `SERVICENOW_PASSWORD`, or the Identity Type of `admin` is not Machine: `setup` fixes the latter |
+| `Login: HTTP 401 for admin` | wrong `SERVICENOW_PASSWORD`, or the Identity Type of `admin` is not Machine: `setup` fixes the latter, and says `the password of admin is wrong` for the former (reset it in **Manage my instance** on developer.servicenow.com) |
 | `nothing answers at …` | wrong URL, or the instance was released: request a new one, then `setup` |
 | `SERVICENOW_URL is "…": the examples need "…/"` | the trailing `/` (or `https://`) is missing |
 
