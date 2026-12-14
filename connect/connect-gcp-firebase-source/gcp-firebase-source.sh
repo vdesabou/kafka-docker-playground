@@ -23,6 +23,12 @@ else
      GCP_FIREBASE_DATABASE_REFERENCE="https://${GCP_PROJECT}-default-rtdb.${GCP_FIREBASE_REGION}.firebasedatabase.app/musicBlog"
 fi
 
+# the example uses the service account key (admin access, bypasses the security rules): the database never needs open rules
+if [ "$(curl -s -m 15 -o /dev/null -w '%{http_code}' "${GCP_FIREBASE_DATABASE_REFERENCE%/musicBlog}/.json?shallow=true" || true)" == "200" ]
+then
+     logwarn "the Realtime Database is readable without authentication: set its rules to {\".read\": false, \".write\": false} (Firebase console > Realtime Database > Rules), the example doesn't need open rules"
+fi
+
 log "Removing all data"
 docker run -p 9005:9005 -v ${DIR}/keyfile.json:/tmp/keyfile.json -e GOOGLE_APPLICATION_CREDENTIALS="/tmp/keyfile.json" -e PROJECT=$GCP_PROJECT -i andreysenov/firebase-tools firebase database:remove / --project "$GCP_PROJECT" --force
 log "Adding data from musicBlog.json"

@@ -77,19 +77,15 @@ Note: the script removes and reloads the database content, so the service accoun
 
 ### Realtime Database
 
-Go to the [Firebase console](https://console.firebase.google.com), click `Add Project` and choose your GCP project.
+Go to the [Firebase console](https://console.firebase.google.com), click `Add project` and choose your GCP project.
 
-In the console, click `Database` on the left sidebar:
+Then click **Build → Realtime Database → Create database**, choose the location (`europe-west1` by default, see `GCP_FIREBASE_REGION`) and **Start in locked mode**.
 
-![Realtime Database setup](Screenshot5.png)
+Never open the security rules: the connector and the `firebase-tools` steps use the service account key (admin access), which bypasses them, so the example works with everything denied. A database in test mode, or with `".read": true`, is readable (and writable) by anyone and is found quickly by internet scanners: the script warns about it. To lock an existing database, publish these rules in **Realtime Database → Rules**:
 
-Click `Realtime Database`:
-
-![Realtime Database setup](Screenshot6.png)
-
-Click `Enable`:
-
-![Realtime Database setup](Screenshot7.png)
+```json
+{ "rules": { ".read": false, ".write": false } }
+```
 
 Optionally, import the sample data manually (the script also loads it): click the vertical dots on the right-hand side and choose `Import JSON`:
 

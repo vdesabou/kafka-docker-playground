@@ -293,6 +293,15 @@ connector refuses ADC fails it (exit 1) before anything is stopped or started.
 - **The Firebase examples** write to the default Realtime Database of the project: create it in the
   [Firebase console](https://console.firebase.google.com/) (add Firebase to the project, then **Build → Realtime
   Database → Create database**, region `europe-west1`, or set `GCP_FIREBASE_REGION`). `check` shows its URL.
+  Choose **Start in locked mode**, and never open the rules: the connector and the `firebase-tools` steps of the
+  examples use the service account key (admin access), which bypasses the security rules, so they work with
+  everything denied. A database in test mode, or with `".read": true`, is readable (and writable) by anyone and is
+  found quickly by internet scanners: `check` and the examples warn about it. To lock an existing one, publish these
+  rules in **Realtime Database → Rules**:
+
+  ```json
+  { "rules": { ".read": false, ".write": false } }
+  ```
 
 | Variable | Set by |
 | --- | --- |

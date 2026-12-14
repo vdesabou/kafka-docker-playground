@@ -4391,7 +4391,7 @@ playground_account_gcp_setup_usage() {
 playground_account_gcp_check_usage() {
   if [[ -n $long_usage ]]; then
     printf "playground account gcp check\n\n"
-    printf "  🩺 Check that the stored GCP key works for the GCP examples\n  \n  Logs in with the service account key exactly like a connector does\n  (OAuth JWT bearer, key from GCP_KEYFILE_CONTENT, else\n  ~/.config/kafka-docker-playground/gcp-keyfile.json), explains a\n  rejection, then calls each API the examples use (Cloud Storage, Pub/Sub,\n  BigQuery, Spanner, Bigtable, Firestore, Cloud Functions, Dataproc,\n  Realtime Database) and the project permissions some of them need. Each\n  failure says whether the API is disabled, billing is off or a role is\n  missing, and which examples it breaks. With ADC (no service account\n  key), it also lists the examples whose connector refuses ADC.\n  \n  With --example (what 'playground run' does before a GCP example), a\n  service_account keyfile.json of the example folder is used like the\n  example does, and only that example counts: with ADC, an example whose\n  connector refuses ADC fails the check.\n  \n  Read-only, needs neither Docker nor gcloud, takes a few seconds.\n  \n  Exits with 1 when the key can't log in, or when --example can't run with it.\n\n"
+    printf "  🩺 Check that the stored GCP key works for the GCP examples\n  \n  Logs in with the service account key exactly like a connector does\n  (OAuth JWT bearer, key from GCP_KEYFILE_CONTENT, else\n  ~/.config/kafka-docker-playground/gcp-keyfile.json), explains a\n  rejection, then calls each API the examples use (Cloud Storage, Pub/Sub,\n  BigQuery, Spanner, Bigtable, Firestore, Cloud Functions, Dataproc,\n  Realtime Database) and the project permissions some of them need. Each\n  failure says whether the API is disabled, billing is off or a role is\n  missing, and which examples it breaks. It also warns when the default\n  Realtime Database is readable without authentication (the firebase\n  examples don't need open rules). With ADC (no service account key), it\n  also lists the examples whose connector refuses ADC.\n  \n  With --example (what 'playground run' does before a GCP example), a\n  service_account keyfile.json of the example folder is used like the\n  example does, and only that example counts: with ADC, an example whose\n  connector refuses ADC fails the check.\n  \n  Read-only, needs neither Docker nor gcloud, takes a few seconds.\n  \n  Exits with 1 when the key can't log in, or when --example can't run with it.\n\n"
   else
     printf "playground account gcp check - 🩺 Check that the stored GCP key works for the GCP examples\n\n"
   fi
@@ -65470,6 +65470,13 @@ playground_account_gcp_check_command() {
       if [ -n "$rtdb" ]
       then
           echo "   ✅ default database $rtdb"
+          # the examples use a service account (admin access, bypasses the security rules): a database
+          # readable without authentication is never needed, and internet scanners find it quickly
+          public_code=$(curl -sS -m 15 -o /dev/null -w '%{http_code}' "${rtdb%/}/.json?shallow=true" 2> /dev/null) || public_code="000"
+          if [ "$public_code" == "200" ]
+          then
+              echo "   ⚠️ the database is readable without authentication: set its rules to {\".read\": false, \".write\": false} (Firebase console > Realtime Database > Rules), the examples don't need open rules"
+          fi
       else
           echo "   ⚠️ no default Realtime Database: create it in the Firebase console (Build > Realtime Database), needed by the firebase examples"
       fi
