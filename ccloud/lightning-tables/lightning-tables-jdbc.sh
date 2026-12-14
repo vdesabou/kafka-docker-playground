@@ -6,13 +6,6 @@ source ${DIR}/../../scripts/utils.sh
 CONFLUENT_JDBC_VERSION=${CONFLUENT_JDBC_VERSION:-"1.0.0"}
 SQLLINE_VERSION=${SQLLINE_VERSION:-"1.12.0"}
 
-# a Standard cluster when the example creates one (CLUSTER_NAME not set). playground run exports CLUSTER_TYPE=basic
-# when --cluster-type is not passed, so basic can't be told apart from the default: it is replaced by standard
-if [ -z "$CLUSTER_NAME" ] && { [ -z "$CLUSTER_TYPE" ] || [ "$CLUSTER_TYPE" == "basic" ]; }
-then
-    logwarn "🔋 this example creates a Standard cluster, not a Basic one (CLUSTER_TYPE was ${CLUSTER_TYPE:-not set})"
-    export CLUSTER_TYPE=standard
-fi
 bootstrap_ccloud_environment
 
 if [ "$CLUSTER_CLOUD" != "aws" ]
@@ -232,7 +225,8 @@ SELECT ORDER_ID, PRODUCT, STATUS FROM $TOPIC WHERE ORDER_ID >= 4 AND ORDER_ID <=
 EOF
 
 # sqlline in a Java 17 container (the driver needs Java 17 or later). The empty -n and -p stop sqlline from
-# prompting: the driver then reads the key and secret from the properties file
+# prompting: the driver then reads the key and secret from the properties file. Without a terminal (no -t, CI) sqlline
+# gets a "dumb terminal" of width 0 and prints every cell empty ("|  |"): --maxWidth gives the tables their width
 function run_sqlline {
     docker run --rm \
         -v "$JARS_DIR:/jars:ro" \
@@ -243,6 +237,7 @@ function run_sqlline {
             -u "jdbc:confluent:lightning://?propertiesFile=/work/lightning-jdbc.properties" \
             -n "" -p "" \
             --showWarnings=false \
+            --maxWidth=1000 \
             --run=/work/queries.sql
 }
 
