@@ -3,13 +3,6 @@ set -e
 DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" >/dev/null && pwd )"
 source ${DIR}/../../scripts/utils.sh
 
-# a Standard cluster when the example creates one (CLUSTER_NAME not set). playground run exports CLUSTER_TYPE=basic
-# when --cluster-type is not passed, so basic can't be told apart from the default: it is replaced by standard
-if [ -z "$CLUSTER_NAME" ] && { [ -z "$CLUSTER_TYPE" ] || [ "$CLUSTER_TYPE" == "basic" ]; }
-then
-    logwarn "🔋 this example creates a Standard cluster, not a Basic one (CLUSTER_TYPE was ${CLUSTER_TYPE:-not set})"
-    export CLUSTER_TYPE=standard
-fi
 bootstrap_ccloud_environment
 
 if [ "$CLUSTER_CLOUD" != "aws" ]

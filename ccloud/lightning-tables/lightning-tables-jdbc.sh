@@ -6,13 +6,6 @@ source ${DIR}/../../scripts/utils.sh
 CONFLUENT_JDBC_VERSION=${CONFLUENT_JDBC_VERSION:-"1.0.0"}
 SQLLINE_VERSION=${SQLLINE_VERSION:-"1.12.0"}
 
-# a Standard cluster when the example creates one (CLUSTER_NAME not set). playground run exports CLUSTER_TYPE=basic
-# when --cluster-type is not passed, so basic can't be told apart from the default: it is replaced by standard
-if [ -z "$CLUSTER_NAME" ] && { [ -z "$CLUSTER_TYPE" ] || [ "$CLUSTER_TYPE" == "basic" ]; }
-then
-    logwarn "🔋 this example creates a Standard cluster, not a Basic one (CLUSTER_TYPE was ${CLUSTER_TYPE:-not set})"
-    export CLUSTER_TYPE=standard
-fi
 bootstrap_ccloud_environment
 
 if [ "$CLUSTER_CLOUD" != "aws" ]

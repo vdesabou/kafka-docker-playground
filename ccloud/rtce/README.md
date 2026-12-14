@@ -21,9 +21,6 @@ See [Confluent Cloud examples](https://kafka-docker-playground.io/#/how-to-use?i
 
 - a Basic, Standard, Enterprise or Dedicated cluster on AWS, in a region where Lightning Tables are available
   (`confluent rtce region list --cloud aws`). Otherwise the script exits with code 111 (skipped)
-- when the script creates the cluster (`CLUSTER_NAME` not set), it's a Standard cluster, even with
-  `--cluster-type basic` (`playground run` sets `CLUSTER_TYPE=basic` by default, so the script can't tell them apart).
-  `--cluster-type dedicated` is kept. An existing cluster is used as is
 - the Global API key is created with an expiration the next day (UTC) when the Confluent CLI supports
   `confluent api-key create --expiration` and API key expiration is enabled for the organization (Early Access).
   Otherwise it doesn't expire, and the cleanup deletes it when the script exits

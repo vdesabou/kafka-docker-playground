@@ -23,9 +23,6 @@ See [Confluent Cloud examples](https://kafka-docker-playground.io/#/how-to-use?i
 
 - a Basic, Standard, Enterprise or Dedicated cluster on AWS, in a region where Lightning Tables are available
   (`confluent rtce region list --cloud aws`). Otherwise the scripts exit with code 111 (skipped)
-- when the script creates the cluster (`CLUSTER_NAME` not set), it's a Standard cluster, even with
-  `--cluster-type basic` (`playground run` sets `CLUSTER_TYPE=basic` by default, so the script can't tell them apart).
-  `--cluster-type dedicated` is kept. An existing cluster is used as is
 - Confluent CLI 4.82.0 or later, logged in with a user account: `confluent lightning query` doesn't accept an API key
 - the user needs `CloudClusterAdmin` (or `ResourceOwner` on the topic) to enable a Lightning Table, and `DeveloperRead`
   on the topic and the Schema Registry cluster to query it, see
