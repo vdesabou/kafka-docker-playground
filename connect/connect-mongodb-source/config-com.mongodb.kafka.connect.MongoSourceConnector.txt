@@ -191,6 +191,15 @@ Example: `[{"$match": {"operationType": "insert"}}, {"$addFields": {"Kafka": "Ru
 	 - Importance: MEDIUM
 	 - Required: false
 
+🔘 custom.options
+
+A JSON document specifying custom options to pass to the MongoDB aggregate command. The options are applied to change streams and copy existing operations. Example: `{"customOption": "value"}`
+
+	 - Type: STRING
+	 - Default: 
+	 - Importance: MEDIUM
+	 - Required: false
+
 🔘 batch.size
 
 The cursor batch size.
