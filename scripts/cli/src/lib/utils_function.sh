@@ -8896,10 +8896,17 @@ function servicenow_ensure_machine_identity() {
   log "🤖 ServiceNow answers 401 to basic authentication for admin, setting its Identity Type to Machine"
   jar=$(mktemp)
   ck=$(curl -s -c "$jar" -b "$jar" "${SERVICENOW_URL}login.do" | grep -oE 'name="sysparm_ck"[^>]*value="[^"]*"' | sed -E 's/.*value="([^"]*)".*/\1/' | head -1)
-  curl -s -o /dev/null -c "$jar" -b "$jar" -L \
+  # a 401 with the right password is the Identity Type; with a wrong one, the UI login says so too
+  if curl -s -c "$jar" -b "$jar" -L \
     --data-urlencode "user_name=admin" --data-urlencode "user_password=$SERVICENOW_PASSWORD" \
     --data-urlencode "sys_action=sysverb_login" --data-urlencode "sysparm_ck=$ck" \
-    --data-urlencode "ni.nolog.user_password=true" "${SERVICENOW_URL}login.do"
+    --data-urlencode "ni.nolog.user_password=true" "${SERVICENOW_URL}login.do" | grep -qi "User name or password invalid"
+  then
+    rm -f "$jar"
+    logerror "❌ the password of admin is wrong: ServiceNow answers 'User name or password invalid' to the UI login too (the 401 is not the Identity Type)"
+    logerror "👉 reset it at https://developer.servicenow.com (Manage my instance > Manage instance password), then playground account servicenow setup --password <new password>"
+    return 1
+  fi
 
   for page in navpage.do home.do
   do
@@ -8926,7 +8933,7 @@ function servicenow_ensure_machine_identity() {
   code=$(curl -s -o /dev/null -w "%{http_code}" -u admin:"$SERVICENOW_PASSWORD" "${SERVICENOW_URL}api/now/table/sys_user?sysparm_limit=1")
   if [ "$code" != "200" ]
   then
-    logerror "❌ basic authentication as admin still answers HTTP $code after setting its Identity Type to Machine (response: ${response:-admin user not found}). Set it by hand (see the README of the example)"
+    logerror "❌ basic authentication as admin still answers HTTP $code after setting its Identity Type to Machine (response: ${response:-no session after the UI login, is MFA or SSO enabled on admin?}). Set it by hand (see the README of the example)"
     return 1
   fi
   log "🤖 Identity Type of admin is now Machine"
