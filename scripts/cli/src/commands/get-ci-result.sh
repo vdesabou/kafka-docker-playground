@@ -217,6 +217,35 @@ run_json=$(gh run view "$run_id" --repo "$repo" --json jobs,headSha,createdAt 2>
 job_id=$(echo "$run_json" | jq -r --arg dir "$dir2" --arg suffix "$job_suffix_regex" '[.jobs[] | select(.name | contains(" " + $dir + " ")) | select(.name | test($suffix))][0].databaseId // empty')
 if [ -z "$job_id" ]
 then
+    # GitHub cuts job names at 1021 characters: with a long test list, the environment at the end of the name is gone
+    # (and the last directories too). The job log still has the full 'run-tests.sh "<tests>" "<tag>" "<environment>"' line.
+    # A run is all podman or all docker: podman when another job name of the run ends with 🦭
+    wanted_env="plaintext"
+    [[ "$environment" == cfk* ]] && wanted_env="cfk"
+    run_podman=$(echo "$run_json" | jq -r '[.jobs[].name | select(length < 1000) | test("🦭$")] | any')
+    if { [ -n "$podman" ] && [ "$run_podman" == "true" ]; } || { [ -z "$podman" ] && [ "$run_podman" != "true" ]; }
+    then
+        for candidate_id in $(echo "$run_json" | jq -r '.jobs[] | select((.name | length) >= 1000) | .databaseId')
+        do
+            if ! gh api --allow-escape-sequences "repos/$repo/actions/jobs/$candidate_id/logs" > "$tmp_dir/candidate.log" 2> /dev/null
+            then
+                continue
+            fi
+            # the three quoted arguments: "<tests>" "<tag>" "<environment>"
+            run_tests_args=$(grep -m1 -E 'run-tests\.sh "' "$tmp_dir/candidate.log" | grep -oE '"[^"]*"' | tr -d '"')
+            candidate_tests=$(echo "$run_tests_args" | sed -n 1p)
+            candidate_env=$(echo "$run_tests_args" | sed -n 3p)
+            if [ "$candidate_env" == "$wanted_env" ] && [[ " $candidate_tests " == *" $dir2 "* ]]
+            then
+                job_id="$candidate_id"
+                break
+            fi
+        done
+        rm -f "$tmp_dir/candidate.log"
+    fi
+fi
+if [ -z "$job_id" ]
+then
     # the linked job runs other examples: reading it would only show unrelated scripts
     logwarn "🤷 issue #$issue_number links run $run_id, which has no '$job_label' job running $dir2: the issue may be stale (reported from another run's result)"
     echo "   🔗 $job_url"
