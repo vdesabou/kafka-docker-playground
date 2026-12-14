@@ -16,6 +16,7 @@
     "copy.existing.namespace.regex": "",
     "copy.existing.pipeline": "",
     "copy.existing.queue.size": "16000",
+    "custom.options": "",
     "database": "",
     "errors.deadletterqueue.topic.name": "",
     "errors.log.enable": "false",
