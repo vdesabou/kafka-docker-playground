@@ -200,24 +200,16 @@ log "Waiting for the 10 orders in the Lightning Table"
 wait_for_rows "SELECT ORDER_ID FROM $TOPIC" 10
 log "✅ the Lightning Table has the 10 orders"
 
+# wait_for_rows retries: right after the table is ready, a query can fail once with "Query exceeded maximum execution
+# time or the backend is unavailable"
 log "Point lookup: ORDER_ID = 3"
-output=$(lightning_query "SELECT ORDER_ID, PRODUCT, QUANTITY, STATUS FROM $TOPIC WHERE ORDER_ID = 3")
-echo "$output" | jq .
-if [ "$(echo "$output" | jq 'length')" -ne 1 ]
-then
-    logerror "❌ the point lookup did not return 1 row"
-    exit 1
-fi
+wait_for_rows "SELECT ORDER_ID, PRODUCT, QUANTITY, STATUS FROM $TOPIC WHERE ORDER_ID = 3" 1
+lightning_query "SELECT ORDER_ID, PRODUCT, QUANTITY, STATUS FROM $TOPIC WHERE ORDER_ID = 3" | jq . || true
 log "✅ the point lookup returns 1 row"
 
 log "Range scan: ORDER_ID between 4 and 8, sorted"
-output=$(lightning_query "SELECT ORDER_ID, PRODUCT, STATUS FROM $TOPIC WHERE ORDER_ID >= 4 AND ORDER_ID <= 8 ORDER BY ORDER_ID")
-echo "$output" | jq .
-if [ "$(echo "$output" | jq 'length')" -ne 5 ]
-then
-    logerror "❌ the range scan did not return 5 rows"
-    exit 1
-fi
+wait_for_rows "SELECT ORDER_ID, PRODUCT, STATUS FROM $TOPIC WHERE ORDER_ID >= 4 AND ORDER_ID <= 8 ORDER BY ORDER_ID" 5
+lightning_query "SELECT ORDER_ID, PRODUCT, STATUS FROM $TOPIC WHERE ORDER_ID >= 4 AND ORDER_ID <= 8 ORDER BY ORDER_ID" | jq . || true
 log "✅ the range scan returns 5 rows"
 
 log "Sending 5 more orders: ORDER_ID 1 to 5 again. In append mode they are new rows, not updates"

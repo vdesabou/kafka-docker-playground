@@ -232,7 +232,8 @@ SELECT ORDER_ID, PRODUCT, STATUS FROM $TOPIC WHERE ORDER_ID >= 4 AND ORDER_ID <=
 EOF
 
 # sqlline in a Java 17 container (the driver needs Java 17 or later). The empty -n and -p stop sqlline from
-# prompting: the driver then reads the key and secret from the properties file
+# prompting: the driver then reads the key and secret from the properties file. Without a terminal (no -t, CI) sqlline
+# gets a "dumb terminal" of width 0 and prints every cell empty ("|  |"): --maxWidth gives the tables their width
 function run_sqlline {
     docker run --rm \
         -v "$JARS_DIR:/jars:ro" \
@@ -243,6 +244,7 @@ function run_sqlline {
             -u "jdbc:confluent:lightning://?propertiesFile=/work/lightning-jdbc.properties" \
             -n "" -p "" \
             --showWarnings=false \
+            --maxWidth=1000 \
             --run=/work/queries.sql
 }
 
