@@ -5,7 +5,7 @@ source ${DIR}/../../scripts/utils.sh
 
 # a Standard cluster when the example creates one (CLUSTER_NAME not set). playground run exports CLUSTER_TYPE=basic
 # when --cluster-type is not passed, so basic can't be told apart from the default: it is replaced by standard
-if [ -z "$CLUSTER_TYPE" ] || [ "$CLUSTER_TYPE" == "basic" ]
+if [ -z "$CLUSTER_NAME" ] && { [ -z "$CLUSTER_TYPE" ] || [ "$CLUSTER_TYPE" == "basic" ]; }
 then
     logwarn "🔋 this example creates a Standard cluster, not a Basic one (CLUSTER_TYPE was ${CLUSTER_TYPE:-not set})"
     export CLUSTER_TYPE=standard
@@ -18,7 +18,15 @@ then
     exit 111
 fi
 
-if ! confluent rtce region list --cloud aws -o json 2> /dev/null | jq -e --arg r "$CLUSTER_REGION" '[.. | strings | select(. == $r)] | length > 0' > /dev/null
+# confluent rtce and confluent lightning: Confluent CLI 4.82.0 or later
+check_confluent_version 4.82.0
+# a failure of the command itself (not logged in, API error) is a failure, not a skip
+if ! rtce_regions=$(confluent rtce region list --cloud aws -o json)
+then
+    logerror "❌ confluent rtce region list --cloud aws failed"
+    exit 1
+fi
+if ! echo "$rtce_regions" | jq -e --arg r "$CLUSTER_REGION" '[.. | strings | select(. == $r)] | length > 0' > /dev/null
 then
     logwarn "⏭️ the Real-Time Context Engine is not available in region $CLUSTER_REGION (see confluent rtce region list --cloud aws)"
     exit 111
@@ -28,6 +36,8 @@ ENVIRONMENT=${ENVIRONMENT:-$(playground state get ccloud.ENVIRONMENT)}
 CLUSTER_ID=$(confluent kafka cluster describe -o json | jq -r '.id')
 ORG_ID=$(confluent organization describe -o json | jq -r '.id')
 TOPIC=rtce_orders
+# headers and bodies of the MCP calls: a folder per run, several sessions can run the example on the same machine
+TMP_DIR=$(mktemp -d -t rtce-mcp-XXXXXX)
 
 GLOBAL_API_KEY=""
 # set LIGHTNING_KEEP_RESOURCES=1 to keep what the example created (Lightning Table, topic, Global API key) for manual
@@ -60,6 +70,7 @@ KEEPEOF
 }
 
 function cleanup_cloud_resources {
+    rm -rf "$TMP_DIR"
     if [ -n "$LIGHTNING_KEEP_RESOURCES" ]
     then
         keep_resources_summary
@@ -74,7 +85,6 @@ function cleanup_cloud_resources {
         confluent api-key delete "$GLOBAL_API_KEY" --force
     fi
     playground topic delete --topic "$TOPIC"
-    rm -f /tmp/rtce-mcp-headers.txt /tmp/rtce-mcp-body.txt /tmp/rtce-mcp-error.txt
     set -e
 }
 trap cleanup_cloud_resources EXIT
@@ -177,7 +187,7 @@ function mcp_post {
     then
         session_header=(-H "Mcp-Session-Id: $MCP_SESSION_ID")
     fi
-    MCP_HTTP_CODE=$(curl -s -D /tmp/rtce-mcp-headers.txt -o /tmp/rtce-mcp-body.txt -w "%{http_code}" -X POST "$MCP_URL" \
+    MCP_HTTP_CODE=$(curl -s -D "$TMP_DIR/headers.txt" -o "$TMP_DIR/body.txt" -w "%{http_code}" -X POST "$MCP_URL" \
         -H "Content-Type: application/json" \
         -H "Accept: application/json, text/event-stream" \
         -H "Authorization: Basic $TOKEN" \
@@ -188,11 +198,11 @@ function mcp_post {
 # prints the JSON-RPC response of the last mcp_post: the server answers with application/json or with a
 # text/event-stream, whose data: line is the response
 function mcp_response {
-    if grep -qi "^content-type: text/event-stream" /tmp/rtce-mcp-headers.txt
+    if grep -qi "^content-type: text/event-stream" "$TMP_DIR/headers.txt"
     then
-        grep "^data:" /tmp/rtce-mcp-body.txt | tail -1 | sed 's/^data: *//'
+        grep "^data:" "$TMP_DIR/body.txt" | tail -1 | sed 's/^data: *//'
     else
-        cat /tmp/rtce-mcp-body.txt
+        cat "$TMP_DIR/body.txt"
     fi
 }
 
@@ -249,12 +259,12 @@ done
 if [ "$MCP_HTTP_CODE" != "200" ]
 then
     logerror "❌ MCP initialize returned HTTP $MCP_HTTP_CODE"
-    cat /tmp/rtce-mcp-body.txt
+    cat "$TMP_DIR/body.txt"
     exit 1
 fi
 response=$(mcp_response)
 echo "$response" | jq '.result.serverInfo // .result'
-MCP_SESSION_ID=$(grep -i "^mcp-session-id:" /tmp/rtce-mcp-headers.txt | head -1 | cut -d ':' -f 2- | tr -d ' \r')
+MCP_SESSION_ID=$(grep -i "^mcp-session-id:" "$TMP_DIR/headers.txt" | head -1 | cut -d ':' -f 2- | tr -d ' \r')
 mcp_post '{"jsonrpc":"2.0","method":"notifications/initialized"}'
 log "✅ MCP session initialized${MCP_SESSION_ID:+ (Mcp-Session-Id $MCP_SESSION_ID)}"
 
@@ -263,7 +273,7 @@ mcp_post '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}'
 if [ "$MCP_HTTP_CODE" != "200" ]
 then
     logerror "❌ MCP tools/list returned HTTP $MCP_HTTP_CODE"
-    cat /tmp/rtce-mcp-body.txt
+    cat "$TMP_DIR/body.txt"
     exit 1
 fi
 response=$(mcp_response)
@@ -315,7 +325,7 @@ log "queryData: the 10 orders (max_result_rows is 200 at most)"
 nb_rows=0
 for i in $(seq 1 30)
 do
-    if text=$(mcp_tool_call queryData "$(jq -n -c --arg t "$TOPIC" --arg q "SELECT ORDER_ID, PRODUCT, STATUS FROM $TOPIC ORDER BY ORDER_ID LIMIT 200" '{topic_name: $t, query: $q, max_result_rows: 200}')" 2> /tmp/rtce-mcp-error.txt)
+    if text=$(mcp_tool_call queryData "$(jq -n -c --arg t "$TOPIC" --arg q "SELECT ORDER_ID, PRODUCT, STATUS FROM $TOPIC ORDER BY ORDER_ID LIMIT 200" '{topic_name: $t, query: $q, max_result_rows: 200}')" 2> "$TMP_DIR/error.txt")
     then
         nb_rows=$(echo "$text" | query_data_row_count) || nb_rows=0
         [[ "$nb_rows" =~ ^[0-9]+$ ]] || nb_rows=0
@@ -325,8 +335,8 @@ do
         fi
         log "⏳ queryData returns $nb_rows rows, waiting for 10"
     else
-        log "⏳ queryData failed: $(head -1 /tmp/rtce-mcp-error.txt)"
-        if grep -q '"retryable": *false' /tmp/rtce-mcp-error.txt
+        log "⏳ queryData failed: $(head -1 "$TMP_DIR/error.txt")"
+        if grep -q '"retryable": *false' "$TMP_DIR/error.txt"
         then
             # a syntax or validation error won't go away by retrying
             break
@@ -337,7 +347,7 @@ done
 if [ "$nb_rows" -ne 10 ]
 then
     logerror "❌ queryData returns $nb_rows rows, expected 10"
-    cat /tmp/rtce-mcp-error.txt 2> /dev/null
+    cat "$TMP_DIR/error.txt" 2> /dev/null
     echo "$text" | jq . 2> /dev/null || echo "$text"
     exit 1
 fi

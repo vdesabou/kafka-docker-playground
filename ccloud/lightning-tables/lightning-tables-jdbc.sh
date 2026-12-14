@@ -8,7 +8,7 @@ SQLLINE_VERSION=${SQLLINE_VERSION:-"1.12.0"}
 
 # a Standard cluster when the example creates one (CLUSTER_NAME not set). playground run exports CLUSTER_TYPE=basic
 # when --cluster-type is not passed, so basic can't be told apart from the default: it is replaced by standard
-if [ -z "$CLUSTER_TYPE" ] || [ "$CLUSTER_TYPE" == "basic" ]
+if [ -z "$CLUSTER_NAME" ] && { [ -z "$CLUSTER_TYPE" ] || [ "$CLUSTER_TYPE" == "basic" ]; }
 then
     logwarn "🔋 this example creates a Standard cluster, not a Basic one (CLUSTER_TYPE was ${CLUSTER_TYPE:-not set})"
     export CLUSTER_TYPE=standard
@@ -21,7 +21,15 @@ then
     exit 111
 fi
 
-if ! confluent rtce region list --cloud aws -o json 2> /dev/null | jq -e --arg r "$CLUSTER_REGION" '[.. | strings | select(. == $r)] | length > 0' > /dev/null
+# confluent rtce and confluent lightning: Confluent CLI 4.82.0 or later
+check_confluent_version 4.82.0
+# a failure of the command itself (not logged in, API error) is a failure, not a skip
+if ! rtce_regions=$(confluent rtce region list --cloud aws -o json)
+then
+    logerror "❌ confluent rtce region list --cloud aws failed"
+    exit 1
+fi
+if ! echo "$rtce_regions" | jq -e --arg r "$CLUSTER_REGION" '[.. | strings | select(. == $r)] | length > 0' > /dev/null
 then
     logwarn "⏭️ Lightning Tables are not available in region $CLUSTER_REGION (see confluent rtce region list --cloud aws)"
     exit 111
@@ -252,7 +260,9 @@ do
 done
 echo "$output"
 
-if ! echo "$output" | grep -q "$TOPIC"
+# a cell of the !tables result table ("| lt_orders_jdbc |"): sqlline also echoes the SELECT lines of queries.sql,
+# which contain the topic name too
+if ! echo "$output" | grep -qE "\| *${TOPIC} *\|"
 then
     logerror "❌ !tables does not list $TOPIC"
     exit 1

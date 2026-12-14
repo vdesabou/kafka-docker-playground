@@ -5,7 +5,7 @@ source ${DIR}/../../scripts/utils.sh
 
 # a Standard cluster when the example creates one (CLUSTER_NAME not set). playground run exports CLUSTER_TYPE=basic
 # when --cluster-type is not passed, so basic can't be told apart from the default: it is replaced by standard
-if [ -z "$CLUSTER_TYPE" ] || [ "$CLUSTER_TYPE" == "basic" ]
+if [ -z "$CLUSTER_NAME" ] && { [ -z "$CLUSTER_TYPE" ] || [ "$CLUSTER_TYPE" == "basic" ]; }
 then
     logwarn "🔋 this example creates a Standard cluster, not a Basic one (CLUSTER_TYPE was ${CLUSTER_TYPE:-not set})"
     export CLUSTER_TYPE=standard
@@ -18,7 +18,15 @@ then
     exit 111
 fi
 
-if ! confluent rtce region list --cloud aws -o json 2> /dev/null | jq -e --arg r "$CLUSTER_REGION" '[.. | strings | select(. == $r)] | length > 0' > /dev/null
+# confluent rtce and confluent lightning: Confluent CLI 4.82.0 or later
+check_confluent_version 4.82.0
+# a failure of the command itself (not logged in, API error) is a failure, not a skip
+if ! rtce_regions=$(confluent rtce region list --cloud aws -o json)
+then
+    logerror "❌ confluent rtce region list --cloud aws failed"
+    exit 1
+fi
+if ! echo "$rtce_regions" | jq -e --arg r "$CLUSTER_REGION" '[.. | strings | select(. == $r)] | length > 0' > /dev/null
 then
     logwarn "⏭️ Lightning Tables are not available in region $CLUSTER_REGION (see confluent rtce region list --cloud aws)"
     exit 111
@@ -27,6 +35,8 @@ fi
 ENVIRONMENT=${ENVIRONMENT:-$(playground state get ccloud.ENVIRONMENT)}
 CLUSTER_ID=$(confluent kafka cluster describe -o json | jq -r '.id')
 TOPIC=lt_orders
+# responses of the HTTP query API: a folder per run, several sessions can run the example on the same machine
+TMP_DIR=$(mktemp -d -t lightning-tables-XXXXXX)
 
 GLOBAL_API_KEY=""
 # set LIGHTNING_KEEP_RESOURCES=1 to keep what the example created (Lightning Table, topic, Global API key) for manual
@@ -59,6 +69,7 @@ KEEPEOF
 }
 
 function cleanup_cloud_resources {
+    rm -rf "$TMP_DIR"
     if [ -n "$LIGHTNING_KEEP_RESOURCES" ]
     then
         keep_resources_summary
@@ -294,7 +305,7 @@ http_code=""
 for i in $(seq 1 12)
 do
     # a new API key takes a moment to be usable
-    http_code=$(curl -s -o /tmp/lightning-query-response.json -w "%{http_code}" -X POST "$QUERY_URL" \
+    http_code=$(curl -s -o "$TMP_DIR/query-response.json" -w "%{http_code}" -X POST "$QUERY_URL" \
         -H "Content-Type: application/json" \
         -H "Authorization: Basic $TOKEN" \
         -d "$body")
@@ -304,13 +315,13 @@ do
     fi
     sleep 10
 done
-jq . /tmp/lightning-query-response.json 2> /dev/null || cat /tmp/lightning-query-response.json
+jq . "$TMP_DIR/query-response.json" 2> /dev/null || cat "$TMP_DIR/query-response.json"
 if [ "$http_code" != "200" ]
 then
     logerror "❌ the HTTP query API returned $http_code, expected 200 (202 means the result is fetched asynchronously)"
     exit 1
 fi
-if [ "$(jq '.result.data | length' /tmp/lightning-query-response.json)" -ne 1 ]
+if [ "$(jq '.result.data | length' "$TMP_DIR/query-response.json")" -ne 1 ]
 then
     logerror "❌ the HTTP query API did not return 1 row for ORDER_ID = 7"
     exit 1
