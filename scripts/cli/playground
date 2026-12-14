@@ -53925,7 +53925,9 @@ function bootstrap_ccloud_environment () {
 
   if [ -f "$test_file" ]
   then
-    if [[ $test_file == *"fm-databricks-delta-lake-sink"* ]] || ( [[ -n "$connect_migration_utility" ]] && [[ $test_file == *"connect-databricks"* ]] )
+    # ccloud/lightning-tables and ccloud/rtce: Lightning Tables exist only in some AWS regions (confluent rtce region
+    # list --cloud aws), not in the one of the default CI cluster: the AWS Databricks cluster (us-east-2) has them
+    if [[ $test_file == *"fm-databricks-delta-lake-sink"* ]] || [[ $test_file == *"ccloud/lightning-tables/"* ]] || [[ $test_file == *"ccloud/rtce/"* ]] || ( [[ -n "$connect_migration_utility" ]] && [[ $test_file == *"connect-databricks"* ]] )
     then
       if [ ! -z "$AWS_DATABRICKS_CLUSTER_NAME" ]
       then

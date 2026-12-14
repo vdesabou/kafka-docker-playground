@@ -447,6 +447,11 @@ Client-side field level encryption (CSFLE) encrypts the fields of a schema tagge
 - 🏷️ [Stream Catalog on Confluent Cloud](https://github.com/vdesabou/kafka-docker-playground/tree/master/ccloud/stream-catalog): tags on a topic and on a schema field, business metadata values, search by tag and by attribute value with `playground topic tag` and `playground topic business-metadata` :ccloud/stream-catalog:
 - 🛂 [Schema Validation on Confluent Server](https://github.com/vdesabou/kafka-docker-playground/tree/master/other/broker-schema-validation): the broker refuses records without a valid schema id (`confluent.value.schema.validation`) :other/broker-schema-validation:
 
+#### ⚡ Lightning Tables and Real-Time Context Engine
+
+- [Lightning Tables on Confluent Cloud](https://github.com/vdesabou/kafka-docker-playground/tree/master/ccloud/lightning-tables): a topic materialized as a table for low-latency SQL, queried with `confluent lightning query`, the HTTP query API and the Confluent JDBC driver (sqlline), in append mode and in upsert mode (compacted topic, updates and tombstones) :ccloud/lightning-tables:
+- [Real-Time Context Engine on Confluent Cloud](https://github.com/vdesabou/kafka-docker-playground/tree/master/ccloud/rtce): the MCP endpoint of a Lightning Table called with `curl` like an AI agent does (`listTopics`, `getMetadata`, `queryData`) :ccloud/rtce:
+
 #### 🧊 Tableflow
 
 - [Tableflow on Confluent Cloud](https://github.com/vdesabou/kafka-docker-playground/tree/master/ccloud/tableflow): a topic materialized as an Iceberg table in Confluent Managed Storage, read through the Iceberg REST Catalog and with a Flink snapshot query :ccloud/tableflow:
