@@ -1,0 +1,12 @@
+---
+services:
+  connect:
+    environment:
+      # 3 plugins from Confluent Hub, each one in its own folder of the plugin path
+      CONNECT_PLUGIN_PATH: /usr/share/confluent-hub-components/confluentinc-kafka-connect-datagen,/usr/share/confluent-hub-components/confluentinc-kafka-connect-jdbc,/usr/share/confluent-hub-components/jcustenborder-kafka-connect-spooldir
+      # KIP-898 (AK 3.6): how the worker finds the plugins at startup
+      #   only_scan    reflection scan of every jar of the plugin path (the behaviour before 3.6)
+      #   hybrid_warn  reflection scan, plus a WARN for each plugin without a ServiceLoader manifest
+      #   hybrid_fail  the same, but the worker refuses to start when a plugin has no manifest
+      #   service_load only the manifests (META-INF/services): fast, a plugin without manifest is not loaded
+      CONNECT_PLUGIN_DISCOVERY: hybrid_warn

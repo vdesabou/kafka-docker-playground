@@ -117999,6 +117999,19 @@ playground_connector_diagnose_command() {
               tls_server=$(jq -r '."consumer.override.bootstrap.servers" // ."producer.override.bootstrap.servers" // ."admin.override.bootstrap.servers" // empty' "$cdir/config.json" 2>/dev/null | cut -d, -f1)
               next_steps+=("🔐 TLS handshake refused${tls_reason:+ ($tls_reason)}: playground tools cert inspect --server ${tls_server:-<broker host:port>}${tls_host:+ --hostname $tls_host} explains the certificate of the broker and what to change")
           fi
+          # the worker does not know the class of the connector: not installed, not in plugin.path, or (KIP-898) a plugin
+          # without ServiceLoader manifest on a worker with plugin.discovery=service_load
+          if [ $is_cloud -eq 0 ] && grep -q "Failed to find any class that implements" "$cdir/status.json" 2>/dev/null
+          then
+              missing_class=$(jq -r '."connector.class" // empty' "$cdir/config.json" 2>/dev/null)
+              plugin_discovery=$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$diagnose_connect_container" 2>/dev/null | grep "^CONNECT_PLUGIN_DISCOVERY=" | cut -d= -f2-)
+              if [[ "$plugin_discovery" == "service_load" ]]
+              then
+                  next_steps+=("🧩 the worker does not know ${missing_class:-the class of the connector}: plugin.discovery=service_load only loads the plugins that have a ServiceLoader manifest. playground container exec -c $diagnose_connect_container --command \"connect-plugin-path list --worker-config /etc/kafka-connect/kafka-connect.properties\" shows hasManifest per plugin; connect-plugin-path sync-manifests adds them (or plugin.discovery=hybrid_warn, the default)")
+              else
+                  next_steps+=("🧩 the worker does not know ${missing_class:-the class of the connector}: the plugin is not installed, or not in plugin.path (playground connector plugins lists what the worker loaded)")
+              fi
+          fi
       elif [[ "$connector_state" == "PAUSED" ]] || [[ "$task_states" == *"PAUSED"* ]]
       then
           next_steps+=("⏸️  the connector is PAUSED: playground connector resume --connector $connector$cluster_flag")
