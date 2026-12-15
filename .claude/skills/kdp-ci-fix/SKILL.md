@@ -252,7 +252,7 @@ cfk+podman), don't guess. Ask once, then push a throwaway branch `debug-<issue>-
 merge". Make it print exactly the missing evidence (for example override a service `command:` with a small script,
 or dump `kubectl logs` right after `start-environment`, so that the output shows even when the test passes), and
 dispatch it. For a syscall error with no `errno`, run `apk add strace` / `apt-get install strace` in the pod and
-`strace -f -e trace=%file`. Iterate on the same branch if needed (two runs found the AppArmor cause of #9121).
+`strace -f -e trace=%file`. Iterate on the same branch if needed.
 Delete the branch locally and on GitHub once the fix PR exists. A helper `*.sh` placed in the example folder runs as
 a test too: expect, and ignore, its `RESULT: FAILURE`.
 

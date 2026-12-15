@@ -49,7 +49,6 @@ playground connector benchmark [--connector <c>]
   skew), a 1 s precision (MySQL `TIMESTAMP` without fsp), and all 0 ms (the connector sets the record
   timestamp from the source). Prefer `--shape small-txn`: a default `CURRENT_TIMESTAMP` is the start of the
   transaction of a whole bulk batch.
-- The `--plot-latencies-timestamp-field` flag of `topic consume` (gnuplot PNG) no longer exists.
 
 ## Comparing versions, shapes, sessions
 
@@ -132,4 +131,3 @@ All the database source examples (mysql and mariadb included) use the same `CUST
   (`BENCHMARK_LOAD_RECORDS` / `BENCHMARK_LOAD_RECORD_SIZE` are set from those flags, not read from the environment).
 - `playground run --enable-sql-datagen` uses the same load: after the example, `sql_datagen_inject` streams
   one-row transactions from `SQL_DATAGEN_SESSIONS` (5) sessions for `SQL_DATAGEN_DURATION` (10) minutes.
-  There is no Java datagen nor `sql-datagen` container anymore.

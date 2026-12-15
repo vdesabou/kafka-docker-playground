@@ -21,7 +21,7 @@ regeneration silently discards it.
 
 | File | Produced by |
 | --- | --- |
-| `scripts/cli/playground` (~50k lines) | `bashly generate` |
+| `scripts/cli/playground` (~240k lines) | `bashly generate` |
 | `scripts/cli/completions.bash` / `completions.zsh` | `send_completions bash\|zsh` (generated function, `completions: bash,zsh` in `settings.yml`) |
 | `scripts/cli/playground.yaml` | `bashly render templates/shell-script-command-completion .` |
 | `scripts/cli/playground.json` | `yq -o=json playground.yaml` |
@@ -71,12 +71,12 @@ the parser was never rebuilt.
 
 ## Where the command tree lives
 
-`src/bashly.yml` is ~230 lines: the global settings, flags and environment
+`src/bashly.yml` holds the global settings, flags and environment
 variables, then one import per top-level command.
 
 | File | Holds |
 | --- | --- |
-| `src/bashly.yml` | global settings + `- import: src/commands/<command>.yml` for each of the 88 top-level commands |
+| `src/bashly.yml` | global settings + `- import: src/commands/<command>.yml` for each top-level command |
 | `src/commands/<command>.yml` | the whole tree of that command — its subcommands, flags, args, examples |
 | `src/flags/<flag>.yml` | **one** flag definition, shared by several commands |
 | `src/commands/<command>/<sub>.sh` | the bash partial implementing a (sub)command |
@@ -108,8 +108,8 @@ help: 🐞 Show command being ran.
 
 Currently in `src/flags/`: `verbose`, `cluster`, `container`, `tag`,
 `connect-tag`, `connector-tag`, `connector-zip`, `connector-jar`,
-`force-refresh`, `level`, `compatibility-required`, plus the five
-`analyze-*-flags` groups.
+`force-refresh`, `level`, `compatibility-required`, `json`, `no-open`,
+`output-dir`, `ansible-inventory`, plus the five `analyze-*-flags` groups.
 
 An `import` replaces **one list item**, so it only works for a single flag. For
 a whole *list* of flags shared by two commands (the `analyze-*-flags` groups,
@@ -131,8 +131,8 @@ doing the importing.
 | What you're adding | Where |
 | --- | --- |
 | Logic for one command | `src/commands/<cmd>/<sub>.sh` |
-| Helper used only by the CLI (fzf pickers, prompts, connector/topic lookups) | `src/lib/cli_function.sh` (~2400 lines) |
-| Helper also used by example scripts | `src/lib/utils_function.sh` (~4200 lines — the real core library) |
+| Helper used only by the CLI (fzf pickers, prompts, connector/topic lookups) | `src/lib/cli_function.sh` |
+| Helper also used by example scripts | `src/lib/utils_function.sh` (the real core library) |
 | `playground.ini` read/write | `src/lib/ini.sh` |
 | Argument validator | `src/lib/validations/validate_<name>.sh` |
 | Command precondition | `filter_<name>()` in `src/lib/cli_function.sh` |
