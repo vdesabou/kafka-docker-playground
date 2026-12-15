@@ -18,7 +18,7 @@ fi
 
 if [[ -z "$test_list" ]] || [[ -n "$all_failing" ]]
 then
-	issue_args=(issue list --state open --limit 500 --label "CI failing 🔥" --json title)
+	issue_args=(issue list --state open --limit 500 --label "CI failing 🔥" --json title,labels)
 	if [[ -n "$cfk" ]]
 	then
 		issue_args+=(--label cfk)
@@ -31,8 +31,12 @@ then
 	fi
 
 	issues_json=$(gh "${issue_args[@]}")
-	test_list=$(printf '%s\n' "$issues_json" | jq -r --arg podman "$podman" '
+	# "CI ignore ⏭️" issues are skipped by CI anyway (known issue, new release required...): leave them out.
+	# Without --cfk, the cfk issues are left out too: a failure only seen on CFK would run on plaintext for nothing
+	test_list=$(printf '%s\n' "$issues_json" | jq -r --arg podman "$podman" --arg cfk "$cfk" '
 		.[]
+		| select([.labels[].name] | any(startswith("CI ignore")) | not)
+		| select(if $cfk == "" then ([.labels[].name] | index("cfk") | not) else true end)
 		| .title
 		| select(if $podman == "" then (test("podman\\)$") | not) else true end)
 		| sub("^🔥[[:space:]]+"; "")
