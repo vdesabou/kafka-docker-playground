@@ -1,0 +1,9 @@
+---
+services:
+  connect:
+    environment:
+      # FileStream (built in, supports exactly-once) and datagen (does not declare it)
+      CONNECT_PLUGIN_PATH: /usr/share/filestream-connectors,/usr/share/confluent-hub-components/confluentinc-kafka-connect-datagen
+      # KIP-618 (Apache Kafka 3.3+): source tasks write their records and their offsets in one transaction.
+      # disabled (default) / preparing (rolling upgrade step) / enabled. Needs the distributed mode
+      CONNECT_EXACTLY_ONCE_SOURCE_SUPPORT: enabled
