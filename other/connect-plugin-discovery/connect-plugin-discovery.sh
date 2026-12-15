@@ -136,8 +136,16 @@ playground topic consume --topic heartbeats --min-expected-messages 2 --timeout 
 playground connector delete --connector heartbeat-avro
 
 log "4️⃣ connect-plugin-path sync-manifests: writes the missing manifests into each plugin (a shim jar), --dry-run first"
-playground container exec --container connect --command "connect-plugin-path sync-manifests --worker-config $WORKER_CONFIG --dry-run 2>/dev/null" 2>/dev/null | grep -vE "^\s+Add"
-playground container exec --container connect --command "connect-plugin-path sync-manifests --worker-config $WORKER_CONFIG 2>/dev/null" 2>/dev/null | grep -vE "^\s+Add"
+# as root: the plugin folder is a bind mount of the confluent-hub folder of the checkout, written by the plugin
+# installation as root (on Linux, the appuser of the image cannot write there)
+playground container exec --container connect --root --command "connect-plugin-path sync-manifests --worker-config $WORKER_CONFIG --dry-run 2>&1" 2>/dev/null | grep -vE "^\s+Add|^WARNING|^SLF4J"
+sync_output=$(playground container exec --container connect --root --command "connect-plugin-path sync-manifests --worker-config $WORKER_CONFIG 2>&1" 2>/dev/null | grep -vE "^WARNING|^SLF4J")
+echo "$sync_output" | grep -vE "^\s+Add"
+if ! grep -q "All loadable plugins have accurate ServiceLoader manifests" <<< "$sync_output"
+then
+    logerror "❌ connect-plugin-path sync-manifests did not write the manifests"
+    exit 1
+fi
 
 # a restart keeps the files written in the container (a recreate would start from the image again)
 log "♻️ restarting connect, still with service_load"

@@ -73,8 +73,9 @@ Outputs of a run with CP 8.4.1:
    (no manifest in CP 8.4.1, like the JSON Schema and Protobuf converters) still works in a MirrorHeartbeatConnector, it
    is loaded by its class name; only the plugin listing misses it.
 
-4. `connect-plugin-path sync-manifests --worker-config … --dry-run`, then without `--dry-run`: it adds a shim jar with
-   the manifests to each plugin that needs it:
+4. `connect-plugin-path sync-manifests --worker-config … --dry-run`, then without `--dry-run` (as root, `playground container
+   exec --root`: on Linux the user of the image cannot write in the plugin folder): it adds a shim jar with the manifests
+   to each plugin that needs it:
 
    ```text
    Sync	/usr/share/confluent-hub-components/confluentinc-kafka-connect-datagen/lib/connect-plugin-path-shim-1.0.0.jar Add 1 Remove 0
