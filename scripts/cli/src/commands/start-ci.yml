@@ -12,6 +12,7 @@ flags:
     arg: test-list
   - long: --all-failing
     required: false
+    help: run the tests of the open "CI failing 🔥" issues, except the "CI ignore ⏭️" ones (default when --test-list is not set)
   - long: --cfk
     required: false
   - long: --podman
