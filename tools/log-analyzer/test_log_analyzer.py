@@ -3117,6 +3117,34 @@ def test_jdbc_source_no_tables():
     check("WARN: 🗂️", got == ["🗂️ JDBC source: no table matches the table filters"], got)
 
 
+
+def test_plugin_discovery_manifests():
+    """KIP-898 plugin.discovery: the WARN of hybrid_warn (the default) is a LOW cause of its own, the startup failure of
+    hybrid_fail (same text, in a ConnectException) is the critical one and not the LOW one, and the advice of 🧩 Plugin
+    not found names service_load (lines of other/connect-plugin-discovery, CP 8.4.1)"""
+    def run(body, level):
+        text = ("@@PGFILE@@|connect.log|100|1|1|2026-12-15T12:00:00|2026-12-15T13:00:00\n"
+                f"@@PGREC@@|{level}|1|10|10|2026-12-15T12:53:32|2026-12-15T12:53:32\n{body}\n@@PGTS@@|2026-12-15T12:53:32\n")
+        with tempfile.TemporaryDirectory() as tmp:
+            res = log_report.analyze(log_report.parse_records(records_file(tmp, text)))
+        return res["known_causes"]
+    manifests = ("One or more plugins are missing ServiceLoader manifests may not be usable with plugin.discovery=service_load: [\n"
+                 "file:/usr/share/confluent-hub-components/confluentinc-kafka-connect-datagen/lib/\tio.confluent.kafka.connect.datagen.DatagenConnector\tsource\t0.7.4\n"
+                 "]\nRead the documentation at https://kafka.apache.org/documentation.html#connect_plugindiscovery for instructions on migrating your plugins "
+                 "to take advantage of the performance improvements of service_load mode. To silence this warning, set plugin.discovery=only_scan in the "
+                 "worker config. (org.apache.kafka.connect.runtime.isolation.Plugins:132)")
+    got = [h["title"] for h in run("[2026-12-15 12:53:32,031] WARN " + manifests, "WARN")]
+    check("hybrid_warn: 🧩 LOW", got == ["🧩 Plugins without a ServiceLoader manifest (plugin.discovery=hybrid_warn)"], got)
+    got = [h["title"] for h in run("[2026-12-15 13:02:31,234] ERROR Stopping due to error (org.apache.kafka.connect.cli.AbstractConnectCli:114)\n"
+                                   "org.apache.kafka.connect.errors.ConnectException: " + manifests, "ERROR")]
+    check("hybrid_fail: 🧩 critical first", got[:1] == ["🧩 Worker refuses to start: plugins without a ServiceLoader manifest (plugin.discovery=hybrid_fail)"], got)
+    check("hybrid_fail: not the LOW one", "🧩 Plugins without a ServiceLoader manifest (plugin.discovery=hybrid_warn)" not in got, got)
+    causes = run("[2026-12-15 13:07:03,000] ERROR [datagen-users|worker] Failed to start connector datagen-users (org.apache.kafka.connect.runtime.Worker:445)\n"
+                 "org.apache.kafka.connect.errors.ConnectException: Failed to find any class that implements Connector and which name matches "
+                 "io.confluent.kafka.connect.datagen.DatagenConnector, available connectors are: PluginDesc{klass=class io.confluent.connect.jdbc.JdbcSinkConnector}", "ERROR")
+    hit = next((h for h in causes if h["title"] == "🧩 Plugin not found"), None)
+    check("plugin not found: names service_load", hit and "plugin.discovery=service_load" in hit["advice"], [h["title"] for h in causes])
+
 def test_powershell_wrapped_json_lines():
     """JSON lines of Google Cloud Logging shape ({"severity", "timestamp", "textPayload", "sourceLocation"}) saved by
     PowerShell: a UTF-8 BOM, CRLF and each record hard-wrapped at the 120 columns of the console, cut mid-string. The

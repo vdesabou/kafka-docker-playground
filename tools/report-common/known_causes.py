@@ -400,7 +400,25 @@ KNOWN_CAUSES = [
     {"name": "plugin_not_found", "severity": "high", "category": "Plugin Issues",
      "pattern": r"Failed to find any class that implements Connector|Failed to find any class that implements Converter",
      "title": "🧩 Plugin not found",
-     "advice": "the connector or converter class is not installed in the plugin.path of the worker (or has a typo)"},
+     "advice": "the connector or converter class is not installed in the plugin.path of the worker (or has a typo). "
+               "With plugin.discovery=service_load (KIP-898, Apache Kafka 3.6+), a plugin of the plugin path without a "
+               "ServiceLoader manifest is not loaded either: connect-plugin-path list --worker-config <worker config> "
+               "(hasManifest), then connect-plugin-path sync-manifests, or plugin.discovery=hybrid_warn (the default)"},
+    # KIP-898 plugin.discovery=hybrid_fail: the worker stops at startup ("ERROR Stopping due to error" + this
+    # ConnectException) when a plugin has no ServiceLoader manifest; hybrid_warn (the default) logs the same text at WARN
+    {"name": "plugin_missing_manifest_fail", "severity": "critical", "category": "Plugin Issues",
+     "pattern": r"ConnectException: One or more plugins are missing ServiceLoader manifests",
+     "title": "🧩 Worker refuses to start: plugins without a ServiceLoader manifest (plugin.discovery=hybrid_fail)",
+     "advice": "with plugin.discovery=hybrid_fail, the worker stops when a plugin of the plugin path has no ServiceLoader "
+               "manifest (the list follows the message): add them with connect-plugin-path sync-manifests --worker-config "
+               "<worker config> (--dry-run first), upgrade the plugin, or go back to plugin.discovery=hybrid_warn"},
+    {"name": "plugin_missing_manifest", "severity": "low", "category": "Plugin Issues",
+     "pattern": r"(?<!ConnectException: )One or more plugins are missing ServiceLoader manifests",
+     "title": "🧩 Plugins without a ServiceLoader manifest (plugin.discovery=hybrid_warn)",
+     "advice": "nothing fails today: the worker scans the jars of the plugin path (slow startup: the ReflectionScanner line "
+               "gives the time), and the plugins listed after the message would not be loaded with "
+               "plugin.discovery=service_load (\"Failed to find any class that implements Connector\"). connect-plugin-path "
+               "sync-manifests adds the manifests; plugin.discovery=only_scan silences the warning"},
     # a plugin compiled against an older Apache Kafka than the worker: Kafka 4 (Confluent Platform 8) made internal classes
     # package-private (org.apache.kafka.common.utils.SystemTime: "Use Time.SYSTEM"), moved others (AppInfoParser to
     # ...utils.internals) and removed helpers (Utils.mkSet). Before class_loading: also a NoSuchMethodError / NoClassDefFoundError
@@ -899,7 +917,7 @@ _SEVERITY_RANK = {"critical": 0, "high": 1, "medium": 2, "low": 3}
 # order of the known causes in the log report (its verdict and findings follow it), the other titles come after, in
 # declaration order
 HINT_ORDER = [
-    "💥 OutOfMemoryError", "🗃️ Offsets topic holds records that are not Connect offsets", "🪞 Secret registry: duplicate URLs, Connect does not start", "🚫 Connect worker failed to start",
+    "💥 OutOfMemoryError", "🗃️ Offsets topic holds records that are not Connect offsets", "🪞 Secret registry: duplicate URLs, Connect does not start", "🧩 Worker refuses to start: plugins without a ServiceLoader manifest (plugin.discovery=hybrid_fail)", "🚫 Connect worker failed to start",
     "🪪 Data folder of another node (node.id / broker.id mismatch)", "👯 Two brokers with the same node.id / broker.id",
     "🆔 Cluster id mismatch", "🧱 KRaft storage not formatted", "🗳️ KRaft quorum not configured",
     "📣 Advertised listener already used by another broker", "🦓 ZooKeeper configuration invalid", "🚪 Port already in use",
