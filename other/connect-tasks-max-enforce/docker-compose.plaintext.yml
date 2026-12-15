@@ -1,0 +1,10 @@
+---
+services:
+  connect:
+    volumes:
+      # a connector that returns more task configs than tasks.max (built by the script), in its own plugin folder
+      # (under /usr/share/filestream-connectors like other/custom-smt: the playground CLI does not take it for a
+      # Confluent Hub plugin)
+      - ../../other/connect-tasks-max-enforce/TooManyTasksConnector/target/TooManyTasksConnector-1.0.0-SNAPSHOT.jar:/usr/share/filestream-connectors/too-many-tasks/TooManyTasksConnector-1.0.0-SNAPSHOT.jar
+    environment:
+      CONNECT_PLUGIN_PATH: /usr/share/filestream-connectors
