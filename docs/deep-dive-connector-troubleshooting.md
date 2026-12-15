@@ -106,9 +106,10 @@ Gotchas:
   exists): add `--fail-on-error` (exit 1 when the connector or a task is FAILED, or the connector is not found, also on
   `connector status`), or use `playground connector wait --state RUNNING` in a script. `--json` prints the verdict,
   the findings, the tasks, the lag or offsets and the next steps, with the path of the HTML report (written, not opened).
-- **RUNNING is not always running** with several workers: after a crash, the status topic keeps the last state the dead
-  worker wrote, so its tasks stay `RUNNING` on it for `scheduled.rebalance.max.delay.ms` (5 minutes by default), and a
-  worker back in the group runs nothing until that delay expires. `connector status` marks a task on a stopped worker
+- **RUNNING is not always running** with several workers: after a worker crashes (or stops cleanly, it is the
+  same), the status topic keeps the last state it wrote, so its tasks stay `RUNNING` on it for
+  `scheduled.rebalance.max.delay.ms` (5 minutes by default), and a worker back in the group runs nothing until that
+  delay expires. `connector status` marks a task on a stopped worker
   with 💀, compares with the `connector-running-task-count` JMX metric of each worker, and warns (`⚠️ task(s) 1,4 shown
   RUNNING on connect2, but connect2 is down: they run nowhere`); `--json` has `worker_down` per task and
   `running_tasks_per_worker`. `healthy` and `--fail-on-error` do not change.
@@ -579,7 +580,7 @@ playground stop
 | "which records failed, and since when?" | `dlq inspect`: original topic / partition / offset range per error, `--json` for the full list |
 | "`Unknown magic byte!` in the DLQ" | produce raw records to an Avro topic (`topic produce --value '{"id": %g}'`, see the [`topic produce` deep dive](/deep-dive-topic-produce.md)), sink with `AvroConverter` |
 | "which records are not Avro? is schema id N in this registry? which converter for this topic?" | `topic check-format --topic <t>`: the format of each key and value per partition and offset range, the converter error each range gives, the converters to use |
-| "a worker died and its tasks did not move for 5 minutes", "tasks moved at once on a restart" | `playground run --enable-multiple-connect-workers`, then `container kill -c connect3` (crash: tasks kept for `scheduled.rebalance.max.delay.ms`) vs `container stop -c connect3` (clean: they move at once). During the delay the REST API still shows the tasks of the dead worker `RUNNING` on it (nobody updates the status topic): `connector status` flags them (💀, JMX `connector-running-task-count` of each worker). A crashed **leader** gets no delay. Example: `other/connect-worker-rebalancing` |
+| "a worker died and its tasks did not move for 5 minutes", "tasks moved at once on a restart" | `playground run --enable-multiple-connect-workers`, then `container kill -c connect3` (crash) or `container stop -c connect3` (clean): the tasks of a follower are kept for `scheduled.rebalance.max.delay.ms` either way, those of the leader move at once. During the delay the REST API still shows the tasks of the dead worker `RUNNING` on it (nobody updates the status topic): `connector status` flags them (💀, JMX `connector-running-task-count` of each worker). The **leader** gets no delay. Exercise: [Connect: a worker crashed, and 2 tasks stopped for 5 minutes](/academy?id=connect-a-worker-crashed-and-2-tasks-stopped-for-5-minutes). Example: `other/connect-worker-rebalancing` |
 | "schema registry was down for an hour" | `playground container kill -c schema-registry`, produce, restart it, `dlq replay` (the 🩺 video session) |
 | "an SMT drops records into the DLQ" | stage `TRANSFORMATION` in `dlq inspect`; test the chain with `playground connector smt test` |
 | "it failed last night", "it keeps restarting", "what changed before it broke?" | `connector history`: every state of the connector and of each task with the worker and the first line of the trace, each config change key by key, pause / resume / delete, then a summary (`--since 12h`, `--json`; deleted connectors too) |

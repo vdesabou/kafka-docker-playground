@@ -15418,7 +15418,7 @@ subcommands:
       plugins installed.\n\nWith several workers (--enable-multiple-connect-workers),
       the worker of\nthe connector and of each task, the leader (\U0001F451), and
       the tasks the\nstatus shows RUNNING but that do not run: on a worker that is
-      down (\U0001F480,\nthe status topic keeps the last state a crashed worker wrote),
+      down (\U0001F480,\nthe status topic keeps the last state a stopped worker wrote),
       or on a\nworker that runs fewer tasks than the status says (the\nconnector-running-task-count
       JMX metric of each worker;\n'running_tasks_per_worker' and 'worker_down' in
       --json).\n\n☁️ Fully managed: supported (custom connectors too)"

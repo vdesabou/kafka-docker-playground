@@ -11,7 +11,7 @@ CONNECTOR=datagen-rebalancing
 NB_TASKS=6
 WORKERS="connect connect2 connect3"
 # CONNECT_SCHEDULED_REBALANCE_MAX_DELAY_MS of docker-compose.plaintext.yml
-SCHEDULED_REBALANCE_MAX_DELAY_SECONDS=60
+SCHEDULED_REBALANCE_MAX_DELAY_SECONDS=120
 
 # The tasks a worker really runs: the connector-running-task-count JMX metric of that worker (0 when it is down).
 # The status of the connector (REST API, status topic) is not enough: it keeps the last state each worker wrote, so
@@ -155,7 +155,7 @@ fi
 log "2️⃣ Leader election"
 move_leadership_off_connect
 
-log "3️⃣ Clean shutdown of the leader $leader (SIGTERM): it stops its tasks and leaves the group, they move at once"
+log "3️⃣ Clean shutdown of the leader $leader (SIGTERM): it stops its tasks and leaves the group, the new leader has no view of the previous assignments, they move at once"
 playground container stop --container "$leader" --timeout 30
 elapsed=$(wait_for_tasks_moved_off "$leader" $SECONDS 45)
 log "✅ the $NB_TASKS tasks run on the 2 other workers $elapsed seconds after the clean shutdown: $(task_distribution)"
@@ -207,7 +207,9 @@ log "📋 $follower is back in the group, it gets its tasks back only when the d
 log "📋 the status still says RUNNING on $follower, playground connector status compares with what $follower really runs (JMX):"
 playground connector status --connector "$CONNECTOR"
 stale=$(playground connector status --connector "$CONNECTOR" --json 2>/dev/null | jq -r --arg w "$follower" '"\(.[0].stale_running_tasks // false) \(.[0].running_tasks_per_worker[$w] // "?")"')
-if [[ "$stale" != "true 0" ]]
+# the delay starts when the group notices the crash (about 10 seconds): on a slow machine, the worker can need so long to
+# start that the delay has expired already, and it runs its tasks again
+if [[ $(( SECONDS - crash_time )) -lt $(( SCHEDULED_REBALANCE_MAX_DELAY_SECONDS + 5 )) ]] && [[ "$stale" != "true 0" ]]
 then
   logerror "❌ playground connector status --json: expected stale_running_tasks true and 0 task really running on $follower, got '$stale'"
   exit 1
@@ -223,10 +225,10 @@ fi
 log "📋 the leader $leader postponed the reassignment when $follower came back, then gave the tasks to it:"
 playground container logs --container "$leader" --no-follow --grep "Delayed rebalance in progress\|Delayed rebalance expired" | awk '!seen[$0]++' | tail -2
 
-log "5️⃣ Crash of the follower $follower (SIGKILL), no restart: its tasks wait for scheduled.rebalance.max.delay.ms, then move"
-playground container kill --container "$follower"
+log "5️⃣ Clean shutdown of the follower $follower (SIGTERM, a rolling restart), no restart: unlike the leader in 3️⃣, its tasks wait for scheduled.rebalance.max.delay.ms too, then move"
+playground container stop --container "$follower" --timeout 30
 elapsed=$(wait_for_tasks_moved_off "$follower" $SECONDS $(( SCHEDULED_REBALANCE_MAX_DELAY_SECONDS + 90 )))
-log "✅ the $NB_TASKS tasks run on the 2 other workers $elapsed seconds after the crash: $(task_distribution)"
+log "✅ the $NB_TASKS tasks run on the 2 other workers $elapsed seconds after the clean shutdown: $(task_distribution)"
 if [[ $elapsed -lt $(( SCHEDULED_REBALANCE_MAX_DELAY_SECONDS - 15 )) ]]
 then
   logerror "❌ the tasks moved after $elapsed seconds, before scheduled.rebalance.max.delay.ms (${SCHEDULED_REBALANCE_MAX_DELAY_SECONDS}s)"

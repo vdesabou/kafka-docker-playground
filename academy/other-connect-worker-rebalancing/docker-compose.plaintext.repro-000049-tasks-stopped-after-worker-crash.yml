@@ -1,0 +1,16 @@
+---
+# 3 workers in the same group (connect, connect2, connect3: ENABLE_CONNECT_NODES)
+services:
+  connect:
+    environment: &worker-settings
+      CONNECT_PLUGIN_PATH: /usr/share/confluent-hub-components/confluentinc-kafka-connect-datagen
+      # the customer keeps the default, 300000 (5 minutes): 120000 here, so that the exercise does not take too long
+      CONNECT_SCHEDULED_REBALANCE_MAX_DELAY_MS: 120000
+      # the leader explains its decisions (lost tasks, delay) at DEBUG only
+      CONNECT_LOG4J_LOGGERS: org.apache.zookeeper=ERROR,org.I0Itec.zkclient=ERROR,org.reflections=ERROR,org.apache.kafka.connect.runtime.rest.RestServer=ERROR,org.apache.kafka.connect.runtime.distributed.IncrementalCooperativeAssignor=DEBUG
+
+  connect2:
+    environment: *worker-settings
+
+  connect3:
+    environment: *worker-settings

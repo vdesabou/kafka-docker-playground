@@ -28038,7 +28038,7 @@ playground_connector_usage() {
 playground_connector_status_usage() {
   if [[ -n $long_usage ]]; then
     printf "playground connector status\n\n"
-    printf "  🧩 Show status of all connectors\n  \n  The connector state, the state of each task, and for a failed task the\n  full stack trace, which is the thing you actually need. Add --verbose to\n  see the underlying REST call.\n  \n  With CP 8.1+ (KIP-891), the plugin version the connector and its tasks\n  run ('🔢 plugin version: 1.7.15', 'version' in --json), with a warning\n  when they differ: a version change in progress (connector.plugin.version),\n  or workers with different plugins installed.\n  \n  With several workers (--enable-multiple-connect-workers), the worker of\n  the connector and of each task, the leader (👑), and the tasks the\n  status shows RUNNING but that do not run: on a worker that is down (💀,\n  the status topic keeps the last state a crashed worker wrote), or on a\n  worker that runs fewer tasks than the status says (the\n  connector-running-task-count JMX metric of each worker;\n  'running_tasks_per_worker' and 'worker_down' in --json).\n  \n  ☁️ Fully managed: supported (custom connectors too)\n\n"
+    printf "  🧩 Show status of all connectors\n  \n  The connector state, the state of each task, and for a failed task the\n  full stack trace, which is the thing you actually need. Add --verbose to\n  see the underlying REST call.\n  \n  With CP 8.1+ (KIP-891), the plugin version the connector and its tasks\n  run ('🔢 plugin version: 1.7.15', 'version' in --json), with a warning\n  when they differ: a version change in progress (connector.plugin.version),\n  or workers with different plugins installed.\n  \n  With several workers (--enable-multiple-connect-workers), the worker of\n  the connector and of each task, the leader (👑), and the tasks the\n  status shows RUNNING but that do not run: on a worker that is down (💀,\n  the status topic keeps the last state a stopped worker wrote), or on a\n  worker that runs fewer tasks than the status says (the\n  connector-running-task-count JMX metric of each worker;\n  'running_tasks_per_worker' and 'worker_down' in --json).\n  \n  ☁️ Fully managed: supported (custom connectors too)\n\n"
   else
     printf "playground connector status - 🧩 Show status of all connectors\n\n"
   fi
@@ -113373,7 +113373,7 @@ playground_connector_status_command() {
               do
                   logwarn "⚠️ $message"
               done
-              logwarn "💡 the status topic keeps the last state each worker wrote: after a crash, the leader keeps the tasks of the dead worker unassigned for scheduled.rebalance.max.delay.ms (5 minutes by default), then gives them to the workers present"
+              logwarn "💡 the status topic keeps the last state each worker wrote: when a follower crashes or stops (even cleanly), the leader keeps its tasks unassigned for scheduled.rebalance.max.delay.ms (5 minutes by default), then gives them to the workers present"
               if [ -n "$jmx_summary" ]
               then
                   log "🔎 tasks the workers really run (JMX connector-running-task-count):$jmx_summary"
