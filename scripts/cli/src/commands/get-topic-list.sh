@@ -59,6 +59,14 @@ else
       partition_folders="$partition_folders"$'\n'"$(docker exec $broker ls /var/lib/kafka/data 2> /dev/null)"
     fi
   done
+  if ! echo "$partition_folders" | grep -qE -- "-[0-9]+$"
+  then
+    # no partition folder on disk: a broker that keeps no local log (other/warpstream: the WarpStream agent stores
+    # everything in object storage), or a cluster without any topic yet: ask the broker (suffix -0 to go through the
+    # same filters as the partition folders)
+    get_security_broker "--command-config"
+    partition_folders=$(docker exec "$container" kafka-topics --bootstrap-server "$bootstrap_server" $security --list 2> /dev/null | sed 's/$/-0/')
+  fi
   if [[ -n "$skip_internal_topics" ]]
   then
     echo "$partition_folders" | grep -E -- "-[0-9]+$" | grep -v "^connect-" | grep -v "^_" | sed 's/[^-]*$//' | sed 's/.$//' | sort | uniq

@@ -379,6 +379,7 @@ Test Self-Managed connector mugration to Fully Managed using [playground connect
 - 👻 Testing [KIP-108](https://cwiki.apache.org/confluence/display/KAFKA/KIP-108%3A+Create+Topic+Policy) [Create Topic Policy](https://github.com/vdesabou/kafka-docker-playground/tree/master/other/create-topic-policy) :other/create-topic-policy:
 - 💾 [Tiered storage with AWS S3](https://github.com/vdesabou/kafka-docker-playground/tree/master/other/tiered-storage-with-aws) ![not tested](https://img.shields.io/badge/CI-not%20tested!-violet)
 - 💾 [Tiered storage with MinIO](https://github.com/vdesabou/kafka-docker-playground/tree/master/other/tiered-storage-with-minio): segments uploaded to an S3 compatible bucket (`playground storage wait-for-objects`), deleted from the broker disk after `confluent.tier.local.hotset.ms`, and read back from the bucket by a consumer, without a cloud account :other/tiered-storage-with-minio:
+- 🌀 [WarpStream](https://github.com/vdesabou/kafka-docker-playground/tree/master/other/warpstream): a WarpStream agent in local mode (no account, no control plane) in place of the broker, with its data in a MinIO bucket: Avro producer and consumer, Schema Registry and a Datagen source connector running against it :other/warpstream:
 
 ### 🌍 Multi-Data-Center deployments
 
