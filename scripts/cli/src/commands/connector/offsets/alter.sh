@@ -104,7 +104,12 @@ function handle_first_class_offset() {
             fi
             curl_output="$offsets_output"
             logwarn "⚠️ connector $connector has no offset yet: write each entry in full, for example"
-            if [ -n "$topics" ]
+            if [ "$type" == "source" ]
+            then
+                # $type: set by the loop below, from the status of the connector
+                echo "   source: {\"offsets\": [{\"partition\": <partition of the connector>, \"offset\": <offset of the connector>}]}"
+                echo "   FileStream source: {\"offsets\": [{\"partition\": {\"filename\": \"/tmp/in.txt\"}, \"offset\": {\"position\": 71}}]} (other connectors: see their docs)"
+            elif [ -n "$topics" ]
             then
                 echo "   sink:   {\"offsets\": [{\"partition\": {\"kafka_topic\": \"$topics\", \"kafka_partition\": 0}, \"offset\": {\"kafka_offset\": 10}}]}"
             else
@@ -141,6 +146,18 @@ function handle_first_class_offset() {
             if [ $patch_ret -ne 0 ]
             then
                 logerror "❌ offsets of connector $connector were not altered"
+                return 1
+            fi
+            return 0
+        fi
+        if [ "$initial_state" == "PAUSED" ]
+        then
+            # a connector PAUSED before (for example created with --initial-state PAUSED) goes back to PAUSED, not RUNNING
+            log "⏸️ connector $connector was PAUSED before the change: paused again (playground connector resume --connector $connector to start it)"
+            playground connector pause --connector $connector || return 1
+            if [ $patch_ret -ne 0 ]
+            then
+                logerror "❌ offsets of connector $connector were not altered (the connector has been paused again)"
                 return 1
             fi
             return 0

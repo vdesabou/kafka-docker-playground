@@ -175,7 +175,58 @@ lab_run playground connector offsets reset --connector filestream-source
 lab_expect_contains "The offsets for this connector have been reset successfully"
 wait_for_record_count lab-source 21
 
-log "Step 7: throttle a sink with a client quota"
+log "Step 7: a source created STOPPED starts at the offsets you give it (a migrated or renamed connector)"
+playground connector create-or-update --connector filestream-source-v2 --initial-state STOPPED << 'EOF'
+{
+  "tasks.max": "1",
+  "connector.class": "org.apache.kafka.connect.file.FileStreamSourceConnector",
+  "topic": "lab-source-v2",
+  "file": "/tmp/lab-source.txt",
+  "key.converter": "org.apache.kafka.connect.storage.StringConverter",
+  "value.converter": "org.apache.kafka.connect.storage.StringConverter"
+}
+EOF
+lab_run playground connector status --connector filestream-source-v2
+lab_expect_contains "STOPPED"
+lab_run playground connector offsets get --connector filestream-source-v2
+lab_expect_contains '"offsets": []'
+# the offsets of the old connector (start of line-10), written in full: the new connector has none to edit
+echo '.offsets = [{"partition": {"filename": "/tmp/lab-source.txt"}, "offset": {"position": 63}}]' > "$lab_tmp/filter"
+GITHUB_RUN_NUMBER="" lab_run playground connector offsets alter --connector filestream-source-v2
+lab_expect_contains "connector filestream-source-v2 has no offset yet: write each entry in full, for example"
+lab_expect_contains '"filename": "/tmp/in.txt"'
+lab_expect_contains "The offsets for this connector have been altered successfully"
+lab_expect_contains "connector filestream-source-v2 was STOPPED before the change: left STOPPED"
+playground connector resume --connector filestream-source-v2
+# line-10 only, not the 10 lines
+wait_for_record_count lab-source-v2 1
+lab_run playground topic consume -t lab-source-v2 --min-expected-messages 1 --timeout 60
+lab_expect_contains "Value:line-10"
+
+log "Step 7b: a connector created PAUSED is paused again after offsets alter"
+playground connector create-or-update --connector filestream-source-v3 --initial-state PAUSED << 'EOF'
+{
+  "tasks.max": "1",
+  "connector.class": "org.apache.kafka.connect.file.FileStreamSourceConnector",
+  "topic": "lab-source-v3",
+  "file": "/tmp/lab-source.txt",
+  "key.converter": "org.apache.kafka.connect.storage.StringConverter",
+  "value.converter": "org.apache.kafka.connect.storage.StringConverter"
+}
+EOF
+lab_run playground connector status --connector filestream-source-v3
+lab_expect_contains "PAUSED"
+GITHUB_RUN_NUMBER="" lab_run playground connector offsets alter --connector filestream-source-v3
+lab_expect_contains "The offsets for this connector have been altered successfully"
+lab_expect_contains "connector filestream-source-v3 was PAUSED before the change: paused again"
+lab_run playground connector status --connector filestream-source-v3
+lab_expect_contains "PAUSED"
+playground connector resume --connector filestream-source-v3
+wait_for_record_count lab-source-v3 1
+playground connector delete --connector filestream-source-v2
+playground connector delete --connector filestream-source-v3
+
+log "Step 8: throttle a sink with a client quota"
 lab_run playground quota set --connector filestream-sink --consumer-byte-rate 1024
 lab_expect_exit 0
 lab_expect_contains "Quota configs for client-id 'connector-consumer-filestream-sink-0' are consumer_byte_rate=1024.0"

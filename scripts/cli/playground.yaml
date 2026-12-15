@@ -16172,9 +16172,11 @@ subcommands:
       playground falls back\nto kafka-consumer-groups, which only covers sink connectors.\n\nThe
       connector must not be running while its offsets change: alter and\nreset stop
       it and resume it for you, also when the change is refused\n(the command then
-      exits 1).\n\n\U0001F393 Tip: a sink that reprocesses everything and a source
-      that re-snapshots\nare usually offsets problems, not connector problems. Look
-      here first.\n\n\U0001F36A Deep dive: https://kafka-docker-playground.io/#/deep-dive-offsets-and-lag\n\U0001F3AC
+      exits 1). A connector that was STOPPED stays STOPPED,\nand one that was PAUSED
+      is paused again (--initial-state of\ncreate-or-update: create it STOPPED, alter,
+      then resume it).\n\n\U0001F393 Tip: a sink that reprocesses everything and a
+      source that re-snapshots\nare usually offsets problems, not connector problems.
+      Look here first.\n\n\U0001F36A Deep dive: https://kafka-docker-playground.io/#/deep-dive-offsets-and-lag\n\U0001F3AC
       Bite size session: https://kafka-docker-playground.io/#/sessions?id=%E2%8F%AA-the-lag-of-a-sink-is-stuck"
     usage: playground connector offsets COMMAND
     options: []
