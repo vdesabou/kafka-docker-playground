@@ -89,6 +89,14 @@ commands:
     when they differ: a version change in progress (connector.plugin.version),
     or workers with different plugins installed.
 
+    With several workers (--enable-multiple-connect-workers), the worker of
+    the connector and of each task, the leader (👑), and the tasks the
+    status shows RUNNING but that do not run: on a worker that is down (💀,
+    the status topic keeps the last state a crashed worker wrote), or on a
+    worker that runs fewer tasks than the status says (the
+    connector-running-task-count JMX metric of each worker;
+    'running_tasks_per_worker' and 'worker_down' in --json).
+
     ☁️ Fully managed: supported (custom connectors too)
   environment_variables:
   - name: PG_SKIP_ERROR_RECOMMENDATIONS
