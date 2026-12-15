@@ -359,4 +359,33 @@ EOF
 lab_run playground connector show-lag --connector http-sink --max-wait 240
 lab_expect_contains "is 0 !"
 
+log "Exercise: Connect, a worker crashed, and 2 tasks stopped for 5 minutes"
+run_model other-connect-worker-rebalancing connect-worker-rebalancing-repro-000049-tasks-stopped-after-worker-crash.sh
+lab_expect_contains "shown RUNNING on connect2, but connect2 is down: they run nowhere"
+lab_expect_contains "shown RUNNING on connect2, but connect2 runs 0 (JMX connector-running-task-count)"
+lab_expect_contains "tasks the workers really run (JMX connector-running-task-count): connect=2 connect2=0 connect3=2"
+lab_run playground container get-properties -c connect3
+lab_expect_contains "scheduled.rebalance.max.delay.ms=120000"
+lab_run playground container logs -c connect2 --no-follow --grep "with rebalance delay"
+lab_expect_contains "with rebalance delay:"
+
+# what each worker really runs (JMX), from `connector status --json`; a stopped worker is not in running_tasks_per_worker
+function sensors_tasks_per_worker () {
+    playground connector status --connector sensors-source --json 2>/dev/null | jq -r '.[0].running_tasks_per_worker // {} | "connect2 runs \(.connect2 // "nothing") task(s), connect and connect3 run \((.connect // 0) + (.connect3 // 0)) task(s)"'
+}
+log "Exercise: Connect worker crash, Step 2: connect2 gets its tasks back when the delay expires"
+wait_for_output 200 "connect2 runs 2 task(s)" sensors_tasks_per_worker
+
+log "Exercise: Connect worker crash, Step 3: a clean shutdown of a follower waits for the delay too"
+lab_run playground container stop -c connect2
+lab_expect_contains "Stopping docker container connect2 cleanly"
+sleep 30
+lab_run playground connector status --connector sensors-source
+lab_expect_contains "shown RUNNING on connect2, but connect2 is down: they run nowhere"
+lab_expect_contains "connect=2 connect2=down connect3=2"
+wait_for_output 200 "connect and connect3 run 6 task(s)" sensors_tasks_per_worker
+leader=$(playground connector display-leader-name 2>/dev/null | tail -1)
+lab_run playground container logs -c "$leader" --no-follow --grep "No single candidate worker was found"
+lab_expect_contains "Treating lost tasks as new tasks"
+
 log "✅ academy intermediate lab: the exercises behave as the page says"

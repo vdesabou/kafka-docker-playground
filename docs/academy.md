@@ -53,6 +53,7 @@ The questions, commands and deep dives of this area: [🔗 Connect](/area-connec
 * ⭐⭐ [Renamed sink connector writes every row again](/academy?id=renamed-sink-connector-writes-every-row-again)
 * ⭐⭐ [S3 sink: duplicated records in the bucket after a worker crash](/academy?id=s3-sink-duplicated-records-in-the-bucket-after-a-worker-crash)
 * ⭐⭐ [HTTP sink: the same records are sent again and again](/academy?id=http-sink-the-same-records-are-sent-again-and-again)
+* ⭐⭐ [Connect: a worker crashed, and 2 tasks stopped for 5 minutes](/academy?id=connect-a-worker-crashed-and-2-tasks-stopped-for-5-minutes)
 * ⭐⭐⭐ [JDBC sink RUNNING, but no data in the table](/academy?id=jdbc-sink-running-but-no-data-in-the-table)
 * ⭐⭐⭐ [JDBC sink: duplicates in the table after a worker crash](/academy?id=jdbc-sink-duplicates-in-the-table-after-a-worker-crash)
 * ⭐⭐⭐ [HTTP sink timeouts: is it the server or the network?](/academy?id=http-sink-timeouts-is-it-the-server-or-the-network)
@@ -5487,6 +5488,195 @@ prefixed role binding (`--resource Subject:invoices --prefix`) covers the key an
 
 <!-- tabs:end -->
 
+### Connect: a worker crashed, and 2 tasks stopped for 5 minutes
+
+<!-- tabs:start -->
+#### **🔥 Description**
+
+The IoT team runs a Connect cluster of 3 workers on Kubernetes, and a source connector with 6 tasks: each task reads a
+sixth of the sensors. One worker was OOM-killed, and Kubernetes started it again within a minute. For 5 minutes, a
+third of the sensors were missing in the topic. During all that time, the REST API of Connect said that the 6 tasks
+were `RUNNING`.
+
+💡 What you'll learn:
+
+* What the status of a connector really tells, and where to see what a worker runs
+* Incremental cooperative rebalancing and `scheduled.rebalance.max.delay.ms`
+* Why a rolling restart does not avoid it, and why the leader is different
+
+#### **🤯 Details**
+
+👥 Support area: 🔗 Connect
+
+Versions used:
+
+* 🎯 CP: 8.4.1
+
+* 🔗 Datagen source: latest
+
+The cluster has 3 workers, `connect`, `connect2` and `connect3` (`--enable-multiple-connect-workers`), with the
+customer's settings, except `scheduled.rebalance.max.delay.ms`: 2 minutes instead of 5, so that the exercise does not
+take too long. The model crashes `connect2`, which is not the leader, with `playground container kill`, and starts it
+again 20 seconds later with `playground container start`.
+
+Connector config:
+
+```json
+{
+  "connector.class": "io.confluent.kafka.connect.datagen.DatagenConnector",
+  "tasks.max": "6",
+  "kafka.topic": "sensors",
+  "quickstart": "users",
+  "max.interval": 1000,
+  "iterations": -1
+}
+```
+
+Reproduction model: [connect-worker-rebalancing-repro-000049-tasks-stopped-after-worker-crash.sh](https://github.com/vdesabou/kafka-docker-playground/blob/master/academy/other-connect-worker-rebalancing/connect-worker-rebalancing-repro-000049-tasks-stopped-after-worker-crash.sh)
+
+#### **📍 Step 1**
+
+Run the example:
+
+```bash
+playground run -f academy/other-connect-worker-rebalancing/connect-worker-rebalancing-repro-000049-tasks-stopped-after-worker-crash.sh
+```
+
+Before the crash, every worker runs 2 tasks. 20 seconds after the crash:
+
+```bash
+sensors-source  ✅ RUNNING[connect] 0:🟢 RUNNING[connect],1:🟢 RUNNING[connect2 💀],2:🟢 RUNNING[connect3 👑],3:🟢 RUNNING[connect],4:🟢 RUNNING[connect2 💀],5:🟢 RUNNING[connect3 👑]
+⚠️ task(s) 1,4 shown RUNNING on connect2, but connect2 is down: they run nowhere
+🔎 tasks the workers really run (JMX connector-running-task-count): connect=2 connect2=down connect3=2
+```
+
+And once `connect2` is back:
+
+```bash
+sensors-source  ✅ RUNNING[connect] 0:🟢 RUNNING[connect],1:🟢 RUNNING[connect2],2:🟢 RUNNING[connect3 👑],3:🟢 RUNNING[connect],4:🟢 RUNNING[connect2],5:🟢 RUNNING[connect3 👑]
+⚠️ 2 task(s) (1,4) shown RUNNING on connect2, but connect2 runs 0 (JMX connector-running-task-count): a worker back in the group gets its tasks only when scheduled.rebalance.max.delay.ms expires
+🔎 tasks the workers really run (JMX connector-running-task-count): connect=2 connect2=0 connect3=2
+```
+
+❔Questions:
+
+* The REST API says `RUNNING` for tasks 1 and 4: why can't you trust it?
+* Why didn't the 2 other workers take the tasks of `connect2`?
+* `connect2` is back in the group: why does it run nothing?
+
+#### **📍 Step 2**
+<!-- select:start -->
+<!-- select-menu-labels: 🙋 See solution for previous step? -->
+#### --No--
+#### --Yes--
+
+> Why can't you trust the status?
+
+`GET /connectors/sensors-source/status` reads the status topic (`connect-status`), where each worker writes the state
+of its own tasks. A crashed worker writes nothing, and no other worker writes for tasks it does not run: the last state
+of tasks 1 and 4 stays `RUNNING`, with `"worker_id": "connect2:8083"`. What a worker really runs is in its JMX metrics:
+`connector-running-task-count` of `kafka.connect:type=connect-worker-metrics,connector=sensors-source`.
+[playground connector status](/playground%20connector%20status) reads it on every worker, marks a task of a stopped
+worker with 💀, and warns when a worker runs fewer tasks than the status says (`worker_down`,
+`running_tasks_per_worker` and `stale_running_tasks` in `--json`).
+
+> Why didn't the other workers take the tasks?
+
+With incremental cooperative rebalancing
+([KIP-415](https://cwiki.apache.org/confluence/display/KAFKA/KIP-415%3A+Incremental+Cooperative+Rebalancing+in+Kafka+Connect),
+the default since Apache Kafka 2.3), the leader of the group sees the tasks of the missing worker as "lost", and keeps
+them for it during `scheduled.rebalance.max.delay.ms` (`300000`, 5 minutes, by default), in case it comes back: a
+worker that restarts gets its own tasks again, instead of every task moving twice.
+
+```bash
+playground container get-properties -c connect3 | grep scheduled.rebalance
+scheduled.rebalance.max.delay.ms=120000
+```
+
+The leader explains it at `DEBUG` (`org.apache.kafka.connect.runtime.distributed.IncrementalCooperativeAssignor`,
+enabled in this exercise). [playground connector display-leader-name](/playground%20connector%20display-leader-name)
+gives the leader (`connect3` in this run, it can be `connect`), then
+`playground container logs -c connect3 --no-follow --grep "rebalance delay"`:
+
+```bash
+DEBUG [Worker clientId=connect-connect3:8083, groupId=connect-cluster] Resetting rebalance delay to the max: 120000. scheduledRebalance: 0 now: … (org.apache.kafka.connect.runtime.distributed.IncrementalCooperativeAssignor)
+DEBUG [Worker clientId=connect-connect3:8083, groupId=connect-cluster] Delayed rebalance in progress. Task reassignment is postponed. New computed rebalance delay: 95988 (org.apache.kafka.connect.runtime.distributed.IncrementalCooperativeAssignor)
+```
+
+Without `DEBUG`, every worker logs the delay at `INFO`, in the assignment it gets:
+
+```bash
+INFO [Worker clientId=connect-connect2:8083, groupId=connect-cluster] Joined group at generation 6 with protocol version 2 and got assignment: Assignment{error=0, leader=…, leaderUrl='http://connect3:8083/', offset=9, connectorIds=[], taskIds=[], revokedConnectorIds=[], revokedTaskIds=[], delay=95988} with rebalance delay: 95988
+```
+
+> Why does `connect2` run nothing once it is back?
+
+The countdown started when the group noticed the crash (`session.timeout.ms`, 10 seconds for Connect), and it is not
+reset when the worker comes back: `connect2` gets tasks 1 and 4 only when the delay expires. Two minutes after the
+crash:
+
+```bash
+sensors-source  ✅ RUNNING[connect] 0:🟢 RUNNING[connect],1:🟢 RUNNING[connect2],2:🟢 RUNNING[connect3 👑],3:🟢 RUNNING[connect],4:🟢 RUNNING[connect2],5:🟢 RUNNING[connect3 👑]
+INFO [Worker clientId=connect-connect2:8083, groupId=connect-cluster] Joined group at generation 7 with protocol version 2 and got assignment: Assignment{…, connectorIds=[], taskIds=[sensors-source-1, sensors-source-4], …
+```
+
+With the default 5 minutes, that is the customer's outage: 10 seconds + 5 minutes.
+
+<!-- select:end -->
+
+* For the maintenance of the nodes, the ops team now plans to drain them (a clean shutdown, SIGTERM) instead of losing
+  them. Does it avoid the 5 minutes? Try it: `playground container stop -c connect2`.
+* What would you change, and what does it cost?
+
+#### **📍 Step 3**
+<!-- select:start -->
+<!-- select-menu-labels: 🙋 See solution for previous step? -->
+#### --No--
+#### --Yes--
+
+> Does a clean shutdown avoid it?
+
+No. `playground container stop -c connect2` (SIGTERM): the worker stops its tasks, commits their offsets, and leaves
+the group at once, so the leader does not wait for `session.timeout.ms`. But the leader cannot tell a rolling restart
+from a crash: the tasks of `connect2` are lost for it all the same, and wait for the whole delay.
+
+```bash
+DEBUG [Worker clientId=connect-connect3:8083, groupId=connect-cluster] Lost assignments: { connectorIds=[], taskIds=[sensors-source-1, sensors-source-4]} (org.apache.kafka.connect.runtime.distributed.IncrementalCooperativeAssignor)
+DEBUG [Worker clientId=connect-connect3:8083, groupId=connect-cluster] Delayed rebalance is active. Delaying 120000ms before revoking connectors and tasks: {…}
+```
+
+The tasks moved to `connect` and `connect3` 120 seconds after the shutdown (11:24:52 → 11:26:52), when the leader
+gave up waiting:
+
+```bash
+DEBUG [Worker clientId=connect-connect3:8083, groupId=connect-cluster] No single candidate worker was found to assign lost tasks. Treating lost tasks as new tasks (org.apache.kafka.connect.runtime.distributed.IncrementalCooperativeAssignor)
+```
+
+Only the **leader** is different: the new leader has no view of the previous assignments ("Clearing the view of
+previous assignments due to generation mismatch…"), so the tasks of a leader that stops or crashes are new for it, and
+move at once.
+
+> What would you change?
+
+`scheduled.rebalance.max.delay.ms` on every worker, to a bit more than the time a worker needs to come back (Kubernetes
+restarts it in less than a minute here): for example `90000`. The cost: a worker that takes longer than that gets its
+tasks moved to the others, then some of them back (two rebalances). `0` moves the tasks at once, every time.
+The OOM kill itself is the other half of the fix (heap of the worker, memory limit of the pod).
+
+And alert on what the workers run, not on the status: the JMX metrics `connector-running-task-count` (per connector)
+or `task-count` of each worker, summed over the cluster, against `tasks.max`.
+
+<!-- select:end -->
+🥁 So...did you learn that RUNNING is the last thing a worker wrote, not what it runs?
+
+#### **🎓 Next Steps**
+
+* The full story, with a leader crash, a worker that does not come back, and the signed internal requests between workers (KIP-507): [other/connect-worker-rebalancing](https://github.com/vdesabou/kafka-docker-playground/tree/master/other/connect-worker-rebalancing).
+* What a crash does to the records of a sink: [S3 sink: duplicated records in the bucket after a worker crash](/academy?id=s3-sink-duplicated-records-in-the-bucket-after-a-worker-crash).
+* `playground connector history --with-logs`: the rebalances, the kills and the task states in one timeline.
+
+<!-- tabs:end -->
+
 ## ⭐⭐⭐ Advanced
 
 ### JDBC sink RUNNING, but no data in the table
@@ -7194,6 +7384,7 @@ Kafka Streams with `exactly_once_v2` needs the same, on `<application.id>-…`.
 | ⭐⭐ | 🔗 Connect | [S3 sink: duplicated records in the bucket after a worker crash](/academy?id=s3-sink-duplicated-records-in-the-bucket-after-a-worker-crash) | when the S3 sink is exactly-once, and when it is not | `storage ls`, `storage cat --summary`, `connector reconcile` |
 | ⭐⭐ | 🖥️ Brokers & clients | [Broker: some records are lost, always for the same partitions](/academy?id=broker-some-records-are-lost-always-for-the-same-partitions) | `listeners` vs `advertised.listeners`, replication | `broker describe`, `broker health`, `topic get-offsets`, `topic describe` |
 | ⭐⭐ | 🔗 Connect · 🖥️ Brokers & clients | [HTTP sink: the same records are sent again and again](/academy?id=http-sink-the-same-records-are-sent-again-and-again) | the poll loop of a sink task, `max.poll.interval.ms` | `connector diagnose`, `connector show-lag`, `tools http-server requests` |
+| ⭐⭐ | 🔗 Connect | [Connect: a worker crashed, and 2 tasks stopped for 5 minutes](/academy?id=connect-a-worker-crashed-and-2-tasks-stopped-for-5-minutes) | incremental cooperative rebalancing, `scheduled.rebalance.max.delay.ms`, a stale status | `connector status`, `container kill\|stop\|start`, `connector display-leader-name`, `container get-properties` |
 | ⭐⭐ | 🛡️ Platform & security · 🔗 Connect | [TLS: the connector fails when it uses the IP address of the broker](/academy?id=tls-the-connector-fails-when-it-uses-the-ip-address-of-the-broker) | hostname verification, the SANs of a certificate | `connector diagnose`, `tools cert inspect` |
 | ⭐⭐ | 🛡️ Platform & security · 🔗 Connect | [RBAC: the connector runs as its own service account, and is not authorized](/academy?id=rbac-the-connector-runs-as-its-own-service-account-and-is-not-authorized) | `principal.service.name`, the role bindings of a sink | `rbac role-binding list\|create`, `connector diagnose` |
 | ⭐⭐ | 🛡️ Platform & security · 🔗 Connect | [OAuth: the connector cannot get its token after a secret rotation](/academy?id=oauth-the-connector-cannot-get-its-token-after-a-secret-rotation) | the token endpoint, the OAuth client of a connector | `connector diagnose`, `analyze logs` |

@@ -6,8 +6,8 @@ services:
       CONNECT_PLUGIN_PATH: /usr/share/confluent-hub-components/confluentinc-kafka-connect-datagen
       # KIP-415 incremental cooperative rebalancing: how long the leader keeps the tasks of a worker that left the
       # group without a clean shutdown (crash, SIGKILL, network partition) before it gives them to the other workers.
-      # Default 300000 (5 minutes), 60000 here to keep the example short
-      CONNECT_SCHEDULED_REBALANCE_MAX_DELAY_MS: 60000
+      # Default 300000 (5 minutes), 120000 here to keep the example short (with room for a slow worker restart)
+      CONNECT_SCHEDULED_REBALANCE_MAX_DELAY_MS: 120000
       # how long a worker waits for its tasks to stop on shutdown or on a revocation (default 5000)
       CONNECT_TASK_SHUTDOWN_GRACEFUL_TIMEOUT_MS: 10000
       # KIP-507: connect.protocol=sessioned is the default since AK 2.4, the leader distributes a session key in the

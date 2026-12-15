@@ -184,11 +184,13 @@ Gotchas:
 - **`kill` is a crash**: no shutdown hook, no final offset commit. A sink restarts from its last commit (duplicates),
   a source from its last flushed offset. The container stays `Exited (137)`: `playground status` flags it, and
   `recreate` (or `start`) starts the same container again (files and log kept).
-- **`stop` vs `kill` on a Connect worker of a cluster** (`--enable-multiple-connect-workers`): a stopped worker leaves
-  the group, its tasks move to the other workers at once. A killed one is only noticed after `session.timeout.ms`, and
-  the leader then keeps its tasks unassigned for `scheduled.rebalance.max.delay.ms` (5 minutes by default) in case it
-  comes back: see [`other/connect-worker-rebalancing`](https://github.com/vdesabou/kafka-docker-playground/tree/master/other/connect-worker-rebalancing).
-  A `stop --timeout` shorter than the worker shutdown is a crash too (the same as a short Kubernetes
+- **`stop` vs `kill` on a Connect worker of a cluster** (`--enable-multiple-connect-workers`): a stopped worker stops
+  its tasks (final offset commit) and leaves the group at once; a killed one is only noticed after `session.timeout.ms`
+  (10 seconds for Connect). Either way, the leader keeps the tasks of a **follower** unassigned for
+  `scheduled.rebalance.max.delay.ms` (5 minutes by default) in case it comes back: a rolling restart waits too. Only the
+  tasks of the **leader** move at once (the new leader has no view of the previous assignments): see
+  [`other/connect-worker-rebalancing`](https://github.com/vdesabou/kafka-docker-playground/tree/master/other/connect-worker-rebalancing).
+  A `stop --timeout` shorter than the worker shutdown is a crash (the same as a short Kubernetes
   `terminationGracePeriodSeconds`).
 - `start` is not supported on CFK: Kubernetes starts the pod again by itself.
 - **`pause` is a hang, not a crash**: TCP connections stay up, so clients wait for their own timeouts (session timeout,

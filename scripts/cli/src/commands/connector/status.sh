@@ -377,7 +377,7 @@ do
             do
                 logwarn "⚠️ $message"
             done
-            logwarn "💡 the status topic keeps the last state each worker wrote: after a crash, the leader keeps the tasks of the dead worker unassigned for scheduled.rebalance.max.delay.ms (5 minutes by default), then gives them to the workers present"
+            logwarn "💡 the status topic keeps the last state each worker wrote: when a follower crashes or stops (even cleanly), the leader keeps its tasks unassigned for scheduled.rebalance.max.delay.ms (5 minutes by default), then gives them to the workers present"
             if [ -n "$jmx_summary" ]
             then
                 log "🔎 tasks the workers really run (JMX connector-running-task-count):$jmx_summary"
