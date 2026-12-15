@@ -73,7 +73,7 @@ jobs:
         #   other/tiered-storage-with-aws
         test_list : [
                       # requiring ngrok
-                      "🚀1️⃣ ccloud/fm-debezium-mysql-v2-source ccloud/fm-debezium-sqlserver-v2-source ccloud/fm-elasticsearch-sink ccloud/fm-elasticsearch-v2-sink ccloud/fm-jdbc-sqlserver-sink ccloud/fm-jdbc-sqlserver-source ccloud/fm-ibm-mq-source ccloud/fm-ibm-mq-sink ccloud/fm-jdbc-mysql-source ccloud/fm-jdbc-postgresql-sink ccloud/fm-mqtt-source ccloud/fm-mqtt-sink ccloud/fm-debezium-postgresql-v2-source ccloud/fm-jdbc-postgresql-source ccloud/fm-jdbc-ibmdb2-source ccloud/fm-chromadb-sink ccloud/fm-datastax-sink",
+                      "🚀1️⃣ ccloud/fm-debezium-mysql-v2-source ccloud/fm-debezium-sqlserver-v2-source ccloud/fm-elasticsearch-sink ccloud/fm-elasticsearch-v2-sink ccloud/fm-jdbc-sqlserver-sink ccloud/fm-jdbc-sqlserver-source ccloud/fm-ibm-mq-source ccloud/fm-ibm-mq-sink ccloud/fm-jdbc-mysql-source ccloud/fm-jdbc-postgresql-sink ccloud/fm-mqtt-source ccloud/fm-mqtt-sink ccloud/fm-debezium-postgresql-v2-source ccloud/fm-jdbc-postgresql-source ccloud/fm-jdbc-ibmdb2-source ccloud/fm-chromadb-sink ccloud/fm-datastax-sink ccloud/fm-cassandra-sink",
                       
                       "🚀 ccloud/fm-salesforce-cdc-source ccloud/fm-salesforce-platform-events-sink ccloud/fm-salesforce-pushtopics-source ccloud/fm-salesforce-sobject-sink ccloud/fm-snowflake-sink ccloud/fm-snowflake-source ccloud/fm-github-source ccloud/fm-jira-source ccloud/fm-marketo-sink ccloud/fm-stripe-source",
 
