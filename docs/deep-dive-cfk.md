@@ -97,7 +97,7 @@ read it. Takes about 15 minutes to read, and about 10 minutes to run the lab.
 | `topic create` / `delete` / `describe` | `kafka-topics` in connect-0, `kafka:9071` (+ `kubectl delete` / `describe kafkatopic` when the topic has a `KafkaTopic` resource) |
 | `topic produce` / `consume`, `get-number-records`, `consumer-group`, `show-lag` | the console tools in connect-0, `kafka:9071` |
 | `container exec` / `logs` / `cp` / `get-properties` / `get-ip-addresses` | `kubectl exec` / `kubectl logs --all-containers` (`--previous` for the instance before a restart) / `kubectl cp` / … on the pod |
-| `container restart` / `kill` | delete the pod (`kill` with `--grace-period=0 --force`): the StatefulSet creates a new one |
+| `container restart` / `stop` / `kill` | delete the pod (`stop` with `--grace-period=<timeout>`, `kill` with `--grace-period=0 --force`): the StatefulSet creates a new one. `container start` is not supported |
 | `container kill-all` | deletes every pod of the namespace except the operator, and kills the port-forwards |
 | `container exec --root` | patches the CR to run as root (`runAsUser: 0`), runs the command, restores the CR: two pod restarts |
 | `container set-environment-variables` | patches `spec.podTemplate.envVars` of the CR (the previous value is kept in `playground.ini`, `--restore-original-values` puts it back): a pod restart |

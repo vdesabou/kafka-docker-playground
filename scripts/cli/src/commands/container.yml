@@ -531,7 +531,9 @@ commands:
 
       Stops the container abruptly, without letting it shut down cleanly,
       which is how you simulate a crash. Bring it back with
-      'playground container recreate'.
+      'playground container start' (or 'playground container recreate').
+
+      🎓 Tip: 'playground container stop' is the clean shutdown (SIGTERM)
 
     flags:
     - import: src/flags/container.yml
@@ -540,6 +542,42 @@ commands:
     - playground container kill -c broker
     - playground container kill -c connect -c broker
     - playground container kill --container schema-registry --container ksqldb-server --container control-center
+
+  - name: stop
+    group: Container
+    help: |-
+      🛑 Stop a container cleanly
+
+      Sends SIGTERM and lets the process shut down (a Connect worker stops
+      its tasks and leaves its group), then SIGKILL after --timeout seconds.
+      'playground container kill' simulates a crash instead.
+      Bring it back with 'playground container start'.
+
+    flags:
+    - import: src/flags/container.yml
+    - long: --timeout
+      arg: seconds
+      required: false
+      default: "30"
+      validate: integer
+      help: ⏳ seconds to wait for a clean shutdown before SIGKILL
+    examples:
+    - playground container stop --container connect3
+    - playground container stop -c broker2 --timeout 60
+
+  - name: start
+    group: Container
+    help: |-
+      ▶️ Start a stopped container
+
+      Starts again a container stopped with 'playground container stop' or
+      'playground container kill', keeping its definition and its data. For a
+      Connect worker, waits until its REST API answers.
+
+    flags:
+    - import: src/flags/container.yml
+    examples:
+    - playground container start --container connect3
 
   - name: set-environment-variables
     group: Container

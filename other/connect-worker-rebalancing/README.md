@@ -1,0 +1,131 @@
+# A Connect cluster of 3 workers: rebalancing when a worker stops or crashes
+
+## Objective
+
+Show what happens to the tasks of a distributed Connect cluster when a worker leaves the group, with
+[incremental cooperative rebalancing](https://cwiki.apache.org/confluence/display/KAFKA/KIP-415%3A+Incremental+Cooperative+Rebalancing+in+Kafka+Connect)
+(KIP-415, the default since Apache Kafka 2.3 / CP 5.3):
+
+| The worker… | Its tasks |
+| --- | --- |
+| stops cleanly (SIGTERM, a rolling restart) | move to the other workers at once (3 seconds in the run) |
+| crashes (SIGKILL, OOM killer, network partition), and comes back within `scheduled.rebalance.max.delay.ms` | run **nowhere** until the delay expires, then go back to it, even if it rejoined long before |
+| crashes, and does not come back | run nowhere for `scheduled.rebalance.max.delay.ms` (5 minutes by default), then move to the other workers |
+| is the **leader** and crashes | move as soon as the group notices the departure (`session.timeout.ms`): no delay |
+
+It also shows two things that are easy to get wrong in a support case:
+
+- **The status of a connector lies after a crash.** `GET /connectors/<name>/status` reads the status topic, where
+  each worker writes the state of its own tasks. A crashed worker writes nothing, so its tasks stay `RUNNING` on it
+  until another worker starts them. The JMX metric `connector-running-task-count` of each worker
+  (`kafka.connect:type=connect-worker-metrics,connector=<name>`) is what the worker really runs.
+  `playground connector status` checks both: 💀 on a task of a worker that is down, and a warning when a worker runs
+  fewer tasks than the status says (`worker_down` and `running_tasks_per_worker` in `--json`).
+- **Signed internal requests** ([KIP-507](https://cwiki.apache.org/confluence/display/KAFKA/KIP-507%3A+Securing+Internal+Connect+REST+Endpoints)):
+  with `connect.protocol=sessioned` (the default since Apache Kafka 2.4), the leader distributes a session key through
+  the config topic, and the internal REST requests between workers (a follower sending task configs to the leader) are
+  signed with it. A request without a signature, or with another key, is refused.
+
+## How to run
+
+```bash
+playground run -f connect-worker-rebalancing.sh
+```
+
+The script sets `ENABLE_CONNECT_NODES=true` itself (the same as `--enable-multiple-connect-workers`): 3 workers
+`connect`, `connect2` and `connect3` in the group `connect-cluster`. It takes about 5 minutes.
+
+## The worker configuration
+
+`docker-compose.plaintext.yml` sets on the 3 workers:
+
+| Setting | Value here | Default | Why |
+| --- | --- | --- | --- |
+| `scheduled.rebalance.max.delay.ms` | `60000` | `300000` (5 minutes) | shorter, to keep the example short |
+| `task.shutdown.graceful.timeout.ms` | `10000` | `5000` | how long a worker waits for its tasks to stop on a shutdown or a revocation |
+| `connect.protocol` | `sessioned` | `sessioned` | written out to show it: `eager` disables incremental cooperative rebalancing, `compatible` disables the signed requests |
+| `inter.worker.key.ttl.ms` | `3600000` | `3600000` | how often the leader rotates the session key |
+| logger `org.apache.kafka.connect.runtime.distributed.IncrementalCooperativeAssignor` | `DEBUG` | `INFO` | the leader explains its decisions (lost tasks, delay) only at DEBUG |
+
+## What the script does
+
+The connector is a datagen source with `tasks.max=6`. The playground CLI talks to the REST API of `connect`
+(`localhost:8083`), so the scenarios stop or crash `connect2` and `connect3` only: when `connect` is the leader, it is
+restarted first, which moves the leadership to another worker.
+
+1. Creates the connector and waits for 2 tasks on each worker.
+2. 🔐 Checks that the group uses the sessioned protocol (`Joined group at generation 4 with protocol version 2`), and
+   sends 2 requests to the internal endpoint `POST /connectors/<name>/tasks`:
+
+   ```text
+   {"error_code":400,"message":"Internal request missing required signature"}
+   {"error_code":403,"message":"Internal request contained invalid signature."}
+   ```
+
+3. Stops the leader cleanly with `playground container stop`: its tasks move at once, and a new leader is elected.
+
+   ```text
+   ✅ the 6 tasks run on the 2 other workers 3 seconds after the clean shutdown: connect=3 connect2=0 connect3=3
+   👑 new leader: connect3
+   ```
+
+   Started again with `playground container start`, the worker joins as a follower, and two rebalances (revocation,
+   then assignment) give it 2 tasks back (11 seconds).
+
+4. Crashes a follower with `playground container kill`, and starts it again 25 seconds later. 20 seconds after the
+   crash, the status still shows its tasks `RUNNING`, but they run nowhere:
+
+   ```text
+   datagen-rebalancing  ✅ RUNNING[connect 👑] 0:🟢 RUNNING[connect 👑],1:🟢 RUNNING[connect2 💀],2:🟢 RUNNING[connect3],3:🟢 RUNNING[connect 👑],4:🟢 RUNNING[connect2 💀],5:🟢 RUNNING[connect3]
+   ⚠️ task(s) 1,4 shown RUNNING on connect2, but connect2 is down: they run nowhere
+   🔎 tasks the workers really run (JMX connector-running-task-count): connect=2 connect2=down connect3=2
+   ```
+
+   The REST API answers `RUNNING` with `"worker_id": "connect2:8083"` for tasks 1 and 4: the 💀 and the warnings come
+   from `playground connector status`, which sees that the container is down.
+
+   The worker is back in the group, but it gets its tasks only when the delay expires. The status still says
+   `RUNNING` on it, and `playground connector status` compares with its JMX metric:
+
+   ```text
+   📋 connect2 is back in the group, it gets its tasks back only when the delay expires: connect=2 connect2=0 connect3=2
+   ⚠️ 2 task(s) (1,4) shown RUNNING on connect2, but connect2 runs 0 (JMX connector-running-task-count): a worker back in the group gets its tasks only when scheduled.rebalance.max.delay.ms expires
+   🔎 tasks the workers really run (JMX connector-running-task-count): connect=2 connect2=0 connect3=2
+   ✅ connect2 runs its 2 tasks again 72 seconds after the crash, the other workers never got them
+   DEBUG [Worker clientId=connect-connect3:8083, groupId=connect-cluster] Delayed rebalance in progress. Task reassignment is postponed. New computed rebalance delay: 32993 (org.apache.kafka.connect.runtime.distributed.IncrementalCooperativeAssignor:680)
+   DEBUG [Worker clientId=connect-connect3:8083, groupId=connect-cluster] Delayed rebalance expired. Reassigning lost tasks (org.apache.kafka.connect.runtime.distributed.IncrementalCooperativeAssignor:632)
+   ```
+
+   72 seconds = about 10 seconds for the group to notice the crash (`session.timeout.ms`, 10 seconds for Connect) +
+   the 60 seconds of `scheduled.rebalance.max.delay.ms`. The delay is counted from the first rebalance without the
+   worker, not reset when it comes back.
+
+5. Crashes the same follower, without a restart: its tasks move when the delay expires.
+
+   ```text
+   ✅ the 6 tasks run on the 2 other workers 75 seconds after the crash: connect=3 connect2=0 connect3=3
+   DEBUG [Worker clientId=connect-connect3:8083, groupId=connect-cluster] No single candidate worker was found to assign lost tasks. Treating lost tasks as new tasks (org.apache.kafka.connect.runtime.distributed.IncrementalCooperativeAssignor:664)
+   ```
+
+6. Crashes the leader: no delay. The new leader has no record of the previous assignments, so the tasks of the dead
+   leader are not "lost" for it, only unassigned, and it gives them out at once.
+
+   ```text
+   ✅ the 6 tasks run on the 2 other workers 16 seconds after the crash of the leader: connect=3 connect2=3 connect3=0, new leader: connect2
+   DEBUG [Worker clientId=connect-connect2:8083, groupId=connect-cluster] Clearing the view of previous assignments due to generation mismatch between previous generation ID -1 and last completed generation ID 14. This can happen if the leader fails to sync the assignment within a rebalancing round. ...
+   ```
+
+## Good to know for support cases
+
+- "My tasks did not move for 5 minutes after a worker died": the expected behaviour of `scheduled.rebalance.max.delay.ms`.
+  Lower it when the workers do not come back on their own (no restart policy), keep it when they do (Kubernetes): it
+  avoids moving every task twice.
+- A worker stopped with less time than it needs to shut down (`docker stop --time`, a short Kubernetes
+  `terminationGracePeriodSeconds`) is killed: it is a crash, and its tasks wait for the delay.
+- While the delay runs, the status of the connector says `RUNNING` for tasks that run nowhere: check the
+  `connector-running-task-count` (or `task-count`) JMX metric of each worker, or the logs of the leader
+  (`playground connector status` does it for the playground workers).
+- With `connect.protocol=eager` (or a worker on a version before 2.3 in the group), every rebalance stops all the
+  tasks of the cluster ("stop the world").
+- `playground connector display-leader-name` gives the leader, and `playground connector history --with-logs` puts the
+  rebalances, the kills and the task states in one timeline.

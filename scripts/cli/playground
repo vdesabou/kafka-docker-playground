@@ -203,6 +203,8 @@ playground_usage() {
   printf "  %s   ⏸️ Pause a container\n" "$(green "container pause")                           "
   printf "  %s   ⏯️ Resume a container\n" "$(green "container resume")                          "
   printf "  %s   🔫 Kill a container\n" "$(green "container kill")                            "
+  printf "  %s   🛑 Stop a container cleanly\n" "$(green "container stop")                            "
+  printf "  %s   ▶️ Start a stopped container\n" "$(green "container start")                           "
   printf "  %s   📦 Set environment variable(s) for a container\n" "$(green "container set-environment-variables")       "
   [[ -n "${PLAYGROUND_SHOW_PRIVATE:-}" ]] && printf "  %s   🚏 wait-for-connect-rest-api-ready\n" "$(green "container wait-for-connect-rest-api-ready") "
   echo
@@ -15904,6 +15906,8 @@ playground_container_usage() {
   printf "  %s   ⏸️ Pause a container\n" "$(green "pause")                          "
   printf "  %s   ⏯️ Resume a container\n" "$(green "resume")                         "
   printf "  %s   🔫 Kill a container\n" "$(green "kill")                           "
+  printf "  %s   🛑 Stop a container cleanly\n" "$(green "stop")                           "
+  printf "  %s   ▶️ Start a stopped container\n" "$(green "start")                          "
   printf "  %s   📦 Set environment variable(s) for a container\n" "$(green "set-environment-variables")      "
   [[ -n "${PLAYGROUND_SHOW_PRIVATE:-}" ]] && printf "  %s   🚏 wait-for-connect-rest-api-ready\n" "$(green "wait-for-connect-rest-api-ready")"
   echo
@@ -16601,7 +16605,7 @@ playground_container_resume_usage() {
 playground_container_kill_usage() {
   if [[ -n $long_usage ]]; then
     printf "playground container kill\n\n"
-    printf "  🔫 Kill a container\n  \n  Stops the container abruptly, without letting it shut down cleanly,\n  which is how you simulate a crash. Bring it back with\n  'playground container recreate'.\n\n"
+    printf "  🔫 Kill a container\n  \n  Stops the container abruptly, without letting it shut down cleanly,\n  which is how you simulate a crash. Bring it back with\n  'playground container start' (or 'playground container recreate').\n  \n  🎓 Tip: 'playground container stop' is the clean shutdown (SIGTERM)\n\n"
   else
     printf "playground container kill - 🔫 Kill a container\n\n"
   fi
@@ -16634,6 +16638,91 @@ playground_container_kill_usage() {
     printf "  playground container kill -c broker\n"
     printf "  playground container kill -c connect -c broker\n"
     printf "  playground container kill --container schema-registry --container\n  ksqldb-server --container control-center\n"
+    echo
+
+  fi
+}
+
+# :command.usage
+playground_container_stop_usage() {
+  if [[ -n $long_usage ]]; then
+    printf "playground container stop\n\n"
+    printf "  🛑 Stop a container cleanly\n  \n  Sends SIGTERM and lets the process shut down (a Connect worker stops\n  its tasks and leaves its group), then SIGKILL after --timeout seconds.\n  'playground container kill' simulates a crash instead.\n  Bring it back with 'playground container start'.\n\n"
+  else
+    printf "playground container stop - 🛑 Stop a container cleanly\n\n"
+  fi
+
+  printf "%s\n" "$(bold "== Usage ==")"
+  printf "  playground container stop [OPTIONS]\n"
+  printf "  playground container stop --help | -h\n"
+  echo
+
+  # :command.long_usage
+  if [[ -n "$long_usage" ]]; then
+    # :command.usage_options
+    printf "%s\n" "$(bold "== Options ==")"
+
+    # :command.usage_flags
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--container, -c, --pod, -p CONTAINER (repeatable)")"
+    printf "    🐳 container name (or pod name when cfk environment is used)\n    \n    🎓 Tip: you can pass multiple containers by specifying --container multiple\n    times\n"
+    printf "    %s\n" "Default: connect"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--timeout SECONDS")"
+    printf "    ⏳ seconds to wait for a clean shutdown before SIGKILL\n"
+    printf "    %s\n" "Default: 30"
+    echo
+
+    # :command.usage_fixed_flags
+    printf "  %s\n" "$(magenta "--help, -h")"
+    printf "    Show this help\n"
+    echo
+
+    # :command.usage_examples
+    printf "%s\n" "$(bold "Examples")"
+    printf "  playground container stop --container connect3\n"
+    printf "  playground container stop -c broker2 --timeout 60\n"
+    echo
+
+  fi
+}
+
+# :command.usage
+playground_container_start_usage() {
+  if [[ -n $long_usage ]]; then
+    printf "playground container start\n\n"
+    printf "  ▶️ Start a stopped container\n  \n  Starts again a container stopped with 'playground container stop' or\n  'playground container kill', keeping its definition and its data. For a\n  Connect worker, waits until its REST API answers.\n\n"
+  else
+    printf "playground container start - ▶️ Start a stopped container\n\n"
+  fi
+
+  printf "%s\n" "$(bold "== Usage ==")"
+  printf "  playground container start [OPTIONS]\n"
+  printf "  playground container start --help | -h\n"
+  echo
+
+  # :command.long_usage
+  if [[ -n "$long_usage" ]]; then
+    # :command.usage_options
+    printf "%s\n" "$(bold "== Options ==")"
+
+    # :command.usage_flags
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--container, -c, --pod, -p CONTAINER (repeatable)")"
+    printf "    🐳 container name (or pod name when cfk environment is used)\n    \n    🎓 Tip: you can pass multiple containers by specifying --container multiple\n    times\n"
+    printf "    %s\n" "Default: connect"
+    echo
+
+    # :command.usage_fixed_flags
+    printf "  %s\n" "$(magenta "--help, -h")"
+    printf "    Show this help\n"
+    echo
+
+    # :command.usage_examples
+    printf "%s\n" "$(bold "Examples")"
+    printf "  playground container start --container connect3\n"
     echo
 
   fi
@@ -27949,7 +28038,7 @@ playground_connector_usage() {
 playground_connector_status_usage() {
   if [[ -n $long_usage ]]; then
     printf "playground connector status\n\n"
-    printf "  🧩 Show status of all connectors\n  \n  The connector state, the state of each task, and for a failed task the\n  full stack trace, which is the thing you actually need. Add --verbose to\n  see the underlying REST call.\n  \n  With CP 8.1+ (KIP-891), the plugin version the connector and its tasks\n  run ('🔢 plugin version: 1.7.15', 'version' in --json), with a warning\n  when they differ: a version change in progress (connector.plugin.version),\n  or workers with different plugins installed.\n  \n  ☁️ Fully managed: supported (custom connectors too)\n\n"
+    printf "  🧩 Show status of all connectors\n  \n  The connector state, the state of each task, and for a failed task the\n  full stack trace, which is the thing you actually need. Add --verbose to\n  see the underlying REST call.\n  \n  With CP 8.1+ (KIP-891), the plugin version the connector and its tasks\n  run ('🔢 plugin version: 1.7.15', 'version' in --json), with a warning\n  when they differ: a version change in progress (connector.plugin.version),\n  or workers with different plugins installed.\n  \n  With several workers (--enable-multiple-connect-workers), the worker of\n  the connector and of each task, the leader (👑), and the tasks the\n  status shows RUNNING but that do not run: on a worker that is down (💀,\n  the status topic keeps the last state a crashed worker wrote), or on a\n  worker that runs fewer tasks than the status says (the\n  connector-running-task-count JMX metric of each worker;\n  'running_tasks_per_worker' and 'worker_down' in --json).\n  \n  ☁️ Fully managed: supported (custom connectors too)\n\n"
   else
     printf "playground connector status - 🧩 Show status of all connectors\n\n"
   fi
@@ -96510,6 +96599,87 @@ playground_container_kill_command() {
 }
 
 # :command.function
+playground_container_stop_command() {
+
+  # src/commands/container/stop.sh
+  containers="${args[--container]}"
+  timeout="${args[--timeout]}"
+
+  get_environment_used
+
+  # Convert space-separated string to array
+  IFS=' ' read -ra container_array <<< "$containers"
+
+  for container in "${container_array[@]}"
+  do
+      resolved_container=$(resolve_container_name_for_environment "$container")
+      if [[ "$environment" == cfk* ]]
+      then
+          log "🛑 Deleting pod ${resolved_container} (grace period ${timeout}s)"
+          kubectl -n confluent delete pod "${resolved_container}" --grace-period="${timeout}"
+      else
+          log "🛑 Stopping docker container ${container} cleanly (SIGTERM, SIGKILL after ${timeout}s)"
+          docker stop --time "${timeout}" ${resolved_container} > /dev/null
+      fi
+  done
+
+}
+
+# :command.function
+playground_container_start_command() {
+
+  # src/commands/container/start.sh
+  containers="${args[--container]}"
+
+  get_environment_used
+
+  if [[ "$environment" == cfk* ]]
+  then
+      logerror "❌ playground container start is not supported with cfk: Kubernetes starts the pod again by itself"
+      exit 1
+  fi
+
+  # Convert space-separated string to array
+  IFS=' ' read -ra container_array <<< "$containers"
+
+  for container in "${container_array[@]}"
+  do
+      resolved_container=$(resolve_container_name_for_environment "$container")
+      log "▶️ Starting docker container ${container}"
+      docker start ${resolved_container} > /dev/null
+
+      if [[ ${resolved_container} == connect* ]]
+      then
+          # the REST API of this worker, from inside its container (connect2 and connect3 have no fixed host port in
+          # every environment): any HTTP answer (200, or 401 with basic auth) means the worker is up
+          max_wait=300
+          start_wait=$SECONDS
+          log "⌛ Waiting up to $max_wait seconds for the REST API of ${resolved_container}"
+          while true
+          do
+              http_code=$(docker exec "${resolved_container}" curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://localhost:8083/connectors 2>/dev/null || true)
+              if [[ -z "$http_code" ]] || [[ "$http_code" == "000" ]]
+              then
+                  http_code=$(docker exec "${resolved_container}" curl -s -k -o /dev/null -w '%{http_code}' --max-time 5 https://localhost:8083/connectors 2>/dev/null || true)
+              fi
+              if [[ -n "$http_code" ]] && [[ "$http_code" != "000" ]]
+              then
+                  log "🚦 ${resolved_container} REST API is up (HTTP $http_code, took $(( SECONDS - start_wait )) seconds)"
+                  break
+              fi
+              if [[ $(( SECONDS - start_wait )) -gt $max_wait ]]
+              then
+                  logerror "❌ the REST API of ${resolved_container} is still not up after $max_wait seconds"
+                  exit 1
+              fi
+              sleep 2
+          done
+      fi
+  done
+
+}
+
+# :command.function
 playground_container_set_environment_variables_command() {
 
   # src/commands/container/set-environment-variables.sh
@@ -112862,6 +113032,8 @@ playground_connector_status_command() {
   fi
 
   multiple_connect_workers_running=false
+  missing_connect_workers=""
+  jmx_workers_dir=""
   if [ "$connector_type" == "$CONNECTOR_TYPE_FULLY_MANAGED" ] || [ "$connector_type" == "$CONNECTOR_TYPE_CUSTOM" ]
   then
       :
@@ -112873,10 +113045,10 @@ playground_connector_status_command() {
           then
               multiple_connect_workers_running=true
           fi
-      elif is_multiple_connect_workers_running
+      # the flag too: with connect2 and connect3 both down, their tasks can still show RUNNING on them
+      elif is_multiple_connect_workers_running || [ "$(playground state get flags.ENABLE_CONNECT_NODES 2>/dev/null)" == "1" ]
       then
           multiple_connect_workers_running=true
-          missing_connect_workers=""
           for worker in connect connect2 connect3
           do
               if ! is_container_running "$worker"
@@ -112894,8 +113066,45 @@ playground_connector_status_command() {
       then
           leader_name=$(playground --output-level WARN connector display-leader-name || true)
           leader_name=$(echo "$leader_name" | tr -d '[:space:]')
+
+          # what each worker really runs: the status topic keeps the last state each worker wrote, so after a crash the
+          # tasks of the dead worker stay RUNNING on it, and a worker back in the group within scheduled.rebalance.max.delay.ms
+          # runs nothing until the delay expires. The connector-running-task-count JMX metric of the worker is the truth.
+          # Read once per call, in parallel (about 1 second); not in the loops of other commands (PG_SKIP_ERROR_RECOMMENDATIONS)
+          if [ -z "$PG_SKIP_ERROR_RECOMMENDATIONS" ] && [[ "$environment" != ansible* ]]
+          then
+              jmx_workers_dir=$(mktemp -d)
+              jmx_pids=()
+              for worker in connect connect2 connect3
+              do
+                  if is_container_running "$worker"
+                  then
+                      playground --output-level ERROR get-jmx-metrics --container "$worker" --domain kafka.connect > "$jmx_workers_dir/$worker" 2>/dev/null &
+                      jmx_pids+=($!)
+                  fi
+              done
+              for pid in "${jmx_pids[@]}"
+              do
+                  wait "$pid" 2>/dev/null || true
+              done
+          fi
       fi
   fi
+
+  # number of tasks of connector $2 that worker $1 really runs (JMX connector-running-task-count), empty when unknown
+  function jmx_running_tasks() {
+      local file="$jmx_workers_dir/$1"
+      if [ -z "$jmx_workers_dir" ] || [ ! -s "$file" ]
+      then
+          return
+      fi
+      # a worker that runs no task of the connector has no mbean for it: 0 when the worker-level mbean answered
+      awk -v c="$2" '
+          /^#mbean/ {inblk = (index($0, "connector=" c ",type=connect-worker-metrics") > 0)}
+          /^#mbean = kafka.connect:type=connect-worker-metrics:/ {worker_up = 1}
+          inblk && /connector-running-task-count/ {gsub(/[^0-9]/, "", $0); print; found = 1; exit}
+          END {if (!found && worker_up) print 0}' "$file"
+  }
   # decorate every task state (an if/elif chain only decorated the first state found: 0:🟢 RUNNING,1:FAILED)
   function decorate_task_states() {
       if [ -z "$1" ]
@@ -112924,6 +113133,11 @@ playground_connector_status_command() {
       maybe_id=""
       connectorId=""
       curl_output=""
+      connector_worker_id=""
+      stale_messages=()
+      jmx_summary=""
+      jmx_json='{}'
+      down_task_ids='[]'
 
       if [[ "$environment" == cfk* ]]
       then
@@ -113093,6 +113307,49 @@ playground_connector_status_command() {
               then
                   tasks=$(echo "$tasks" | sed "s/\[$leader_name\]/[$leader_name 👑]/g")
               fi
+
+              # RUNNING in the status, but not really running: on a worker that is down (💀), or on a worker that runs
+              # fewer tasks than the status says (JMX)
+              if [[ "$environment" != cfk* ]]
+              then
+                  for worker in connect connect2 connect3
+                  do
+                      worker_task_ids=$(echo "$curl_output" | jq -r --arg w "$worker" '[.tasks[]? | select(.state == "RUNNING" and (((.worker_id // "") | split(":")[0] | split(".")[0]) == $w)) | .id | tostring] | join(",")')
+                      if [ -n "$worker_task_ids" ]
+                      then
+                          nb_worker_tasks=$(echo "$worker_task_ids" | tr ',' '\n' | wc -l | tr -d '[:space:]')
+                      else
+                          nb_worker_tasks=0
+                      fi
+                      if [[ " $missing_connect_workers " == *" $worker "* ]]
+                      then
+                          jmx_summary="$jmx_summary $worker=down"
+                          if [ -n "$worker_task_ids" ]
+                          then
+                              stale_messages+=("task(s) $worker_task_ids shown RUNNING on $worker, but $worker is down: they run nowhere")
+                              down_task_ids=$(echo "$down_task_ids" | jq -c --arg ids "$worker_task_ids" '. + ($ids | split(",") | map(tonumber))')
+                              tasks=$(echo "$tasks" | sed "s/\[$worker\]/[$worker 💀]/g")
+                          fi
+                          if [ "$connector_worker_id" == "$worker" ] && [[ "$status" == *RUNNING* ]]
+                          then
+                              stale_messages+=("connector instance shown RUNNING on $worker, but $worker is down")
+                              status_display="$status[$worker 💀]"
+                          fi
+                      else
+                          real_tasks=$(jmx_running_tasks "$worker" "$connector")
+                          if [ -z "$real_tasks" ]
+                          then
+                              continue
+                          fi
+                          jmx_summary="$jmx_summary $worker=$real_tasks"
+                          jmx_json=$(echo "$jmx_json" | jq -c --arg w "$worker" --argjson n "$real_tasks" '. + {($w): $n}')
+                          if [ "$real_tasks" -lt "$nb_worker_tasks" ]
+                          then
+                              stale_messages+=("$nb_worker_tasks task(s) ($worker_task_ids) shown RUNNING on $worker, but $worker runs $real_tasks (JMX connector-running-task-count): a worker back in the group gets its tasks only when scheduled.rebalance.max.delay.ms expires")
+                          fi
+                      fi
+                  done
+              fi
           fi
 
           printf "%-30s %-12s %-30s %-50s\n" "Name" "Status" "Tasks" "Stack Trace"
@@ -113109,6 +113366,19 @@ playground_connector_status_command() {
 
           printf "%-30s %-12s %-30s %-50s\n" "$connector" "$status_display" "$tasks" "$stacktrace"
           echo "-------------------------------------------------------------------------------------------------------------"
+
+          if [ ${#stale_messages[@]} -gt 0 ]
+          then
+              for message in "${stale_messages[@]}"
+              do
+                  logwarn "⚠️ $message"
+              done
+              logwarn "💡 the status topic keeps the last state each worker wrote: after a crash, the leader keeps the tasks of the dead worker unassigned for scheduled.rebalance.max.delay.ms (5 minutes by default), then gives them to the workers present"
+              if [ -n "$jmx_summary" ]
+              then
+                  log "🔎 tasks the workers really run (JMX connector-running-task-count):$jmx_summary"
+              fi
+          fi
 
           # CP 8.1+ (KIP-891): the status has the plugin version of the connector and of each task
           connector_version=$(echo "$curl_output" | jq -r '.connector.version? // empty' 2>/dev/null)
@@ -113132,7 +113402,7 @@ playground_connector_status_command() {
       fi
       not_found=false
       if is_not_found; then not_found=true; fi
-      json_entry=$(echo "$status_answer" | jq -c --arg name "$connector" --arg type "$connector_type" --arg id "$connectorId" --argjson not_found "$not_found" '
+      json_entry=$(echo "$status_answer" | jq -c --arg name "$connector" --arg type "$connector_type" --arg id "$connectorId" --argjson not_found "$not_found" --argjson down_ids "$down_task_ids" --argjson jmx "$jmx_json" --argjson stale "$( [ ${#stale_messages[@]} -gt 0 ] && echo true || echo false )" '
           {
               name: $name,
               type: $type,
@@ -113140,8 +113410,10 @@ playground_connector_status_command() {
               state: (if $not_found then "NOT_FOUND" else (.connector.state // "UNKNOWN") end),
               worker_id: (.connector.worker_id // null),
               trace: (.connector.trace // null),
-              tasks: [.tasks[]? | {id: (.id | if type == "object" then .task else . end), state, worker_id: (.worker_id // null), trace: (.trace // null)} + (if .version then {version} else {} end)]
+              tasks: [.tasks[]? | {id: (.id | if type == "object" then .task else . end), state, worker_id: (.worker_id // null), trace: (.trace // null)} + (if .version then {version} else {} end) + (if (.id | type) == "number" and (.id | IN($down_ids[])) then {worker_down: true} else {} end)]
           }
+          + (if $jmx != {} then {running_tasks_per_worker: $jmx} else {} end)
+          + (if $stale then {stale_running_tasks: true} else {} end)
           + (if .connector.version? then {version: .connector.version} else {} end)
           + (if .errors_from_trace then {errors_from_trace: .errors_from_trace} else {} end)
           + (if .validation_errors then {validation_errors: .validation_errors} else {} end)
@@ -113160,6 +113432,10 @@ playground_connector_status_command() {
       set -e
   done
 
+  if [ -n "$jmx_workers_dir" ]
+  then
+      rm -rf "$jmx_workers_dir"
+  fi
   if [[ -n "$json" ]]
   then
       printf '%s\n' "${json_entries[@]}" | jq -s '.' >&3
@@ -163026,6 +163302,20 @@ playground_container_parse_requirements() {
       shift $#
       ;;
 
+    stop)
+      action="stop"
+      shift
+      playground_container_stop_parse_requirements "$@"
+      shift $#
+      ;;
+
+    start)
+      action="start"
+      shift
+      playground_container_start_parse_requirements "$@"
+      shift $#
+      ;;
+
     set-environment-variables)
       action="set-environment-variables"
       shift
@@ -164649,6 +164939,193 @@ playground_container_kill_parse_requirements() {
 
   # :command.command_filter
   action="container kill"
+
+  # :command.parse_requirements_while
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      # :flag.case
+      --container | -c | --pod | -p)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          escaped="$(printf '%q' "$2")"
+          if [[ -z ${args['--container']+x} ]]; then
+            args['--container']="$escaped"
+          else
+            args['--container']="${args['--container']} $escaped"
+          fi
+          shift
+          shift
+        else
+          printf "%s\n" "--container requires an argument: --container, -c, --pod, -p CONTAINER" >&2
+          exit 1
+        fi
+        ;;
+
+      --)
+        shift
+        while [[ $# -gt 0 ]]; do
+          key="$1"
+          # :command.parse_requirements_case
+          # :command.parse_requirements_case_simple
+          printf "invalid argument: %s\n" "$key" >&2
+          exit 1
+
+        done
+        break
+        ;;
+
+      -?*)
+        printf "invalid option: %s\n" "$key" >&2
+        exit 1
+        ;;
+
+      *)
+        # :command.parse_requirements_case
+        # :command.parse_requirements_case_simple
+        printf "invalid argument: %s\n" "$key" >&2
+        exit 1
+
+        ;;
+
+    esac
+  done
+
+  # :command.default_assignments
+  [[ -n ${args['--container']:-} ]] || args['--container']="connect"
+
+}
+
+# :command.parse_requirements
+playground_container_stop_parse_requirements() {
+  local key
+
+  # :command.fixed_flags_filter
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      --help | -h)
+        long_usage=yes
+        playground_container_stop_usage
+        exit
+        ;;
+
+      *)
+        break
+        ;;
+
+    esac
+  done
+
+  # :command.command_filter
+  action="container stop"
+
+  # :command.parse_requirements_while
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      # :flag.case
+      --container | -c | --pod | -p)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          escaped="$(printf '%q' "$2")"
+          if [[ -z ${args['--container']+x} ]]; then
+            args['--container']="$escaped"
+          else
+            args['--container']="${args['--container']} $escaped"
+          fi
+          shift
+          shift
+        else
+          printf "%s\n" "--container requires an argument: --container, -c, --pod, -p CONTAINER" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --timeout)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--timeout']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--timeout requires an argument: --timeout SECONDS" >&2
+          exit 1
+        fi
+        ;;
+
+      --)
+        shift
+        while [[ $# -gt 0 ]]; do
+          key="$1"
+          # :command.parse_requirements_case
+          # :command.parse_requirements_case_simple
+          printf "invalid argument: %s\n" "$key" >&2
+          exit 1
+
+        done
+        break
+        ;;
+
+      -?*)
+        printf "invalid option: %s\n" "$key" >&2
+        exit 1
+        ;;
+
+      *)
+        # :command.parse_requirements_case
+        # :command.parse_requirements_case_simple
+        printf "invalid argument: %s\n" "$key" >&2
+        exit 1
+
+        ;;
+
+    esac
+  done
+
+  # :command.default_assignments
+  [[ -n ${args['--container']:-} ]] || args['--container']="connect"
+  [[ -n ${args['--timeout']:-} ]] || args['--timeout']="30"
+
+  # :command.validations
+  # :flag.validations
+  if [[ -v args['--timeout'] ]]; then
+    validation_output="$(validate_integer "${args['--timeout']:-}")"
+    if [[ -n "${validation_output}" ]]; then
+      printf "validation error in %s:\n%s\n" "--timeout SECONDS" "$validation_output" >&2
+      exit 1
+    fi
+  fi
+
+}
+
+# :command.parse_requirements
+playground_container_start_parse_requirements() {
+  local key
+
+  # :command.fixed_flags_filter
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      --help | -h)
+        long_usage=yes
+        playground_container_start_usage
+        exit
+        ;;
+
+      *)
+        break
+        ;;
+
+    esac
+  done
+
+  # :command.command_filter
+  action="container start"
 
   # :command.parse_requirements_while
   while [[ $# -gt 0 ]]; do
@@ -221590,6 +222067,16 @@ playground_container_completion() {
         playground_container_kill_completion "$completion_current" "$@"
         return
         ;;
+      stop)
+        shift
+        playground_container_stop_completion "$completion_current" "$@"
+        return
+        ;;
+      start)
+        shift
+        playground_container_start_completion "$completion_current" "$@"
+        return
+        ;;
       set-environment-variables)
         shift
         playground_container_set_environment_variables_completion "$completion_current" "$@"
@@ -221604,7 +222091,7 @@ playground_container_completion() {
         ;;
     esac
   done
-  completion_candidates "$completion_current" get-properties recreate update edit alter get-ip-addresses kill-all logs display-error-all ssh change-jdk exec cp restart pause resume unpause kill set-environment-variables
+  completion_candidates "$completion_current" get-properties recreate update edit alter get-ip-addresses kill-all logs display-error-all ssh change-jdk exec cp restart pause resume unpause kill stop start set-environment-variables
 
   if [[ $completion_current == -* ]]; then
     completion_flag_candidates --help "$completion_current" --help -h
@@ -222323,6 +222810,89 @@ playground_container_resume_completion() {
 
 # :command.completion_function
 playground_container_kill_completion() {
+  local completion_current="$1"
+  shift
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --help | -h)
+        completion_blocked_flags["--help"]=1
+        shift
+        ;;
+      --container | -c | --pod | -p)
+        shift
+        if [[ $# -eq 0 ]]; then
+          if completion_output="$({ playground get-container-list; } 2>/dev/null)"; then
+            completion_dynamic_candidates "$completion_current" "$completion_output"
+          fi
+
+          return
+        fi
+        shift
+
+        ;;
+      *)
+        return
+        ;;
+    esac
+  done
+
+  if [[ $completion_current == -* ]]; then
+    completion_flag_candidates --help "$completion_current" --help -h
+    completion_flag_candidates --container "$completion_current" --container -c --pod -p
+  fi
+
+}
+
+# :command.completion_function
+playground_container_stop_completion() {
+  local completion_current="$1"
+  shift
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --help | -h)
+        completion_blocked_flags["--help"]=1
+        shift
+        ;;
+      --container | -c | --pod | -p)
+        shift
+        if [[ $# -eq 0 ]]; then
+          if completion_output="$({ playground get-container-list; } 2>/dev/null)"; then
+            completion_dynamic_candidates "$completion_current" "$completion_output"
+          fi
+
+          return
+        fi
+        shift
+
+        ;;
+      --timeout)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--timeout"]=1
+
+        ;;
+      *)
+        return
+        ;;
+    esac
+  done
+
+  if [[ $completion_current == -* ]]; then
+    completion_flag_candidates --help "$completion_current" --help -h
+    completion_flag_candidates --container "$completion_current" --container -c --pod -p
+    completion_flag_candidates --timeout "$completion_current" --timeout
+  fi
+
+}
+
+# :command.completion_function
+playground_container_start_completion() {
   local completion_current="$1"
   shift
 
@@ -242868,6 +243438,8 @@ run() {
     "container pause") playground_container_pause_command ;;
     "container resume") playground_container_resume_command ;;
     "container kill") playground_container_kill_command ;;
+    "container stop") playground_container_stop_command ;;
+    "container start") playground_container_start_command ;;
     "container set-environment-variables") playground_container_set_environment_variables_command ;;
     "container wait-for-connect-rest-api-ready") playground_container_wait_for_connect_rest_api_ready_command ;;
     "topic") playground_topic_command ;;

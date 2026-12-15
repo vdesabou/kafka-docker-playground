@@ -36,6 +36,8 @@ then
 fi
 
 multiple_connect_workers_running=false
+missing_connect_workers=""
+jmx_workers_dir=""
 if [ "$connector_type" == "$CONNECTOR_TYPE_FULLY_MANAGED" ] || [ "$connector_type" == "$CONNECTOR_TYPE_CUSTOM" ]
 then
     :
@@ -47,10 +49,10 @@ else
         then
             multiple_connect_workers_running=true
         fi
-    elif is_multiple_connect_workers_running
+    # the flag too: with connect2 and connect3 both down, their tasks can still show RUNNING on them
+    elif is_multiple_connect_workers_running || [ "$(playground state get flags.ENABLE_CONNECT_NODES 2>/dev/null)" == "1" ]
     then
         multiple_connect_workers_running=true
-        missing_connect_workers=""
         for worker in connect connect2 connect3
         do
             if ! is_container_running "$worker"
@@ -68,8 +70,45 @@ else
     then
         leader_name=$(playground --output-level WARN connector display-leader-name || true)
         leader_name=$(echo "$leader_name" | tr -d '[:space:]')
+
+        # what each worker really runs: the status topic keeps the last state each worker wrote, so after a crash the
+        # tasks of the dead worker stay RUNNING on it, and a worker back in the group within scheduled.rebalance.max.delay.ms
+        # runs nothing until the delay expires. The connector-running-task-count JMX metric of the worker is the truth.
+        # Read once per call, in parallel (about 1 second); not in the loops of other commands (PG_SKIP_ERROR_RECOMMENDATIONS)
+        if [ -z "$PG_SKIP_ERROR_RECOMMENDATIONS" ] && [[ "$environment" != ansible* ]]
+        then
+            jmx_workers_dir=$(mktemp -d)
+            jmx_pids=()
+            for worker in connect connect2 connect3
+            do
+                if is_container_running "$worker"
+                then
+                    playground --output-level ERROR get-jmx-metrics --container "$worker" --domain kafka.connect > "$jmx_workers_dir/$worker" 2>/dev/null &
+                    jmx_pids+=($!)
+                fi
+            done
+            for pid in "${jmx_pids[@]}"
+            do
+                wait "$pid" 2>/dev/null || true
+            done
+        fi
     fi
 fi
+
+# number of tasks of connector $2 that worker $1 really runs (JMX connector-running-task-count), empty when unknown
+function jmx_running_tasks() {
+    local file="$jmx_workers_dir/$1"
+    if [ -z "$jmx_workers_dir" ] || [ ! -s "$file" ]
+    then
+        return
+    fi
+    # a worker that runs no task of the connector has no mbean for it: 0 when the worker-level mbean answered
+    awk -v c="$2" '
+        /^#mbean/ {inblk = (index($0, "connector=" c ",type=connect-worker-metrics") > 0)}
+        /^#mbean = kafka.connect:type=connect-worker-metrics:/ {worker_up = 1}
+        inblk && /connector-running-task-count/ {gsub(/[^0-9]/, "", $0); print; found = 1; exit}
+        END {if (!found && worker_up) print 0}' "$file"
+}
 # decorate every task state (an if/elif chain only decorated the first state found: 0:🟢 RUNNING,1:FAILED)
 function decorate_task_states() {
     if [ -z "$1" ]
@@ -98,6 +137,11 @@ do
     maybe_id=""
     connectorId=""
     curl_output=""
+    connector_worker_id=""
+    stale_messages=()
+    jmx_summary=""
+    jmx_json='{}'
+    down_task_ids='[]'
     
     if [[ "$environment" == cfk* ]]
     then
@@ -267,6 +311,49 @@ do
             then
                 tasks=$(echo "$tasks" | sed "s/\[$leader_name\]/[$leader_name 👑]/g")
             fi
+
+            # RUNNING in the status, but not really running: on a worker that is down (💀), or on a worker that runs
+            # fewer tasks than the status says (JMX)
+            if [[ "$environment" != cfk* ]]
+            then
+                for worker in connect connect2 connect3
+                do
+                    worker_task_ids=$(echo "$curl_output" | jq -r --arg w "$worker" '[.tasks[]? | select(.state == "RUNNING" and (((.worker_id // "") | split(":")[0] | split(".")[0]) == $w)) | .id | tostring] | join(",")')
+                    if [ -n "$worker_task_ids" ]
+                    then
+                        nb_worker_tasks=$(echo "$worker_task_ids" | tr ',' '\n' | wc -l | tr -d '[:space:]')
+                    else
+                        nb_worker_tasks=0
+                    fi
+                    if [[ " $missing_connect_workers " == *" $worker "* ]]
+                    then
+                        jmx_summary="$jmx_summary $worker=down"
+                        if [ -n "$worker_task_ids" ]
+                        then
+                            stale_messages+=("task(s) $worker_task_ids shown RUNNING on $worker, but $worker is down: they run nowhere")
+                            down_task_ids=$(echo "$down_task_ids" | jq -c --arg ids "$worker_task_ids" '. + ($ids | split(",") | map(tonumber))')
+                            tasks=$(echo "$tasks" | sed "s/\[$worker\]/[$worker 💀]/g")
+                        fi
+                        if [ "$connector_worker_id" == "$worker" ] && [[ "$status" == *RUNNING* ]]
+                        then
+                            stale_messages+=("connector instance shown RUNNING on $worker, but $worker is down")
+                            status_display="$status[$worker 💀]"
+                        fi
+                    else
+                        real_tasks=$(jmx_running_tasks "$worker" "$connector")
+                        if [ -z "$real_tasks" ]
+                        then
+                            continue
+                        fi
+                        jmx_summary="$jmx_summary $worker=$real_tasks"
+                        jmx_json=$(echo "$jmx_json" | jq -c --arg w "$worker" --argjson n "$real_tasks" '. + {($w): $n}')
+                        if [ "$real_tasks" -lt "$nb_worker_tasks" ]
+                        then
+                            stale_messages+=("$nb_worker_tasks task(s) ($worker_task_ids) shown RUNNING on $worker, but $worker runs $real_tasks (JMX connector-running-task-count): a worker back in the group gets its tasks only when scheduled.rebalance.max.delay.ms expires")
+                        fi
+                    fi
+                done
+            fi
         fi
 
         printf "%-30s %-12s %-30s %-50s\n" "Name" "Status" "Tasks" "Stack Trace"
@@ -283,6 +370,19 @@ do
 
         printf "%-30s %-12s %-30s %-50s\n" "$connector" "$status_display" "$tasks" "$stacktrace"
         echo "-------------------------------------------------------------------------------------------------------------"
+
+        if [ ${#stale_messages[@]} -gt 0 ]
+        then
+            for message in "${stale_messages[@]}"
+            do
+                logwarn "⚠️ $message"
+            done
+            logwarn "💡 the status topic keeps the last state each worker wrote: after a crash, the leader keeps the tasks of the dead worker unassigned for scheduled.rebalance.max.delay.ms (5 minutes by default), then gives them to the workers present"
+            if [ -n "$jmx_summary" ]
+            then
+                log "🔎 tasks the workers really run (JMX connector-running-task-count):$jmx_summary"
+            fi
+        fi
 
         # CP 8.1+ (KIP-891): the status has the plugin version of the connector and of each task
         connector_version=$(echo "$curl_output" | jq -r '.connector.version? // empty' 2>/dev/null)
@@ -306,7 +406,7 @@ do
     fi
     not_found=false
     if is_not_found; then not_found=true; fi
-    json_entry=$(echo "$status_answer" | jq -c --arg name "$connector" --arg type "$connector_type" --arg id "$connectorId" --argjson not_found "$not_found" '
+    json_entry=$(echo "$status_answer" | jq -c --arg name "$connector" --arg type "$connector_type" --arg id "$connectorId" --argjson not_found "$not_found" --argjson down_ids "$down_task_ids" --argjson jmx "$jmx_json" --argjson stale "$( [ ${#stale_messages[@]} -gt 0 ] && echo true || echo false )" '
         {
             name: $name,
             type: $type,
@@ -314,8 +414,10 @@ do
             state: (if $not_found then "NOT_FOUND" else (.connector.state // "UNKNOWN") end),
             worker_id: (.connector.worker_id // null),
             trace: (.connector.trace // null),
-            tasks: [.tasks[]? | {id: (.id | if type == "object" then .task else . end), state, worker_id: (.worker_id // null), trace: (.trace // null)} + (if .version then {version} else {} end)]
+            tasks: [.tasks[]? | {id: (.id | if type == "object" then .task else . end), state, worker_id: (.worker_id // null), trace: (.trace // null)} + (if .version then {version} else {} end) + (if (.id | type) == "number" and (.id | IN($down_ids[])) then {worker_down: true} else {} end)]
         }
+        + (if $jmx != {} then {running_tasks_per_worker: $jmx} else {} end)
+        + (if $stale then {stale_running_tasks: true} else {} end)
         + (if .connector.version? then {version: .connector.version} else {} end)
         + (if .errors_from_trace then {errors_from_trace: .errors_from_trace} else {} end)
         + (if .validation_errors then {validation_errors: .validation_errors} else {} end)
@@ -334,6 +436,10 @@ do
     set -e
 done
 
+if [ -n "$jmx_workers_dir" ]
+then
+    rm -rf "$jmx_workers_dir"
+fi
 if [[ -n "$json" ]]
 then
     printf '%s\n' "${json_entries[@]}" | jq -s '.' >&3

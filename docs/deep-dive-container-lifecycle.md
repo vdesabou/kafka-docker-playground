@@ -21,6 +21,7 @@ Kubernetes pods with the `cfk` environment (`pod` is an alias of `container`). T
 | the properties file a component loaded | `playground container get-properties -c connect` |
 | restart a component, keeping everything | `playground container restart -c connect` |
 | simulate a crash / a hung process | `playground container kill -c connect` / `pause` … `resume` |
+| a clean shutdown, then start it again | `playground container stop -c connect3` (SIGTERM, `--timeout`) … `start` |
 | apply a changed compose definition | `playground container recreate` |
 | add environment variables (JVM options, log4j loggers…) | `playground container set-environment-variables -c connect --env "KAFKA_OPTS: -verbose:class"` |
 | edit the compose definition of one service and apply it | `playground container update -c connect` |
@@ -163,11 +164,13 @@ Gotchas:
 
 ---
 
-## 3. Acting on them: `restart`, `kill`, `pause`, `recreate`
+## 3. Acting on them: `restart`, `stop`, `kill`, `pause`, `recreate`
 
 ```bash
 playground container restart -c connect           # docker restart, then waits for the Connect REST API
 playground container kill -c connect              # SIGKILL: a crash, no clean shutdown
+playground container stop -c connect3             # SIGTERM: a clean shutdown (SIGKILL after --timeout, 30 s)
+playground container start -c connect3            # starts a stopped or killed container again (waits for a worker's REST API)
 playground container recreate                     # docker compose up -d: starts what is stopped, rebuilds what changed
 playground container pause -c schema-registry     # frozen: connections stay open, nothing answers
 playground container resume -c schema-registry
@@ -180,12 +183,19 @@ Gotchas:
   restarted them. Connectors and tasks restart on their own: their config and offsets live in Kafka topics.
 - **`kill` is a crash**: no shutdown hook, no final offset commit. A sink restarts from its last commit (duplicates),
   a source from its last flushed offset. The container stays `Exited (137)`: `playground status` flags it, and
-  `recreate` starts the same container again (files and log kept).
+  `recreate` (or `start`) starts the same container again (files and log kept).
+- **`stop` vs `kill` on a Connect worker of a cluster** (`--enable-multiple-connect-workers`): a stopped worker leaves
+  the group, its tasks move to the other workers at once. A killed one is only noticed after `session.timeout.ms`, and
+  the leader then keeps its tasks unassigned for `scheduled.rebalance.max.delay.ms` (5 minutes by default) in case it
+  comes back: see [`other/connect-worker-rebalancing`](https://github.com/vdesabou/kafka-docker-playground/tree/master/other/connect-worker-rebalancing).
+  A `stop --timeout` shorter than the worker shutdown is a crash too (the same as a short Kubernetes
+  `terminationGracePeriodSeconds`).
+- `start` is not supported on CFK: Kubernetes starts the pod again by itself.
 - **`pause` is a hang, not a crash**: TCP connections stay up, so clients wait for their own timeouts (session timeout,
   `request.timeout.ms`) instead of getting `connection refused`. Closest thing to a long GC pause or a stuck database.
   Not on CFK.
 - `recreate` is not supported on CFK (delete the pod with `restart` instead: the StatefulSet recreates it from the CR).
-- On CFK, `restart` and `kill` delete the pod (`kill` with `--grace-period=0 --force`): the pod is always a new one,
+- On CFK, `restart`, `stop` and `kill` delete the pod (`stop` with `--grace-period=<timeout>`, `kill` with `--grace-period=0 --force`): the pod is always a new one,
   so files written in it are lost.
 
 ---
