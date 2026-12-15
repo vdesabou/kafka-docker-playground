@@ -1066,7 +1066,20 @@ function generate_data() {
             ;;
             datagen)
                 schema_file_name="$(basename "${schema_file}")"
-                docker run --quiet --rm -v $tmp_dir:/tmp/ vdesabou/avro-random-generator -f /tmp/$schema_file_name -i $nb_messages_to_generate -c > $tmp_dir/out.json 2> /dev/null
+                # the CLI runs with errexit: without the if, a failure of the generator ended the command after
+                # "generating value data..." without any message (#11097)
+                if ! docker run --quiet --rm -v $tmp_dir:/tmp/ vdesabou/avro-random-generator -f /tmp/$schema_file_name -i $nb_messages_to_generate -c > $tmp_dir/out.json 2> $tmp_dir/datagen.err || [ ! -s $tmp_dir/out.json ]
+                then
+                    logerror "❌ avro-random-generator failed to generate records from the datagen schema:"
+                    grep -v "^SLF4J:" $tmp_dir/datagen.err | grep -vE "^\s+at " | head -5 >&2
+                    if grep -q '"regex"' "$schema_file"
+                    then
+                        # arg.properties regex goes through Generex (dk.brics.automaton syntax): @ is "any string", so a
+                        # bare @ (an email) gives an infinite automaton and a StackOverflowError; & and # are operators too
+                        logerror "💡 \"regex\" of arg.properties uses the dk.brics.automaton syntax, where @ (any string), &, #, ~, < and > are operators: write a literal @ as [@], e.g. \"[a-z]{5,8}[@]example[.]com\""
+                    fi
+                    exit 1
+                fi
             ;;
             json-schema)
                 # https://github.com/json-schema-faker/json-schema-faker/tree/master/docs
