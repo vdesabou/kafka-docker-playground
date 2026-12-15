@@ -197,9 +197,12 @@ do
 
     case "$action" in
         start)
+            # for 'playground status' (a start replaces the previous degradation of the container)
+            record_container_fault "$container" "degrade-traffic" "🐌 debug degrade-traffic: $description $target" "playground debug degrade-traffic --container $container --action stop"
             measure_round_trip "$container"
             ;;
         stop)
+            clear_container_fault "$container" "degrade-traffic"
             log "✅ traffic of container $container is back to normal"
             measure_round_trip "$container"
             ;;

@@ -14,9 +14,16 @@ trap 'rm -rf "$lab_tmp"' EXIT
 
 log "Step 1: what runs, and who you are inside"
 lab_run playground status
+lab_expect_contains "🚀 Running example"
 lab_expect_contains "🐳 Containers"
 lab_expect_contains "connect"
 lab_expect_not_contains "💀 some containers are not running" "no container down"
+lab_expect_contains "🧭 environment plaintext · CP "
+lab_expect_contains "1/1 connector(s) RUNNING" "the verdict line"
+lab_run bash -c "playground status --json 2> /dev/null | jq -r '[.verdict, .example.running, (.connectors[] | .name + \":\" + .state)] | join(\" \")'"
+lab_expect_contains "ok true filestream-sink:RUNNING" "status --json"
+lab_run playground status --fail-on-error
+lab_expect_exit 0
 lab_run playground container exec -c connect --command "id"
 lab_expect_exit 0
 lab_expect_contains "🪄 Executing command in container connect with bash"
@@ -96,6 +103,9 @@ playground container kill -c connect
 lab_run playground status
 lab_expect_contains "Exited (137)"
 lab_expect_contains "💀 some containers are not running or not healthy"
+lab_expect_contains "❌ 1 container(s) down: connect: playground container logs --container connect --errors" "the verdict and its next step"
+lab_run playground status --fail-on-error
+lab_expect_exit 1
 playground container recreate
 lab_run playground connector wait --connector filestream-sink --max-wait 180
 lab_expect_exit 0

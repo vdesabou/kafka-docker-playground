@@ -29,9 +29,24 @@
     },
     {
       "name": "status",
-      "description": "🗺️ Show a status\n\nA single screen answering \"what is running right now, and is it healthy\":\nthe example currently running and its documentation link, the state of\nevery container (flagging the exited or restarting ones), the version of\nevery connector, the status and configuration of each of them, the topics\nthat exist, and whether an EC2 instance of yours is still up.\n\nEverything comes from the running containers and from playground.ini, so\nit is also the quickest way to get back your bearings after a break.",
-      "usage": "playground status",
-      "options": []
+      "description": "🗺️ Show a status\n\nA single screen answering \"what is running right now, and is it healthy\",\nending with a one-line verdict and, when something is wrong, the next\ncommand to run:\n\n- the example of this checkout, whether it still runs (with the date and\n  result of its last run otherwise), its environment, the CP version\n  really running and the flags of the run\n- the state of every container, flagging the exited, restarting or\n  unhealthy ones, and the ones started by another checkout (several\n  sessions share one docker daemon)\n- the web UIs that run (Control Center, Grafana, Conduktor, Flink…) and\n  their url\n- the status, plugin version, consumer lag (sinks) and configuration of\n  every connector, listed once, and the topics\n- the faults still injected (debug clock, debug dns, debug\n  degrade-traffic, debug block-traffic, tcp-proxy) with the command that\n  removes each, the background producers (topic produce --background),\n  and whether an EC2 instance of yours is still up\n\nNothing runs for this checkout: it says so and skips the connectors and\ntopics.\n\n🎓 Tip: --json is the first call of an agent session (one object: verdict,\nproblems with their next step, containers, connectors, faults…), and\n--fail-on-error gives an exit code to a script.",
+      "usage": "playground status [OPTIONS]",
+      "options": [
+        {
+          "names": [
+            "--json"
+          ],
+          "argument": "",
+          "description": "🤖 Print the result as JSON on stdout, and nothing else (the log lines go to stderr)"
+        },
+        {
+          "names": [
+            "--fail-on-error"
+          ],
+          "argument": "",
+          "description": "❌ Exit 1 when the verdict is an error: a container of this checkout is\ndown, a connector or a task is FAILED, or the connect REST API does not\nanswer"
+        }
+      ]
     },
     {
       "name": "doctor",

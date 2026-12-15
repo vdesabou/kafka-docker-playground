@@ -89,18 +89,57 @@ playground container cp --source connect:/tmp/output.json --destination /tmp/out
 ```text
 🐳 Container engine: docker
 🚀 Running example
-connect-filestream-sink/filestream-sink.sh
+connect/connect-filestream-sink/filestream-sink.sh
+🧭 environment plaintext · CP 8.4.1 · flags: --enable-control-center
 🐳 Containers
 NAMES                STATUS                      IMAGE
-connect              Exited (137) 1 second ago   confluentinc/cp-server-connect:8.3.2
-schema-registry      Up 11 minutes               confluentinc/cp-schema-registry:8.3.2
-broker               Up 11 minutes               confluentinc/cp-server:8.3.2
+connect              Exited (137) 1 second ago   confluentinc/cp-server-connect:8.4.1
+schema-registry      Up 11 minutes               confluentinc/cp-schema-registry:8.4.1
+broker               Up 11 minutes               confluentinc/cp-server:8.4.1
 …
 💀 some containers are not running or not healthy, check them with 'playground container logs --container <container> --errors':
 connect (Exited (137) 1 second ago)                                      <- only when one is down
+🌐 Web UIs
+Control Center             http://localhost:9021                         <- the UIs that run (Grafana, Conduktor, Flink…)
+🧩 connect is not running: no connector to show
+🔘 List of topics (internal topics are excluded)
+filestream
+
+❌ 1 container(s) down: connect: playground container logs --container connect --errors
 ```
 
-followed by the connector versions, status and config, and the topic list.
+With connect up, the connector section has the status table, the consumer lag of each sink, the plugin versions and
+the config of each connector. The last line is the verdict: `✅ plaintext · <example> · 5/5 containers up · 1/1
+connector(s) RUNNING · CP 8.4.1`, or one `❌` line per problem with the command to run next (`connector diagnose` for
+a FAILED connector or task). `--fail-on-error` exits 1 on a `❌`, and `--json` prints everything as one object
+(`verdict`, `problems` with their `next_step`, `containers`, `connectors` with `lag` and `version`, `faults`…) for a
+script or an agent.
+
+Faults still injected and background producers are listed before the verdict, each fault with the command that
+removes it: a forgotten `debug clock` offset or `block-traffic` rule otherwise makes the next run fail without an
+obvious reason.
+
+```text
+🧨 Faults still injected
+connect              🐌 debug degrade-traffic: 100ms latency to broker (172.18.0.3)
+   ↩️  playground debug degrade-traffic --container connect --action stop
+```
+
+When no container of this checkout runs (after `playground stop`, or when another session removed them), the first
+line says so, with the date and result of the last run, and the connector and topic sections are skipped:
+
+```text
+💤 Nothing is running, last example started
+connect/connect-filestream-sink/filestream-sink.sh (started 2026-12-15 10:08:04, SUCCESS)
+```
+
+Containers started by another checkout (another worktree, another agent) still show in the table, but are not
+counted as down when they exit, and are followed by:
+
+```text
+🤝 containers started by another checkout, not this one (leave them alone):
+/Users/me/Documents/kdp-worktrees/fix-123
+```
 
 Gotchas:
 

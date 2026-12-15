@@ -102,7 +102,7 @@ do it yourself: list the names and expected values in the PR description.
 ## 4. Run it once
 
 ```bash
-playground status          # ask before running if an environment is up: run stops it
+playground status          # ask before running if an environment is up (🤝: another checkout's): run stops it
 playground run -f "$PWD/<folder>/<script>.sh"
 ```
 

@@ -288,6 +288,20 @@ do
 	else
 		run_iptables "$container" "iptables-save"
 	fi
+
+	# for 'playground status': one record per container and rule set (same flags with --action stop clear it)
+	fault_kind="block-traffic-${isolate:+isolate}${destination}-${port:-all}${both_ways:+-both-ways}"
+	if [[ "$action" == "A" ]]
+	then
+		if [[ -n "$isolate" ]]
+		then
+			record_container_fault "$container" "$fault_kind" "🏝️ debug block-traffic: isolated from the other containers of its network(s)" "playground debug block-traffic --isolate $isolate --action stop"
+		else
+			record_container_fault "$container" "$fault_kind" "🚫 debug block-traffic: traffic to ${destination}${port:+ port $port}${both_ways:+ (both ways)} dropped" "playground debug block-traffic --container $container --destination $destination${port:+ --port $port}${both_ways:+ --both-ways} --action stop"
+		fi
+	else
+		clear_container_fault "$container" "$fault_kind"
+	fi
 done
 
 # --duration: a detached process runs the stop at the end (cancelled by an earlier --action stop or 'playground stop')

@@ -2,35 +2,68 @@ name: status
 help: |-
   🗺️ Show a status
 
-  A single screen answering "what is running right now, and is it healthy":
-  the example currently running and its documentation link, the state of
-  every container (flagging the exited or restarting ones), the version of
-  every connector, the status and configuration of each of them, the topics
-  that exist, and whether an EC2 instance of yours is still up.
+  A single screen answering "what is running right now, and is it healthy",
+  ending with a one-line verdict and, when something is wrong, the next
+  command to run:
 
-  Everything comes from the running containers and from playground.ini, so
-  it is also the quickest way to get back your bearings after a break.
+  - the example of this checkout, whether it still runs (with the date and
+    result of its last run otherwise), its environment, the CP version
+    really running and the flags of the run
+  - the state of every container, flagging the exited, restarting or
+    unhealthy ones, and the ones started by another checkout (several
+    sessions share one docker daemon)
+  - the web UIs that run (Control Center, Grafana, Conduktor, Flink…) and
+    their url
+  - the status, plugin version, consumer lag (sinks) and configuration of
+    every connector, listed once, and the topics
+  - the faults still injected (debug clock, debug dns, debug
+    degrade-traffic, debug block-traffic, tcp-proxy) with the command that
+    removes each, the background producers (topic produce --background),
+    and whether an EC2 instance of yours is still up
+
+  Nothing runs for this checkout: it says so and skips the connectors and
+  topics.
+
+  🎓 Tip: --json is the first call of an agent session (one object: verdict,
+  problems with their next step, containers, connectors, faults…), and
+  --fail-on-error gives an exit code to a script.
+flags:
+- import: src/flags/json.yml
+- long: --fail-on-error
+  help: |-
+    ❌ Exit 1 when the verdict is an error: a container of this checkout is
+    down, a connector or a task is FAILED, or the connect REST API does not
+    answer
 examples:
 - playground status
+- playground status --json
+- playground status --json | jq '.verdict, .problems'
+- playground status --fail-on-error
 x_example_outputs:
 - command: playground status
   output: |-
-    17:21:27 ℹ️ 🦭 Container engine: podman
+    17:21:27 ℹ️ 🐳 Container engine: docker
     17:21:27 ℹ️ 🚀 Running example
     connect/connect-filestream-sink/filestream-sink.sh
+    17:21:27 ℹ️ 🧭 environment plaintext · CP 8.4.1 · flags: --enable-control-center
+    17:21:27 ℹ️ 🌐 documentation is available at:
+    https://docs.confluent.io/platform/current/connect/filestream_connector.html
     17:21:28 ℹ️ 🐳 Containers
     NAMES                STATUS          IMAGE
-    controller           Up 53 minutes   confluentinc/cp-server:8.3.2
-    broker               Up 53 minutes   confluentinc/cp-server:8.3.2
-    schema-registry      Up 53 minutes   confluentinc/cp-schema-registry:8.3.2
-    connect              Up 53 minutes   confluentinc/cp-server-connect:8.3.2
-    17:21:28 ℹ️ 🎯 Version currently used for confluent platform
-    8.3.2
+    control-center       Up 53 minutes   confluentinc/cp-enterprise-control-center-next-gen:latest
+    connect              Up 53 minutes   confluentinc/cp-server-connect:8.4.1
+    schema-registry      Up 53 minutes   confluentinc/cp-schema-registry:8.4.1
+    broker               Up 53 minutes   confluentinc/cp-server:8.4.1
+    controller           Up 53 minutes   confluentinc/cp-server:8.4.1
+    17:21:28 ℹ️ 🌐 Web UIs
+    Control Center             http://localhost:9021
     17:21:29 ℹ️ 🧩 Displaying status for 🌎onprem connector filestream-sink
     Name                           Status       Tasks                                                        Stack Trace
     -------------------------------------------------------------------------------------------------------------
     filestream-sink                ✅ RUNNING  0:🟢 RUNNING                 -
     -------------------------------------------------------------------------------------------------------------
+    17:21:30 ℹ️ 🐢 Consumer lag of the sink connectors
+    filestream-sink                0 ✅
     17:21:30 ℹ️ 🧰 Current config for 🌎onprem connector filestream-sink
     playground connector create-or-update --connector filestream-sink << EOF
     {
@@ -42,3 +75,41 @@ x_example_outputs:
     EOF
     17:21:31 ℹ️ 🔘 List of topics (internal topics are excluded)
     filestream
+    17:21:31 ❗ 🧨 Faults still injected
+    connect              🐌 debug degrade-traffic: 100ms latency to broker (172.18.0.3)
+       ↩️  playground debug degrade-traffic --container connect --action stop
+
+    17:21:31 ℹ️ ✅ plaintext · connect/connect-filestream-sink/filestream-sink.sh · 5/5 containers up · 1/1 connector(s) RUNNING · CP 8.4.1
+    17:21:31 ❗ 👀 1 fault(s) still injected
+- command: playground status (a task FAILED)
+  output: |-
+    …
+    17:30:02 🔥 ❌ connector filestream-sink is RUNNING with a FAILED task: playground connector diagnose --connector filestream-sink
+- command: playground status (after playground stop)
+  output: |-
+    10:12:40 ℹ️ 🐳 Container engine: docker
+    10:12:40 ℹ️ 💤 Nothing is running, last example started
+    connect/connect-filestream-sink/filestream-sink.sh (started 2026-12-15 10:08:04, SUCCESS)
+    10:12:40 ℹ️ 🧭 environment plaintext · flags: --enable-control-center
+    10:12:40 ℹ️ 🌐 documentation is available at:
+    https://docs.confluent.io/platform/current/connect/filestream_connector.html
+    10:12:40 ℹ️ 🐳 Containers
+    10:12:40 ℹ️ 💤 no container
+
+    10:12:40 ℹ️ 💤 nothing is running for this checkout (last: plaintext · connect/connect-filestream-sink/filestream-sink.sh)
+- command: >-
+    playground status --json | jq '{verdict, problems, running: .example.running, cp: .versions.cp, connectors: [.connectors[] | {name, state, lag}]}'
+  output: |-
+    {
+      "verdict": "ok",
+      "problems": [],
+      "running": true,
+      "cp": "8.4.1",
+      "connectors": [
+        {
+          "name": "filestream-sink",
+          "state": "RUNNING",
+          "lag": 0
+        }
+      ]
+    }

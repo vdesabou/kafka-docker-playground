@@ -144,7 +144,7 @@ State the class with a confidence level (✅ confirmed / 🟡 likely / ❓ hypot
 
 ### 5. Reproduce locally (skip with `--no-local`)
 
-1. `playground status` and `docker ps`. If an environment is running that this skill did not start, ask before
+1. `playground status` (its 🤝 line names the checkout that started the containers; `--json`: `.other_checkouts`). If an environment is running that this skill did not start, ask before
    continuing (see "One Docker daemon, several sessions" in CLAUDE.md; agent mode refuses to start over another
    checkout's containers anyway).
 2. Run exactly what CI runs (latest connector version, CI tag, CI environment):

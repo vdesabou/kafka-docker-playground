@@ -14628,6 +14628,58 @@ function get_containers_of_this_checkout () {
   docker ps -a --filter "label=com.docker.compose.project=$project" --format '{{.Names}}|{{.Label "com.docker.compose.project.working_dir"}}' 2> /dev/null | awk -F'|' -v root="$root" '$2 != "" && index($2 "/", root "/") == 1 { print $1 }'
 }
 
+# running containers of any docker compose project that are not another checkout's (same rule as
+# get_containers_of_other_checkouts: a container without the working_dir label counts as ours): one name per line
+function get_running_containers_of_this_checkout () {
+  local root
+  root=$(cd "$root_folder" 2> /dev/null && pwd -P)
+  [ -z "$root" ] && return 0
+  docker ps --filter "label=com.docker.compose.project" --format '{{.Names}}|{{.Label "com.docker.compose.project.working_dir"}}' 2> /dev/null | awk -F'|' -v root="$root" '$2 == "" || index($2 "/", root "/") == 1 { print $1 }'
+}
+
+# faults injected in a container by 'playground debug degrade-traffic' / 'debug block-traffic', listed by
+# 'playground status': checking tc / iptables in every container takes a netshoot container each, too slow for a status.
+# One file per fault: line 1 the StartedAt of the container (a restart or a recreate gives it a new network namespace,
+# without the fault: the record is then stale), line 2 what it does, line 3 the command that removes it.
+container_faults_dir="/tmp/playground-container-faults"
+
+# $1: container, $2: kind (any text, same value to clear it), $3: description, $4: command that removes it
+function record_container_fault () {
+  local started key
+  started=$(docker inspect -f '{{.State.StartedAt}}' "$1" 2> /dev/null) || return 0
+  key=$(printf '%s' "$2" | tr -c 'A-Za-z0-9_.-' '_')
+  mkdir -p "$container_faults_dir" 2> /dev/null || return 0
+  printf '%s\n%s\n%s\n' "$started" "$3" "$4" > "$container_faults_dir/$1@@$key" 2> /dev/null || true
+}
+
+# $1: container, $2: kind
+function clear_container_fault () {
+  local key
+  key=$(printf '%s' "$2" | tr -c 'A-Za-z0-9_.-' '_')
+  rm -f "$container_faults_dir/$1@@$key" 2> /dev/null || true
+}
+
+# active faults of the running containers: one "container|description|command to remove it" line each (stale records
+# are deleted)
+function list_container_faults () {
+  local file name container started current
+  [ -d "$container_faults_dir" ] || return 0
+  for file in "$container_faults_dir"/*@@*
+  do
+    [ -f "$file" ] || continue
+    name=$(basename "$file")
+    container="${name%%@@*}"
+    started=$(sed -n 1p "$file")
+    current=$(docker inspect -f '{{.State.Running}} {{.State.StartedAt}}' "$container" 2> /dev/null || true)
+    if [[ "$current" != "true $started" ]]
+    then
+      rm -f "$file"
+      continue
+    fi
+    echo "$container|$(sed -n 2p "$file")|$(sed -n 3p "$file")"
+  done
+}
+
 # 🤖 agent mode: stop before 'playground stop' / 'container kill-all' would remove the containers of another checkout.
 # PLAYGROUND_ALLOW_OTHER_SESSION_STOP=1 goes ahead anyway (the user said the machine is free)
 function maybe_refuse_to_stop_other_checkouts () {
