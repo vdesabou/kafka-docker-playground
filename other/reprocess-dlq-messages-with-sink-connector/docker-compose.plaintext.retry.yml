@@ -1,0 +1,18 @@
+---
+services:
+  # stands for a load balancer in front of Schema Registry: answers every request with the status code and body of
+  # 'playground tools http-server set-response' (503 while "Schema Registry is down", then the real schema)
+  httpserver:
+    build:
+      context: ../../connect/connect-http-sink/httpserver
+    hostname: httpserver
+    container_name: httpserver
+    # always rebuilt: an image cached before a change of server.js would miss its endpoints
+    pull_policy: build
+    ports:
+      - "9006:9006"
+
+  connect:
+    environment:
+      # in newer version, it is located in /usr/share/filestream-connectors
+      CONNECT_PLUGIN_PATH: /usr/share/filestream-connectors
