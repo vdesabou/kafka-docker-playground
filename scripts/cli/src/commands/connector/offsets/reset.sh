@@ -94,6 +94,18 @@ function handle_first_class_offset() {
             fi
             return 0
         fi
+        if [ "$initial_state" == "PAUSED" ]
+        then
+            # a connector PAUSED before (for example created with --initial-state PAUSED) goes back to PAUSED, not RUNNING
+            log "⏸️ connector $connector was PAUSED before the reset: paused again (playground connector resume --connector $connector to start it)"
+            playground connector pause --connector $connector || return 1
+            if [ $delete_ret -ne 0 ]
+            then
+                logerror "❌ offsets of connector $connector were not reset (the connector has been paused again)"
+                return 1
+            fi
+            return 0
+        fi
         playground connector resume --connector $connector || return 1
         if [ $delete_ret -ne 0 ]
         then

@@ -43,7 +43,8 @@ Takes about 15 minutes to read and run.
 2. **Offsets only change while the connector is stopped.** The KIP-875 API refuses to change the offsets of a running
    connector, and Kafka refuses to reset a consumer group that has active members. `connector offsets alter|reset` do
    `connector stop` → change → `connector resume` for you (a connector that was already STOPPED, for example created with
-   `--initial-state STOPPED` to give it offsets before its first record, is left STOPPED). `consumer-group reset-offsets|delete` don't: on the group of
+   `--initial-state STOPPED` to give it offsets before its first record, is left STOPPED, and one that was PAUSED is
+   paused again). `consumer-group reset-offsets|delete` don't: on the group of
    a running sink they fail, and the error tells you to use `connector offsets` instead.
 
    Versions: `offsets get` needs CP 7.5, `alter` and `reset` CP 7.6. On an older CP, a **sink** falls back to
@@ -128,13 +129,17 @@ What happens behind each subcommand (self-managed, CP 7.6+):
 | Subcommand | REST calls | Around it |
 | --- | --- | --- |
 | `get` | `GET /connectors/<c>/offsets` | nothing: works on a running connector |
-| `alter` | `GET …/offsets`, your edit, `PATCH …/offsets` | `connector stop` before the `PATCH`, `connector resume` after, then `get`; a connector already STOPPED stays STOPPED |
-| `reset` | `DELETE /connectors/<c>/offsets` | `connector stop` before, `connector resume` after, then `get`; a connector already STOPPED stays STOPPED |
+| `alter` | `GET …/offsets`, your edit, `PATCH …/offsets` | `connector stop` before the `PATCH`, `connector resume` after, then `get`; a connector already STOPPED stays STOPPED, a PAUSED one is paused again |
+| `reset` | `DELETE /connectors/<c>/offsets` | `connector stop` before, `connector resume` after, then `get`; a connector already STOPPED stays STOPPED, a PAUSED one is paused again |
 
 On a connector without offsets yet (`"offsets": []`, a new connector), `alter` prints the format of an entry to write
 (`{"offsets": [{"partition": {"kafka_topic": "orders", "kafka_partition": 0}, "offset": {"kafka_offset": 10}}]}` for a
-sink), and does nothing when the saved file still has no entry. That is how a renamed sink starts where the old name
-stopped: create it with `--initial-state STOPPED`, `alter` it to the offsets of the old group, `connector resume`.
+sink, the FileStream one for a source), and does nothing when the saved file still has no entry. That is how a
+renamed or migrated connector starts where the old one stopped: create it with `--initial-state STOPPED` (CP 7.7+,
+KIP-980: no task runs, so not a single record is processed), `alter` it to the offsets of the old one, `connector
+resume`. For a sink, the offsets are those of the old group (`connect-<old name>`). For a source, they are in the old
+connector's `offsets get`: the partition and offset formats are the connector's own (Step 7 of the lab). Created
+`--initial-state PAUSED` instead, the connector goes back to PAUSED after the `alter`, not RUNNING.
 
 If the `PATCH` / `DELETE` is refused (for example a `400` on an offsets file with a typo), the connector is still
 resumed (unless it was STOPPED before), and the command prints `❌ offsets of connector <c> were not altered (the connector has been resumed)` (or
@@ -299,6 +304,32 @@ Then `playground connector offsets alter --connector filestream-source`, set `"p
 `line-10`), save and close: after the resume, `line-10` is sent again (`topic consume -t lab-source --count` → 11).
 `playground connector offsets reset --connector filestream-source` re-reads the whole file (→ 21).
 
+**Step 7: a source created STOPPED starts at the offsets you give it** (a migrated or renamed connector)
+
+```bash
+playground connector create-or-update --connector filestream-source-v2 --initial-state STOPPED << 'EOF'
+{ … the config of filestream-source, with "topic": "lab-source-v2" … }
+EOF
+# ✅ 🌎onprem connector filestream-source-v2 is STOPPED (0 task(s)) after 0 seconds
+playground connector offsets get --connector filestream-source-v2
+# { "offsets": [] }
+playground connector offsets alter --connector filestream-source-v2
+# ⚠️ connector filestream-source-v2 has no offset yet: write each entry in full, for example
+#    source: {"offsets": [{"partition": <partition of the connector>, "offset": <offset of the connector>}]}
+#    FileStream source: {"offsets": [{"partition": {"filename": "/tmp/in.txt"}, "offset": {"position": 71}}]} (other connectors: see their docs)
+```
+
+Write `{"offsets": [{"partition": {"filename": "/tmp/lab-source.txt"}, "offset": {"position": 63}}]}`, save and close:
+
+```text
+{ "message": "The offsets for this connector have been altered successfully" }
+🛑 connector filestream-source-v2 was STOPPED before the change: left STOPPED (playground connector resume --connector filestream-source-v2 to start it)
+```
+
+After `playground connector resume --connector filestream-source-v2`, `lab-source-v2` gets `line-10` only, not the
+10 lines. The same with `--initial-state PAUSED`: `⏸️ connector filestream-source-v3 was PAUSED before the change:
+paused again`, and nothing is sent until `connector resume`.
+
 ```bash
 playground stop
 ```
@@ -314,6 +345,7 @@ playground stop
 | "re-snapshot / re-read the source from the start" | `connector offsets reset --connector <c>` (CDC: check `snapshot.mode` and the schema history topic too) |
 | "move a CDC source back to a SCN / LSN / binlog position" | `connector offsets get` to see the connector's format, `connector offsets alter` to change the value |
 | "lag never goes to zero" | `show-lag --interval 10`: 🔸 same value = stuck tasks (`connector diagnose`, a thread dump), 🔻 slowly = throughput (`connector benchmark`), stuck at a small value right after the data landed = not committed yet (wait `offset.flush.interval.ms`), stuck at 1 or 2 on a transactional topic = transaction markers (COMMIT / ABORT control records, never delivered: `show-lag --max-wait` says 🧾 when the offsets left are only markers, `topic dump-log` shows them) |
+| "we migrated the source connector (new name, new cluster): start it where the old one stopped" | `connector offsets get` on the old one, `create-or-update --initial-state STOPPED` (CP 7.7+), `connector offsets alter` with those offsets, `connector resume`. Lab Step 7 |
 | "the sink reprocessed everything after a rename" | the group name follows the connector name (`connect-<new name>`): the new group starts from `auto.offset.reset`. `consumer-group list` shows both |
 | "my app's consumer group is stuck / needs a rewind" | `consumer-group describe --group <g> --members`, stop the app, `consumer-group reset-offsets --group <g> … --dry-run` |
 | "the lag of a `read_committed` sink is stuck while the topic grows" | an open or hanging transaction holds the last stable offset: `broker transactions describe-producers --topic <t>` (`OPEN_TRANSACTION_START_OFFSET` ⚠️ = where the consumer is blocked), `broker transactions find-hanging --topic <t>`, `broker transactions abort …`. See the [brokers and transactions deep dive](/deep-dive-broker.md) and the Academy exercise [read_committed, and nothing is written](/academy?id=filestream-sink-read_committed-and-nothing-is-written) |
