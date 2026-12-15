@@ -243,7 +243,7 @@ The full list is in [Which command do I need?](/which-command.md). The most comm
 |---|---|
 | which command answers my question? | [`playground find-command "<question or symptom>"`](/playground%20find-command) |
 | is there an example that does X? | [`playground find-example "oracle cdc ssl"`](/playground%20find-example) |
-| what is running? | [`playground status`](/playground%20status) |
+| what is running? | [`playground status`](/playground%20status) (`--json`: verdict, problems with their next step, containers of another checkout, connectors, faults) |
 | is the cluster healthy? a broker down, under-replicated or offline partitions? | [`playground broker health`](/playground%20broker%20health) |
 | why is this connector not working? | [`playground connector diagnose`](/playground%20connector%20diagnose) |
 | why did it fail? | [`playground container logs -c connect --errors`](/playground%20container%20logs) |

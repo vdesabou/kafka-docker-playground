@@ -41,7 +41,8 @@ For a client that can't reach Confluent Cloud (PrivateLink, peering, private DNS
    host does, and it's usually the customer's symptom ("stuck", "timeout after 30s"), not "connection refused".
 3. **They're reversible, and restarting the container also wipes them**: rules and qdiscs live in the
    container's network namespace. Undo them with `--action stop`. A `playground container restart` /
-   `recreate` also clears them, so apply them again after a restart.
+   `recreate` also clears them, so apply them again after a restart. `playground status` lists the ones still
+   applied (🧨, with the `--action stop` command of each), as well as `debug clock`, `debug dns` and `tcp-proxy`.
 
 How the destination is resolved (shared helper `resolve_traffic_destination_ips`):
 

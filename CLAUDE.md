@@ -59,8 +59,8 @@ quotes: when a change alters what a command prints, update the page **and** its 
 Other sessions (other agents, worktrees, the user) often run examples on the same machine, with the same container
 names (`broker`, `connect`…), compose project and network (`plaintext_default`). One stray run wipes someone else's repro.
 
-- **Before `playground run` / `start-environment`, check `docker ps`**. If containers run that this checkout didn't
-  start, wait or ask; don't kill or remove them. A run that fails within seconds with
+- **Before `playground run` / `start-environment`, check `playground status`** (its 🤝 line, or `.other_checkouts` of
+  `--json`, names the checkout that started the containers). If containers run that this checkout didn't start, wait or ask; don't kill or remove them. A run that fails within seconds with
   `network plaintext_default has active endpoints` is another session starting at the same time, not a bug of the example.
 - **Never execute an example, a `stop.sh` or a lab (`other/deep-dive-labs/*.sh`) to check it**, not even with
   `--help`: it starts an environment. Use `bash -n <script>`; run an example with `playground run -f` only when asked.

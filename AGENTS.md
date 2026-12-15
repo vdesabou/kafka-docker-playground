@@ -7,7 +7,7 @@ Guidance for AI coding agents (Codex, Cursor, GitHub Copilot, Gemini…) working
 - **Find the `playground` command first**: `playground find-command "<question or symptom>"` (the catalog is
   [`docs/which-command.md`](docs/which-command.md)). Use the `playground` CLI, not raw `docker`, `curl` on REST APIs
   or `kafka-*` tools.
-- **One Docker daemon is shared by several sessions**: check `docker ps` before `playground run`, never kill
+- **One Docker daemon is shared by several sessions**: check `playground status` (🤝: another checkout's containers) before `playground run`, never kill
   containers you didn't start, never execute an example or a lab to check it (`bash -n` instead).
   Export `PLAYGROUND_AGENT=1` so that the CLI behaves for an agent (no log follow, no editor, no clipboard, no stop of
   another checkout's containers); Claude Code sets it implicitly with `CLAUDECODE=1`.

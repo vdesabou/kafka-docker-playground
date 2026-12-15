@@ -24,7 +24,7 @@ The commands to know once an example runs, and where to read more about each one
 | You want | Command | Read more |
 | --- | --- | --- |
 | to check that the container engine is ready | `playground doctor` | [Prerequisites](/how-to-use?id=☑️-prerequisites) |
-| to see what is running (example, containers, connectors, topics) | `playground status` | [Containers](/deep-dive-container-lifecycle?id=_2-looking-inside-status-exec-ssh-get-properties-cp) |
+| to see what is running (example, containers, web UIs, connectors, topics, faults still injected, a verdict) | `playground status` | [Containers](/deep-dive-container-lifecycle?id=_2-looking-inside-status-exec-ssh-get-properties-cp) |
 | to know which container is failing | `playground container display-error-all` | [The ERROR digest](/deep-dive-container-logs?id=_3-the-error-digest-errors) |
 | the errors of one container, de-duplicated | `playground container logs -c connect --errors --since 10m` | [The ERROR digest](/deep-dive-container-logs?id=_3-the-error-digest-errors) |
 | why a connector fails or does not move (status, errors, lag) | `playground connector diagnose --connector <c>` | [connector diagnose](/deep-dive-connector-troubleshooting?id=_2-connector-diagnose-four-steps-never-blocking) |
