@@ -61,11 +61,16 @@ export FLINK_TAG=2.2
 export FLINK_URL="https://repo.maven.apache.org/maven2/org/apache/flink/flink-sql-connector-kafka/5.0.0-2.2/flink-sql-connector-kafka-5.0.0-2.2.jar"
 playground run -f connect/connect-datagen-source/datagen-source.sh --enable-flink   # (any plaintext example)
 # 🐿️ Starting services with Flink
-# ❗ Downloading connectors from https://repo.maven.apache.org/…, full command executed will be 'wget -P /opt/flink/lib https://repo.maven.apache.org/…'
+# ❗ Downloading connectors from https://repo.maven.apache.org/…, full command executed will be '( wget -P /opt/flink/lib https://repo.maven.apache.org/… || wget -P /opt/flink/lib https://maven-central.storage-download.googleapis.com/… )'
 
 # or the example that does all of that and runs a streaming and a batch query
 playground run -f flink/flink-sql-kafka/flink-sql-kafka.sh
 ```
+
+The jar is downloaded by the `jobmanager`, `taskmanager` and `sql-client` containers themselves, before their
+entrypoint. When it comes from Maven Central, which answers `429 Too Many Requests` to busy CI runners, they retry
+from [Google's mirror of Maven Central](https://maven-central.storage-download.googleapis.com/maven2), hence the two
+`wget` of the line above.
 
 From Flink, Kafka is `broker:9092` and Schema Registry `http://schema-registry:8081` (the container names, as for
 connectors), not `localhost`.

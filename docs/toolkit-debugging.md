@@ -262,7 +262,7 @@ Example (from [`http_basic_auth.sh`](https://github.com/vdesabou/kafka-docker-pl
 cd ../../connect/connect-http-sink/
 if [ ! -f jcl-over-slf4j-2.0.7.jar ]
 then
-     curl -fsSL --retry 3 -O https://repo1.maven.org/maven2/org/slf4j/jcl-over-slf4j/2.0.7/jcl-over-slf4j-2.0.7.jar
+     maven_central_download org/slf4j/jcl-over-slf4j/2.0.7/jcl-over-slf4j-2.0.7.jar
 fi
 mkdir -p ../../confluent-hub/confluentinc-kafka-connect-http/lib/
 cp jcl-over-slf4j-2.0.7.jar ../../confluent-hub/confluentinc-kafka-connect-http/lib/jcl-over-slf4j-2.0.7.jar
@@ -271,6 +271,9 @@ cd -
 
 > [!NOTE]
 > It is already set in all HTTP sink examples.
+> `maven_central_download <path under maven2/> [<output file>]` is the playground helper every example uses to get a
+> jar from Maven Central: it falls back on [Google's mirror of Maven Central](https://maven-central.storage-download.googleapis.com/maven2)
+> when Maven Central answers `429 Too Many Requests`.
 
 Then you can enable TRACE logs on `org.apache.http`:
 

@@ -205,7 +205,7 @@ then
 fi
 if [ ! -f "$JARS_DIR/$SQLLINE_JAR" ]
 then
-    curl -fsSL -o "$JARS_DIR/$SQLLINE_JAR" "https://repo1.maven.org/maven2/sqlline/sqlline/${SQLLINE_VERSION}/${SQLLINE_JAR}"
+    maven_central_download "sqlline/sqlline/${SQLLINE_VERSION}/${SQLLINE_JAR}" "$JARS_DIR/$SQLLINE_JAR"
 fi
 
 log "Writing the connection properties: endpoint sql.${CLUSTER_REGION}.aws.confluent.cloud, catalog = environment $ENVIRONMENT, schema = cluster $CLUSTER_ID"

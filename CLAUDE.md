@@ -172,6 +172,7 @@ load skill **`kdp-repro-model`**. Never include customer-sensitive data.
 - Connector configs are heredocs with `$VAR` interpolation (unquoted `EOF`); Avro schemas piped to `playground topic produce` use quoted `<< 'EOF'` so `%g` and `$` survive.
 - ccloud examples start with `bootstrap_ccloud_environment "<cloud>" "<region>"` instead of `start-environment`, and name connectors `<TYPE>_$USER`.
 - Examples are deliberately minimal — optimised for automated testing and fast reproduction, not production hardening.
+- **A jar from Maven Central is downloaded with `maven_central_download <path under maven2/> [<output file>]`** (`utils_function.sh`), never a raw `curl` on `repo1.maven.org` / `repo.maven.apache.org`: it retries on Google's mirror when Maven Central answers `429 Too Many Requests` to the CI runners.
 - **Use the `playground` CLI, not raw `docker` / `curl` / `kafka-*`** — see the 🥈 table of `docs/which-command.md`. The CLI owns the compose-file/profile assembly and the state in `playground.ini`.
 
 ## Contributing: issues and pull requests

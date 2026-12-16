@@ -43592,7 +43592,7 @@ function dlq_tool_classes () {
     mkdir -p "$classes" "$DLQ_TOOL_CACHE/src"
     if [ ! -f "$DLQ_TOOL_CACHE/$jar" ]
     then
-      curl -sSfL -o "$DLQ_TOOL_CACHE/$jar" "https://repo1.maven.org/maven2/org/apache/kafka/kafka-clients/3.9.1/$jar" || { logerror "❌ could not download $jar"; rm -f "$DLQ_TOOL_CACHE/$jar"; return 1; }
+      maven_central_download "org/apache/kafka/kafka-clients/3.9.1/$jar" "$DLQ_TOOL_CACHE/$jar" || return 1
     fi
     cp "$source_file" "$DLQ_TOOL_CACHE/src/DlqTool.java"
     # compiled in a jdk container: the cp images have no compiler
@@ -52555,15 +52555,40 @@ function set_controller_nodes_settings() {
   fi
 }
 
+MAVEN_CENTRAL_URL="https://repo1.maven.org/maven2"
+# Google's mirror of Maven Central: Maven Central answers 429 Too Many Requests to busy CI runners (shared IP ranges)
+MAVEN_CENTRAL_MIRROR_URL="https://maven-central.storage-download.googleapis.com/maven2"
+
+# download a file of Maven Central, from Google's mirror when Maven Central fails:
+#   maven_central_download <path under maven2/> [<output file, default: its name in the current folder>]
+function maven_central_download () {
+  local path="$1" output="${2:-$(basename "$1")}" base
+  for base in "$MAVEN_CENTRAL_URL" "$MAVEN_CENTRAL_MIRROR_URL"
+  do
+    if curl -fsSL --retry 3 -o "$output" "$base/$path"
+    then
+      return 0
+    fi
+    logwarn "⚠️ could not download $(basename "$path") from $base"
+  done
+  rm -f "$output"
+  logerror "❌ could not download $path from Maven Central nor from its mirror $MAVEN_CENTRAL_MIRROR_URL"
+  return 1
+}
+
+# build_java_component_with_retry <component> <docker run ... mvn -s /tmp/settings.xml ...>
+# the retries mount scripts/settings-maven-central-mirror.xml instead of scripts/settings.xml: they resolve from
+# Google's mirror of Maven Central, in case the failure is Maven Central rate-limiting (HTTP 429)
 function build_java_component_with_retry() {
   local component="$1"
   shift
   local max_attempts=3
   local attempt
+  local -a cmd=("$@")
 
   for attempt in $(seq 1 $max_attempts)
   do
-    if "$@" > /tmp/result.log 2>&1
+    if "${cmd[@]}" > /tmp/result.log 2>&1
     then
       return 0
     fi
@@ -52573,7 +52598,8 @@ function build_java_component_with_retry() {
       tail -100 /tmp/result.log
       exit 1
     fi
-    logwarn "⚠️ failed to build java component $component (attempt $attempt/$max_attempts), retrying in case it's transient (e.g. Maven Central rate-limiting)"
+    logwarn "⚠️ failed to build java component $component (attempt $attempt/$max_attempts), retrying with the mirror of Maven Central in case it's transient (e.g. Maven Central rate-limiting)"
+    cmd=("${@//scripts\/settings.xml:/scripts/settings-maven-central-mirror.xml:}")
     sleep $((attempt * 15))
   done
 }
@@ -53297,7 +53323,15 @@ function get_3rdparty_file () {
   if [ -n "$public_url" ]
   then
     log "📥 downloading $file from $public_url"
-    if ! curl -fsSL --retry 3 -o "$file.tmp" "$public_url"
+    if [[ "$public_url" == "$MAVEN_CENTRAL_URL/"* ]]
+    then
+      # Maven Central answers 429 to busy CI runners: fall back on its Google mirror
+      if ! maven_central_download "${public_url#$MAVEN_CENTRAL_URL/}" "$file.tmp"
+      then
+        rm -f "$file.tmp"
+        return 1
+      fi
+    elif ! curl -fsSL --retry 3 -o "$file.tmp" "$public_url"
     then
       rm -f "$file.tmp"
       logerror "❌ could not download $file from $public_url"
@@ -55578,7 +55612,7 @@ function benchmark_jms_producer_classes () {
   if [ ! -f "$cache/classes/BenchmarkJmsProducer.class" ] || [ "$source_file" -nt "$cache/classes/BenchmarkJmsProducer.class" ]
   then
     mkdir -p "$cache/classes"
-    [ -f "$cache/javax.jms-api-2.0.1.jar" ] || curl -sSL -o "$cache/javax.jms-api-2.0.1.jar" https://repo1.maven.org/maven2/javax/jms/javax.jms-api/2.0.1/javax.jms-api-2.0.1.jar
+    [ -f "$cache/javax.jms-api-2.0.1.jar" ] || maven_central_download javax/jms/javax.jms-api/2.0.1/javax.jms-api-2.0.1.jar "$cache/javax.jms-api-2.0.1.jar" || return 1
     cp "$source_file" "$cache/"
     # compiled in a jdk container: the connect image has no compiler
     docker run --rm -v "$cache:/w" eclipse-temurin:17-jdk javac --release 8 -cp /w/javax.jms-api-2.0.1.jar -d /w/classes /w/BenchmarkJmsProducer.java > /dev/null 2>&1 || { logerror "❌ could not compile BenchmarkJmsProducer"; return 1; }

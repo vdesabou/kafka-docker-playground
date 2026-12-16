@@ -5,8 +5,17 @@ logging() {
 }
 # Allow users to provide URL for what to download
 if [ -n "$FLINK_URL" ]; then
-    logging "❗ Downloading connectors from $FLINK_URL, full command executed will be 'wget -P /opt/flink/lib $FLINK_URL' "
-    flink_connectors="wget -P /opt/flink/lib $FLINK_URL && "
+    # the jars are downloaded by the flink containers themselves: when they come from Maven Central, which answers
+    # 429 Too Many Requests to busy CI runners, retry from its Google mirror (maven_central_download can't be used here)
+    flink_url_mirror="${FLINK_URL//https:\/\/repo.maven.apache.org\/maven2/$MAVEN_CENTRAL_MIRROR_URL}"
+    flink_url_mirror="${flink_url_mirror//https:\/\/repo1.maven.org\/maven2/$MAVEN_CENTRAL_MIRROR_URL}"
+    if [ "$flink_url_mirror" != "$FLINK_URL" ]; then
+        flink_download="( wget -P /opt/flink/lib $FLINK_URL || wget -P /opt/flink/lib $flink_url_mirror )"
+    else
+        flink_download="wget -P /opt/flink/lib $FLINK_URL"
+    fi
+    logging "❗ Downloading connectors from $FLINK_URL, full command executed will be '$flink_download' "
+    flink_connectors="$flink_download && "
     export flink_connectors
 else
     export flink_connectors=""
