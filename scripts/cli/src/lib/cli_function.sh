@@ -10898,7 +10898,7 @@ function dlq_tool_classes () {
     mkdir -p "$classes" "$DLQ_TOOL_CACHE/src"
     if [ ! -f "$DLQ_TOOL_CACHE/$jar" ]
     then
-      curl -sSfL -o "$DLQ_TOOL_CACHE/$jar" "https://repo1.maven.org/maven2/org/apache/kafka/kafka-clients/3.9.1/$jar" || { logerror "❌ could not download $jar"; rm -f "$DLQ_TOOL_CACHE/$jar"; return 1; }
+      maven_central_download "org/apache/kafka/kafka-clients/3.9.1/$jar" "$DLQ_TOOL_CACHE/$jar" || return 1
     fi
     cp "$source_file" "$DLQ_TOOL_CACHE/src/DlqTool.java"
     # compiled in a jdk container: the cp images have no compiler

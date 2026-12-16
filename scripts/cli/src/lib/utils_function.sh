@@ -1531,15 +1531,40 @@ function set_controller_nodes_settings() {
   fi
 }
 
+MAVEN_CENTRAL_URL="https://repo1.maven.org/maven2"
+# Google's mirror of Maven Central: Maven Central answers 429 Too Many Requests to busy CI runners (shared IP ranges)
+MAVEN_CENTRAL_MIRROR_URL="https://maven-central.storage-download.googleapis.com/maven2"
+
+# download a file of Maven Central, from Google's mirror when Maven Central fails:
+#   maven_central_download <path under maven2/> [<output file, default: its name in the current folder>]
+function maven_central_download () {
+  local path="$1" output="${2:-$(basename "$1")}" base
+  for base in "$MAVEN_CENTRAL_URL" "$MAVEN_CENTRAL_MIRROR_URL"
+  do
+    if curl -fsSL --retry 3 -o "$output" "$base/$path"
+    then
+      return 0
+    fi
+    logwarn "⚠️ could not download $(basename "$path") from $base"
+  done
+  rm -f "$output"
+  logerror "❌ could not download $path from Maven Central nor from its mirror $MAVEN_CENTRAL_MIRROR_URL"
+  return 1
+}
+
+# build_java_component_with_retry <component> <docker run ... mvn -s /tmp/settings.xml ...>
+# the retries mount scripts/settings-maven-central-mirror.xml instead of scripts/settings.xml: they resolve from
+# Google's mirror of Maven Central, in case the failure is Maven Central rate-limiting (HTTP 429)
 function build_java_component_with_retry() {
   local component="$1"
   shift
   local max_attempts=3
   local attempt
+  local -a cmd=("$@")
 
   for attempt in $(seq 1 $max_attempts)
   do
-    if "$@" > /tmp/result.log 2>&1
+    if "${cmd[@]}" > /tmp/result.log 2>&1
     then
       return 0
     fi
@@ -1549,7 +1574,8 @@ function build_java_component_with_retry() {
       tail -100 /tmp/result.log
       exit 1
     fi
-    logwarn "⚠️ failed to build java component $component (attempt $attempt/$max_attempts), retrying in case it's transient (e.g. Maven Central rate-limiting)"
+    logwarn "⚠️ failed to build java component $component (attempt $attempt/$max_attempts), retrying with the mirror of Maven Central in case it's transient (e.g. Maven Central rate-limiting)"
+    cmd=("${@//scripts\/settings.xml:/scripts/settings-maven-central-mirror.xml:}")
     sleep $((attempt * 15))
   done
 }
