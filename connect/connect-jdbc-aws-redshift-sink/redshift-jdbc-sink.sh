@@ -102,7 +102,7 @@ done
 log "AWS Redshift cluster $CLUSTER_NAME has started!"
 
 log "Create a security group"
-GROUP_ID=$(aws ec2 create-security-group --group-name sg$CLUSTER_NAME --description "playground aws redshift" | jq -r .GroupId)
+GROUP_ID=$(aws ec2 create-security-group --group-name sg$CLUSTER_NAME --description "playground aws redshift" --tag-specifications "ResourceType=security-group,Tags=[{Key=cflt_managed_by,Value=user},{Key=cflt_managed_id,Value=$USER}]" | jq -r .GroupId)
 log "Allow ingress traffic from 0.0.0.0/0 on port 5439"
 aws ec2 authorize-security-group-ingress --group-id $GROUP_ID --protocol tcp --port 5439 --cidr "0.0.0.0/0"
 log "Modify AWS Redshift cluster to use the security group $GROUP_ID"
