@@ -12,6 +12,9 @@ NB_TASKS=6
 WORKERS="connect connect2 connect3"
 # CONNECT_SCHEDULED_REBALANCE_MAX_DELAY_MS of docker-compose.plaintext.yml
 SCHEDULED_REBALANCE_MAX_DELAY_SECONDS=120
+# CONNECT_INTER_WORKER_KEY_TTL_MS of docker-compose.plaintext.yml (default 3600000, 1 hour)
+INTER_WORKER_KEY_TTL_SECONDS=60
+CONFIG_TOPIC=connect-configs
 
 # The tasks a worker really runs: the connector-running-task-count JMX metric of that worker (0 when it is down).
 # The status of the connector (REST API, status topic) is not enough: it keeps the last state each worker wrote, so
@@ -84,6 +87,12 @@ function wait_for_tasks_moved_off () {
   echo $(( SECONDS - since ))
 }
 
+# the session key records of the config topic (KIP-507): the leader writes one at startup, then every
+# inter.worker.key.ttl.ms. grep returns 1 when there is none, and the example runs with set -e
+function session_key_records () {
+  playground topic consume --topic "$CONFIG_TOPIC" 2>/dev/null | grep "Key:session-key" || true
+}
+
 function leader_name () {
   playground connector display-leader-name 2>/dev/null | tail -1
 }
@@ -151,6 +160,26 @@ then
   logerror "❌ the forged internal request was not refused for its signature"
   exit 1
 fi
+# the customer version of the same refusal: one worker configured with inter.worker.signature.algorithm (or
+# inter.worker.verification.algorithms) that the others do not accept, for example after a FIPS change
+log "🔐 an internal request signed with an algorithm this worker does not accept is refused, and the message names the configuration to fix"
+unsupported=$(curl -s -X POST -H "Content-Type: application/json" -H "X-Connect-Authorization: bm90LXRoZS1zZXNzaW9uLWtleQ==" -H "X-Connect-Request-Signature-Algorithm: HmacSHA1" --data '[]' "http://localhost:8083/connectors/$CONNECTOR/tasks")
+echo "$unsupported"
+if ! echo "$unsupported" | grep -q "does not support"
+then
+  logerror "❌ the request signed with HmacSHA1 was not refused by a worker that only accepts [HmacSHA256]"
+  exit 1
+fi
+
+log "🔑 the key the workers sign with is a record of the config topic, written by the leader:"
+session_key_records | tail -1
+first_session_key=$(session_key_records | tail -1 | sed 's/.*"key":"\([^"]*\)".*/\1/')
+if [[ -z "$first_session_key" ]]
+then
+  logerror "❌ no session-key record in the config topic although connect.protocol is sessioned"
+  exit 1
+fi
+log "⚠️ anybody who can read the config topic can sign internal requests: it needs its ACLs, like the offsets and status topics"
 
 log "2️⃣ Leader election"
 move_leadership_off_connect
@@ -258,3 +287,15 @@ playground container logs --container "$new_leader" --no-follow --grep "Clearing
 log "▶️ starting $leader again"
 playground container start --container "$leader"
 wait_for_balanced_tasks 120
+
+log "7️⃣ KIP-507: the leader has rotated the session key every ${INTER_WORKER_KEY_TTL_SECONDS} seconds (inter.worker.key.ttl.ms) since the start of the example"
+nb_session_keys=$(session_key_records | wc -l | tr -d ' ')
+last_session_key=$(session_key_records | tail -1 | sed 's/.*"key":"\([^"]*\)".*/\1/')
+session_key_records | tail -1
+log "📋 $nb_session_keys session keys written in $CONFIG_TOPIC since the workers started"
+if [[ "$last_session_key" == "$first_session_key" ]]
+then
+  logerror "❌ the session key never changed although inter.worker.key.ttl.ms is ${INTER_WORKER_KEY_TTL_SECONDS} seconds and the example ran for $(( SECONDS / 60 )) minutes"
+  exit 1
+fi
+log "✅ the key changed: a worker that keeps an old key (a long GC pause, a clock far off) sees its internal requests refused until it reads the new one from the config topic"
