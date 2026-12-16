@@ -32,15 +32,6 @@ Name of the Couchbase user to authenticate as.
 	 - Importance: HIGH
 	 - Required: true
 
-🔘 couchbase.bootstrap.timeout
-
-On startup, the connector will wait this long for a Couchbase connection to be established. If a connection is not established before the timeout expires, the connector will terminate.
-
-	 - Type: STRING
-	 - Default: 30s
-	 - Importance: MEDIUM
-	 - Required: false
-
 🔘 couchbase.seed.nodes
 
 Addresses of Couchbase Server nodes, delimited by commas.
@@ -65,51 +56,18 @@ Setting the 'couchbase.network' config property to 'default' or 'external' force
 	 - Importance: MEDIUM
 	 - Required: false
 
+🔘 couchbase.bootstrap.timeout
+
+On startup, the connector will wait this long for a Couchbase connection to be established. If a connection is not established before the timeout expires, the connector will terminate.
+
+	 - Type: STRING
+	 - Default: 30s
+	 - Importance: MEDIUM
+	 - Required: false
+
 ==========================
 Security
 ==========================
-🔘 couchbase.trust.store.password
-
-Password for accessing the trust store.
-
-May be overridden with the KAFKA_COUCHBASE_TRUST_STORE_PASSWORD environment variable.
-
-	 - Type: PASSWORD
-	 - Default: [hidden]
-	 - Importance: MEDIUM
-	 - Required: false
-
-🔘 couchbase.enable.tls
-
-Use secure connection to Couchbase Server.
-
-If true, you must also tell the connector which certificate to trust. Specify a certificate file with 'couchbase.trust.certificate.path', or a Java keystore file with 'couchbase.trust.store.path' and 'couchbase.trust.store.password'.
-
-	 - Type: BOOLEAN
-	 - Default: false
-	 - Importance: MEDIUM
-	 - Required: false
-
-🔘 couchbase.enable.hostname.verification
-
-Set this to `false` to disable TLS hostname verification for Couchbase connections. Less secure, but might be required if for some reason you can't issue a certificate whose Subject Alternative Names match the hostname used to connect to the server. Only disable if you understand the impact and can accept the risks.
-
-	 - Type: BOOLEAN
-	 - Default: true
-	 - Importance: MEDIUM
-	 - Required: false
-
-🔘 couchbase.trust.store.path
-
-Absolute filesystem path to the Java keystore holding the CA certificate used by Couchbase Server.
-
-If you want to use a PEM file instead of a Java keystore, specify `couchbase.trust.certificate.path` instead.
-
-	 - Type: STRING
-	 - Default: 
-	 - Importance: MEDIUM
-	 - Required: false
-
 🔘 couchbase.trust.certificate.path
 
 Absolute filesystem path to the PEM file containing the CA certificate used by Couchbase Server.
@@ -151,6 +109,48 @@ Note that this config is considered advanced, please only customize the cipher l
 
 	 - Type: LIST
 	 - Default: 
+	 - Importance: MEDIUM
+	 - Required: false
+
+🔘 couchbase.enable.tls
+
+Use secure connection to Couchbase Server.
+
+If true, you must also tell the connector which certificate to trust. Specify a certificate file with 'couchbase.trust.certificate.path', or a Java keystore file with 'couchbase.trust.store.path' and 'couchbase.trust.store.password'.
+
+	 - Type: BOOLEAN
+	 - Default: false
+	 - Importance: MEDIUM
+	 - Required: false
+
+🔘 couchbase.enable.hostname.verification
+
+Set this to `false` to disable TLS hostname verification for Couchbase connections. Less secure, but might be required if for some reason you can't issue a certificate whose Subject Alternative Names match the hostname used to connect to the server. Only disable if you understand the impact and can accept the risks.
+
+	 - Type: BOOLEAN
+	 - Default: true
+	 - Importance: MEDIUM
+	 - Required: false
+
+🔘 couchbase.trust.store.path
+
+Absolute filesystem path to the Java keystore holding the CA certificate used by Couchbase Server.
+
+If you want to use a PEM file instead of a Java keystore, specify `couchbase.trust.certificate.path` instead.
+
+	 - Type: STRING
+	 - Default: 
+	 - Importance: MEDIUM
+	 - Required: false
+
+🔘 couchbase.trust.store.password
+
+Password for accessing the trust store.
+
+May be overridden with the KAFKA_COUCHBASE_TRUST_STORE_PASSWORD environment variable.
+
+	 - Type: PASSWORD
+	 - Default: [hidden]
 	 - Importance: MEDIUM
 	 - Required: false
 
