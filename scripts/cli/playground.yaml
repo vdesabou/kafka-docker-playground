@@ -8384,6 +8384,11 @@ subcommands:
       Starts again a container stopped with 'playground container stop' or
       'playground container kill', keeping its definition and its data. For a
       Connect worker, waits until its REST API answers.
+
+      --no-wait returns as soon as the container is started: a worker that
+      cannot finish its startup (the brokers are unreachable) answers 503
+      starting on /health and nothing on /connectors, so waiting for the
+      REST API would always fail. See 'playground connector worker-health'.
     usage: playground container start [OPTIONS]
     options:
     - names:
@@ -8395,6 +8400,11 @@ subcommands:
       description: "\U0001F433 container name (or pod name when cfk environment is
         used)\n\n\U0001F393 Tip: you can pass multiple containers by specifying --container
         multiple times\n\nRepeatable: ✓ Yes\nDefault value: connect"
+    - names:
+      - "--no-wait"
+      argument: ''
+      description: "\U0001F680 Return as soon as the container is started, without
+        waiting for the REST API of a Connect worker"
   - name: set-environment-variables
     description: "\U0001F4E6 Set environment variable(s) for a container\n\nThe container
       is recreated with them. The values are remembered: a\nlater call (on the same
@@ -17631,6 +17641,54 @@ subcommands:
         the PLAYGROUND_CLUSTER environment variable, else the value set with 'playground
         state set run.cluster <cluster>'. Ignored in the other environments.\n\nAllowed
         values: us, europe"
+  - name: worker-health
+    description: "\U0001FA7A Health of the Connect workers (GET /health, KIP-1017)\n\nSays
+      whether each worker is able to work, which \"curl /connectors\" does\nnot: the
+      health endpoint is served by the herder tick thread, the same\nthread that reads
+      the config topic, runs the rebalances and answers the\nconnector endpoints.\n\n
+      \ - ✅ 200 healthy: startup is done and the worker answers\n  - ⏳ 503 starting:
+      startup is not finished (reading the internal\n    topics, joining the group).
+      Every other endpoint fails meanwhile,\n    usually with \"Cannot complete request
+      momentarily due to no known\n    leader URL\"\n  - ❌ 500 unhealthy: startup
+      is done, but the thread did not answer\n    within the 10 seconds the endpoint
+      waits: it is blocked, and the\n    /connectors endpoints hang or time out too\n
+      \ - \U0001F480 no answer at all: the REST API does not listen (the container
+      is\n    starting or gone)\n\nChecks connect, connect2 and connect3 when they
+      run (--worker for one of\nthem), the port-forwarded service on cfk. Exits 1
+      when a worker is not\nhealthy, so it can gate a script, with --wait-healthy
+      to wait for the\nworkers to be up.\n\nThe endpoint needs Apache Kafka 3.9 /
+      CP 7.9 or later (\U0001F937 404 before\nthat).\n\n☁️ Fully managed: not supported\n\n\U0001F36A
+      Deep dive: https://kafka-docker-playground.io/#/deep-dive-connector-troubleshooting"
+    usage: playground connector worker-health [OPTIONS]
+    options:
+    - names:
+      - "--cluster"
+      argument: CLUSTER
+      description: "\U0001F30D Cluster to use in an mdc-* environment (us or europe)\n\nDefault:
+        the PLAYGROUND_CLUSTER environment variable, else the value set with 'playground
+        state set run.cluster <cluster>'. Ignored in the other environments.\n\nAllowed
+        values: us, europe"
+    - names:
+      - "--worker"
+      argument: WORKER
+      description: "\U0001F50D Only this worker (connect, connect2, connect3), instead
+        of every running one"
+    - names:
+      - "--wait-healthy"
+      argument: ''
+      description: "⏳ Wait until every worker is healthy (up to --max-wait seconds)"
+    - names:
+      - "--max-wait"
+      argument: MAX-WAIT
+      description: |-
+        ⏳ Maximum time to wait with --wait-healthy, in seconds (default 120)
+
+        Default value: 120
+    - names:
+      - "--json"
+      argument: ''
+      description: "\U0001F4DC Output as json, one entry per worker (http_code, status,
+        message, healthy)"
   - name: translate
     description: "\U0001F4B1 Translate Self Managed Connector Plugin Configurations
       to Fully Managed Connector Plugin Configuration\n\nTakes the configuration of

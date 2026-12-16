@@ -1,0 +1,18 @@
+---
+services:
+  connect:
+    environment:
+      # only the FileStream connectors, the worker starts faster
+      CONNECT_PLUGIN_PATH: /usr/share/filestream-connectors
+    # The entrypoint of the image waits for the brokers (cub kafka-ready) before it starts the worker, so a worker
+    # never starts while the brokers are unreachable. Skipping that wait (configure + launch, without ensure) gives
+    # the behaviour of a Connect pod on Kubernetes, which does start and then reports "starting" on GET /health.
+    command:
+      - bash
+      - -c
+      - |
+        . /etc/confluent/docker/bash-config
+        . /etc/confluent/docker/mesos-setup.sh
+        . /etc/confluent/docker/apply-mesos-overrides
+        /etc/confluent/docker/configure
+        exec /etc/confluent/docker/launch

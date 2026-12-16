@@ -2757,6 +2757,65 @@ commands:
   examples:
   - playground connector display-leader-name
 
+- name: worker-health
+  help: |-
+    🩺 Health of the Connect workers (GET /health, KIP-1017)
+
+    Says whether each worker is able to work, which "curl /connectors" does
+    not: the health endpoint is served by the herder tick thread, the same
+    thread that reads the config topic, runs the rebalances and answers the
+    connector endpoints.
+
+      - ✅ 200 healthy: startup is done and the worker answers
+      - ⏳ 503 starting: startup is not finished (reading the internal
+        topics, joining the group). Every other endpoint fails meanwhile,
+        usually with "Cannot complete request momentarily due to no known
+        leader URL"
+      - ❌ 500 unhealthy: startup is done, but the thread did not answer
+        within the 10 seconds the endpoint waits: it is blocked, and the
+        /connectors endpoints hang or time out too
+      - 💀 no answer at all: the REST API does not listen (the container is
+        starting or gone)
+
+    Checks connect, connect2 and connect3 when they run (--worker for one of
+    them), the port-forwarded service on cfk. Exits 1 when a worker is not
+    healthy, so it can gate a script, with --wait-healthy to wait for the
+    workers to be up.
+
+    The endpoint needs Apache Kafka 3.9 / CP 7.9 or later (🤷 404 before
+    that).
+
+    ☁️ Fully managed: not supported
+
+    🍪 Deep dive: https://kafka-docker-playground.io/#/deep-dive-connector-troubleshooting
+  flags:
+  - import: src/flags/cluster.yml
+  - long: --worker
+    arg: worker
+    required: false
+    help: |-
+      🔍 Only this worker (connect, connect2, connect3), instead of every running one
+  - long: --wait-healthy
+    required: false
+    help: |-
+      ⏳ Wait until every worker is healthy (up to --max-wait seconds)
+  - long: --max-wait
+    arg: max-wait
+    required: false
+    validate: integer
+    default: "120"
+    help: |-
+      ⏳ Maximum time to wait with --wait-healthy, in seconds (default 120)
+  - long: --json
+    required: false
+    help: |-
+      📜 Output as json, one entry per worker (http_code, status, message, healthy)
+  examples:
+  - playground connector worker-health
+  - playground connector worker-health --worker connect2
+  - playground connector worker-health --wait-healthy --max-wait 180
+  - playground connector worker-health --json
+
 - name: translate
   help: |
     💱 Translate Self Managed Connector Plugin Configurations to Fully Managed Connector Plugin Configuration

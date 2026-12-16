@@ -292,7 +292,9 @@ do
         else status="🤔 UNKNOWN (API Error)"; fi
         
         status_display="$status"
-        tasks=$(echo "$curl_output" | jq -r '.tasks[] | "\(.id):\(.state)"' | tr '\n' ',' | sed 's/,$/\n/')
+        # .tasks[]? : a connector that does not exist, or a worker that cannot answer, gives no JSON at all, and
+        # 'jq: error (at <stdin>:1): Cannot iterate over null (null)' was printed above the table
+        tasks=$(echo "$curl_output" | jq -r '.tasks[]? | "\(.id):\(.state)"' | tr '\n' ',' | sed 's/,$/\n/')
 
         if [[ "$multiple_connect_workers_running" == true ]]
         then
