@@ -423,6 +423,31 @@ function ansible_curl_security () {
   echo "--cacert $root/environment/ansible/inventory/ca.pem --resolve $1:$2:127.0.0.1"
 }
 
+# GET /health of a Connect worker (KIP-1017, Apache Kafka 3.9 / CP 7.9 and later):
+#   connect_worker_health_probe <base url of the worker> [<curl --max-time, default 30>]
+# sets health_code (000 when the worker does not answer at all, 404 before KIP-1017), health_body,
+# health_status (healthy|starting|unhealthy) and health_message. Never fails: the caller reads health_code
+function connect_worker_health_probe () {
+  local url="$1" max_time="${2:-30}" response
+  health_code=""
+  health_body=""
+  health_status=""
+  health_message=""
+  # || true: curl exits 7 when nothing listens, and the CLI runs with set -e
+  response=$(curl $security -s -m "$max_time" -w '\n%{http_code}' "$url/health" 2>/dev/null) || true
+  health_code=$(echo "$response" | tail -1)
+  health_body=$(echo "$response" | sed '$d')
+  if [[ -z "$health_code" ]] || [[ "$health_code" == "000" ]]
+  then
+    health_code="000"
+    return
+  fi
+  # || true: a worker that has bound its REST port but not registered its resources answers 404 with an HTML error
+  # page, and jq exits 5 on it (the CLI runs with set -e, so the command would die silently)
+  health_status=$(echo "$health_body" | jq -r '.status // empty' 2>/dev/null) || true
+  health_message=$(echo "$health_body" | jq -r '.message // empty' 2>/dev/null) || true
+}
+
 function get_connect_url_and_security() {
   get_environment_used
 
