@@ -25,7 +25,7 @@ fi
 
 if [ ! -f debezium-connector-mariadb-${CONNECTOR_TAG}.tar.gz ]
 then
-    curl -L -o debezium-connector-mariadb-${CONNECTOR_TAG}.tar.gz https://repo1.maven.org/maven2/io/debezium/debezium-connector-mariadb/${CONNECTOR_TAG}.Final/debezium-connector-mariadb-${CONNECTOR_TAG}.Final-plugin.tar.gz
+    maven_central_download "io/debezium/debezium-connector-mariadb/${CONNECTOR_TAG}.Final/debezium-connector-mariadb-${CONNECTOR_TAG}.Final-plugin.tar.gz" "debezium-connector-mariadb-${CONNECTOR_TAG}.tar.gz"
 fi
 # extract the requested version only: the jars of another version left in the folder would be loaded too
 rm -rf debezium-connector-mariadb

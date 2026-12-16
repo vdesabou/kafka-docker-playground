@@ -13,7 +13,7 @@ fi
 
 if [ ! -f debezium-connector-oracle-${CONNECTOR_TAG}.tar.gz ]
 then
-    curl -L -o debezium-connector-oracle-${CONNECTOR_TAG}.tar.gz https://repo1.maven.org/maven2/io/debezium/debezium-connector-oracle/${CONNECTOR_TAG}.Final/debezium-connector-oracle-${CONNECTOR_TAG}.Final-plugin.tar.gz
+    maven_central_download "io/debezium/debezium-connector-oracle/${CONNECTOR_TAG}.Final/debezium-connector-oracle-${CONNECTOR_TAG}.Final-plugin.tar.gz" "debezium-connector-oracle-${CONNECTOR_TAG}.tar.gz"
     tar xvfz debezium-connector-oracle-${CONNECTOR_TAG}.tar.gz
 fi
 

@@ -2299,7 +2299,15 @@ function get_3rdparty_file () {
   if [ -n "$public_url" ]
   then
     log "📥 downloading $file from $public_url"
-    if ! curl -fsSL --retry 3 -o "$file.tmp" "$public_url"
+    if [[ "$public_url" == "$MAVEN_CENTRAL_URL/"* ]]
+    then
+      # Maven Central answers 429 to busy CI runners: fall back on its Google mirror
+      if ! maven_central_download "${public_url#$MAVEN_CENTRAL_URL/}" "$file.tmp"
+      then
+        rm -f "$file.tmp"
+        return 1
+      fi
+    elif ! curl -fsSL --retry 3 -o "$file.tmp" "$public_url"
     then
       rm -f "$file.tmp"
       logerror "❌ could not download $file from $public_url"
@@ -4578,7 +4586,7 @@ function benchmark_jms_producer_classes () {
   if [ ! -f "$cache/classes/BenchmarkJmsProducer.class" ] || [ "$source_file" -nt "$cache/classes/BenchmarkJmsProducer.class" ]
   then
     mkdir -p "$cache/classes"
-    [ -f "$cache/javax.jms-api-2.0.1.jar" ] || curl -sSL -o "$cache/javax.jms-api-2.0.1.jar" https://repo1.maven.org/maven2/javax/jms/javax.jms-api/2.0.1/javax.jms-api-2.0.1.jar
+    [ -f "$cache/javax.jms-api-2.0.1.jar" ] || maven_central_download javax/jms/javax.jms-api/2.0.1/javax.jms-api-2.0.1.jar "$cache/javax.jms-api-2.0.1.jar" || return 1
     cp "$source_file" "$cache/"
     # compiled in a jdk container: the connect image has no compiler
     docker run --rm -v "$cache:/w" eclipse-temurin:17-jdk javac --release 8 -cp /w/javax.jms-api-2.0.1.jar -d /w/classes /w/BenchmarkJmsProducer.java > /dev/null 2>&1 || { logerror "❌ could not compile BenchmarkJmsProducer"; return 1; }

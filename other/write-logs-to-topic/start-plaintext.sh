@@ -15,7 +15,7 @@ else
     if [ ! -f "${DIR}/kafka-log4j-appender.jar" ]
     then
         log "⬇️ Downloading kafka-log4j-appender ${KAFKA_LOG4J_APPENDER_VERSION} from Maven Central"
-        curl -sSfL -o "${DIR}/kafka-log4j-appender.jar" "https://repo1.maven.org/maven2/org/apache/kafka/kafka-log4j-appender/${KAFKA_LOG4J_APPENDER_VERSION}/kafka-log4j-appender-${KAFKA_LOG4J_APPENDER_VERSION}.jar"
+        maven_central_download "org/apache/kafka/kafka-log4j-appender/${KAFKA_LOG4J_APPENDER_VERSION}/kafka-log4j-appender-${KAFKA_LOG4J_APPENDER_VERSION}.jar" "${DIR}/kafka-log4j-appender.jar"
     fi
     DOCKER_COMPOSE_OVERRIDE_FILE="${PWD}/docker-compose.plaintext.log4j1.yml"
 fi

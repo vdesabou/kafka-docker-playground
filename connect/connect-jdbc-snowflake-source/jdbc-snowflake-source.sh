@@ -26,7 +26,7 @@ cd ../../connect/connect-jdbc-snowflake-source
 if [ ! -f ${PWD}/snowflake-jdbc-${SNOWFLAKE_JDBC_VERSION}.jar ]
 then
      log "Downloading snowflake-jdbc-${SNOWFLAKE_JDBC_VERSION}.jar"
-     curl -fsSL --retry 3 -O https://repo1.maven.org/maven2/net/snowflake/snowflake-jdbc/${SNOWFLAKE_JDBC_VERSION}/snowflake-jdbc-${SNOWFLAKE_JDBC_VERSION}.jar
+     maven_central_download "net/snowflake/snowflake-jdbc/${SNOWFLAKE_JDBC_VERSION}/snowflake-jdbc-${SNOWFLAKE_JDBC_VERSION}.jar"
 fi
 cd -
 
