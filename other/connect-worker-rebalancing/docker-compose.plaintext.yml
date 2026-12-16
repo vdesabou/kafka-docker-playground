@@ -14,7 +14,8 @@ services:
       # config topic and the internal REST requests between workers are signed with it. Rotated every
       # inter.worker.key.ttl.ms (default 1 hour)
       CONNECT_CONNECT_PROTOCOL: sessioned
-      CONNECT_INTER_WORKER_KEY_TTL_MS: 3600000
+      # 60000 instead of the default 3600000 (1 hour): the leader rotates the session key during the example
+      CONNECT_INTER_WORKER_KEY_TTL_MS: 60000
       # the assignor explains its decisions (lost tasks, delay) at DEBUG
       CONNECT_LOG4J_LOGGERS: org.apache.zookeeper=ERROR,org.I0Itec.zkclient=ERROR,org.reflections=ERROR,org.apache.kafka.connect.runtime.rest.RestServer=ERROR,org.apache.kafka.connect.runtime.distributed.IncrementalCooperativeAssignor=DEBUG
 

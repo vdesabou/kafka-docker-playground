@@ -27,7 +27,8 @@ It also shows two things that are easy to get wrong in a support case:
 - **Signed internal requests** ([KIP-507](https://cwiki.apache.org/confluence/display/KAFKA/KIP-507%3A+Securing+Internal+Connect+REST+Endpoints)):
   with `connect.protocol=sessioned` (the default since Apache Kafka 2.4), the leader distributes a session key through
   the config topic, and the internal REST requests between workers (a follower sending task configs to the leader) are
-  signed with it. A request without a signature, or with another key, is refused.
+  signed with it. A request without a signature, with another key, or signed with an algorithm the worker does not
+  accept, is refused. The key is a record of the config topic, rotated every `inter.worker.key.ttl.ms`.
 
 ## How to run
 
@@ -47,7 +48,7 @@ The script sets `ENABLE_CONNECT_NODES=true` itself (the same as `--enable-multip
 | `scheduled.rebalance.max.delay.ms` | `120000` | `300000` (5 minutes) | shorter, to keep the example short |
 | `task.shutdown.graceful.timeout.ms` | `10000` | `5000` | how long a worker waits for its tasks to stop on a shutdown or a revocation |
 | `connect.protocol` | `sessioned` | `sessioned` | written out to show it: `eager` disables incremental cooperative rebalancing, `compatible` disables the signed requests |
-| `inter.worker.key.ttl.ms` | `3600000` | `3600000` | how often the leader rotates the session key |
+| `inter.worker.key.ttl.ms` | `60000` | `3600000` (1 hour) | how often the leader rotates the session key: shorter, so the example sees it rotate |
 | logger `org.apache.kafka.connect.runtime.distributed.IncrementalCooperativeAssignor` | `DEBUG` | `INFO` | the leader explains its decisions (lost tasks, delay) only at DEBUG |
 
 ## What the script does
@@ -58,11 +59,24 @@ restarted first, which moves the leadership to another worker.
 
 1. Creates the connector and waits for 2 tasks on each worker.
 2. 🔐 Checks that the group uses the sessioned protocol (`Joined group at generation 4 with protocol version 2`), and
-   sends 2 requests to the internal endpoint `POST /connectors/<name>/tasks`:
+   sends 3 requests to the internal endpoint `POST /connectors/<name>/tasks`: without a signature, with a signature
+   made with another key, and with an algorithm the worker does not accept.
 
    ```text
    {"error_code":400,"message":"Internal request missing required signature"}
    {"error_code":403,"message":"Internal request contained invalid signature."}
+   {"error_code":400,"message":"This worker does not support the 'HmacSHA1' key signing algorithm used by other workers. This worker is currently configured to use: [HmacSHA256]. Check that all workers' configuration files permit the same set of signature algorithms, and correct any misconfigured worker and restart it."}
+   ```
+
+   The last one is what a customer gets when one worker has another `inter.worker.signature.algorithm`, or an
+   `inter.worker.verification.algorithms` that does not list the algorithm the others sign with (a FIPS change, a
+   half-finished rolling update): the connector stays in place, but no new task configuration can be written.
+
+   🔑 Then it reads the session key the workers sign with, in the config topic:
+
+   ```text
+   CreateTime:2026-12-16 15:28:29.606|Partition:0|Offset:0|Headers:NO_HEADERS|Key:session-key|Value:{"key":"FReglHjph9IYmXgddt7h6gekOB3idH0keXF0mjkj67s=","algorithm":"HmacSHA256","creation-timestamp":1797431309598}
+   ⚠️ anybody who can read the config topic can sign internal requests: it needs its ACLs, like the offsets and status topics
    ```
 
 3. Stops the leader cleanly with `playground container stop`: its tasks move at once, and a new leader is elected.
@@ -119,6 +133,15 @@ restarted first, which moves the leadership to another worker.
    DEBUG [Worker clientId=connect-connect2:8083, groupId=connect-cluster] Clearing the view of previous assignments due to generation mismatch between previous generation ID -1 and last completed generation ID 14. This can happen if the leader fails to sync the assignment within a rebalancing round. ...
    ```
 
+7. 🔑 Reads the session key again at the end of the run: the leader wrote a new one every
+   `inter.worker.key.ttl.ms`, 8 of them in the 7 minutes of the example.
+
+   ```text
+   CreateTime:2026-12-16 15:35:29.616|Partition:0|Offset:29|Headers:NO_HEADERS|Key:session-key|Value:{"key":"O8bI1JwswxkNmJ1IkZY1b4Au7Ez9p2mCPXY8WHLxOC4=","algorithm":"HmacSHA256","creation-timestamp":1797431729615}
+   📋 8 session keys written in connect-configs since the workers started
+   ✅ the key changed: a worker that keeps an old key (a long GC pause, a clock far off) sees its internal requests refused until it reads the new one from the config topic
+   ```
+
 ## Good to know for support cases
 
 - "My tasks did not move for 5 minutes after a worker died": the expected behaviour of `scheduled.rebalance.max.delay.ms`.
@@ -135,3 +158,10 @@ restarted first, which moves the leadership to another worker.
   tasks of the cluster ("stop the world").
 - `playground connector display-leader-name` gives the leader, and `playground connector history --with-logs` puts the
   rebalances, the kills and the task states in one timeline.
+- "`Internal request contained invalid signature`" in the logs of a worker: it read an older session key than the one
+  the sender used. A worker that cannot read the config topic (ACLs), one back from a long GC pause, or one that
+  never finished its startup, keeps an old key. `This worker does not support the '<algorithm>' key signing
+  algorithm` is a different problem: a configuration mismatch between workers, not a stale key.
+- `connect.protocol=compatible` (or `eager`) turns the signing off: the internal endpoints accept anything from
+  whoever can reach the REST port of a worker. Keep `sessioned`, and put ACLs on the config topic, which holds the
+  key in clear.
