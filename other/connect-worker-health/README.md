@@ -57,7 +57,9 @@ Outputs of a run with CP 8.4.1, through `playground connector worker-health`:
 3. The worker is restarted on a **slow** link instead of a cut one
    (`playground debug degrade-traffic --container broker --destination connect --latency 1500ms`), which is what makes
    the `starting` state last long enough to be observed, and `playground container start --container connect
-   --no-wait` returns as soon as the container is up instead of waiting for the REST API:
+   --no-wait` returns as soon as the container is up instead of waiting for the REST API. The latency is applied
+   again right after the start: with podman, a restarted container gets a new IP (the next free one, not its previous
+   one), and a rule set before the restart still targets the old address:
 
    ```text
    ⏳ connect: 503 starting - Worker is still starting up. The worker is currently initializing and reading to the end of internal topics, which began at 2026-12-16T11:45:26.918Z.
