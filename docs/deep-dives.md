@@ -59,6 +59,11 @@ CLI change that makes a page wrong shows up as a failing test.
 - 🧠 Commands: `connector create-or-update`, `status`, `offsets`… on Confluent Cloud
 - 🎬 Bite size session: [🚚 Move to fully managed](/sessions?id=🚚-move-a-self-managed-connector-to-fully-managed), [🏗️ Terraform](/sessions?id=🏗️-deploy-a-fully-managed-connector-with-terraform)
 
+### 🏦 Licenses: Connect workers and connectors
+
+- 📖 [Read the deep dive](/deep-dive-licensing.md)
+- 🧠 Commands: `debug clock`, `connector status`, `topic consume --topic _confluent-command`, `container set-environment-variables`, `analyze logs`
+
 ### 🅾️ Oracle CDC: LogMiner and XStream, self-managed and fully managed
 
 - 📖 [Read the deep dive](/deep-dive-oracle-cdc.md)
