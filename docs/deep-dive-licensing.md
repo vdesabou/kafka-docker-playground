@@ -6,6 +6,12 @@ This page explains who checks a license and when, where the license properties o
 stored in `_confluent-command`, and how to reproduce each failure in the playground, with the exact error lines. Takes
 about 20 minutes to read and run.
 
+> [!TIP]
+> To reproduce a customer case, start from the example
+> [`other/connect-license`](https://github.com/vdesabou/kafka-docker-playground/tree/master/other/connect-license): one
+> script per failure (expired trial, a connector `confluent.*` key, unreachable license topic, invalid key), ready for
+> `playground repro bootstrap -f other/connect-license/<script>.sh`.
+
 | You want | Command |
 | --- | --- |
 | the license failure of a connector, and what to do | `playground connector diagnose --connector <c>` (🏦 next step) |
@@ -256,12 +262,12 @@ The trial of `_confluent-command` is still valid: a key that is set and wrong wi
 
 | Customer symptom | Command |
 | --- | --- |
-| "Stored License has expired" on every connector, it comes back after deleting `_confluent-command` | `playground run -f connect/connect-filestream-sink/filestream-sink.sh --enable-multiple-brokers`, then `playground debug clock --container connect --offset +31d` (after `broker config set --key log.message.timestamp.after.max.ms`): the expired trial, no key was ever set |
+| "Stored License has expired" on every connector, it comes back after deleting `_confluent-command` | `playground run -f other/connect-license/trial-expired.sh` (3 brokers, `debug clock --offset +31d`): the expired trial, no key was ever set; `playground repro bootstrap -f other/connect-license/trial-expired.sh` for the model |
 | "after the upgrade to CP 8.1, a FileStream / JDBC / community connector needs a license" | `playground run -f <example> --tag 8.1.0 --enable-multiple-brokers` and `playground container logs -c connect --grep "Validating Confluent License" --no-follow`: the worker check; with `--tag 8.0.1` the same expired trial is only a `WARN` and the connector runs |
-| "Missing required configuration confluent.topic.bootstrap.servers" | `playground connector create-or-update -c <c>` with the customer config: one `confluent.license` / `confluent.topic*` key turns the injection of the worker off |
-| "Timed out waiting for a node assignment", "License topic could not be created" (secured cluster) | `playground run -f <example> --environment sasl-plain`, then `playground connector create-or-update -c <c> --skip-automatic-connector-config` with `confluent.topic.bootstrap.servers` and no `confluent.topic.security.protocol` |
+| "Missing required configuration confluent.topic.bootstrap.servers" | `playground run -f other/connect-license/connector-license-properties.sh`, or `playground connector create-or-update -c <c>` with the customer config: one `confluent.license` / `confluent.topic*` key turns the injection of the worker off |
+| "Timed out waiting for a node assignment", "License topic could not be created" (secured cluster) | `playground run -f other/connect-license/license-topic-unreachable.sh --environment sasl-plain`: `confluent.topic.bootstrap.servers` without `confluent.topic.security.protocol`, sent with `connector create-or-update --skip-automatic-connector-config` |
 | "the connector is FAILED but data still flows" | `playground connector status --connector <c>`: `❌ FAILED 0:🟢 RUNNING`, the license check failed when the connector restarted, the task did not stop |
-| "Supplied license is invalid", "License does not match expected form" | `playground container set-environment-variables -c connect --env "CONNECT_CONFLUENT_LICENSE: <value>"`: a placeholder, a truncated key, a `${…}` that did not resolve |
+| "Supplied license is invalid", "License does not match expected form" | `playground run -f other/connect-license/invalid-license-key.sh` (`INVALID_LICENSE_VALUE=<value>`), or `playground container set-environment-variables -c connect --env "CONNECT_CONFLUENT_LICENSE: <value>"`: a placeholder, a truncated key, a `${…}` that did not resolve |
 | "Could not verify 'eyJ…' for configuration confluent.license" | `playground analyze logs -f <bundle>` decodes the key (📜 License cannot be verified), see the [analyze logs deep dive](/deep-dive-analyze-logs.md) |
 | "which license is in `_confluent-command`, when does it expire?" | `playground topic consume --topic _confluent-command` and decode the JWT ([step 3](/deep-dive-licensing?id=_4-hands-on-lab-≈15-min)): `licenseType`, `exp` |
 | a customer log bundle full of license errors | `playground analyze logs -f <bundle.zip>`: 📜 known causes, the first one in the timeline |
