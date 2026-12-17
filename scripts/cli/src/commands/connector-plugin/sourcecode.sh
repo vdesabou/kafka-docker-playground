@@ -685,10 +685,19 @@ then
     is_confluent_employee=1
 elif [ $is_fully_managed -eq 1 ]
 then
-    # the public plugin list has the source code url of self-managed plugins: only fully managed ones need the employee list
-    logerror "❌ playground connector-plugin sourcecode is not working with fully managed connectors"
-    logerror "❌ if you're a Confluent employee, make sure your aws creds are set and then run <playground generate-connector-plugin-list>"
-    exit 1
+    # the public plugin list has the source code url of self-managed plugins: only fully managed ones need the employee
+    # list. It can be the public one because it was generated without AWS credentials: try once to regenerate it
+    log "🔄 $root_folder/scripts/cli/confluent-hub-plugin-list.txt is the public list (no fully managed plugins): regenerating it with the employee mapping"
+    playground generate-connector-plugin-list
+    if grep -q "CONFLUENT EMPLOYEE VERSION" $root_folder/scripts/cli/confluent-hub-plugin-list.txt
+    then
+        is_confluent_employee=1
+    else
+        logerror "❌ playground connector-plugin sourcecode needs the Confluent employee plugin list for a fully managed connector plugin, and it could not be downloaded"
+        logerror "❌ if you're a Confluent employee, make sure your aws creds are set (aws sts get-caller-identity) and run <playground generate-connector-plugin-list>"
+        logerror "💡 meanwhile, many fully managed plugins share the code of their self-managed version: try <playground connector-plugin sourcecode --connector-plugin confluentinc/kafka-connect-<name> --only-show-url> (latest self-managed release, not the cloud tag)"
+        exit 1
+    fi
 fi
 
 output=$(awk -F'|' -v plugin="$connector_plugin" '

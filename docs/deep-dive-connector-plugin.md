@@ -397,9 +397,11 @@ Gotchas:
   source URL; it's generated from the Hub on first use, and Confluent employees get the private mapping (proprietary
   connectors, fully managed types) when AWS credentials are set (`👽 # CONFLUENT EMPLOYEE VERSION` on top). A plugin
   without source URL: `🤷‍♂️ could not found sourcecode url for plugin …. It is probably proprietary`.
-- **Fully managed plugins need the employee version of the list**: without it, `sourcecode` stops with
-  `playground connector-plugin sourcecode is not working with fully managed connectors`. Self-managed plugins work with
-  the public list.
+- **Fully managed plugins need the employee version of the list**: without it, `sourcecode` tries once to regenerate
+  it, then stops with `playground connector-plugin sourcecode needs the Confluent employee plugin list for a fully
+  managed connector plugin, and it could not be downloaded` (set AWS credentials and run `playground
+  generate-connector-plugin-list`). Self-managed plugins work with the public list. A run without AWS credentials keeps
+  an existing employee list instead of replacing it with the public one.
 - Some repositories hold several connectors: `confluentinc/kafka-connect-s3` is in `kafka-connect-storage-cloud`, the
   fully managed Salesforce types in `kafka-connect-salesforce`. The URL is the repository at the tag: find the
   connector's module inside.
