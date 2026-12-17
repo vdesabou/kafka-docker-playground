@@ -242,6 +242,14 @@ def iso_ts(ts: Any) -> Any:
 
 # the first line of an exception: org.apache.kafka.common.errors.TimeoutException: …
 EXCEPTION_LINE = re.compile(r"^[A-Za-z0-9_$]+(\.[A-Za-z0-9_$]+)+(Exception|Error|Throwable)(:|$)")
+# a Java stack trace inside a record: "at a.b.C(C.java:1)" frames, or a "Caused by:" chain
+STACK_FRAME = re.compile(r"^[ \t]+at [A-Za-z0-9_$.<>/]+\(", re.M)
+CAUSED_BY_LINE = re.compile(r"^[ \t]*Caused by: [A-Za-z0-9_$]+(\.[A-Za-z0-9_$]+)+", re.M)
+
+
+def has_stack_trace(text: str) -> bool:
+    """the record carries a Java stack trace (used to mark a record of an export without a level field as an error)"""
+    return bool(STACK_FRAME.search(text) or CAUSED_BY_LINE.search(text))
 
 
 # a time of day near the start of a message: 19:02:34
@@ -317,10 +325,19 @@ def to_lines(event: dict) -> Tuple[Any, List[str]]:
             and not TS_NEAR_START.match(message):
         # a message without its time (the second part of a line split by docker at 16 KB, a GC log line with the JVM
         # uptime, a plain message): the time of the event in front, for the period and the order of the digest
-        message = f"[{ts}] {message}"
+        body = message
         # the stack trace of an event without level ({"message": "boom", "stack_trace": "java.lang.X…"})
-        if isinstance(stack, str) and stack.strip() and stack.strip() not in message:
-            message += "\n" + stack.rstrip("\n")
+        if isinstance(stack, str) and stack.strip() and stack.strip() not in body:
+            body += "\n" + stack.rstrip("\n")
+        # an export whose events have no level field at all (a Kibana / OpenSearch Discover CSV of @timestamp +
+        # message, the most common export of a Connect log): the digest keeps only the records that carry a level, so
+        # every error of such a file would be dropped and the report would say "no ERROR/FATAL/WARN record". A record
+        # that carries a Java stack trace is an error: mark it ERROR, from the trace only, never from words of the
+        # message ("Error" in a sentence is not a level)
+        inferred = " ERROR" if not isinstance(level, str) and not looks_like_log_line(body) \
+            and has_stack_trace(body) else ""
+        head, *rest = body.split("\n")
+        message = "\n".join([f"[{ts}]{inferred} {head}"] + rest)
     elif isinstance(level, str) and not looks_like_log_line(message):
         level = level.upper()
         level = {"WARNING": "WARN", "CRITICAL": "FATAL", "SEVERE": "ERROR"}.get(level, level)

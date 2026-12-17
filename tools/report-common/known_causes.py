@@ -517,6 +517,26 @@ KNOWN_CAUSES = [
      "advice": "the schema id written in the records doesn't resolve any more: it was permanently deleted (a soft delete "
                "keeps ids readable), or the consumer reads another registry. playground schema history shows when "
                "and how it was deleted (💀), playground schema describe --id <id> who uses it"},
+    # before schema_incompatible (the CFK analyzer keeps the first match): this one is not refused by Schema Registry,
+    # it is the client-side check of the serializer (use.latest.version=true + latest.compatibility.strict=true)
+    {"name": "latest_compatibility_strict", "severity": "high", "category": "Schema Registry Issues",
+     # the distinctive text of the serializer, matched early in the record: the advice of the message
+     # ("Set latest.compatibility.strict=false") comes after the whole schema and is often past the truncation
+     "pattern": r"Incompatible schema (?:of type )?'"
+                r"|Set latest\.compatibility\.strict=false to disable this check"
+                r"|reader type: \w+ not compatible with writer type: NULL",
+     "title": "🧷 Latest registered schema cannot read the schema of the record",
+     "advice": "this check is done by the serializer, not by Schema Registry: with auto.register.schemas=false and "
+               "use.latest.version=true, latest.compatibility.strict (true by default) makes it verify that the latest "
+               "registered version can read the schema the client built, and the compatibility level of the subject "
+               "(FORWARD, NONE…) is not used by it. 'writer type: NULL' means the client built an optional field where "
+               "the registered schema has a required one. A JDBC source rebuilds that schema at every query run from "
+               "ResultSetMetaData.isNullable(), so a column the driver does not report NOT NULL becomes optional: on "
+               "Oracle, a NOT NULL constraint left DISABLE or ENABLE NOVALIDATE by a maintenance job is reported "
+               "nullable (check all_tab_columns.nullable and all_constraints status/validated while it fails). "
+               "value.converter.latest.compatibility.strict=false skips the check and keeps writing with the "
+               "registered schema; playground schema diff --subject <s> --to @<schema of the error> shows the fields "
+               "that differ"},
     {"name": "schema_incompatible", "severity": "high", "category": "Schema Registry Issues",
      "pattern": r"Schema being registered is incompatible with an earlier schema|error code:? ?409\b|error code:? ?40901",
      "title": "🛡️ Incompatible schema refused",

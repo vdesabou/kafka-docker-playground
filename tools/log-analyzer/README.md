@@ -69,7 +69,11 @@ export (`{"preview": false, "result": {…}}` per line, `splunk_result()`: the f
 of `_raw`), day-first timestamps of a custom JSON layout (`19-11-2026T09:25:56.517Z` becomes ISO 8601), the Connect MDC
 context in its own field (`"connector": "[<name>|task-0] "`, put back in front of the message), numeric levels
 (pino / bunyan `"level":50` is ERROR, syslog / GELF `3` is ERROR), epoch seconds written as a string (`"1697310809.5"`),
-and the `stack_trace` of an event without level. A message is taken as an already formatted log line only when it has
+and the `stack_trace` of an event without level. When the events of the export carry **no level field at all** (a
+Discover CSV of `@timestamp` and `message`, the usual way a Connect log is exported), a record that carries a Java
+stack trace (an `at …(…)` frame or a `Caused by:` chain) is written as `ERROR`, so that the digest keeps it instead of
+reporting "no ERROR/FATAL/WARN record" on a file full of failures; the words of the message never make a level. A
+message is taken as an already formatted log line only when it has
 a level word **and** a time near its start (`"Task failed: WARN threshold"` of an ERROR event keeps its level, logger
 and stack trace). A CSV cell holding JSON is merged only when it is a log line (it has a message), and times with an
 offset are compared in UTC to detect a newest-first export. Tests: `python3 -I tools/log-analyzer/test_log_analyzer.py`, run with `tools/report-common/test_sanitizer.py` by the Tools tests workflow (`.github/workflows/tools-tests.yml`) on the pull requests that change `tools/log-analyzer/`, `tools/report-common/`, `tools/streams-analyzer/` or `cfk-analysis/`: once with Python 3.12, once in a `python:3.8-slim` container (3.8 is the oldest supported version) after `compileall` of the four folders, so that a construct of a newer Python (a 3.12 f-string with nested quotes) fails the PR instead of every run on Ubuntu 20.04, UBI 9 or the `/usr/bin/python3` of macOS.
