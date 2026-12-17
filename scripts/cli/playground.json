@@ -7623,7 +7623,7 @@
                 "--env"
               ],
               "argument": "ENV",
-              "description": "📦 Environment variables to set\n\n🎓 Tip: you can pass multiple environment variables by specifying --env multiple times\n\nRepeatable: ✓ Yes\nConflicts with: --restore-original-values"
+              "description": "📦 Environment variables to set, as \"NAME: value\" (or \"NAME=value\")\n\n🎓 Tip: you can pass multiple environment variables by specifying --env multiple times\n\nRepeatable: ✓ Yes\nConflicts with: --restore-original-values"
             },
             {
               "names": [
