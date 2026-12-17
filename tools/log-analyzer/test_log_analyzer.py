@@ -3527,6 +3527,38 @@ def test_connector_without_context():
     check("📥 first", asks and asks[0] == "the Connect logs of the worker(s) that run the tasks of payments-slow-sink", asks)
 
 
+def test_license_topic_not_configured_or_not_reachable():
+    """📜 the license manager of a connector without confluent.topic.bootstrap.servers (the connector sets one
+    confluent.* key, so the worker injects none of its license properties) or that cannot reach the license topic: its
+    own known cause, with the deep dive; an expired trial stays 📜 License error"""
+    text = ("@@PGFILE@@|connect.log|100|1|3|2026-12-17T09:38:00|2026-12-17T09:42:00\n"
+            "@@PGREC@@|ERROR|1|10|10|2026-12-17T09:38:37|2026-12-17T09:38:37\n"
+            "[2026-12-17 09:38:37,512] ERROR [filestream-sink2|worker] WorkerConnector{id=filestream-sink2} Error while starting connector "
+            "(org.apache.kafka.connect.runtime.WorkerConnector:238)\n"
+            "org.apache.kafka.common.config.ConfigException: Missing required configuration \"confluent.topic.bootstrap.servers\" "
+            "which has no default value.\n"
+            "@@PGTS@@|2026-12-17T09:38:37\n"
+            "@@PGREC@@|ERROR|1|20|20|2026-12-17T09:41:58|2026-12-17T09:41:58\n"
+            "[2026-12-17 09:41:58,101] ERROR [filestream-sink3|worker] WorkerConnector{id=filestream-sink3} Error while starting connector "
+            "(org.apache.kafka.connect.runtime.WorkerConnector:238)\n"
+            "org.apache.kafka.connect.errors.ConnectException: Unexpected exception while validating license\n"
+            "Caused by: org.apache.kafka.common.errors.TimeoutException: License topic could not be created\n"
+            "@@PGTS@@|2026-12-17T09:41:58\n"
+            "@@PGREC@@|ERROR|1|30|30|2026-12-17T09:37:32|2026-12-17T09:37:32\n"
+            "[2027-01-17 09:37:32,277] ERROR [filestream-sink|worker] WorkerConnector{id=filestream-sink} Error while starting connector "
+            "(org.apache.kafka.connect.runtime.WorkerConnector:238)\n"
+            "org.apache.kafka.connect.errors.ConnectException: Error validating license\n"
+            "Caused by: io.confluent.license.ExpiredLicensesException: Stored License has expired. Please install a valid license.\n"
+            "@@PGTS@@|2026-12-17T09:37:32\n")
+    causes = {h["title"]: h for h in analyzed(text)["known_causes"]}
+    topic = causes.get("📜 License topic not configured or not reachable")
+    check("📜 License topic not configured or not reachable, both records", topic is not None and len(topic["records"]) == 2,
+          {k: v.get("records") for k, v in causes.items()})
+    check("its advice links the deep dive", topic and "deep-dive-licensing" in topic["advice"], topic)
+    check("the expired trial stays 📜 License error", "📜 License error" in causes
+          and "30-day trial" in causes["📜 License error"]["advice"], list(causes))
+
+
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]
     failed = 0

@@ -53,8 +53,21 @@ KNOWN_CAUSES = [
                 # failures; "Could not verify" is the one above
                 r"|LicenseValidator\$Failure(?!: Could not verify)",
      "title": "📜 License error",
-     "advice": "the Confluent license is expired, invalid or cannot be verified: check confluent.license and the "
-               "_confluent-command topic"},
+     "advice": "the Confluent license is expired, invalid or cannot be verified: check confluent.license (worker, "
+               "connector, Control Center) and the _confluent-command topic. 'Stored License has expired' with no key "
+               "set is the 30-day trial: set a license key, deleting the topic only starts a new trial. See "
+               "https://kafka-docker-playground.io/#/deep-dive-licensing"},
+    # the license manager of a connector without the license properties of the worker: since CP 8.1 the worker checks a
+    # license before starting any connector, and injects its confluent.license / confluent.topic.* into the connector,
+    # unless the connector sets one of them itself ("Missing required configuration "confluent.topic.bootstrap.servers"
+    # which has no default value"), or it cannot reach the cluster of the license topic ("License topic could not be
+    # created", after about 3 minutes: wrong bootstrap servers, no security settings on a secured cluster)
+    {"name": "license_topic_unreachable", "severity": "critical", "category": "License Issues",
+     "pattern": r"Missing required configuration .{0,2}confluent\.topic\.bootstrap\.servers|License topic could not be created",
+     "title": "📜 License topic not configured or not reachable",
+     "advice": "the license manager has no confluent.topic.bootstrap.servers, or cannot reach that cluster: a connector "
+               "that sets one confluent.license / confluent.topic.* key gets none of the worker, so it must set them all "
+               "(bootstrap servers and security), or drop them. See https://kafka-docker-playground.io/#/deep-dive-licensing"},
     # the log cleaner thread of a broker died (or gave up on a partition): before storage_error, its exception can be a
     # KafkaStorageException. Nothing else is logged after it: compacted topics grow until the disk is full
     {"name": "log_cleaner_died", "severity": "high", "category": "Storage Issues",

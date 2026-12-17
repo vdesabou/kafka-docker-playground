@@ -74,6 +74,7 @@ Every self-managed connector example: `playground find-example "<connector>" --c
 - [🧑‍💻 Connector plugins](/deep-dive-connector-plugin.md): versions, release notes, config keys, source code, jars
 - [📈 Benchmark a connector](/deep-dive-connector-benchmark.md)
 - [🌤️ Fully managed connectors](/deep-dive-fully-managed.md), [🅾️ Oracle CDC](/deep-dive-oracle-cdc.md)
+- [🏦 Licenses](/deep-dive-licensing.md): the worker check of every connector (CP 8.1+), the trial in `_confluent-command`
 - [📜 Container logs](/deep-dive-container-logs.md), [🔊 Log levels](/deep-dive-log-levels.md), [🧵 JVM diagnostics](/deep-dive-jvm-diagnostics.md)
 - [🕹️ Running examples and changing versions](/deep-dive-run-and-versions.md), [🔐 Secured environments](/deep-dive-secured-environments.md)
 

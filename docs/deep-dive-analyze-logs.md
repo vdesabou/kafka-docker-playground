@@ -253,7 +253,11 @@ Good to know:
    because its log level hides INFO — the report says so (❔ under the known cause, a 🏷️ CP `unknown` tile and a
    📥 Data to request entry) instead of guessing: ask for it with `GET /` on the REST API of the worker. A `${…}`
    value instead of a key is a config provider that did not resolve, and a key redacted before the logs were sent is
-   reported as such. 🔗 **bootstrap.servers is not a valid url** (`ConfigException: Invalid url in bootstrap.servers:
+   reported as such. 📜 **License topic not configured or not reachable** (CRITICAL) is the license manager of a
+   connector with no `confluent.topic.bootstrap.servers` (`Missing required configuration
+   "confluent.topic.bootstrap.servers" which has no default value`: the connector sets one `confluent.*` key, so the
+   worker injects none of its own) or that cannot reach that cluster (`License topic could not be created`), see the
+   [licensing deep dive](/deep-dive-licensing.md). 🔗 **bootstrap.servers is not a valid url** (`ConfigException: Invalid url in bootstrap.servers:
    <no value>`) is a client that could not even be created: `<no value>` is what a Go template prints for a key that
    does not exist, so the property was never rendered (a Helm chart, the properties a CFK operator renders from the
    CR). 🧹 **Clients

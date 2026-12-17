@@ -320,6 +320,26 @@ do
                 next_steps+=("🧩 the worker does not know ${missing_class:-the class of the connector}: the plugin is not installed, or not in plugin.path (playground connector plugins lists what the worker loaded)")
             fi
         fi
+        # a license check that failed: since CP 8.1 the worker checks a license before starting any connector (a
+        # licensed connector checks its own too), with the confluent.license / confluent.topic.* properties of the worker
+        if [ $is_cloud -eq 0 ]
+        then
+            license_page="https://kafka-docker-playground.io/#/deep-dive-licensing"
+            if grep -q -E 'Missing required configuration [^a-z]*confluent\.topic\.bootstrap\.servers' "$cdir/status.json" 2>/dev/null
+            then
+                license_keys=$(jq -r '[keys[] | select(test("^confluent\\.(license|topic)"))] | join(", ")' "$cdir/config.json" 2>/dev/null)
+                next_steps+=("🏦 the connector config has ${license_keys:-a confluent.license or confluent.topic.* key}: the worker then injects none of its license properties, so the connector must set them all (confluent.topic.bootstrap.servers and its security), or drop them to get the ones of the worker: $license_page")
+            elif grep -q "Stored License has expired" "$cdir/status.json" 2>/dev/null
+            then
+                next_steps+=("🏦 the license stored in _confluent-command has expired (the 30-day trial when no confluent.license is set): set a license key on the worker (confluent.license) or in Control Center, then restart the connector. Deleting the topic only starts a new trial: $license_page")
+            elif grep -q -E "InvalidLicenseException|LicenseValidator\\\$Failure" "$cdir/status.json" 2>/dev/null
+            then
+                next_steps+=("🏦 the license key was refused (not a license key, expired, or a key this version cannot verify): check confluent.license on the worker and in the connector; playground analyze logs decodes a key quoted in the logs: $license_page")
+            elif grep -q "License topic could not be created" "$cdir/status.json" 2>/dev/null
+            then
+                next_steps+=("🏦 the license manager cannot reach the cluster of _confluent-command: confluent.topic.bootstrap.servers and its security (a connector that sets one confluent.topic.* key gets none of the worker): $license_page")
+            fi
+        fi
     elif [[ "$connector_state" == "PAUSED" ]] || [[ "$task_states" == *"PAUSED"* ]]
     then
         next_steps+=("⏸️  the connector is PAUSED: playground connector resume --connector $connector$cluster_flag")

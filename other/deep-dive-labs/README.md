@@ -16,6 +16,7 @@ shows up as a failing test: fix the CLI, or update the page and its lab together
 | `analyze-logs.sh` | [`analyze logs`](https://kafka-docker-playground.io/#/deep-dive-analyze-logs) (no container: the samples and small files written by the lab) |
 | `offsets-and-lag.sh` | [offsets and lag](https://kafka-docker-playground.io/#/deep-dive-offsets-and-lag) |
 | `log-levels.sh` | [log levels](https://kafka-docker-playground.io/#/deep-dive-log-levels) |
+| `licensing.sh` | [Licenses of Connect workers and connectors](https://kafka-docker-playground.io/#/deep-dive-licensing) (3 brokers, CP 8.1+: exits 111 before) |
 | `network-traffic.sh` | [A slow or broken network, on purpose](https://kafka-docker-playground.io/#/deep-dive-network-traffic) |
 | `topic-produce.sh` | [Produce test data](https://kafka-docker-playground.io/#/deep-dive-topic-produce) |
 | `topic-consume.sh` | [Read a topic](https://kafka-docker-playground.io/#/deep-dive-topic-consume) |
