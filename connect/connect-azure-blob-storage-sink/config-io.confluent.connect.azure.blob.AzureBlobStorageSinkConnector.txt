@@ -326,6 +326,30 @@ The record field to be used as timestamp by the timestamp extractor.
 	 - Required: false
 
 ==========================
+Connector
+==========================
+🔘 format.json.schema.enable
+
+Whether to embed the Connect schema in JSON output files. When true, each line is written as {"schema":...,"payload":...}. Required for BACKUP_FULL_RECORD mode with JsonFormat to enable full restore round-trip.
+
+	 - Type: BOOLEAN
+	 - Default: false
+	 - Importance: MEDIUM
+	 - Required: false
+
+==========================
+Mode
+==========================
+🔘 mode
+
+The connector's operation mode. GENERIC: standard sink behavior. BACKUP_FULL_RECORD: consolidates key, value, headers and metadata into a single envelope record per message with pristine schema preservation.
+
+	 - Type: STRING
+	 - Default: GENERIC
+	 - Importance: MEDIUM
+	 - Required: false
+
+==========================
 Azure
 ==========================
 🔘 azblob.account.name
