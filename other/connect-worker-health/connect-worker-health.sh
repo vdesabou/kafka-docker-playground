@@ -76,12 +76,17 @@ log "3️⃣ a worker that restarts on a very slow link: 503 starting until it h
 # the brokers must be reachable, only slow: with the traffic blocked the worker never even opens its REST port
 # (it needs the brokers before the REST server binds), and there is no 503 to see. 1500 ms on the answers of the
 # broker makes the startup take about 90 seconds. The rule is on the broker, so the restart of the worker keeps it
+# (as long as the worker keeps its IP, see below)
 playground debug block-traffic --container broker --destination connect --both-ways --action stop
 playground debug degrade-traffic --container broker --destination connect --latency 1500ms --action start
 # --no-wait: this worker needs more than a minute to finish its startup, and 'container start' (like
 # 'container restart') waits for GET /health to answer 200
 playground container stop --container connect --timeout 30
 playground container start --container connect --no-wait
+# again, now that the worker runs: podman gives a restarted container a new IP (the next free one, not the previous
+# one), so the rule set above still targets the old address there. --action start replaces the previous rule. The
+# worker reads its internal topics only once its REST port is bound, about 15 seconds after the start
+playground debug degrade-traffic --container broker --destination connect --latency 1500ms --action start
 
 log "⏳ waiting for GET /health to answer 503 starting (up to 180 seconds)"
 start_wait=$SECONDS
