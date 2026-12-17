@@ -1,0 +1,7 @@
+---
+services:
+  connect:
+    environment:
+      CONNECT_PLUGIN_PATH: /usr/share/filestream-connectors
+      # what the worker is given instead of a license key: a placeholder, a truncated copy, a ${...} that did not resolve
+      CONNECT_CONFLUENT_LICENSE: "${INVALID_LICENSE_VALUE:-not-a-license}"

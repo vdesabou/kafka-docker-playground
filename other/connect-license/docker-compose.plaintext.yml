@@ -1,0 +1,6 @@
+---
+services:
+  connect:
+    environment:
+      # a community connector is enough: since CP 8.1 the worker checks a license before starting any connector
+      CONNECT_PLUGIN_PATH: /usr/share/filestream-connectors
