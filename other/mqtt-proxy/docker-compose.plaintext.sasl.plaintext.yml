@@ -8,7 +8,7 @@ services:
     entrypoint: ["sh", "-c", "sleep infinity"]
 
   mqtt-proxy:
-    image: confluentinc/cp-kafka-mqtt:${TAG}
+    image: confluentinc/cp-kafka-mqtt:${MQTT_PROXY_TAG:-7.9.11}
     hostname: mqtt-proxy
     container_name: mqtt-proxy
     volumes:
@@ -16,7 +16,6 @@ services:
       - ../../other/mqtt-proxy/password-file:/tmp/password-file
     depends_on:
       - broker
-      - schema-registry
       - mosquitto
     environment:
       KAFKA_MQTT_BOOTSTRAP_SERVERS: broker:9092
