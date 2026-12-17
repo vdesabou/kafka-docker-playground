@@ -204,6 +204,64 @@ def test_splunk_csv_long_row_single_quotes():
               events and [list(e) for e in events])
 
 
+def test_export_without_level_marks_stack_traces_as_errors():
+    """an export whose events have no level field (a Discover CSV of @timestamp + message, the usual way a Connect log
+    is exported): a record carrying a Java stack trace becomes an ERROR, so the digest keeps it; a record without one
+    stays level-less, and the word "Error" alone never makes a level"""
+    out = lines({"@timestamp": "2026-12-15T09:54:48.032Z",
+                 "message": "[conn-1|task-0] Error encountered in task conn-1-0. Executing stage 'VALUE_CONVERTER'\n"
+                            "org.apache.kafka.connect.errors.DataException: Failed to serialize Avro data\n"
+                            "\tat org.apache.kafka.connect.runtime.AbstractWorkerSourceTask.send(AbstractWorkerSourceTask.java:508)"})
+    check("stack trace: ERROR", out.startswith("[2026-12-15T09:54:48.032Z] ERROR [conn-1|task-0] Error encountered"), out)
+    out = lines({"@timestamp": "2026-12-15T09:54:48.032Z",
+                 "message": "Begin using SQL query: SELECT * FROM T (io.confluent.connect.jdbc.source.TableQuerier:182)"})
+    check("no stack trace: no level invented", " ERROR " not in out and out.startswith("[2026-12-15T09:54:48.032Z] Begin using"), out)
+    out = lines({"@timestamp": "2026-12-15T09:54:48.032Z", "message": "Error handler triggered a retry, nothing failed"})
+    check("the word Error is not a level", " ERROR " not in out, out)
+    out = lines({"@timestamp": "2026-12-15T09:54:48.032Z",
+                 "message": "task stopped\nCaused by: java.io.IOException: Incompatible schema of type 'AVRO'"})
+    check("Caused by: ERROR", out.startswith("[2026-12-15T09:54:48.032Z] ERROR task stopped"), out)
+    # an export that does carry a level keeps it, including for a record with a stack trace
+    out = lines({"@timestamp": "2026-12-15T09:54:48.032Z", "level": "WARN",
+                 "message": "retrying\n\tat a.b.C(C.java:1)"})
+    check("level of the export wins", " WARN retrying" in out and " ERROR " not in out, out)
+
+
+def test_latest_compatibility_strict_known_cause():
+    """🧷 the client-side check of the serializer (use.latest.version + latest.compatibility.strict), not a schema
+    refused by Schema Registry: matched on the head of the record, since the advice of the message comes after the
+    whole schema and is usually truncated"""
+    res = analyzed("@@PGFILE@@|connect.log|100|1|0|2026-12-15T09:54:00|2026-12-15T09:55:00\n"
+                   "@@PGREC@@|ERROR|1|10|14|2026-12-15T09:54:48|2026-12-15T09:54:48\n"
+                   "[2026-12-15 09:54:48,032] ERROR [conn-1|task-0] Error encountered in task conn-1-0. Executing stage 'VALUE_CONVERTER' with class 'io.confluent.connect.avro.AvroConverter'\n"
+                   "org.apache.kafka.connect.errors.DataException: Failed to serialize Avro data from topic events\n"
+                   "Caused by: java.io.IOException: Incompatible schema '{\"type\":\"record\",\"name\":\"Event\"}' with refs '[]' of type 'AVRO' for schema '{\"type\":\"record\",\"name\":\"Event\"}'. Set latest.compatibility.strict=false to disable this check.\n"
+                   "\tat io.confluent.kafka.serializers.AbstractKafkaSchemaSerDe.lookupLatestVersion(AbstractKafkaSchemaSerDe.java:632)\n"
+                   "@@PGTS@@|2026-12-15T09:54:48\n")
+    h = res["known_causes"][0]
+    check("the serializer check comes first, HIGH", h["title"] == "🧷 Latest registered schema cannot read the schema of the record"
+          and h["severity"] == "HIGH", [c["title"] for c in res["known_causes"]])
+    check("advice names the keys and says Schema Registry is not the one refusing",
+          "use.latest.version" in h["advice"] and "latest.compatibility.strict" in h["advice"]
+          and "not by Schema Registry" in h["advice"], h["advice"])
+    # the same cause when only the type mismatch of the message survives the truncation
+    res = analyzed("@@PGFILE@@|connect.log|100|1|0|2026-12-15T09:54:00|2026-12-15T09:55:00\n"
+                   "@@PGREC@@|ERROR|1|10|11|2026-12-15T09:54:48|2026-12-15T09:54:48\n"
+                   "[2026-12-15 09:54:48,032] ERROR [conn-1|task-0] additionalInfo:'reader type: STRING not compatible with writer type: NULL'\n"
+                   "@@PGTS@@|2026-12-15T09:54:48\n")
+    check("matched on the type mismatch too",
+          res["known_causes"][0]["title"] == "🧷 Latest registered schema cannot read the schema of the record",
+          [c["title"] for c in res["known_causes"]])
+    # a schema refused by Schema Registry stays the other cause
+    res = analyzed("@@PGFILE@@|connect.log|100|1|0|2026-12-15T09:54:00|2026-12-15T09:55:00\n"
+                   "@@PGREC@@|ERROR|1|10|11|2026-12-15T09:54:48|2026-12-15T09:54:48\n"
+                   "[2026-12-15 09:54:48,032] ERROR [conn-1|task-0] Schema being registered is incompatible with an earlier schema for subject \"events-value\"; error code: 409\n"
+                   "@@PGTS@@|2026-12-15T09:54:48\n")
+    check("409 is still the registration cause",
+          any(c["title"] == "🛡️ Incompatible schema refused" for c in res["known_causes"]),
+          [c["title"] for c in res["known_causes"]])
+
+
 def test_csv_json_value_cell_kept():
     with tempfile.TemporaryDirectory() as d:
         src = os.path.join(d, "k.csv")
