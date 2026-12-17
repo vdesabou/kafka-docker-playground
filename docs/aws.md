@@ -262,9 +262,13 @@ A fully managed example whose connector never gets the AWS keys (provider integr
 
 ## 💡 Good to know
 
-- **The examples read `~/.aws/credentials` naively**: only its first profile holding a key, whatever `AWS_PROFILE`
-  says (its session token included, so an SSO session written there by Granted or `aws configure export-credentials`
-  works). Storing the keys with `setup`, or exporting the session (`assume <profile>`), avoids the surprise.
+- **`AWS_PROFILE` wins over `~/.aws/credentials`** when no key is exported: its credentials are resolved by the aws
+  CLI of your machine (`aws configure export-credentials`, so an SSO profile, a Granted `credential_process` or an
+  assumed role work), and they are short-lived (session token). If the profile can't be resolved (expired SSO
+  session: `aws sso login` or `granted sso login`), a warning says so and `~/.aws/credentials` is used.
+- **Otherwise the examples read `~/.aws/credentials` naively**: only its first profile holding a key (its session
+  token included, so an SSO session written there by Granted or `aws configure export-credentials` works). Storing the
+  keys with `setup`, or exporting the session (`assume <profile>`), avoids the surprise.
 - **Where the values are stored:** `playground secrets set` stores them in your secrets store (see
   [credentials](deep-dive-secrets.md)). When `secrets.github-repo` is configured (maintainers), it also pushes them to
   the GitHub Actions secrets and variables: use `--no-store` to try

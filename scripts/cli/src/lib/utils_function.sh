@@ -7205,6 +7205,27 @@ function handle_aws_credentials () {
   fi
   export AWS_CREDENTIALS_FILE_NAME="/tmp/aws_credentials"
 
+  # AWS_PROFILE set and no keys in the environment: use that profile (SSO, Granted credential_process, assumed role),
+  # not the first keys of ~/.aws/credentials, which can be stale and would override it. The host aws CLI resolves it
+  # (`command aws`): the aws() function of this file runs the CLI in a container, without the credential_process
+  # helpers (granted…) of the host
+  if [ -n "${AWS_PROFILE:-}" ] && [ -z "$AWS_SESSION_TOKEN" ] && [ -z "$AWS_ACCESS_KEY_ID" ] && type -P aws > /dev/null 2>&1
+  then
+    local profile_credentials
+    if profile_credentials=$(command aws configure export-credentials --profile "$AWS_PROFILE" --format env 2> /dev/null) && [ -n "$profile_credentials" ]
+    then
+      log "🔏 AWS_PROFILE is set with $AWS_PROFILE, using its credentials"
+      eval "$profile_credentials"
+      export AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY
+      if [ -n "$AWS_SESSION_TOKEN" ]
+      then
+        export AWS_SESSION_TOKEN
+      fi
+    else
+      logwarn "💭 AWS_PROFILE is set with $AWS_PROFILE but its credentials can't be resolved (expired SSO session? run aws sso login, or granted sso login): falling back to $HOME/.aws/credentials"
+    fi
+  fi
+
   # callers like get_3rdparty_file are not seen by the per-example secret preload of playground run,
   # and example scripts only source utils_function.sh, not the secrets library
   if [ -z "$AWS_SESSION_TOKEN" ]
@@ -7266,14 +7287,6 @@ EOF
       fi
     fi
   else
-    if [ ! -z $AWS_PROFILE ] && [ -z "$AWS_SESSION_TOKEN" ]
-    then
-      logwarn "💭 AWS_PROFILE environment variable is set with $AWS_PROFILE"
-      logwarn "🚀 run manually this command and re-run the example again:"
-      echo "source <(aws configure export-credentials --profile $AWS_PROFILE --format env)"
-      exit 1
-    fi
-
     #
     # AWS short live credentials
     #
