@@ -23,6 +23,14 @@ then
     grep -v "^confluentinc/" $tmp_file >> $tmp_file2
     cat $tmp_dir/confluent-plugin-sourcecode-mapping-list.txt >> $tmp_file2
     cat $tmp_file2 | sort | uniq > $tmp_file
+elif grep -q "CONFLUENT EMPLOYEE VERSION" $root_folder/scripts/cli/confluent-hub-plugin-list.txt 2> /dev/null
+then
+    # a run without AWS credentials must not replace the employee list (fully managed plugins + their source code
+    # repos) with the public one: connector-plugin sourcecode stops working for every fully managed plugin
+    logwarn "⚠️ confluent-plugin-sourcecode-mapping-list.txt could not be downloaded (AWS credentials not set or expired): keeping the existing employee version of $root_folder/scripts/cli/confluent-hub-plugin-list.txt"
+    exit 0
+else
+    logwarn "⚠️ confluent-plugin-sourcecode-mapping-list.txt could not be downloaded: generating the public list (no fully managed plugins). Confluent employees: set AWS credentials and run it again"
 fi
 
 awk -F'|' '
