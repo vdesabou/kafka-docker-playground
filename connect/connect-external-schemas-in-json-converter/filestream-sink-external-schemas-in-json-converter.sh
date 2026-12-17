@@ -6,14 +6,17 @@ source ${DIR}/../../scripts/utils.sh
 
 if ! version_gt $TAG_BASE "8.1.99"
 then
-     logerror "CP 8.2+ is required to have support for value.converter.schema.content configuration property"
-     exit 1
+     logwarn "CP 8.2+ is required for the value.converter.schema.content configuration property (KIP-1054, KAFKA-16913, Apache Kafka 4.2.0)"
+     exit 111
 fi
 
 PLAYGROUND_ENVIRONMENT=${PLAYGROUND_ENVIRONMENT:-"plaintext"}
 playground start-environment --environment "${PLAYGROUND_ENVIRONMENT}" --docker-compose-override-file "${PWD}/docker-compose.plaintext.yml"
 
 log "Sending messages to topic filestream"
+# no schema is identified in that payload, so it is sent as is: a plain JSON record,
+# without the "schema"/"payload" envelope JsonConverter usually requires
+
 playground topic produce -t filestream --nb-messages 1 << 'EOF'
 {
     "id": "emp_001",
@@ -35,9 +38,20 @@ playground connector create-or-update --connector filestream-sink  << EOF
 }
 EOF
 
-
-sleep 5
-
-log "Verify we have received the data in file"
+log "Verify we have received the data in file, with the schema applied by value.converter.schema.content"
+expected="Struct{id=emp_001,name=Kevin}"
+MAX_WAIT=60
+CUR_WAIT=0
+while ! playground container exec --container connect --command "cat /tmp/output.json" 2> /dev/null | grep -qF "$expected"
+do
+     sleep 2
+     CUR_WAIT=$(( CUR_WAIT+2 ))
+     if [[ "$CUR_WAIT" -gt "$MAX_WAIT" ]]
+     then
+          logerror "❌ $expected was not found in /tmp/output.json after $MAX_WAIT seconds"
+          playground container exec --container connect --command "cat /tmp/output.json" || true
+          exit 1
+     fi
+done
 playground container exec --container connect --command "cat /tmp/output.json"
 # Struct{id=emp_001,name=Kevin}
