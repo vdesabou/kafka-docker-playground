@@ -17,6 +17,21 @@ IFS=' ' read -ra container_array <<< "$containers"
 # Convert the space delimited string to an array
 eval "env_array=(${args[--env]})"
 
+# "NAME: value" (the docker compose syntax) or "NAME=value", normalized to "NAME: value": checked before anything is
+# written, because the values are remembered and replayed by every later call, so a bad one would break them all
+normalized_env_array=()
+for env_variable in "${env_array[@]}"
+do
+    if [[ "$env_variable" =~ ^[[:space:]]*([A-Za-z_][A-Za-z0-9_.-]*)[[:space:]]*:[[:space:]]*(.*)$ ]] || [[ "$env_variable" =~ ^[[:space:]]*([A-Za-z_][A-Za-z0-9_.-]*)=(.*)$ ]]
+    then
+        normalized_env_array+=("${BASH_REMATCH[1]}: ${BASH_REMATCH[2]}")
+    else
+        logerror "❌ Invalid --env value: $env_variable (expected \"NAME: value\" or \"NAME=value\")"
+        exit 1
+    fi
+done
+env_array=("${normalized_env_array[@]}")
+
 if [[ ! -n "$restore_original_values" ]]
 then
     # check if env_array is empty
@@ -384,6 +399,12 @@ fi
 
 overrides_dir=$(env_overrides_dir)
 mkdir -p "$overrides_dir"
+# the remembered values before this call: put back if docker compose refuses the new ones
+cp -R "$overrides_dir" "$tmp_dir/overrides-before"
+restore_previous_overrides() {
+    rm -rf "$overrides_dir"
+    cp -R "$tmp_dir/overrides-before" "$overrides_dir"
+}
 resolved_containers=()
 for container in "${container_array[@]}"
 do
@@ -433,6 +454,8 @@ then
     if ! bash $tmp_dir/playground-command-java-env
     then
         logerror "❌ could not recreate containers ${containers} with environment variables $env_list"
+        restore_previous_overrides
+        logerror "the values set before this call are kept, these ones are not remembered"
         exit 1
     fi
 else
