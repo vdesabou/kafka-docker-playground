@@ -262,6 +262,42 @@ def test_latest_compatibility_strict_known_cause():
           [c["title"] for c in res["known_causes"]])
 
 
+SOURCE_RECORD_TITLE = "📤 Source connector failed on a record (no dead letter queue)"
+
+
+def test_source_task_record_error_known_cause():
+    """📤 a source task that fails on a record: it has no dead letter queue, and an exception out of
+    SourceTask.poll() is not skipped by errors.tolerance at all. The advice of 🔀 'Serialization or conversion
+    error' (errors.tolerance=all + a dead letter queue keeps the task running) is the opposite, so it must not be
+    given here. Matched on the record header, since a record is condensed to its chain plus the frames of the
+    deepest cause: the AbstractWorkerSourceTask.poll frame of the outer exception does not survive"""
+    res = analyzed("@@PGFILE@@|connect.log|100|1|0|2026-12-15T09:54:00|2026-12-15T09:55:00\n"
+                   "@@PGREC@@|ERROR|1|10|9|2026-12-15T09:54:48|2026-12-15T09:54:48\n"
+                   "[2026-12-15 09:54:48,032] ERROR WorkerSourceTask{id=my-source-connector-0} Task threw an uncaught and unrecoverable exception. Task is being killed and will not recover until manually restarted (org.apache.kafka.connect.runtime.WorkerTask)\n"
+                   "org.apache.kafka.connect.errors.ConnectException: Error while polling for records\n"
+                   "Caused by: org.apache.kafka.connect.errors.DataException: Cannot convert value in the driver from type:-5 to type:long, value=1234567890123456789012.\n"
+                   "\tat com.example.db.ResultSetImpl.getLong(ResultSetImpl.java:175)\n"
+                   "\tat io.confluent.connect.jdbc.dialect.GenericDatabaseDialect.lambda$columnConverterFor$9(GenericDatabaseDialect.java:1351)\n"
+                   "@@PGTS@@|2026-12-15T09:54:48\n")
+    titles = [c["title"] for c in res["known_causes"]]
+    check("the source record cause is reported", SOURCE_RECORD_TITLE in titles, titles)
+    check("the serialization cause, whose advice is the opposite, is not",
+          "🔀 Serialization or conversion error" not in titles, titles)
+    h = next(c for c in res["known_causes"] if c["title"] == SOURCE_RECORD_TITLE)
+    check("advice says there is no DLQ and that poll() is not covered",
+          "no dead letter queue" in h["advice"] and "SourceTask.poll()" in h["advice"]
+          and "RetriableException" in h["advice"] and h["severity"] == "HIGH", h["advice"])
+    # a sink converter failure keeps the 🔀 cause and its dead letter queue advice
+    res = analyzed("@@PGFILE@@|connect.log|100|1|0|2026-12-15T09:54:00|2026-12-15T09:55:00\n"
+                   "@@PGREC@@|ERROR|1|10|11|2026-12-15T09:54:48|2026-12-15T09:54:48\n"
+                   "[2026-12-15 09:54:48,032] ERROR WorkerSinkTask{id=my-sink-connector-0} Task threw an uncaught and unrecoverable exception\n"
+                   "org.apache.kafka.connect.errors.DataException: Converting byte[] to Kafka Connect data failed due to serialization error\n"
+                   "@@PGTS@@|2026-12-15T09:54:48\n")
+    titles = [c["title"] for c in res["known_causes"]]
+    check("a sink converter failure is still the serialization cause",
+          "🔀 Serialization or conversion error" in titles and SOURCE_RECORD_TITLE not in titles, titles)
+
+
 def test_csv_json_value_cell_kept():
     with tempfile.TemporaryDirectory() as d:
         src = os.path.join(d, "k.csv")
