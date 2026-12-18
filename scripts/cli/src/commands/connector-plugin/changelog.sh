@@ -13,9 +13,9 @@ fi
 
 if [[ "$connector_plugin" == confluentinc/* ]] && [[ "${connector_plugin#*/}" != *"-"* ]]
 then
-    # fully managed: no release notes feed, but the versions shipped by each cc-connect image and their commits
+    # fully managed: no release notes feed
     log "☁️ $connector_plugin is a fully managed connector: there is no release notes feed for it"
-    log "💡 the connector versions of the last cc-connect images, and the commits between them: playground connector-plugin fm-versions --connector-plugin $connector_plugin --with-log"
+    log "💡 what Confluent announced for it: playground ccloud-changelog --connector ${connector_plugin#*/}"
     exit 0
 fi
 

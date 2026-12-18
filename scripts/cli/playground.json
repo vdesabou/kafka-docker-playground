@@ -2706,7 +2706,7 @@
     },
     {
       "name": "ccloud-changelog",
-      "description": "📰 Search the Confluent Cloud release notes by date, connector, category or text\n\nReads the release notes feed of docs.confluent.io\n(https://docs.confluent.io/cloud/current/release-notes.xml, the whole\nhistory since 2019) and lists one line per change, grouped by day, newest\nfirst, with the link to the release notes of the day.\n\nIt answers \"the fully managed connector started behaving differently on\nNovember 6: did Confluent ship something around that day?\" (--around) or\n\"since when does the Azure Blob Storage Sink support this option?\"\n(--connector) in one call, with a public page to quote to the customer.\n\n--connector matches the changes that link the Confluent Cloud page of the\nconnector, not a fuzzy name: give the connector class (AzureBlobSink,\nresolved through the README of its ccloud/fm-* example), the example\nfolder (fm-azure-blob-storage-sink) or the page (cc-azure-blob-sink).\nAnything else is searched in the text.\n\nWithout a date, --connector or --grep, the last 30 days are shown. With\n--connector or --grep, the whole history is searched.\n\n⚠️ The release notes are dated, not versioned: to know which connector\nversion a cc-connect image ships, use 'playground connector-plugin\nfm-versions'. Categories are derived from keywords and links. The feed is\ncached for one day in /tmp/ccloud-changelog (--force-refresh).\n\n🎓 Tip: for Confluent Platform, use 'playground cp-changelog'",
+      "description": "📰 Search the Confluent Cloud release notes by date, connector, category or text\n\nReads the release notes feed of docs.confluent.io\n(https://docs.confluent.io/cloud/current/release-notes.xml, the whole\nhistory since 2019) and lists one line per change, grouped by day, newest\nfirst, with the link to the release notes of the day.\n\nIt answers \"the fully managed connector started behaving differently on\nNovember 6: did Confluent ship something around that day?\" (--around) or\n\"since when does the Azure Blob Storage Sink support this option?\"\n(--connector) in one call, with a public page to quote to the customer.\n\n--connector matches the changes that link the Confluent Cloud page of the\nconnector, not a fuzzy name: give the connector class (AzureBlobSink,\nresolved through the README of its ccloud/fm-* example), the example\nfolder (fm-azure-blob-storage-sink) or the page (cc-azure-blob-sink).\nAnything else is searched in the text.\n\nWithout a date, --connector or --grep, the last 30 days are shown. With\n--connector or --grep, the whole history is searched.\n\n⚠️ The release notes are dated, not versioned. Categories are derived\nfrom keywords and links. The feed is cached for one day in\n/tmp/ccloud-changelog (--force-refresh).\n\n🎓 Tip: for Confluent Platform, use 'playground cp-changelog'",
       "usage": "playground ccloud-changelog [OPTIONS]",
       "options": [
         {
@@ -14594,7 +14594,7 @@
     },
     {
       "name": "connector-plugin",
-      "description": "🔌 Connector-plugin commands\n\nQuestions about connector plugins on Confluent Hub, answered without a\nrunning environment:\n\n  info                  one page: license, versions behind, examples and CI\n  versions              every released version of a plugin\n  changelog             what changed between two versions (release notes)\n  display-last-updated  what was published recently, by vendor\n  search-jar            which jars ship in it, and which class is where\n  dependencies          bundled libraries, and their changes between versions\n  cve-scan              known CVEs in its jars, fixed or not by a version\n  fm-versions           fully managed: connector version per cc-connect image\n  config-key            what a config key does, its default, since when, who sets it\n  config-diff           config keys added, removed, changed by an upgrade\n  sourcecode            the source at a version, commits and files between two\n\n🎓 Tip: search-jar answers \"is this class really in the plugin, and with\nwhich signature\", which is the question behind most NoSuchMethodError and\nClassNotFoundException reports; with --with-worker, also \"does Connect\nload the worker's copy instead\".\n\n🍪 Deep dive: https://kafka-docker-playground.io/#/deep-dive-connector-plugin\n🎬 Bite size session: https://kafka-docker-playground.io/#/sessions?id=%F0%9F%A7%91%F0%9F%92%BB-the-source-code-of-a-connector-at-the-customers-version",
+      "description": "🔌 Connector-plugin commands\n\nQuestions about connector plugins on Confluent Hub, answered without a\nrunning environment:\n\n  info                  one page: license, versions behind, examples and CI\n  versions              every released version of a plugin\n  changelog             what changed between two versions (release notes)\n  display-last-updated  what was published recently, by vendor\n  search-jar            which jars ship in it, and which class is where\n  dependencies          bundled libraries, and their changes between versions\n  cve-scan              known CVEs in its jars, fixed or not by a version\n  config-key            what a config key does, its default, since when, who sets it\n  config-diff           config keys added, removed, changed by an upgrade\n  sourcecode            the source at a version, commits and files between two\n\n🎓 Tip: search-jar answers \"is this class really in the plugin, and with\nwhich signature\", which is the question behind most NoSuchMethodError and\nClassNotFoundException reports; with --with-worker, also \"does Connect\nload the worker's copy instead\".\n\n🍪 Deep dive: https://kafka-docker-playground.io/#/deep-dive-connector-plugin\n🎬 Bite size session: https://kafka-docker-playground.io/#/sessions?id=%F0%9F%A7%91%F0%9F%92%BB-the-source-code-of-a-connector-at-the-customers-version",
       "usage": "playground connector-plugin COMMAND",
       "options": [],
       "subcommands": [
@@ -14776,63 +14776,6 @@
               ],
               "argument": "",
               "description": "🤖 Print the result as JSON (no HTML report)"
-            },
-            {
-              "names": [
-                "--force-refresh"
-              ],
-              "argument": "",
-              "description": "☢️ Force refresh."
-            }
-          ]
-        },
-        {
-          "name": "fm-versions",
-          "description": "☁️ Fully managed connector: the connector version shipped by each cc-connect image (Confluent employees)\n\nFully managed connectors have no Confluent Hub versions: each cc-connect\nimage version (a tag of the private confluentinc/cc-docker-connect\nrepository) pins one version of every connector in\ncc-connect/cache-versions.env.\n\nWithout option: the last --last cc-connect versions, grouped by connector\nversion, newest first; --with-log adds the commits between two connector\nversions (playground connector-plugin sourcecode --log).\n--cc-connect-version: the connector version of one image.\n--find-first: the first cc-connect version shipping a connector version\n(binary search), to answer \"is the fix of 3.2.1 in an image yet?\".\n\nNeeds gh logged in (or GH_TOKEN), the Confluent VPN, and the employee\nversion of the plugin list (playground generate-connector-plugin-list\nwith AWS credentials). The tags are listed once a day (about 30 s).\nAn image version is not a deployment: the cc-connect version of a\ncluster is in its connect logs.",
-          "usage": "playground connector-plugin fm-versions [OPTIONS]",
-          "options": [
-            {
-              "names": [
-                "--connector-plugin",
-                "-c"
-              ],
-              "argument": "CONNECTOR-PLUGIN",
-              "description": "☁️ Fully managed connector, for example confluentinc/SalesforceBulkApiV2Sink\n\nRequired: ✓ Yes"
-            },
-            {
-              "names": [
-                "--last"
-              ],
-              "argument": "LAST",
-              "description": "🆕 Number of last cc-connect versions to look at (default 10)\n\nConflicts with: --cc-connect-version, --find-first"
-            },
-            {
-              "names": [
-                "--cc-connect-version"
-              ],
-              "argument": "CC_CONNECT_VERSION",
-              "description": "🏷️ Only this cc-connect version: the connector version it ships\n\nConflicts with: --last, --find-first, --with-log"
-            },
-            {
-              "names": [
-                "--find-first"
-              ],
-              "argument": "CONNECTOR_VERSION",
-              "description": "🎯 First cc-connect version shipping at least this connector version (numeric part compared, 3.2.1)\n\nConflicts with: --last, --cc-connect-version, --with-log"
-            },
-            {
-              "names": [
-                "--with-log"
-              ],
-              "argument": "",
-              "description": "📜 Also the commits between two consecutive connector versions\n\nConflicts with: --cc-connect-version, --find-first, --json"
-            },
-            {
-              "names": [
-                "--json"
-              ],
-              "argument": "",
-              "description": "🤖 Print the result as JSON\n\nConflicts with: --with-log"
             },
             {
               "names": [
@@ -15161,7 +15104,7 @@
                 "--connector-tag"
               ],
               "argument": "CONNECTOR_TAG",
-              "description": "🔗 Connector version to use\n\nBy default, for each connector, the latest available version on Confluent Hub is used (for Confluent employees, it will also get latest versions for fully managed connectors)\n\n💌 Confluent employees only: for fully managed connectors, use the cc-connect image version for the pcc. You must have a Confluent Github token set with GITHUB_TOKEN or GH_TOKEN environment variable and also be using Confluent VPN.\n\n🎓 Tip: set to \" \" in order to select the version dynamically (for Confluent plugins, the preview shows the release notes of each version)\n\n🎓 Tip: you can compare different sourcecode versions by specifying --connector-tag two times, in such case it will open github in comparison mode\n\nRepeatable: ✓ Yes"
+              "description": "🔗 Connector version to use\n\nBy default, for each connector, the latest available version on Confluent Hub is used (for Confluent employees, it will also get latest versions for fully managed connectors)\n\n💌 Confluent employees only: for fully managed connectors, use the image version of the fully managed Connect service of the pcc. You must have a Confluent Github token set with GITHUB_TOKEN or GH_TOKEN environment variable and also be using Confluent VPN.\n\n🎓 Tip: set to \" \" in order to select the version dynamically (for Confluent plugins, the preview shows the release notes of each version)\n\n🎓 Tip: you can compare different sourcecode versions by specifying --connector-tag two times, in such case it will open github in comparison mode\n\nRepeatable: ✓ Yes"
             },
             {
               "names": [
@@ -15511,7 +15454,7 @@
         },
         {
           "name": "upgrade-check",
-          "description": "🔼 What changes for this connector config when the plugin is upgraded (no environment needed)\n\n\"Can we upgrade the S3 sink from 10.5.7 to the latest (and to CP 8)?\"\nin one call, for the customer's config, with a verdict. The\nconfiguration of the connector class is read in both versions (the\nsame download and cache as 'connector-plugin config-diff'), then\nchecked against the config:\n\n  ❌ breaking   a key the config sets is removed, its value is no\n                longer valid (valid values, range), a new required\n                key without default, the target version is below the\n                minimum supported on --cp-version (CP 8)\n  ⚠️ review     a default changed on a key the config does not set\n                (it runs with the old default without knowing it), a\n                set key whose type or value rule changed, release\n                notes that name a set key or say default, behavior,\n                removed, deprecated, breaking..., a major change of a\n                shared library (Jackson, Avro, Protobuf, AWS SDK v1 →\n                v2, Netty, Kafka clients...) that custom classes\n                (credentials providers, SMTs) depend on\n  ℹ️ info       versions behind, new keys, CVEs (--with-cve), keys\n                of the config in neither version (obsolete like\n                type.name of the Elasticsearch sink or\n                database.server.name of Debezium 1.x, a typo, or a\n                pass-through property; framework keys and keys\n                starting with _ are not listed)\n\nA release note line is never breaking: it is printed for a human to\njudge. Release notes exist only for the Confluent self-managed plugins\ndocumented on docs.confluent.io (the output says when there are none).\nThe CP 8 minimum versions come from the guards of the connect/ examples\n(\"minimal supported connector version is X for CP 8.0\").\n\nThe config is read from stdin, in the same formats as 'connector\nvalidate' and 'connector lint' (json, CFK, Strimzi, terraform,\n.properties, a dump of GET /connectors?expand=info). Without stdin,\n--connector checks that running connector, and --from is the version of\nits plugin in the worker.\n\nExits with 0 when it is safe, 1 when there is something to review or\na breaking change, 2 when it could not check.\n\n☁️ Fully managed: not supported (Confluent upgrades them: playground connector-plugin fm-versions)\n\n🍪 Deep dive: https://kafka-docker-playground.io/#/deep-dive-connector-plugin",
+          "description": "🔼 What changes for this connector config when the plugin is upgraded (no environment needed)\n\n\"Can we upgrade the S3 sink from 10.5.7 to the latest (and to CP 8)?\"\nin one call, for the customer's config, with a verdict. The\nconfiguration of the connector class is read in both versions (the\nsame download and cache as 'connector-plugin config-diff'), then\nchecked against the config:\n\n  ❌ breaking   a key the config sets is removed, its value is no\n                longer valid (valid values, range), a new required\n                key without default, the target version is below the\n                minimum supported on --cp-version (CP 8)\n  ⚠️ review     a default changed on a key the config does not set\n                (it runs with the old default without knowing it), a\n                set key whose type or value rule changed, release\n                notes that name a set key or say default, behavior,\n                removed, deprecated, breaking..., a major change of a\n                shared library (Jackson, Avro, Protobuf, AWS SDK v1 →\n                v2, Netty, Kafka clients...) that custom classes\n                (credentials providers, SMTs) depend on\n  ℹ️ info       versions behind, new keys, CVEs (--with-cve), keys\n                of the config in neither version (obsolete like\n                type.name of the Elasticsearch sink or\n                database.server.name of Debezium 1.x, a typo, or a\n                pass-through property; framework keys and keys\n                starting with _ are not listed)\n\nA release note line is never breaking: it is printed for a human to\njudge. Release notes exist only for the Confluent self-managed plugins\ndocumented on docs.confluent.io (the output says when there are none).\nThe CP 8 minimum versions come from the guards of the connect/ examples\n(\"minimal supported connector version is X for CP 8.0\").\n\nThe config is read from stdin, in the same formats as 'connector\nvalidate' and 'connector lint' (json, CFK, Strimzi, terraform,\n.properties, a dump of GET /connectors?expand=info). Without stdin,\n--connector checks that running connector, and --from is the version of\nits plugin in the worker.\n\nExits with 0 when it is safe, 1 when there is something to review or\na breaking change, 2 when it could not check.\n\n☁️ Fully managed: not supported (Confluent upgrades them)\n\n🍪 Deep dive: https://kafka-docker-playground.io/#/deep-dive-connector-plugin",
           "usage": "playground connector upgrade-check [JSON] [OPTIONS]",
           "options": [
             {
@@ -16114,7 +16057,7 @@
         },
         {
           "name": "versions",
-          "description": "🧞 Get current and latest versions available on Confluent Hub for connector(s) used in example\n\nTells you in one line whether you are testing an outdated connector.\nTo move to the version reported as latest, re-run the example with\n'playground update-version --connector-tag <version>'.\n\nFor Confluent plugins, the last 5 versions come with their release notes\n(playground connector-plugin versions --with-changelog), and an outdated\nversion with the playground connector-plugin changelog command that lists\neverything that changed since.\n\n☁️ Fully managed: the connector version shipped by each cc-connect image (playground connector-plugin fm-versions, Confluent employees); custom connectors: not supported\n\n🍪 Deep dive: https://kafka-docker-playground.io/#/deep-dive-run-and-versions\n🎬 Bite size session: https://kafka-docker-playground.io/#/sessions?id=%F0%9F%8E%AF-is-it-fixed-in-a-newer-version",
+          "description": "🧞 Get current and latest versions available on Confluent Hub for connector(s) used in example\n\nTells you in one line whether you are testing an outdated connector.\nTo move to the version reported as latest, re-run the example with\n'playground update-version --connector-tag <version>'.\n\nFor Confluent plugins, the last 5 versions come with their release notes\n(playground connector-plugin versions --with-changelog), and an outdated\nversion with the playground connector-plugin changelog command that lists\neverything that changed since.\n\n☁️ Fully managed: the connector version shipped by the fully managed Connect service (Confluent employees); custom connectors: not supported\n\n🍪 Deep dive: https://kafka-docker-playground.io/#/deep-dive-run-and-versions\n🎬 Bite size session: https://kafka-docker-playground.io/#/sessions?id=%F0%9F%8E%AF-is-it-fixed-in-a-newer-version",
           "usage": "playground connector versions",
           "options": []
         },
@@ -16157,7 +16100,7 @@
         },
         {
           "name": "sourcecode",
-          "description": "🧑‍💻 open source code url for connector(s) used in example\n\nYou can compare different sourcecode versions by specifying --connector-tag two times, in such case it will open github in comparison mode\n\n💌 Confluent employees only: for fully managed connectors, use the cc-connect image version for the pcc. You must have a Confluent Github token set with GITHUB_TOKEN or GH_TOKEN environment variable and also be using Confluent VPN.\n\n☁️ Fully managed: supported (Confluent employees, see above); custom connectors: not supported",
+          "description": "🧑‍💻 open source code url for connector(s) used in example\n\nYou can compare different sourcecode versions by specifying --connector-tag two times, in such case it will open github in comparison mode\n\n💌 Confluent employees only: for fully managed connectors, use the image version of the fully managed Connect service of the pcc. You must have a Confluent Github token set with GITHUB_TOKEN or GH_TOKEN environment variable and also be using Confluent VPN.\n\n☁️ Fully managed: supported (Confluent employees, see above); custom connectors: not supported",
           "usage": "playground connector sourcecode [OPTIONS]",
           "options": [
             {

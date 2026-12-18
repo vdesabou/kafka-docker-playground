@@ -44,7 +44,7 @@ CLI change that makes a page wrong shows up as a failing test.
 ### 🧑‍💻 Connector plugins: versions, release notes, config keys, source code, jars
 
 - 📖 [Read the deep dive](/deep-dive-connector-plugin.md)
-- 🧠 Commands: `connector-plugin versions`, `info`, `changelog`, `config-key`, `config-diff`, `sourcecode`, `fm-versions`, `search-jar`, `dependencies`, `cve-scan`
+- 🧠 Commands: `connector-plugin versions`, `info`, `changelog`, `config-key`, `config-diff`, `sourcecode`, `search-jar`, `dependencies`, `cve-scan`
 - 🎬 Bite size session: [🧑‍💻 The source code of a connector at the customer's version](/sessions?id=🧑💻-the-source-code-of-a-connector-at-the-customers-version)
 
 ### 📈 Benchmark a connector

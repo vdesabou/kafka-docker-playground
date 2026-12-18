@@ -13881,6 +13881,133 @@ function resolve_connector_plugin () {
 }
 
 # ---------------------------------------------------------------------------------------------------------------------
+# cc-connect: the image that runs the fully managed connectors (Confluent employees)
+#
+# Every tag v0.<n>.<patch> of the private repository confluentinc/cc-docker-connect pins one version of every fully
+# managed connector in cc-connect/cache-versions.env. That file is the only place where "the code of a fully managed
+# connector changed" can be seen: playground connector-plugin fm-versions reads it for one connector, fm-changed
+# diffs it between two image versions for all of them.
+#
+# These helpers print a path (or a value) on stdout and their logs on stderr, so they can be used in $(...).
+# ---------------------------------------------------------------------------------------------------------------------
+
+fm_cc_connect_cache_dir="/tmp/connector-plugin-fm"
+fm_cc_connect_use_gh=0
+fm_cc_connect_token=""
+
+# gh when it is logged in, else GH_TOKEN / GITHUB_TOKEN: sets fm_cc_connect_use_gh and fm_cc_connect_token
+# returns 1, with an error, when the private repository cannot be read
+function fm_cc_connect_auth () {
+  fm_cc_connect_use_gh=0
+  fm_cc_connect_token="${GH_TOKEN:-${GITHUB_TOKEN:-}}"
+  if command -v gh > /dev/null 2>&1 && gh auth status > /dev/null 2>&1
+  then
+    fm_cc_connect_use_gh=1
+    if [[ -z "$fm_cc_connect_token" ]]
+    then
+      fm_cc_connect_token=$(gh auth token 2>/dev/null || true)
+    fi
+  fi
+  if [ $fm_cc_connect_use_gh -eq 0 ] && [[ -z "$fm_cc_connect_token" ]]
+  then
+    logerror "❌ confluentinc/cc-docker-connect is private: log in with gh auth login, or set GH_TOKEN (Confluent employees, VPN)" >&2
+    return 1
+  fi
+  mkdir -p "$fm_cc_connect_cache_dir"
+  return 0
+}
+
+# the cc-connect image versions, one per line, oldest first (about 30 s to list, cached one day)
+# $1: non empty to force the refresh. prints the path of the file, returns 1 when the list cannot be built
+function fm_cc_connect_tags_file () {
+  local force_refresh="${1:-}" tags_file="$fm_cc_connect_cache_dir/cc-docker-connect-tags.txt" page names
+  if [[ -n "$force_refresh" ]] || [ ! -s "$tags_file" ] || [ -z "$(find "$tags_file" -mmin -1440 2>/dev/null)" ]
+  then
+    log "🏷️ Listing the cc-connect versions (tags of confluentinc/cc-docker-connect, once a day)" >&2
+    if [ $fm_cc_connect_use_gh -eq 1 ]
+    then
+      gh api --paginate "repos/confluentinc/cc-docker-connect/tags?per_page=100" --jq '.[].name' > "$tags_file.tmp" 2>/dev/null
+    else
+      : > "$tags_file.tmp"
+      for page in $(seq 1 100)
+      do
+        names=$(curl -s -f -H "Authorization: Bearer $fm_cc_connect_token" "https://api.github.com/repos/confluentinc/cc-docker-connect/tags?per_page=100&page=$page" | jq -r '.[].name' 2>/dev/null)
+        if [[ -z "$names" ]]
+        then
+          break
+        fi
+        echo "$names" >> "$tags_file.tmp"
+      done
+    fi
+    grep -E '^v0\.[0-9]+\.[0-9]+$' "$tags_file.tmp" | sed 's/^v//' | sort -V -u > "$tags_file"
+    rm -f "$tags_file.tmp"
+    if [ ! -s "$tags_file" ]
+    then
+      logerror "❌ could not list the tags of confluentinc/cc-docker-connect (VPN? token?)" >&2
+      rm -f "$tags_file"
+      return 1
+    fi
+  fi
+  echo "$tags_file"
+}
+
+# cc-connect/cache-versions.env of cc-connect version $1, cached forever (a tag doesn't move)
+# prints the path of the file, returns 1 when that version has no such file
+function fm_cc_connect_cache_versions_file () {
+  local tag="$1" file="$fm_cc_connect_cache_dir/cache-versions-$1.env"
+  if [ ! -s "$file" ]
+  then
+    if [ $fm_cc_connect_use_gh -eq 1 ]
+    then
+      gh api "repos/confluentinc/cc-docker-connect/contents/cc-connect/cache-versions.env?ref=v$tag" -H "Accept: application/vnd.github.raw" > "$file" 2>/dev/null || rm -f "$file"
+    else
+      curl -s -f -H "Authorization: Bearer $fm_cc_connect_token" "https://raw.githubusercontent.com/confluentinc/cc-docker-connect/refs/tags/v$tag/cc-connect/cache-versions.env" -o "$file" || rm -f "$file"
+    fi
+  fi
+  if [ ! -s "$file" ]
+  then
+    return 1
+  fi
+  echo "$file"
+}
+
+# the date (YYYY-MM-DD) of cc-connect version $1, cached forever; empty when unknown
+function fm_cc_connect_date () {
+  local tag="$1" file="$fm_cc_connect_cache_dir/date-$1.txt" tag_date
+  if [ ! -s "$file" ]
+  then
+    if [ $fm_cc_connect_use_gh -eq 1 ]
+    then
+      tag_date=$(gh api "repos/confluentinc/cc-docker-connect/commits/v$tag" --jq '.commit.committer.date' 2>/dev/null || true)
+    else
+      tag_date=$(curl -s -f -H "Authorization: Bearer $fm_cc_connect_token" "https://api.github.com/repos/confluentinc/cc-docker-connect/commits/v$tag" | jq -r '.commit.committer.date // empty' 2>/dev/null || true)
+    fi
+    if [[ -n "$tag_date" ]] && [[ "$tag_date" != "null" ]]
+    then
+      echo "${tag_date%%T*}" > "$file"
+    fi
+  fi
+  cat "$file" 2>/dev/null || true
+}
+
+# the employee version of the connector plugin list, the only one mapping a fully managed connector to its
+# cache-versions.env variable; prints its path, returns 1 with an error when it is not there
+function fm_cc_connect_plugin_list () {
+  local plugin_list="$root_folder/scripts/cli/confluent-hub-plugin-list.txt"
+  if [ ! -f "$plugin_list" ]
+  then
+    log "file $plugin_list not found. Generating it now, it may take a while..." >&2
+    playground generate-connector-plugin-list >&2
+  fi
+  if ! grep -q "CONFLUENT EMPLOYEE VERSION" "$plugin_list" 2>/dev/null
+  then
+    logerror "❌ fully managed connectors need the Confluent employee version of the plugin list: set your AWS credentials, then run playground generate-connector-plugin-list" >&2
+    return 1
+  fi
+  echo "$plugin_list"
+}
+
+# ---------------------------------------------------------------------------------------------------------------------
 # JMX digests: broker metrics (and its controller section), schema metrics, ksqldb metrics, connector metrics --worker
 #
 # A spec is one metric per line: label|object name|attribute|format|warning

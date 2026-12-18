@@ -440,7 +440,8 @@ playground_usage() {
   printf "  %s   ☕ List jars for a connector plugin from confluent hub https://www.confluent.io/hub/\n" "$(green "connector-plugin search-jar")               "
   printf "  %s   📚 Libraries bundled in a connector plugin, and what changed between two versions\n" "$(green "connector-plugin dependencies")             "
   printf "  %s   🛡️ Known vulnerabilities (CVE) of the jars of a connector plugin version\n" "$(green "connector-plugin cve-scan")                 "
-  printf "  %s   ☁️ Fully managed connector: the connector version shipped by each cc-connect image (Confluent employees)\n" "$(green "connector-plugin fm-versions")              "
+  [[ -n "${PLAYGROUND_SHOW_PRIVATE:-}" ]] && printf "  %s   ☁️ Fully managed connector: the connector version shipped by each cc-connect image (Confluent employees)\n" "$(green "connector-plugin fm-versions")              "
+  [[ -n "${PLAYGROUND_SHOW_PRIVATE:-}" ]] && printf "  %s   ☁️ Fully managed connectors: which ones changed, and the examples to re-run (Confluent employees)\n" "$(green "connector-plugin fm-changed")               "
   printf "  %s   💯 List versions for a connector plugin from confluent hub https://www.confluent.io/hub/\n" "$(green "connector-plugin versions")                 "
   printf "  %s   🪪 One page on a connector plugin of Confluent Hub\n" "$(green "connector-plugin info")                     "
   printf "  %s   📜 Show the release notes of a connector plugin between two versions\n" "$(green "connector-plugin changelog")                "
@@ -8763,7 +8764,7 @@ playground_cp_changelog_usage() {
 playground_ccloud_changelog_usage() {
   if [[ -n $long_usage ]]; then
     printf "playground ccloud-changelog\n\n"
-    printf "  📰 Search the Confluent Cloud release notes by date, connector, category or\n  text\n  \n  Reads the release notes feed of docs.confluent.io\n  (https://docs.confluent.io/cloud/current/release-notes.xml, the whole\n  history since 2019) and lists one line per change, grouped by day, newest\n  first, with the link to the release notes of the day.\n  \n  It answers \"the fully managed connector started behaving differently on\n  November 6: did Confluent ship something around that day?\" (--around) or\n  \"since when does the Azure Blob Storage Sink support this option?\"\n  (--connector) in one call, with a public page to quote to the customer.\n  \n  --connector matches the changes that link the Confluent Cloud page of the\n  connector, not a fuzzy name: give the connector class (AzureBlobSink,\n  resolved through the README of its ccloud/fm-* example), the example\n  folder (fm-azure-blob-storage-sink) or the page (cc-azure-blob-sink).\n  Anything else is searched in the text.\n  \n  Without a date, --connector or --grep, the last 30 days are shown. With\n  --connector or --grep, the whole history is searched.\n  \n  ⚠️ The release notes are dated, not versioned: to know which connector\n  version a cc-connect image ships, use 'playground connector-plugin\n  fm-versions'. Categories are derived from keywords and links. The feed is\n  cached for one day in /tmp/ccloud-changelog (--force-refresh).\n  \n  🎓 Tip: for Confluent Platform, use 'playground cp-changelog'\n\n"
+    printf "  📰 Search the Confluent Cloud release notes by date, connector, category or\n  text\n  \n  Reads the release notes feed of docs.confluent.io\n  (https://docs.confluent.io/cloud/current/release-notes.xml, the whole\n  history since 2019) and lists one line per change, grouped by day, newest\n  first, with the link to the release notes of the day.\n  \n  It answers \"the fully managed connector started behaving differently on\n  November 6: did Confluent ship something around that day?\" (--around) or\n  \"since when does the Azure Blob Storage Sink support this option?\"\n  (--connector) in one call, with a public page to quote to the customer.\n  \n  --connector matches the changes that link the Confluent Cloud page of the\n  connector, not a fuzzy name: give the connector class (AzureBlobSink,\n  resolved through the README of its ccloud/fm-* example), the example\n  folder (fm-azure-blob-storage-sink) or the page (cc-azure-blob-sink).\n  Anything else is searched in the text.\n  \n  Without a date, --connector or --grep, the last 30 days are shown. With\n  --connector or --grep, the whole history is searched.\n  \n  ⚠️ The release notes are dated, not versioned. Categories are derived\n  from keywords and links. The feed is cached for one day in\n  /tmp/ccloud-changelog (--force-refresh).\n  \n  🎓 Tip: for Confluent Platform, use 'playground cp-changelog'\n\n"
   else
     printf "playground ccloud-changelog - 📰 Search the Confluent Cloud release notes by date, connector, category or text\n\n"
   fi
@@ -27089,7 +27090,7 @@ playground_rbac_acl_list_usage() {
 playground_connector_plugin_usage() {
   if [[ -n $long_usage ]]; then
     printf "playground connector-plugin\n\n"
-    printf "  🔌 Connector-plugin commands\n  \n  Questions about connector plugins on Confluent Hub, answered without a\n  running environment:\n  \n    info                  one page: license, versions behind, examples and CI\n    versions              every released version of a plugin\n    changelog             what changed between two versions (release notes)\n    display-last-updated  what was published recently, by vendor\n    search-jar            which jars ship in it, and which class is where\n    dependencies          bundled libraries, and their changes between versions\n    cve-scan              known CVEs in its jars, fixed or not by a version\n    fm-versions           fully managed: connector version per cc-connect image\n    config-key            what a config key does, its default, since when, who\n  sets it\n    config-diff           config keys added, removed, changed by an upgrade\n    sourcecode            the source at a version, commits and files between two\n  \n  🎓 Tip: search-jar answers \"is this class really in the plugin, and with\n  which signature\", which is the question behind most NoSuchMethodError and\n  ClassNotFoundException reports; with --with-worker, also \"does Connect\n  load the worker's copy instead\".\n  \n  🍪 Deep dive: https://kafka-docker-playground.io/#/deep-dive-connector-plugin\n  🎬 Bite size session:\n  https://kafka-docker-playground.io/#/sessions?id=%%F0%%9F%%A7%%91%%F0%%9F%%92%%BB-the-source-code-of-a-connector-at-the-customers-version\n\n"
+    printf "  🔌 Connector-plugin commands\n  \n  Questions about connector plugins on Confluent Hub, answered without a\n  running environment:\n  \n    info                  one page: license, versions behind, examples and CI\n    versions              every released version of a plugin\n    changelog             what changed between two versions (release notes)\n    display-last-updated  what was published recently, by vendor\n    search-jar            which jars ship in it, and which class is where\n    dependencies          bundled libraries, and their changes between versions\n    cve-scan              known CVEs in its jars, fixed or not by a version\n    config-key            what a config key does, its default, since when, who\n  sets it\n    config-diff           config keys added, removed, changed by an upgrade\n    sourcecode            the source at a version, commits and files between two\n  \n  🎓 Tip: search-jar answers \"is this class really in the plugin, and with\n  which signature\", which is the question behind most NoSuchMethodError and\n  ClassNotFoundException reports; with --with-worker, also \"does Connect\n  load the worker's copy instead\".\n  \n  🍪 Deep dive: https://kafka-docker-playground.io/#/deep-dive-connector-plugin\n  🎬 Bite size session:\n  https://kafka-docker-playground.io/#/sessions?id=%%F0%%9F%%A7%%91%%F0%%9F%%92%%BB-the-source-code-of-a-connector-at-the-customers-version\n\n"
   else
     printf "playground connector-plugin - 🔌 Connector-plugin commands\n\n"
   fi
@@ -27103,7 +27104,8 @@ playground_connector_plugin_usage() {
   printf "  %s   ☕ List jars for a connector plugin from confluent hub https://www.confluent.io/hub/\n" "$(green "search-jar")          "
   printf "  %s   📚 Libraries bundled in a connector plugin, and what changed between two versions\n" "$(green "dependencies")        "
   printf "  %s   🛡️ Known vulnerabilities (CVE) of the jars of a connector plugin version\n" "$(green "cve-scan")            "
-  printf "  %s   ☁️ Fully managed connector: the connector version shipped by each cc-connect image (Confluent employees)\n" "$(green "fm-versions")         "
+  [[ -n "${PLAYGROUND_SHOW_PRIVATE:-}" ]] && printf "  %s   ☁️ Fully managed connector: the connector version shipped by each cc-connect image (Confluent employees)\n" "$(green "fm-versions")         "
+  [[ -n "${PLAYGROUND_SHOW_PRIVATE:-}" ]] && printf "  %s   ☁️ Fully managed connectors: which ones changed, and the examples to re-run (Confluent employees)\n" "$(green "fm-changed")          "
   printf "  %s   💯 List versions for a connector plugin from confluent hub https://www.confluent.io/hub/\n" "$(green "versions")            "
   printf "  %s   🪪 One page on a connector plugin of Confluent Hub\n" "$(green "info")                "
   printf "  %s   📜 Show the release notes of a connector plugin between two versions\n" "$(green "changelog")           "
@@ -27439,6 +27441,82 @@ playground_connector_plugin_fm_versions_usage() {
     # :command.usage_examples
     printf "%s\n" "$(bold "Examples")"
     printf "  playground connector-plugin fm-versions --connector-plugin\n  confluentinc/SalesforceBulkApiV2Sink\n  playground connector-plugin fm-versions --connector-plugin\n  confluentinc/SalesforceBulkApiV2Sink --last 30 --with-log\n  playground connector-plugin fm-versions --connector-plugin\n  confluentinc/S3_SINK --cc-connect-version 0.3780.0\n  playground connector-plugin fm-versions --connector-plugin\n  confluentinc/SalesforceBulkApiV2Sink --find-first 3.2.0\n"
+    echo
+
+  fi
+}
+
+# :command.usage
+playground_connector_plugin_fm_changed_usage() {
+  if [[ -n $long_usage ]]; then
+    printf "playground connector-plugin fm-changed\n\n"
+    printf "  ☁️ Fully managed connectors: which ones changed, and the examples to re-run\n  (Confluent employees)\n  \n  The fleet-wide version of fm-versions: instead of one connector across\n  cc-connect image versions, every connector between two of them.\n  cc-connect/cache-versions.env is read at both versions and diffed, so\n  two files answer \"whose code changed\", and the ccloud/fm-* examples\n  using those connectors are listed, ready for playground force-ci.\n  \n  CI re-runs a fully managed example on a calendar rule (14 days), because\n  a fully managed connector has no Confluent Hub version to watch, unlike\n  a self-managed one. This command is that missing signal: run it daily\n  and force the examples it prints, instead of waiting for the calendar.\n  \n  Where to start from: --since-days (default 14, the CI rule),\n  --since-cc-connect for an explicit image version, or --since-last for a\n  scheduled job - it starts at the version recorded by the previous call\n  and records the newest one, so every connector change is reported once.\n  \n  Needs gh logged in (or GH_TOKEN), the Confluent VPN, and the employee\n  version of the plugin list (playground generate-connector-plugin-list\n  with AWS credentials). The tags are listed once a day (about 30 s).\n  An example whose connector is not in the plugin list is never reported:\n  the warning at the end names them.\n\n"
+  else
+    printf "playground connector-plugin fm-changed - ☁️ Fully managed connectors: which ones changed, and the examples to re-run (Confluent employees)\n\n"
+  fi
+
+  printf "%s\n" "$(bold "== Usage ==")"
+  printf "  playground connector-plugin fm-changed [OPTIONS]\n"
+  printf "  playground connector-plugin fm-changed --help | -h\n"
+  echo
+
+  # :command.long_usage
+  if [[ -n "$long_usage" ]]; then
+    # :command.usage_options
+    printf "%s\n" "$(bold "== Options ==")"
+
+    # :command.usage_flags
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--since-days DAYS")"
+    printf "    📅 Compare with the newest cc-connect version that is at least that old\n    (default 14, the CI rule)\n"
+    printf "    %s\n" "Conflicts: --since-cc-connect, --since-last"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--since-cc-connect CC_CONNECT_VERSION")"
+    printf "    🏷️ Compare with this cc-connect version, for example 0.3860.0\n"
+    printf "    %s\n" "Conflicts: --since-days, --since-last"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--since-last")"
+    printf "    🔁 Compare with the cc-connect version of the previous call, and record the\n    newest one\n    \n    🎓 Tip: the mode for a scheduled job, each connector change is reported\n    exactly\n    once. The version is kept in playground.ini (fm.last_cc_connect_version);\n    the\n    first call, with nothing recorded yet, falls back to --since-days.\n"
+    printf "    %s\n" "Conflicts: --since-days, --since-cc-connect"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--only-examples")"
+    printf "    🧪 Only print the example directories, space separated, nothing else\n    \n    🎓 Tip: use it in scripts, piped into playground force-ci\n"
+    printf "    %s\n" "Conflicts: --json"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--json")"
+    printf "    🤖 Print the result as JSON\n"
+    printf "    %s\n" "Conflicts: --only-examples"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--force-refresh")"
+    printf "    ☢️ Force refresh.\n"
+    echo
+
+    # :command.usage_fixed_flags
+    printf "  %s\n" "$(magenta "--help, -h")"
+    printf "    Show this help\n"
+    echo
+
+    # :command.usage_environment_variables
+    printf "%s\n" "$(bold "Environment Variables:")"
+
+    # :environment_variable.usage
+    printf "  %s\n" "$(cyan "GH_TOKEN")"
+    printf "    🔑 GitHub token, when gh is not logged in (cc-docker-connect is private)\n"
+    echo
+
+    # :command.usage_examples
+    printf "%s\n" "$(bold "Examples")"
+    printf "  playground connector-plugin fm-changed\n  playground connector-plugin fm-changed --since-days 30\n  playground connector-plugin fm-changed --since-cc-connect 0.3860.0 --json\n  playground connector-plugin fm-changed --since-last --only-examples\n"
     echo
 
   fi
@@ -27867,7 +27945,7 @@ playground_connector_plugin_sourcecode_usage() {
 
     # :flag.usage
     printf "  %s\n" "$(magenta "--connector-tag CONNECTOR_TAG (repeatable)")"
-    printf "    🔗 Connector version to use\n    \n    By default, for each connector, the latest available version on Confluent\n    Hub is used (for Confluent employees, it will also get latest versions for\n    fully managed connectors)\n    \n    💌 Confluent employees only: for fully managed connectors, use the cc-connect\n    image version for the pcc. You must have a Confluent Github token set with\n    GITHUB_TOKEN or GH_TOKEN environment variable and also be using Confluent\n    VPN.\n    \n    🎓 Tip: set to \" \" in order to select the version dynamically (for Confluent\n    plugins, the preview shows the release notes of each version)\n    \n    🎓 Tip: you can compare different sourcecode versions by specifying\n    --connector-tag two times, in such case it will open github in comparison\n    mode\n"
+    printf "    🔗 Connector version to use\n    \n    By default, for each connector, the latest available version on Confluent\n    Hub is used (for Confluent employees, it will also get latest versions for\n    fully managed connectors)\n    \n    💌 Confluent employees only: for fully managed connectors, use the image\n    version of the fully managed Connect service of the pcc. You must have a\n    Confluent Github token set with GITHUB_TOKEN or GH_TOKEN environment\n    variable and also be using Confluent VPN.\n    \n    🎓 Tip: set to \" \" in order to select the version dynamically (for Confluent\n    plugins, the preview shows the release notes of each version)\n    \n    🎓 Tip: you can compare different sourcecode versions by specifying\n    --connector-tag two times, in such case it will open github in comparison\n    mode\n"
     echo
 
     # :flag.usage
@@ -27939,7 +28017,7 @@ playground_connector_plugin_sourcecode_usage() {
 
     # :environment_variable.usage
     printf "  %s\n" "$(cyan "GH_TOKEN")"
-    printf "    🔑 GitHub token, needed for fully managed connectors (cc-docker-connect is\n    private)\n"
+    printf "    🔑 GitHub token, needed for fully managed connectors (the repository is\n    private)\n"
     echo
 
     # :environment_variable.usage
@@ -28431,7 +28509,7 @@ fi
 playground_connector_upgrade_check_usage() {
   if [[ -n $long_usage ]]; then
     printf "playground connector upgrade-check\n\n"
-    printf "  🔼 What changes for this connector config when the plugin is upgraded (no\n  environment needed)\n  \n  \"Can we upgrade the S3 sink from 10.5.7 to the latest (and to CP 8)?\"\n  in one call, for the customer's config, with a verdict. The\n  configuration of the connector class is read in both versions (the\n  same download and cache as 'connector-plugin config-diff'), then\n  checked against the config:\n  \n    ❌ breaking   a key the config sets is removed, its value is no\n                  longer valid (valid values, range), a new required\n                  key without default, the target version is below the\n                  minimum supported on --cp-version (CP 8)\n    ⚠️ review     a default changed on a key the config does not set\n                  (it runs with the old default without knowing it), a\n                  set key whose type or value rule changed, release\n                  notes that name a set key or say default, behavior,\n                  removed, deprecated, breaking..., a major change of a\n                  shared library (Jackson, Avro, Protobuf, AWS SDK v1 →\n                  v2, Netty, Kafka clients...) that custom classes\n                  (credentials providers, SMTs) depend on\n    ℹ️ info       versions behind, new keys, CVEs (--with-cve), keys\n                  of the config in neither version (obsolete like\n                  type.name of the Elasticsearch sink or\n                  database.server.name of Debezium 1.x, a typo, or a\n                  pass-through property; framework keys and keys\n                  starting with _ are not listed)\n  \n  A release note line is never breaking: it is printed for a human to\n  judge. Release notes exist only for the Confluent self-managed plugins\n  documented on docs.confluent.io (the output says when there are none).\n  The CP 8 minimum versions come from the guards of the connect/ examples\n  (\"minimal supported connector version is X for CP 8.0\").\n  \n  The config is read from stdin, in the same formats as 'connector\n  validate' and 'connector lint' (json, CFK, Strimzi, terraform,\n  .properties, a dump of GET /connectors?expand=info). Without stdin,\n  --connector checks that running connector, and --from is the version of\n  its plugin in the worker.\n  \n  Exits with 0 when it is safe, 1 when there is something to review or\n  a breaking change, 2 when it could not check.\n  \n  ☁️ Fully managed: not supported (Confluent upgrades them: playground\n  connector-plugin fm-versions)\n  \n  🍪 Deep dive: https://kafka-docker-playground.io/#/deep-dive-connector-plugin\n\n"
+    printf "  🔼 What changes for this connector config when the plugin is upgraded (no\n  environment needed)\n  \n  \"Can we upgrade the S3 sink from 10.5.7 to the latest (and to CP 8)?\"\n  in one call, for the customer's config, with a verdict. The\n  configuration of the connector class is read in both versions (the\n  same download and cache as 'connector-plugin config-diff'), then\n  checked against the config:\n  \n    ❌ breaking   a key the config sets is removed, its value is no\n                  longer valid (valid values, range), a new required\n                  key without default, the target version is below the\n                  minimum supported on --cp-version (CP 8)\n    ⚠️ review     a default changed on a key the config does not set\n                  (it runs with the old default without knowing it), a\n                  set key whose type or value rule changed, release\n                  notes that name a set key or say default, behavior,\n                  removed, deprecated, breaking..., a major change of a\n                  shared library (Jackson, Avro, Protobuf, AWS SDK v1 →\n                  v2, Netty, Kafka clients...) that custom classes\n                  (credentials providers, SMTs) depend on\n    ℹ️ info       versions behind, new keys, CVEs (--with-cve), keys\n                  of the config in neither version (obsolete like\n                  type.name of the Elasticsearch sink or\n                  database.server.name of Debezium 1.x, a typo, or a\n                  pass-through property; framework keys and keys\n                  starting with _ are not listed)\n  \n  A release note line is never breaking: it is printed for a human to\n  judge. Release notes exist only for the Confluent self-managed plugins\n  documented on docs.confluent.io (the output says when there are none).\n  The CP 8 minimum versions come from the guards of the connect/ examples\n  (\"minimal supported connector version is X for CP 8.0\").\n  \n  The config is read from stdin, in the same formats as 'connector\n  validate' and 'connector lint' (json, CFK, Strimzi, terraform,\n  .properties, a dump of GET /connectors?expand=info). Without stdin,\n  --connector checks that running connector, and --from is the version of\n  its plugin in the worker.\n  \n  Exits with 0 when it is safe, 1 when there is something to review or\n  a breaking change, 2 when it could not check.\n  \n  ☁️ Fully managed: not supported (Confluent upgrades them)\n  \n  🍪 Deep dive: https://kafka-docker-playground.io/#/deep-dive-connector-plugin\n\n"
   else
     printf "playground connector upgrade-check - 🔼 What changes for this connector config when the plugin is upgraded (no environment needed)\n\n"
   fi
@@ -29335,7 +29413,7 @@ playground_connector_pause_usage() {
 playground_connector_versions_usage() {
   if [[ -n $long_usage ]]; then
     printf "playground connector versions\n\n"
-    printf "  🧞 Get current and latest versions available on Confluent Hub for connector(s)\n  used in example\n  \n  Tells you in one line whether you are testing an outdated connector.\n  To move to the version reported as latest, re-run the example with\n  'playground update-version --connector-tag <version>'.\n  \n  For Confluent plugins, the last 5 versions come with their release notes\n  (playground connector-plugin versions --with-changelog), and an outdated\n  version with the playground connector-plugin changelog command that lists\n  everything that changed since.\n  \n  ☁️ Fully managed: the connector version shipped by each cc-connect image\n  (playground connector-plugin fm-versions, Confluent employees); custom\n  connectors: not supported\n  \n  🍪 Deep dive: https://kafka-docker-playground.io/#/deep-dive-run-and-versions\n  🎬 Bite size session:\n  https://kafka-docker-playground.io/#/sessions?id=%%F0%%9F%%8E%%AF-is-it-fixed-in-a-newer-version\n\n"
+    printf "  🧞 Get current and latest versions available on Confluent Hub for connector(s)\n  used in example\n  \n  Tells you in one line whether you are testing an outdated connector.\n  To move to the version reported as latest, re-run the example with\n  'playground update-version --connector-tag <version>'.\n  \n  For Confluent plugins, the last 5 versions come with their release notes\n  (playground connector-plugin versions --with-changelog), and an outdated\n  version with the playground connector-plugin changelog command that lists\n  everything that changed since.\n  \n  ☁️ Fully managed: the connector version shipped by the fully managed Connect\n  service (Confluent employees); custom connectors: not supported\n  \n  🍪 Deep dive: https://kafka-docker-playground.io/#/deep-dive-run-and-versions\n  🎬 Bite size session:\n  https://kafka-docker-playground.io/#/sessions?id=%%F0%%9F%%8E%%AF-is-it-fixed-in-a-newer-version\n\n"
   else
     printf "playground connector versions - 🧞 Get current and latest versions available on Confluent Hub for connector(s) used in example\n\n"
   fi
@@ -29422,7 +29500,7 @@ playground_connector_set_plugin_version_usage() {
 playground_connector_sourcecode_usage() {
   if [[ -n $long_usage ]]; then
     printf "playground connector sourcecode\n\n"
-    printf "  🧑‍💻 open source code url for connector(s) used in example\n  \n  You can compare different sourcecode versions by specifying --connector-tag\n  two times, in such case it will open github in comparison mode\n  \n  💌 Confluent employees only: for fully managed connectors, use the cc-connect\n  image version for the pcc. You must have a Confluent Github token set with\n  GITHUB_TOKEN or GH_TOKEN environment variable and also be using Confluent VPN.\n  \n  ☁️ Fully managed: supported (Confluent employees, see above); custom\n  connectors: not supported\n\n"
+    printf "  🧑‍💻 open source code url for connector(s) used in example\n  \n  You can compare different sourcecode versions by specifying --connector-tag\n  two times, in such case it will open github in comparison mode\n  \n  💌 Confluent employees only: for fully managed connectors, use the image\n  version of the fully managed Connect service of the pcc. You must have a\n  Confluent Github token set with GITHUB_TOKEN or GH_TOKEN environment variable\n  and also be using Confluent VPN.\n  \n  ☁️ Fully managed: supported (Confluent employees, see above); custom\n  connectors: not supported\n\n"
   else
     printf "playground connector sourcecode - 🧑‍💻 open source code url for connector(s) used in example\n\n"
   fi
@@ -46641,6 +46719,133 @@ function resolve_connector_plugin () {
   fi
   log "☁️ $input is taken as the fully managed connector confluentinc/$input" >&2
   echo "confluentinc/$input"
+}
+
+# ---------------------------------------------------------------------------------------------------------------------
+# cc-connect: the image that runs the fully managed connectors (Confluent employees)
+#
+# Every tag v0.<n>.<patch> of the private repository confluentinc/cc-docker-connect pins one version of every fully
+# managed connector in cc-connect/cache-versions.env. That file is the only place where "the code of a fully managed
+# connector changed" can be seen: playground connector-plugin fm-versions reads it for one connector, fm-changed
+# diffs it between two image versions for all of them.
+#
+# These helpers print a path (or a value) on stdout and their logs on stderr, so they can be used in $(...).
+# ---------------------------------------------------------------------------------------------------------------------
+
+fm_cc_connect_cache_dir="/tmp/connector-plugin-fm"
+fm_cc_connect_use_gh=0
+fm_cc_connect_token=""
+
+# gh when it is logged in, else GH_TOKEN / GITHUB_TOKEN: sets fm_cc_connect_use_gh and fm_cc_connect_token
+# returns 1, with an error, when the private repository cannot be read
+function fm_cc_connect_auth () {
+  fm_cc_connect_use_gh=0
+  fm_cc_connect_token="${GH_TOKEN:-${GITHUB_TOKEN:-}}"
+  if command -v gh > /dev/null 2>&1 && gh auth status > /dev/null 2>&1
+  then
+    fm_cc_connect_use_gh=1
+    if [[ -z "$fm_cc_connect_token" ]]
+    then
+      fm_cc_connect_token=$(gh auth token 2>/dev/null || true)
+    fi
+  fi
+  if [ $fm_cc_connect_use_gh -eq 0 ] && [[ -z "$fm_cc_connect_token" ]]
+  then
+    logerror "❌ confluentinc/cc-docker-connect is private: log in with gh auth login, or set GH_TOKEN (Confluent employees, VPN)" >&2
+    return 1
+  fi
+  mkdir -p "$fm_cc_connect_cache_dir"
+  return 0
+}
+
+# the cc-connect image versions, one per line, oldest first (about 30 s to list, cached one day)
+# $1: non empty to force the refresh. prints the path of the file, returns 1 when the list cannot be built
+function fm_cc_connect_tags_file () {
+  local force_refresh="${1:-}" tags_file="$fm_cc_connect_cache_dir/cc-docker-connect-tags.txt" page names
+  if [[ -n "$force_refresh" ]] || [ ! -s "$tags_file" ] || [ -z "$(find "$tags_file" -mmin -1440 2>/dev/null)" ]
+  then
+    log "🏷️ Listing the cc-connect versions (tags of confluentinc/cc-docker-connect, once a day)" >&2
+    if [ $fm_cc_connect_use_gh -eq 1 ]
+    then
+      gh api --paginate "repos/confluentinc/cc-docker-connect/tags?per_page=100" --jq '.[].name' > "$tags_file.tmp" 2>/dev/null
+    else
+      : > "$tags_file.tmp"
+      for page in $(seq 1 100)
+      do
+        names=$(curl -s -f -H "Authorization: Bearer $fm_cc_connect_token" "https://api.github.com/repos/confluentinc/cc-docker-connect/tags?per_page=100&page=$page" | jq -r '.[].name' 2>/dev/null)
+        if [[ -z "$names" ]]
+        then
+          break
+        fi
+        echo "$names" >> "$tags_file.tmp"
+      done
+    fi
+    grep -E '^v0\.[0-9]+\.[0-9]+$' "$tags_file.tmp" | sed 's/^v//' | sort -V -u > "$tags_file"
+    rm -f "$tags_file.tmp"
+    if [ ! -s "$tags_file" ]
+    then
+      logerror "❌ could not list the tags of confluentinc/cc-docker-connect (VPN? token?)" >&2
+      rm -f "$tags_file"
+      return 1
+    fi
+  fi
+  echo "$tags_file"
+}
+
+# cc-connect/cache-versions.env of cc-connect version $1, cached forever (a tag doesn't move)
+# prints the path of the file, returns 1 when that version has no such file
+function fm_cc_connect_cache_versions_file () {
+  local tag="$1" file="$fm_cc_connect_cache_dir/cache-versions-$1.env"
+  if [ ! -s "$file" ]
+  then
+    if [ $fm_cc_connect_use_gh -eq 1 ]
+    then
+      gh api "repos/confluentinc/cc-docker-connect/contents/cc-connect/cache-versions.env?ref=v$tag" -H "Accept: application/vnd.github.raw" > "$file" 2>/dev/null || rm -f "$file"
+    else
+      curl -s -f -H "Authorization: Bearer $fm_cc_connect_token" "https://raw.githubusercontent.com/confluentinc/cc-docker-connect/refs/tags/v$tag/cc-connect/cache-versions.env" -o "$file" || rm -f "$file"
+    fi
+  fi
+  if [ ! -s "$file" ]
+  then
+    return 1
+  fi
+  echo "$file"
+}
+
+# the date (YYYY-MM-DD) of cc-connect version $1, cached forever; empty when unknown
+function fm_cc_connect_date () {
+  local tag="$1" file="$fm_cc_connect_cache_dir/date-$1.txt" tag_date
+  if [ ! -s "$file" ]
+  then
+    if [ $fm_cc_connect_use_gh -eq 1 ]
+    then
+      tag_date=$(gh api "repos/confluentinc/cc-docker-connect/commits/v$tag" --jq '.commit.committer.date' 2>/dev/null || true)
+    else
+      tag_date=$(curl -s -f -H "Authorization: Bearer $fm_cc_connect_token" "https://api.github.com/repos/confluentinc/cc-docker-connect/commits/v$tag" | jq -r '.commit.committer.date // empty' 2>/dev/null || true)
+    fi
+    if [[ -n "$tag_date" ]] && [[ "$tag_date" != "null" ]]
+    then
+      echo "${tag_date%%T*}" > "$file"
+    fi
+  fi
+  cat "$file" 2>/dev/null || true
+}
+
+# the employee version of the connector plugin list, the only one mapping a fully managed connector to its
+# cache-versions.env variable; prints its path, returns 1 with an error when it is not there
+function fm_cc_connect_plugin_list () {
+  local plugin_list="$root_folder/scripts/cli/confluent-hub-plugin-list.txt"
+  if [ ! -f "$plugin_list" ]
+  then
+    log "file $plugin_list not found. Generating it now, it may take a while..." >&2
+    playground generate-connector-plugin-list >&2
+  fi
+  if ! grep -q "CONFLUENT EMPLOYEE VERSION" "$plugin_list" 2>/dev/null
+  then
+    logerror "❌ fully managed connectors need the Confluent employee version of the plugin list: set your AWS credentials, then run playground generate-connector-plugin-list" >&2
+    return 1
+  fi
+  echo "$plugin_list"
 }
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -110769,15 +110974,8 @@ playground_connector_plugin_fm_versions_command() {
       exit 1
   fi
 
-  plugin_list="$root_folder/scripts/cli/confluent-hub-plugin-list.txt"
-  if [ ! -f "$plugin_list" ]
+  if ! plugin_list=$(fm_cc_connect_plugin_list)
   then
-      log "file $plugin_list not found. Generating it now, it may take a while..."
-      playground generate-connector-plugin-list
-  fi
-  if ! grep -q "CONFLUENT EMPLOYEE VERSION" "$plugin_list" 2>/dev/null
-  then
-      logerror "❌ fully managed connectors need the Confluent employee version of the plugin list: set your AWS credentials, then run playground generate-connector-plugin-list"
       exit 1
   fi
   line=$(awk -F'|' -v plugin="$connector_plugin" '{ current = $1; sub(/^[^[:space:]]+[[:space:]]+/, "", current); if (current == plugin) { print $0; exit } }' "$plugin_list")
@@ -110790,63 +110988,24 @@ playground_connector_plugin_fm_versions_command() {
   fi
 
   # GET on the private repository confluentinc/cc-docker-connect: gh when logged in, else curl with GH_TOKEN / GITHUB_TOKEN
-  token="${GH_TOKEN:-$GITHUB_TOKEN}"
-  use_gh=0
-  if command -v gh > /dev/null 2>&1 && gh auth status > /dev/null 2>&1
+  if ! fm_cc_connect_auth
   then
-      use_gh=1
-      [[ -z "$token" ]] && token=$(gh auth token 2>/dev/null)
-  fi
-  if [ $use_gh -eq 0 ] && [[ -z "$token" ]]
-  then
-      logerror "❌ confluentinc/cc-docker-connect is private: log in with gh auth login, or set GH_TOKEN (Confluent employees, VPN)"
       exit 1
   fi
-
-  cache_dir="/tmp/connector-plugin-fm"
-  mkdir -p "$cache_dir"
+  token="$fm_cc_connect_token"
+  cache_dir="$fm_cc_connect_cache_dir"
 
   # the cc-connect image versions: tags v0.<n>.<patch> of cc-docker-connect, cached one day (about 30 s to list)
-  tags_file="$cache_dir/cc-docker-connect-tags.txt"
-  if [[ -n "$force_refresh" ]] || [ ! -s "$tags_file" ] || [ -z "$(find "$tags_file" -mmin -1440 2>/dev/null)" ]
+  if ! tags_file=$(fm_cc_connect_tags_file "$force_refresh")
   then
-      log "🏷️ Listing the cc-connect versions (tags of confluentinc/cc-docker-connect, once a day)"
-      if [ $use_gh -eq 1 ]
-      then
-          gh api --paginate "repos/confluentinc/cc-docker-connect/tags?per_page=100" --jq '.[].name' > "$tags_file.tmp" 2>/dev/null
-      else
-          : > "$tags_file.tmp"
-          for page in $(seq 1 100)
-          do
-              names=$(curl -s -f -H "Authorization: Bearer $token" "https://api.github.com/repos/confluentinc/cc-docker-connect/tags?per_page=100&page=$page" | jq -r '.[].name' 2>/dev/null)
-              [[ -z "$names" ]] && break
-              echo "$names" >> "$tags_file.tmp"
-          done
-      fi
-      grep -E '^v0\.[0-9]+\.[0-9]+$' "$tags_file.tmp" | sed 's/^v//' | sort -V -u > "$tags_file"
-      rm -f "$tags_file.tmp"
-      if [ ! -s "$tags_file" ]
-      then
-          logerror "❌ could not list the tags of confluentinc/cc-docker-connect (VPN? token?)"
-          rm -f "$tags_file"
-          exit 1
-      fi
+      exit 1
   fi
 
   # connector version in cc-connect version $1 (cache-versions.env at that tag, cached forever: a tag doesn't move)
   function fm_connector_version_in () {
-      local tag="$1" file="$cache_dir/cache-versions-$1.env"
-      if [ ! -s "$file" ]
-      then
-          if [ $use_gh -eq 1 ]
-          then
-              gh api "repos/confluentinc/cc-docker-connect/contents/cc-connect/cache-versions.env?ref=v$tag" -H "Accept: application/vnd.github.raw" > "$file" 2>/dev/null || rm -f "$file"
-          else
-              curl -s -f -H "Authorization: Bearer $token" "https://raw.githubusercontent.com/confluentinc/cc-docker-connect/refs/tags/v$tag/cc-connect/cache-versions.env" -o "$file" || rm -f "$file"
-          fi
-      fi
+      local file
       # always succeeds (empty when unknown): it is called in $(...) under set -e
-      if [ -s "$file" ]
+      if file=$(fm_cc_connect_cache_versions_file "$1")
       then
           grep -E "^export ${variable}=" "$file" | head -1 | cut -d "=" -f 2 || true
       fi
@@ -110977,6 +111136,258 @@ playground_connector_plugin_fm_versions_command() {
           log "📜 $old_v → $new_v (cc-connect $old_cc → $new_cc)"
           GH_TOKEN="$token" playground --output-level WARN connector-plugin sourcecode -c "$connector_plugin" --connector-tag "$old_cc" --connector-tag "$new_cc" --log 2>&1 | grep -E "^   [0-9]{4}-" || logwarn "   no commit found (tags missing in $repo_url?)"
       done
+  fi
+
+}
+
+# :command.function
+playground_connector_plugin_fm_changed_command() {
+
+  # src/commands/connector-plugin/fm-changed.sh
+  since_cc_connect="${args[--since-cc-connect]}"
+  since_days="${args[--since-days]}"
+  since_last="${args[--since-last]}"
+  json="${args[--json]}"
+  only_examples="${args[--only-examples]}"
+  force_refresh="${args[--force-refresh]}"
+
+  since_days="${since_days:-14}"
+
+  # with --json or --only-examples, the logs go to stderr and the result to fd 3
+  exec 3>&1
+  if [[ -n "$json" ]] || [[ -n "$only_examples" ]]
+  then
+      exec 1>&2
+  fi
+
+  # GET on the private repository confluentinc/cc-docker-connect: gh when logged in, else curl with GH_TOKEN / GITHUB_TOKEN
+  if ! fm_cc_connect_auth
+  then
+      exit 1
+  fi
+  if ! plugin_list=$(fm_cc_connect_plugin_list)
+  then
+      exit 1
+  fi
+  if ! tags_file=$(fm_cc_connect_tags_file "$force_refresh")
+  then
+      exit 1
+  fi
+
+  tags=()
+  while IFS= read -r t
+  do
+      tags+=("$t")
+  done < "$tags_file"
+  nb_tags=${#tags[@]}
+  to_tag="${tags[$((nb_tags - 1))]}"
+
+  tmp_dir=$(mktemp -d -t pg-XXXXXXXXXX)
+  trap 'rm -rf $tmp_dir' EXIT
+
+  # ---------------------------------------------------------------------------------------------------------------------
+  # the cc-connect version to compare with
+  # ---------------------------------------------------------------------------------------------------------------------
+  from_tag=""
+  recorded=""
+  if [[ -n "$since_cc_connect" ]]
+  then
+      from_tag="${since_cc_connect#v}"
+      if ! grep -qxF "$from_tag" "$tags_file"
+      then
+          logerror "❌ $from_tag is not a cc-connect version (tags of confluentinc/cc-docker-connect, oldest ${tags[0]}, newest $to_tag)"
+          exit 1
+      fi
+  elif [[ -n "$since_last" ]]
+  then
+      recorded=$(playground state get fm.last_cc_connect_version)
+      if [[ -z "$recorded" ]]
+      then
+          logwarn "🆕 no cc-connect version recorded yet (playground state fm.last_cc_connect_version): starting from the last $since_days days"
+      elif ! grep -qxF "$recorded" "$tags_file"
+      then
+          logwarn "🤷 the recorded cc-connect version $recorded is not a tag any more: starting from the last $since_days days"
+      else
+          from_tag="$recorded"
+      fi
+  fi
+
+  if [[ -z "$from_tag" ]]
+  then
+      # the newest cc-connect version that is at least --since-days old (binary search, the dates are cached forever)
+      cutoff=$(date -v-${since_days}d +%Y-%m-%d 2>/dev/null || date -d "$since_days days ago" +%Y-%m-%d)
+      log "🔎 Looking for the newest cc-connect version of $cutoff or before, among $nb_tags versions (binary search)"
+      lo=0
+      hi=$((nb_tags - 1))
+      found=-1
+      while [ $lo -le $hi ]
+      do
+          mid=$(( (lo + hi) / 2 ))
+          mid_date=$(fm_cc_connect_date "${tags[$mid]}")
+          if [[ -z "$mid_date" ]] || [[ "$mid_date" > "$cutoff" ]]
+          then
+              hi=$((mid - 1))
+          else
+              found=$mid
+              lo=$((mid + 1))
+          fi
+      done
+      if [ $found -lt 0 ]
+      then
+          logwarn "🤷 every cc-connect version is newer than $cutoff: starting from the oldest one, ${tags[0]}"
+          found=0
+      fi
+      from_tag="${tags[$found]}"
+  fi
+
+  from_date=$(fm_cc_connect_date "$from_tag")
+  to_date=$(fm_cc_connect_date "$to_tag")
+
+  if [ "$from_tag" == "$to_tag" ]
+  then
+      log "✅ no new cc-connect version since $from_tag (${from_date:-unknown date}): no fully managed connector changed"
+      if [[ -n "$json" ]]
+      then
+          jq -n --arg from "$from_tag" --arg from_date "$from_date" '{from_cc_connect_version: $from, from_date: $from_date, to_cc_connect_version: $from, to_date: $from_date, connectors: [], examples: [], examples_without_variable: []}' >&3
+      fi
+      exit 0
+  fi
+
+  # ---------------------------------------------------------------------------------------------------------------------
+  # the connector versions that changed between the two cc-connect versions
+  # ---------------------------------------------------------------------------------------------------------------------
+  if ! from_file=$(fm_cc_connect_cache_versions_file "$from_tag")
+  then
+      logerror "❌ no cc-connect/cache-versions.env in cc-connect $from_tag"
+      exit 1
+  fi
+  if ! to_file=$(fm_cc_connect_cache_versions_file "$to_tag")
+  then
+      logerror "❌ no cc-connect/cache-versions.env in cc-connect $to_tag"
+      exit 1
+  fi
+
+  # VARIABLE<tab>version, first definition wins (same rule as connector-plugin fm-versions), sorted by variable
+  function fm_normalize_cache_versions () {
+      grep -E '^export [A-Za-z0-9_]+=' "$1" \
+        | sed 's/^export //' \
+        | awk -F'=' '{ v = substr($0, index($0, "=") + 1); if (!seen[$1]++) printf "%s\t%s\n", $1, v }' \
+        | sort -t "$(printf '\t')" -k1,1
+  }
+  fm_normalize_cache_versions "$from_file" > "$tmp_dir/from.tsv"
+  fm_normalize_cache_versions "$to_file" > "$tmp_dir/to.tsv"
+  # VARIABLE|previous version|version, the previous one empty when the variable is new in to_tag (also a change).
+  # A '|' separator, not a tab: read collapses repeated tabs, and the previous version can be empty
+  awk -F'\t' '
+    NR == FNR { previous[$1] = $2; next }
+    !($1 in previous) { printf "%s||%s\n", $1, $2; next }
+    previous[$1] != $2 { printf "%s|%s|%s\n", $1, previous[$1], $2 }
+  ' "$tmp_dir/from.tsv" "$tmp_dir/to.tsv" > "$tmp_dir/changes.txt"
+
+  # ---------------------------------------------------------------------------------------------------------------------
+  # which examples use those connectors: VARIABLE<tab>plugin<tab>example
+  #   plugin  → cache-versions.env variable: third column of the employee plugin list
+  #   example → plugin: the connector.class of the ccloud/fm-* scripts
+  # ---------------------------------------------------------------------------------------------------------------------
+  awk -F'|' 'NF >= 3 && $3 != "" { plugin = $1; sub(/^[^[:space:]]+[[:space:]]+/, "", plugin); print plugin "\t" $3 }' "$plugin_list" > "$tmp_dir/plugin-variable.tsv"
+
+  : > "$tmp_dir/map.tsv"
+  : > "$tmp_dir/examples-without-variable.txt"
+  cd "$root_folder"
+  for dir in ccloud/fm-*
+  do
+      if [ ! -d "$dir" ]
+      then
+          continue
+      fi
+      nb_variables=0
+      for class in $(grep -h -oE '"connector\.class"[[:space:]]*:[[:space:]]*"[^"]*"' "$dir"/*.sh 2>/dev/null | cut -d '"' -f 4 | sort -u)
+      do
+          variable=$(awk -F'\t' -v p="confluentinc/$class" '$1 == p { print $2; exit }' "$tmp_dir/plugin-variable.tsv")
+          if [[ -n "$variable" ]]
+          then
+              printf '%s\t%s\t%s\n' "$variable" "confluentinc/$class" "$dir" >> "$tmp_dir/map.tsv"
+              nb_variables=$((nb_variables + 1))
+          fi
+      done
+      if [ $nb_variables -eq 0 ]
+      then
+          echo "$dir" >> "$tmp_dir/examples-without-variable.txt"
+      fi
+  done
+
+  # the examples of the connectors that changed
+  : > "$tmp_dir/examples.txt"
+  while IFS='|' read -r variable previous_version version
+  do
+      awk -F'\t' -v v="$variable" '$1 == v { print $3 }' "$tmp_dir/map.tsv" >> "$tmp_dir/examples.txt"
+  done < "$tmp_dir/changes.txt"
+  sort -u "$tmp_dir/examples.txt" -o "$tmp_dir/examples.txt"
+  examples=$(tr '\n' ' ' < "$tmp_dir/examples.txt" | sed 's/[[:space:]]*$//')
+
+  nb_changes=$(grep -c . "$tmp_dir/changes.txt" || true)
+  nb_examples=$(grep -c . "$tmp_dir/examples.txt" || true)
+  nb_without_variable=$(grep -c . "$tmp_dir/examples-without-variable.txt" || true)
+
+  if [[ -n "$since_last" ]]
+  then
+      playground state set fm.last_cc_connect_version "$to_tag"
+      log "📌 cc-connect $to_tag recorded as the last one processed (playground state fm.last_cc_connect_version)"
+  fi
+
+  # ---------------------------------------------------------------------------------------------------------------------
+  # output
+  # ---------------------------------------------------------------------------------------------------------------------
+  if [[ -n "$json" ]]
+  then
+      jq -n \
+        --arg from "$from_tag" --arg from_date "$from_date" --arg to "$to_tag" --arg to_date "$to_date" \
+        --rawfile changes "$tmp_dir/changes.txt" --rawfile map "$tmp_dir/map.tsv" --rawfile nomap "$tmp_dir/examples-without-variable.txt" '
+        def rows($s; $sep): $s | split("\n") | map(select(length > 0) | split($sep));
+        rows($map; "\t") as $m |
+        (rows($changes; "|") | map(. as $c | {
+            variable: $c[0],
+            previous_version: (if ($c[1] // "") == "" then null else $c[1] end),
+            version: $c[2],
+            plugins: ([$m[] | select(.[0] == $c[0]) | .[1]] | unique),
+            examples: ([$m[] | select(.[0] == $c[0]) | .[2]] | unique)
+        })) as $connectors |
+        {
+          from_cc_connect_version: $from,
+          from_date: $from_date,
+          to_cc_connect_version: $to,
+          to_date: $to_date,
+          connectors: $connectors,
+          examples: ([$connectors[].examples[]] | unique),
+          examples_without_variable: ($nomap | split("\n") | map(select(length > 0)))
+        }' >&3
+      exit 0
+  fi
+
+  if [[ -n "$only_examples" ]]
+  then
+      echo "$examples" >&3
+      exit 0
+  fi
+
+  log "☁️ $nb_changes fully managed connector version(s) changed between cc-connect $from_tag (${from_date:-unknown date}) and $to_tag (${to_date:-unknown date})"
+  while IFS='|' read -r variable previous_version version
+  do
+      echo "   $variable: ${previous_version:-not in it} → $version"
+      awk -F'\t' -v v="$variable" '$1 == v { print "      " $3 }' "$tmp_dir/map.tsv" | sort -u
+  done < "$tmp_dir/changes.txt"
+
+  if [ "$nb_examples" -eq 0 ]
+  then
+      log "🤷 none of them is used by a ccloud/fm-* example"
+  else
+      log "🧪 $nb_examples example(s) to re-run:"
+      echo "$examples"
+      log "💡 run them now: playground force-ci \"$examples\""
+  fi
+  if [ "$nb_without_variable" -gt 0 ]
+  then
+      logwarn "🙈 $nb_without_variable ccloud/fm-* example(s) have no cache-versions.env variable in the plugin list and are never detected here (they keep the CI calendar rule): $(tr '\n' ' ' < "$tmp_dir/examples-without-variable.txt")"
   fi
 
 }
@@ -111408,9 +111819,9 @@ playground_connector_plugin_changelog_command() {
 
   if [[ "$connector_plugin" == confluentinc/* ]] && [[ "${connector_plugin#*/}" != *"-"* ]]
   then
-      # fully managed: no release notes feed, but the versions shipped by each cc-connect image and their commits
+      # fully managed: no release notes feed
       log "☁️ $connector_plugin is a fully managed connector: there is no release notes feed for it"
-      log "💡 the connector versions of the last cc-connect images, and the commits between them: playground connector-plugin fm-versions --connector-plugin $connector_plugin --with-log"
+      log "💡 what Confluent announced for it: playground ccloud-changelog --connector ${connector_plugin#*/}"
       exit 0
   fi
 
@@ -114457,7 +114868,7 @@ playground_connector_upgrade_check_command() {
       connector_type=$(playground state get run.connector_type)
       if [ "$connector_type" == "$CONNECTOR_TYPE_FULLY_MANAGED" ] || [ "$connector_type" == "$CONNECTOR_TYPE_CUSTOM" ]
       then
-          logerror "❌ $connector is a fully managed connector: Confluent upgrades it (playground connector-plugin fm-versions shows the version of each cc-connect image)"
+          logerror "❌ $connector is a fully managed connector: Confluent upgrades it"
           exit 2
       fi
       if ! get_connector_config_json "$connector"
@@ -191295,6 +191706,13 @@ playground_connector_plugin_parse_requirements() {
       shift $#
       ;;
 
+    fm-changed)
+      action="fm-changed"
+      shift
+      playground_connector_plugin_fm_changed_parse_requirements "$@"
+      shift $#
+      ;;
+
     versions)
       action="versions"
       shift
@@ -192196,6 +192614,179 @@ playground_connector_plugin_fm_versions_parse_requirements() {
     validation_output="$(validate_not_empty "${args['--find-first']:-}")"
     if [[ -n "${validation_output}" ]]; then
       printf "validation error in %s:\n%s\n" "--find-first CONNECTOR_VERSION" "$validation_output" >&2
+      exit 1
+    fi
+  fi
+
+}
+
+# :command.parse_requirements
+playground_connector_plugin_fm_changed_parse_requirements() {
+  local key
+
+  # :command.fixed_flags_filter
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      --help | -h)
+        long_usage=yes
+        playground_connector_plugin_fm_changed_usage
+        exit
+        ;;
+
+      *)
+        break
+        ;;
+
+    esac
+  done
+
+  # :command.environment_variables_filter
+
+  env_var_names+=("GH_TOKEN")
+
+  # :command.command_filter
+  action="connector-plugin fm-changed"
+
+  # :command.parse_requirements_while
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      # :flag.case
+      --since-days)
+        # :flag.conflicts
+        for conflict in --since-cc-connect --since-last; do
+          if [[ -n "${args[$conflict]:-}" ]]; then
+            printf "conflicting options: %s cannot be used with %s\n" "$key" "$conflict" >&2
+            exit 1
+          fi
+        done
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--since-days']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--since-days requires an argument: --since-days DAYS" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --since-cc-connect)
+        # :flag.conflicts
+        for conflict in --since-days --since-last; do
+          if [[ -n "${args[$conflict]:-}" ]]; then
+            printf "conflicting options: %s cannot be used with %s\n" "$key" "$conflict" >&2
+            exit 1
+          fi
+        done
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--since-cc-connect']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--since-cc-connect requires an argument: --since-cc-connect CC_CONNECT_VERSION" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --since-last)
+        # :flag.conflicts
+        for conflict in --since-days --since-cc-connect; do
+          if [[ -n "${args[$conflict]:-}" ]]; then
+            printf "conflicting options: %s cannot be used with %s\n" "$key" "$conflict" >&2
+            exit 1
+          fi
+        done
+
+        # :flag.case_no_arg
+        args['--since-last']=1
+        shift
+        ;;
+
+      # :flag.case
+      --only-examples)
+        # :flag.conflicts
+        if [[ -n "${args['--json']:-}" ]]; then
+          printf "conflicting options: %s cannot be used with %s\n" "$key" "--json" >&2
+          exit 1
+        fi
+
+        # :flag.case_no_arg
+        args['--only-examples']=1
+        shift
+        ;;
+
+      # :flag.case
+      --json)
+        # :flag.conflicts
+        if [[ -n "${args['--only-examples']:-}" ]]; then
+          printf "conflicting options: %s cannot be used with %s\n" "$key" "--only-examples" >&2
+          exit 1
+        fi
+
+        # :flag.case_no_arg
+        args['--json']=1
+        shift
+        ;;
+
+      # :flag.case
+      --force-refresh)
+
+        # :flag.case_no_arg
+        args['--force-refresh']=1
+        shift
+        ;;
+
+      --)
+        shift
+        while [[ $# -gt 0 ]]; do
+          key="$1"
+          # :command.parse_requirements_case
+          # :command.parse_requirements_case_simple
+          printf "invalid argument: %s\n" "$key" >&2
+          exit 1
+
+        done
+        break
+        ;;
+
+      -?*)
+        printf "invalid option: %s\n" "$key" >&2
+        exit 1
+        ;;
+
+      *)
+        # :command.parse_requirements_case
+        # :command.parse_requirements_case_simple
+        printf "invalid argument: %s\n" "$key" >&2
+        exit 1
+
+        ;;
+
+    esac
+  done
+
+  # :command.validations
+  # :flag.validations
+  if [[ -v args['--since-days'] ]]; then
+    validation_output="$(validate_integer "${args['--since-days']:-}")"
+    if [[ -n "${validation_output}" ]]; then
+      printf "validation error in %s:\n%s\n" "--since-days DAYS" "$validation_output" >&2
+      exit 1
+    fi
+  fi
+
+  # :flag.validations
+  if [[ -v args['--since-cc-connect'] ]]; then
+    validation_output="$(validate_not_empty "${args['--since-cc-connect']:-}")"
+    if [[ -n "${validation_output}" ]]; then
+      printf "validation error in %s:\n%s\n" "--since-cc-connect CC_CONNECT_VERSION" "$validation_output" >&2
       exit 1
     fi
   fi
@@ -237013,11 +237604,6 @@ playground_connector_plugin_completion() {
         playground_connector_plugin_cve_scan_completion "$completion_current" "$@"
         return
         ;;
-      fm-versions)
-        shift
-        playground_connector_plugin_fm_versions_completion "$completion_current" "$@"
-        return
-        ;;
       versions)
         shift
         playground_connector_plugin_versions_completion "$completion_current" "$@"
@@ -237062,7 +237648,7 @@ playground_connector_plugin_completion() {
         ;;
     esac
   done
-  completion_candidates "$completion_current" search-jar dependencies deps cve-scan fm-versions versions info changelog display-last-updated config-diff config-key sourcecode
+  completion_candidates "$completion_current" search-jar dependencies deps cve-scan versions info changelog display-last-updated config-diff config-key sourcecode
 
   if [[ $completion_current == -* ]]; then
     completion_flag_candidates --help "$completion_current" --help -h
@@ -237474,6 +238060,83 @@ playground_connector_plugin_fm_versions_completion() {
     completion_flag_candidates --cc-connect-version "$completion_current" --cc-connect-version
     completion_flag_candidates --find-first "$completion_current" --find-first
     completion_flag_candidates --with-log "$completion_current" --with-log
+    completion_flag_candidates --json "$completion_current" --json
+    completion_flag_candidates --force-refresh "$completion_current" --force-refresh
+  fi
+
+}
+
+# :command.completion_function
+playground_connector_plugin_fm_changed_completion() {
+  local completion_current="$1"
+  shift
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --help | -h)
+        completion_blocked_flags["--help"]=1
+        shift
+        ;;
+      --since-days)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--since-days"]=1
+        completion_blocked_flags["--since-cc-connect"]=1
+        completion_blocked_flags["--since-last"]=1
+
+        ;;
+      --since-cc-connect)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--since-cc-connect"]=1
+        completion_blocked_flags["--since-days"]=1
+        completion_blocked_flags["--since-last"]=1
+
+        ;;
+      --since-last)
+        completion_blocked_flags["--since-last"]=1
+        completion_blocked_flags["--since-days"]=1
+        completion_blocked_flags["--since-cc-connect"]=1
+
+        shift
+        ;;
+      --only-examples)
+        completion_blocked_flags["--only-examples"]=1
+        completion_blocked_flags["--json"]=1
+
+        shift
+        ;;
+      --json)
+        completion_blocked_flags["--json"]=1
+        completion_blocked_flags["--only-examples"]=1
+
+        shift
+        ;;
+      --force-refresh)
+        completion_blocked_flags["--force-refresh"]=1
+
+        shift
+        ;;
+      *)
+        return
+        ;;
+    esac
+  done
+
+  if [[ $completion_current == -* ]]; then
+    completion_flag_candidates --help "$completion_current" --help -h
+    completion_flag_candidates --since-days "$completion_current" --since-days
+    completion_flag_candidates --since-cc-connect "$completion_current" --since-cc-connect
+    completion_flag_candidates --since-last "$completion_current" --since-last
+    completion_flag_candidates --only-examples "$completion_current" --only-examples
     completion_flag_candidates --json "$completion_current" --json
     completion_flag_candidates --force-refresh "$completion_current" --force-refresh
   fi
@@ -244325,6 +244988,7 @@ run() {
     "connector-plugin dependencies") playground_connector_plugin_dependencies_command ;;
     "connector-plugin cve-scan") playground_connector_plugin_cve_scan_command ;;
     "connector-plugin fm-versions") playground_connector_plugin_fm_versions_command ;;
+    "connector-plugin fm-changed") playground_connector_plugin_fm_changed_command ;;
     "connector-plugin versions") playground_connector_plugin_versions_command ;;
     "connector-plugin info") playground_connector_plugin_info_command ;;
     "connector-plugin changelog") playground_connector_plugin_changelog_command ;;
