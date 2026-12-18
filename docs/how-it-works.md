@@ -192,7 +192,7 @@ The CI, including the list of tests executed, is defined in [`.github/workflows/
 > * It was failing in the last run
 > * What the test runs changed: the script, or a file of its directory that it uses (its docker compose file, a helper, a sub-folder…). A README, a `config-<class>.txt|json`, a comment, blank lines or another script of the directory don't re-run it (`run-tests.sh` stores a fingerprint of these files with each result)
 > * CP and/or connector version(s) has/have changed (a new CP version does not re-run fully managed connector tests: the connector runs in Confluent Cloud, so their last result with the previous CP version is kept)
-> * Last execution was more than 14 days ago
+> * Last execution was more than 14 days ago (30 days for a fully managed connector test, which runs in Confluent Cloud)
 
 The exit code of each example decides its result:
 

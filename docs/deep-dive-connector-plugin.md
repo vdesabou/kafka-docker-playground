@@ -23,7 +23,6 @@ run.
 | "can we upgrade X to Y (and to CP 8)?" for one config, with a verdict | `playground connector upgrade-check --from 10.5.7 --cp-version 8.0.3 < customer.json` (`--connector <c>` for a running one, `--to`, `--with-cve`, `--json`) |
 | the GitHub tree of the code at version X | `playground connector-plugin sourcecode -c confluentinc/kafka-connect-jdbc --connector-tag 10.8.4 --only-show-url` |
 | what changed between X and Y | the same with `--connector-tag 10.8.4 --connector-tag 10.9.9` |
-| fully managed: the connector version of each cc-connect image, the first image with a fix, the commits between them | `playground connector-plugin fm-versions -c confluentinc/SalesforceBulkApiV2Sink` (`--find-first 3.2.1`, `--cc-connect-version`, `--with-log`; employees) |
 | a local checkout of version X, to grep it | `… sourcecode … --connector-tag 10.8.4 --checkout-only` (the folder is the last line) |
 | grep the code of version X | `… sourcecode … --connector-tag 10.8.4 --grep "BATCH_SIZE_DEFAULT"` (`file:line`, `--json`) |
 | the commits / changed files between X and Y | `… sourcecode … --connector-tag 10.8.4 --connector-tag 10.9.9 --log` (`--grep "offset"`) / `--files` (`--path "*/JdbcSinkConfig.java"` for the diff) |
@@ -51,7 +50,7 @@ managed type (`S3_SINK` → `confluentinc/S3_SINK`).
    | `changelog` | the changelog feeds of docs.confluent.io, one per minor line (`docs.confluent.io/kafka-connectors/<slug>/<major.minor>/changelog.xml`), found from the `documentation_url` of the plugin manifest; release dates from the Hub API | one day: cached in `/tmp/connector-plugin-changelog` until `--force-refresh` |
    | `config-diff`, `config-key --since-version` | the plugin version itself: downloaded (cache of `search-jar`), its connector loaded with the `java` of the connect image by `tools/connector-plugin-jars/ConfigDump.java` (compiled once in a JDK container), which prints its `ConfigDef` as `config/validate` would | kept per version in `.connector_config/` too |
    | `config-key` | the `config-<class>.txt` references next to the examples (about 290 files, tracked in git, refreshed by CI with the latest connector version), plus the versions you ran locally (`.connector_config/`) | your last `git pull` |
-   | `sourcecode` | `scripts/cli/confluent-hub-plugin-list.txt` (plugin → repository), built from the Hub on first use; fully managed versions from `cc-docker-connect` | the list: until you regenerate it (`playground generate-connector-plugin-list`) |
+   | `sourcecode` | `scripts/cli/confluent-hub-plugin-list.txt` (plugin → repository), built from the Hub on first use; fully managed versions resolved internally (Confluent employees) | the list: until you regenerate it (`playground generate-connector-plugin-list`) |
    | `search-jar` | the plugin itself, downloaded with `confluent-hub install` in a throw-away container of the connect image | now (needs Docker, not an environment) |
 
 2. **"Since when" is a CI date, not a release note.** `config-key` looks for the commit where the key first appeared
@@ -63,11 +62,9 @@ managed type (`S3_SINK` → `confluentinc/S3_SINK`).
 3. **Self-managed and fully managed resolve versions differently.** A self-managed plugin (`confluentinc/kafka-connect-jdbc`,
    with a `-`) maps a Hub version to a GitHub tag (`v10.8.4`, with per-repository exceptions: Debezium `v<ver>.Final`,
    MongoDB `r<ver>`, Spooldir `kafka-connect-spooldir-<ver>`…). A fully managed one (`confluentinc/SalesforceBulkApiV2Sink`,
-   no `-`) has no Hub version: `--connector-tag` is the **cc-connect image version** of the cluster, and the connector
-   version is read from `cc-connect/cache-versions.env` of the private `confluentinc/cc-docker-connect` repository at
-   that tag. That needs `GH_TOKEN` (or `GITHUB_TOKEN`) and the Confluent VPN. Without `--connector-tag`, the latest
-   `cache-versions.env` is used. `fm-versions` reads that file over the cc-connect versions: which connector version each
-   image ships, and the first image shipping a fix.
+   no `-`) has no Hub version: `--connector-tag` is the **image version of the fully managed Connect service** that
+   runs the connector, and the connector version it ships is resolved internally. That needs `GH_TOKEN` (or
+   `GITHUB_TOKEN`) and the Confluent VPN. Without `--connector-tag`, the latest image version is used.
 
 ---
 
@@ -173,8 +170,7 @@ Gotchas:
   `--to` is shown. `--from` at the latest version prints `✅ … is the latest version`.
 - **Only Confluent self-managed plugins documented under `docs.confluent.io/kafka-connectors/`** have a feed (about
   70 of the 80 on the Hub). The others print `⚠️ no changelog feed for …` and exit 0: partner plugins, Replicator,
-  retired connectors. A fully managed type points to `fm-versions --with-log` (the commits between the connector
-  versions of the cc-connect images); `sourcecode --log` gives the commits for the others.
+  retired connectors, and the fully managed types; `sourcecode --log` gives the commits for those.
 - The feed URL is not in the manifest: it is derived from the manifest's `documentation_url` after its redirects
   (`docs.confluent.io/kafka-connect-jdbc/current/` → `kafka-connectors/jdbc/current/`).
 - The notes are only as complete as the docs (`Updated hadoop and jose4j dependencies`). A match gives the version
@@ -349,7 +345,7 @@ Gotchas:
   fully managed connector: Confluent upgrades those).
 - `--with-cve` adds the `cve-scan --compare-with` counts (slow the first time: the grype database).
 
-## 4. Source code: `sourcecode`, `fm-versions`
+## 4. Source code: `sourcecode`
 
 ```bash
 # the GitHub tree at the exact tag (no browser with --only-show-url)
@@ -361,8 +357,8 @@ playground connector-plugin sourcecode -c confluentinc/kafka-connect-jdbc --conn
 # a local checkout, reused on the next call, path on the last line
 playground connector-plugin sourcecode -c confluentinc/kafka-connect-jdbc --connector-tag 10.8.4 --checkout-only
 
-# fully managed (Confluent employees: GH_TOKEN + VPN): --connector-tag is the cc-connect image version
-GH_TOKEN=… playground connector-plugin sourcecode -c confluentinc/SalesforceBulkApiV2Sink --connector-tag <cc-connect version> --only-show-url
+# fully managed (Confluent employees: GH_TOKEN + VPN): --connector-tag is the image version of the service
+GH_TOKEN=… playground connector-plugin sourcecode -c confluentinc/SalesforceBulkApiV2Sink --connector-tag <image version> --only-show-url
 ```
 
 | Flag | Does | Interactive |
@@ -405,47 +401,6 @@ Gotchas:
 - Some repositories hold several connectors: `confluentinc/kafka-connect-s3` is in `kafka-connect-storage-cloud`, the
   fully managed Salesforce types in `kafka-connect-salesforce`. The URL is the repository at the tag: find the
   connector's module inside.
-
-### Fully managed connector versions: `fm-versions`
-
-Fully managed connectors have no Hub versions: each image of the cc-connect service (a tag of the private
-`confluentinc/cc-docker-connect` repository) pins one version of every connector in `cc-connect/cache-versions.env`.
-`fm-versions` reads that file over the tags (Confluent employees):
-
-```bash
-# the last 10 cc-connect versions (--last N), grouped by connector version, newest first
-playground connector-plugin fm-versions -c confluentinc/SalesforceBulkApiV2Sink
-# the same, with the commits between two connector versions (sourcecode --log under the hood)
-playground connector-plugin fm-versions -c confluentinc/SalesforceBulkApiV2Sink --last 50 --with-log
-# the connector version one image ships
-playground connector-plugin fm-versions -c confluentinc/S3_SINK --cc-connect-version 0.3780.0
-# the first image shipping at least a connector version: "is the fix of 3.2.1 in an image yet?"
-playground connector-plugin fm-versions -c confluentinc/SalesforceBulkApiV2Sink --find-first 3.2.1
-```
-
-What it prints (from the lab, step 6):
-
-```text
-☁️ confluentinc/SalesforceBulkApiV2Sink (SALESFORCE_CONNECTOR_VERSION) in the last 250 cc-connect versions, newest first
-   0.3730.0 … 0.3785.0  →  3.2.0-rc-4be74dd8-cloud
-   0.3710.0 … 0.3729.0  →  3.2.0-rc-7b0f5ae9-cloud
-   0.3683.0 … 0.3709.0  →  3.2.0-rc-6f27adbb-cloud
-   0.3682.5 … 0.3682.7  →  3.2.0-rc-7b0f5ae9-cloud      <- a rollback
-```
-
-Gotchas:
-
-- **Needs `gh` logged in (or `GH_TOKEN`), the VPN, and the employee plugin list** (it maps the type to its variable in
-  `cache-versions.env`, `SALESFORCE_CONNECTOR_VERSION`; `playground generate-connector-plugin-list` with AWS
-  credentials). `-c` also takes a fully managed type (`S3_SINK`) or a connector class.
-- The tags are listed once a day (about 30 s); each version's `cache-versions.env` is cached forever in
-  `/tmp/connector-plugin-fm` (a tag doesn't move): a first `--last 250` takes about a minute.
-- `--find-first 3.2.1` compares the numeric part of the connector versions (`3.2.0-rc-4be74dd8-cloud` → `3.2.0`), by
-  binary search: rollbacks between rc builds of the same version don't change the answer.
-- **An image version is not a deployment**: which cc-connect version a cluster runs is in its connect logs (chewie).
-  `fm-versions` says which image has the fix, not whether the customer's cluster runs it.
-- To read the code of the connector version an image ships: `sourcecode -c confluentinc/<Type> --connector-tag <cc-connect
-  version> --only-show-url` (see above).
 
 ---
 
@@ -691,31 +646,6 @@ playground connector-plugin search-jar -c confluentinc/kafka-connect-jdbc --conn
 #    ✅ slf4j-api-1.7.36.jar: 34 class(es) loaded from the same jar of the worker
 ```
 
-**Step 6 (optional, Confluent employees): a fully managed connector** (not replayed by the lab: it needs the VPN and
-private repositories)
-
-```bash
-GH_TOKEN=… playground connector-plugin sourcecode -c confluentinc/SalesforceBulkApiV2Sink --only-show-url
-# 🌥️  connector plugin confluentinc/SalesforceBulkApiV2Sink was identified as fully managed connector
-# ✨ --connector-tag was not set, using latest version on cc-docker-connect (…cache-versions.env) which is <version>
-# https://github.com/confluentinc/kafka-connect-salesforce/tree/v<version>
-playground connector-plugin fm-versions -c confluentinc/SalesforceBulkApiV2Sink --last 250
-# ☁️ confluentinc/SalesforceBulkApiV2Sink (SALESFORCE_CONNECTOR_VERSION) in the last 250 cc-connect versions, newest first
-#    0.3730.0 … 0.3785.0  →  3.2.0-rc-4be74dd8-cloud
-#    0.3710.0 … 0.3729.0  →  3.2.0-rc-7b0f5ae9-cloud
-#    0.3683.0 … 0.3709.0  →  3.2.0-rc-6f27adbb-cloud
-#    0.3682.5 … 0.3682.7  →  3.2.0-rc-7b0f5ae9-cloud      <- a rollback
-#    …
-playground connector-plugin fm-versions -c confluentinc/SalesforceBulkApiV2Sink --last 60 --with-log
-# 📜 3.2.0-rc-7b0f5ae9-cloud → 3.2.0-rc-4be74dd8-cloud (cc-connect 0.3729.0 → 0.3730.0)
-#    2026-10-14 d2584e88b CC-45809: Fixed the Salesforce Source V2 connector rejecting a valid instance URL when the My Domain enforces SSO. (…)
-#    …
-playground connector-plugin fm-versions -c confluentinc/S3_SINK --cc-connect-version 0.3780.0
-# ☁️ cc-connect 0.3780.0 ships confluentinc/S3_SINK 0.139.0
-```
-
-The gotchas of `fm-versions` are in [section 4](/deep-dive-connector-plugin?id=fully-managed-connector-versions-fm-versions).
-
 ---
 
 ## 7. Recipes for support repros
@@ -734,9 +664,7 @@ The gotchas of `fm-versions` are in [section 4](/deep-dive-connector-plugin?id=f
 | "`class X is not an instance of Y` / `ClassCastException` when the task starts its producer or consumer" | `search-jar --connector-tag <theirs> --with-worker` (`--class <X>`): a `💥` line means the plugin ships its own copy of a class the worker config (metric reporter, interceptor, login handler) puts in the clients; check that config in their worker properties |
 | "NoSuchMethodError / ClassNotFoundException" | `search-jar --class <Class> --connector-tag <theirs> --with-worker`: is the class shipped, with which signature, is the worker's copy used instead (and its signature) |
 | "read the code of the version that fails" | `sourcecode --connector-tag <theirs> --checkout-only`, then grep the folder it prints |
-| "is the fix of the fully managed connector deployed? which cc-connect image has it?" | `fm-versions -c confluentinc/<Type> --find-first <connector version>` (the image, not the deployment: the cc-connect version of the cluster is in its connect logs) |
-| "what changed in the fully managed connector lately?" | `fm-versions -c confluentinc/<Type> --last 50 --with-log` |
-| "fully managed connector behaves differently" | `sourcecode -c confluentinc/<Type> --connector-tag <cc-connect version of the cluster>` (`GH_TOKEN` + VPN) |
+| "fully managed connector behaves differently" | `sourcecode -c confluentinc/<Type> --connector-tag <image version of the cluster>` (`GH_TOKEN` + VPN) |
 | "is our bug fixed in a later version? which one?" / "which CVEs are fixed after our version?" | `changelog --from <theirs> --grep "<symptom>\|CVE"`, then the `CC-xxxxx` Jira and the code at that tag |
 | "something changed overnight" | `display-last-updated --days 2 --vendor <vendor>` |
 | "can we upgrade one connector at a time, or run two versions of a plugin side by side?" | CP 8.1+ (KIP-891): yes, `connector.plugin.version` per connector, every worker with both versions installed. Repro: `playground run -f <example> --connector-extra-version <their other version>`, or [`connect/connect-plugin-versions/http_plugin_versions.sh`](https://github.com/vdesabou/kafka-docker-playground/blob/master/connect/connect-plugin-versions/http_plugin_versions.sh); `playground connector status` shows the version each connector and task runs |
@@ -754,7 +682,6 @@ playground connector-plugin config-key -k <key> [-c <class or FM type>] [--max-e
 playground connector-plugin config-diff -c <owner/name> --from X [--to Y] [--connector-class <class>] [--file <config>] [--with-docs] [--json]
 playground connector-plugin sourcecode -c <owner/name> [--connector-tag X [--connector-tag Y]] --only-show-url|--checkout-only
 playground connector-plugin sourcecode -c <owner/name> --connector-tag X --grep <regex> | --connector-tag X --connector-tag Y --log [--grep <regex>] | --files [--path <glob>]
-playground connector-plugin fm-versions -c confluentinc/<Type> [--last 10] [--with-log] | --cc-connect-version <v> | --find-first <connector version> [--json]
 playground connector-plugin search-jar -c <owner/name> [--connector-tag X] | --connector-zip <zip> [--class <Class>] [--with-worker] [--json]
 playground connector-plugin cve-scan -c <owner/name> [--connector-tag X] [--compare-with Y] [--severity high] [--json] [--no-open]
 playground connector-plugin dependencies -c <owner/name> [--connector-tag X [--connector-tag Y]] [--grep <regex>] [--find-first <artifact>:<version>] [--json]
@@ -767,7 +694,7 @@ playground connector-plugin dependencies -c <owner/name> [--connector-tag X [--c
 - `config-diff` = the plugin versions themselves (no environment, Docker): added / removed / default changed.
 - `sourcecode`: always pass the customer's `--connector-tag`. Scripts: `--only-show-url` / `--checkout-only`, never
   `--open` / `--compile`.
-- Fully managed: no `-` in the name, `--connector-tag` = cc-connect image version, `GH_TOKEN` + VPN.
+- Fully managed: no `-` in the name, `--connector-tag` = the image version of the service, `GH_TOKEN` + VPN.
 - `search-jar` = the plugin's `lib/`, cached in `/tmp/connector-plugin-jars`; `--with-worker` flags the classes the worker loads instead. Needs Docker and `python3`.
 - Sources: [`connector-plugin/`](https://github.com/vdesabou/kafka-docker-playground/tree/master/scripts/cli/src/commands/connector-plugin),
   [`generate-connector-plugin-list.sh`](https://github.com/vdesabou/kafka-docker-playground/blob/master/scripts/cli/src/commands/generate-connector-plugin-list.sh).
@@ -783,7 +710,6 @@ playground connector-plugin dependencies -c <owner/name> [--connector-tag X [--c
   [playground connector-plugin info](/playground%20connector-plugin%20info),
   [playground connector-plugin dependencies](/playground%20connector-plugin%20dependencies),
   [playground connector-plugin cve-scan](/playground%20connector-plugin%20cve-scan),
-  [playground connector-plugin fm-versions](/playground%20connector-plugin%20fm-versions),
   [playground connector-plugin config-key](/playground%20connector-plugin%20config-key),
   [playground connector-plugin config-diff](/playground%20connector-plugin%20config-diff),
   [playground connector-plugin sourcecode](/playground%20connector-plugin%20sourcecode),

@@ -25,15 +25,8 @@ then
     exit 1
 fi
 
-plugin_list="$root_folder/scripts/cli/confluent-hub-plugin-list.txt"
-if [ ! -f "$plugin_list" ]
+if ! plugin_list=$(fm_cc_connect_plugin_list)
 then
-    log "file $plugin_list not found. Generating it now, it may take a while..."
-    playground generate-connector-plugin-list
-fi
-if ! grep -q "CONFLUENT EMPLOYEE VERSION" "$plugin_list" 2>/dev/null
-then
-    logerror "❌ fully managed connectors need the Confluent employee version of the plugin list: set your AWS credentials, then run playground generate-connector-plugin-list"
     exit 1
 fi
 line=$(awk -F'|' -v plugin="$connector_plugin" '{ current = $1; sub(/^[^[:space:]]+[[:space:]]+/, "", current); if (current == plugin) { print $0; exit } }' "$plugin_list")
@@ -46,63 +39,24 @@ then
 fi
 
 # GET on the private repository confluentinc/cc-docker-connect: gh when logged in, else curl with GH_TOKEN / GITHUB_TOKEN
-token="${GH_TOKEN:-$GITHUB_TOKEN}"
-use_gh=0
-if command -v gh > /dev/null 2>&1 && gh auth status > /dev/null 2>&1
+if ! fm_cc_connect_auth
 then
-    use_gh=1
-    [[ -z "$token" ]] && token=$(gh auth token 2>/dev/null)
-fi
-if [ $use_gh -eq 0 ] && [[ -z "$token" ]]
-then
-    logerror "❌ confluentinc/cc-docker-connect is private: log in with gh auth login, or set GH_TOKEN (Confluent employees, VPN)"
     exit 1
 fi
-
-cache_dir="/tmp/connector-plugin-fm"
-mkdir -p "$cache_dir"
+token="$fm_cc_connect_token"
+cache_dir="$fm_cc_connect_cache_dir"
 
 # the cc-connect image versions: tags v0.<n>.<patch> of cc-docker-connect, cached one day (about 30 s to list)
-tags_file="$cache_dir/cc-docker-connect-tags.txt"
-if [[ -n "$force_refresh" ]] || [ ! -s "$tags_file" ] || [ -z "$(find "$tags_file" -mmin -1440 2>/dev/null)" ]
+if ! tags_file=$(fm_cc_connect_tags_file "$force_refresh")
 then
-    log "🏷️ Listing the cc-connect versions (tags of confluentinc/cc-docker-connect, once a day)"
-    if [ $use_gh -eq 1 ]
-    then
-        gh api --paginate "repos/confluentinc/cc-docker-connect/tags?per_page=100" --jq '.[].name' > "$tags_file.tmp" 2>/dev/null
-    else
-        : > "$tags_file.tmp"
-        for page in $(seq 1 100)
-        do
-            names=$(curl -s -f -H "Authorization: Bearer $token" "https://api.github.com/repos/confluentinc/cc-docker-connect/tags?per_page=100&page=$page" | jq -r '.[].name' 2>/dev/null)
-            [[ -z "$names" ]] && break
-            echo "$names" >> "$tags_file.tmp"
-        done
-    fi
-    grep -E '^v0\.[0-9]+\.[0-9]+$' "$tags_file.tmp" | sed 's/^v//' | sort -V -u > "$tags_file"
-    rm -f "$tags_file.tmp"
-    if [ ! -s "$tags_file" ]
-    then
-        logerror "❌ could not list the tags of confluentinc/cc-docker-connect (VPN? token?)"
-        rm -f "$tags_file"
-        exit 1
-    fi
+    exit 1
 fi
 
 # connector version in cc-connect version $1 (cache-versions.env at that tag, cached forever: a tag doesn't move)
 function fm_connector_version_in () {
-    local tag="$1" file="$cache_dir/cache-versions-$1.env"
-    if [ ! -s "$file" ]
-    then
-        if [ $use_gh -eq 1 ]
-        then
-            gh api "repos/confluentinc/cc-docker-connect/contents/cc-connect/cache-versions.env?ref=v$tag" -H "Accept: application/vnd.github.raw" > "$file" 2>/dev/null || rm -f "$file"
-        else
-            curl -s -f -H "Authorization: Bearer $token" "https://raw.githubusercontent.com/confluentinc/cc-docker-connect/refs/tags/v$tag/cc-connect/cache-versions.env" -o "$file" || rm -f "$file"
-        fi
-    fi
+    local file
     # always succeeds (empty when unknown): it is called in $(...) under set -e
-    if [ -s "$file" ]
+    if file=$(fm_cc_connect_cache_versions_file "$1")
     then
         grep -E "^export ${variable}=" "$file" | head -1 | cut -d "=" -f 2 || true
     fi

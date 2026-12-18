@@ -47,7 +47,7 @@ then
     connector_type=$(playground state get run.connector_type)
     if [ "$connector_type" == "$CONNECTOR_TYPE_FULLY_MANAGED" ] || [ "$connector_type" == "$CONNECTOR_TYPE_CUSTOM" ]
     then
-        logerror "❌ $connector is a fully managed connector: Confluent upgrades it (playground connector-plugin fm-versions shows the version of each cc-connect image)"
+        logerror "❌ $connector is a fully managed connector: Confluent upgrades it"
         exit 2
     fi
     if ! get_connector_config_json "$connector"

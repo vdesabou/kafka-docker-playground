@@ -524,6 +524,13 @@ do
                 fi
             fi
 
+            # how long a test may go without running when nothing changed
+            max_age=1209600   # 14 days
+            if [[ "$dir" == "ccloud/fm-"* ]]
+            then
+                max_age=2592000   # 30 days for a fully managed connector
+            fi
+
             # for servicenow tests, run tests at least every 4 days
             if [[ "$dir" == "connect/connect-servicenow-"* ]] && [[ $elapsed_time -gt 322560 ]]
             then
@@ -541,11 +548,13 @@ do
                 log "####################################################"
                 log "🔌 Test with CP $TAG and connector $THE_CONNECTOR_TAG has already been executed successfully $(displaytime $elapsed_time) ago, but there is a new connector plugin on hub...re-running. Test url: $html_url"
                 log "####################################################"
-            # run at least every 14 days, even with no changes
-            elif [[ $elapsed_time -gt 1209600 ]]
+            # run at least every 14 days, even with no changes; 30 days for a fully managed connector: it runs in
+            # Confluent Cloud, so a calendar run costs money and tests nothing new (the CP version does not matter
+            # for it). A connector that did change is re-run earlier with playground force-ci
+            elif [[ $elapsed_time -gt $max_age ]]
             then
                 log "####################################################"
-                log "⌛ Test with CP $TAG and connector $THE_CONNECTOR_TAG has already been executed successfully $(displaytime $elapsed_time) ago, more than 14 days ago...re-running. Test url: $html_url"
+                log "⌛ Test with CP $TAG and connector $THE_CONNECTOR_TAG has already been executed successfully $(displaytime $elapsed_time) ago, more than $((max_age / 86400)) days ago...re-running. Test url: $html_url"
                 log "####################################################"
             elif [ "$status" = "failure" ]
             then

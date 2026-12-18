@@ -523,7 +523,7 @@ commands:
     Exits with 0 when it is safe, 1 when there is something to review or
     a breaking change, 2 when it could not check.
 
-    ☁️ Fully managed: not supported (Confluent upgrades them: playground connector-plugin fm-versions)
+    ☁️ Fully managed: not supported (Confluent upgrades them)
 
     🍪 Deep dive: https://kafka-docker-playground.io/#/deep-dive-connector-plugin
   args:
@@ -1309,7 +1309,7 @@ commands:
     version with the playground connector-plugin changelog command that lists
     everything that changed since.
 
-    ☁️ Fully managed: the connector version shipped by each cc-connect image (playground connector-plugin fm-versions, Confluent employees); custom connectors: not supported
+    ☁️ Fully managed: the connector version shipped by the fully managed Connect service (Confluent employees); custom connectors: not supported
 
     🍪 Deep dive: https://kafka-docker-playground.io/#/deep-dive-run-and-versions
     🎬 Bite size session: https://kafka-docker-playground.io/#/sessions?id=%F0%9F%8E%AF-is-it-fixed-in-a-newer-version
@@ -1360,7 +1360,7 @@ commands:
 
     You can compare different sourcecode versions by specifying --connector-tag two times, in such case it will open github in comparison mode
 
-    💌 Confluent employees only: for fully managed connectors, use the cc-connect image version for the pcc. You must have a Confluent Github token set with GITHUB_TOKEN or GH_TOKEN environment variable and also be using Confluent VPN.
+    💌 Confluent employees only: for fully managed connectors, use the image version of the fully managed Connect service of the pcc. You must have a Confluent Github token set with GITHUB_TOKEN or GH_TOKEN environment variable and also be using Confluent VPN.
 
     ☁️ Fully managed: supported (Confluent employees, see above); custom connectors: not supported
   flags:

@@ -14,7 +14,6 @@ help: |-
     search-jar            which jars ship in it, and which class is where
     dependencies          bundled libraries, and their changes between versions
     cve-scan              known CVEs in its jars, fixed or not by a version
-    fm-versions           fully managed: connector version per cc-connect image
     config-key            what a config key does, its default, since when, who sets it
     config-diff           config keys added, removed, changed by an upgrade
     sourcecode            the source at a version, commits and files between two
@@ -271,6 +270,7 @@ commands:
     playground connector-plugin cve-scan --connector-zip /path/to/customer-plugin.zip --json
 
 - name: fm-versions
+  private: true
   help: |-
     ☁️ Fully managed connector: the connector version shipped by each cc-connect image (Confluent employees)
 
@@ -341,6 +341,78 @@ commands:
     playground connector-plugin fm-versions --connector-plugin confluentinc/SalesforceBulkApiV2Sink --last 30 --with-log
     playground connector-plugin fm-versions --connector-plugin confluentinc/S3_SINK --cc-connect-version 0.3780.0
     playground connector-plugin fm-versions --connector-plugin confluentinc/SalesforceBulkApiV2Sink --find-first 3.2.0
+
+- name: fm-changed
+  private: true
+  help: |-
+    ☁️ Fully managed connectors: which ones changed, and the examples to re-run (Confluent employees)
+
+    The fleet-wide version of fm-versions: instead of one connector across
+    cc-connect image versions, every connector between two of them.
+    cc-connect/cache-versions.env is read at both versions and diffed, so
+    two files answer "whose code changed", and the ccloud/fm-* examples
+    using those connectors are listed, ready for playground force-ci.
+
+    CI re-runs a fully managed example on a calendar rule (14 days), because
+    a fully managed connector has no Confluent Hub version to watch, unlike
+    a self-managed one. This command is that missing signal: run it daily
+    and force the examples it prints, instead of waiting for the calendar.
+
+    Where to start from: --since-days (default 14, the CI rule),
+    --since-cc-connect for an explicit image version, or --since-last for a
+    scheduled job - it starts at the version recorded by the previous call
+    and records the newest one, so every connector change is reported once.
+
+    Needs gh logged in (or GH_TOKEN), the Confluent VPN, and the employee
+    version of the plugin list (playground generate-connector-plugin-list
+    with AWS credentials). The tags are listed once a day (about 30 s).
+    An example whose connector is not in the plugin list is never reported:
+    the warning at the end names them.
+  environment_variables:
+  - name: GH_TOKEN
+    help: "🔑 GitHub token, when gh is not logged in (cc-docker-connect is private)"
+  flags:
+  - long: --since-days
+    arg: days
+    required: false
+    validate: integer
+    conflicts: [--since-cc-connect, --since-last]
+    help: |-
+      📅 Compare with the newest cc-connect version that is at least that old (default 14, the CI rule)
+  - long: --since-cc-connect
+    arg: cc_connect_version
+    required: false
+    validate: not_empty
+    conflicts: [--since-days, --since-last]
+    help: |-
+      🏷️ Compare with this cc-connect version, for example 0.3860.0
+  - long: --since-last
+    required: false
+    conflicts: [--since-days, --since-cc-connect]
+    help: |-
+      🔁 Compare with the cc-connect version of the previous call, and record the newest one
+
+      🎓 Tip: the mode for a scheduled job, each connector change is reported exactly
+      once. The version is kept in playground.ini (fm.last_cc_connect_version); the
+      first call, with nothing recorded yet, falls back to --since-days.
+  - long: --only-examples
+    required: false
+    conflicts: [--json]
+    help: |-
+      🧪 Only print the example directories, space separated, nothing else
+
+      🎓 Tip: use it in scripts, piped into playground force-ci
+  - long: --json
+    required: false
+    conflicts: [--only-examples]
+    help: |-
+      🤖 Print the result as JSON
+  - import: src/flags/force-refresh.yml
+  examples: |
+    playground connector-plugin fm-changed
+    playground connector-plugin fm-changed --since-days 30
+    playground connector-plugin fm-changed --since-cc-connect 0.3860.0 --json
+    playground connector-plugin fm-changed --since-last --only-examples
 
 - name: versions
   help: |-
@@ -751,7 +823,7 @@ commands:
 
   environment_variables:
   - name: GH_TOKEN
-    help: "🔑 GitHub token, needed for fully managed connectors (cc-docker-connect is private)"
+    help: "🔑 GitHub token, needed for fully managed connectors (the repository is private)"
   - name: GITHUB_TOKEN
     help: "🔑 GitHub token, used when GH_TOKEN is not set"
   flags:
@@ -780,7 +852,7 @@ commands:
 
         By default, for each connector, the latest available version on Confluent Hub is used (for Confluent employees, it will also get latest versions for fully managed connectors)
 
-        💌 Confluent employees only: for fully managed connectors, use the cc-connect image version for the pcc. You must have a Confluent Github token set with GITHUB_TOKEN or GH_TOKEN environment variable and also be using Confluent VPN.
+        💌 Confluent employees only: for fully managed connectors, use the image version of the fully managed Connect service of the pcc. You must have a Confluent Github token set with GITHUB_TOKEN or GH_TOKEN environment variable and also be using Confluent VPN.
 
         🎓 Tip: set to " " in order to select the version dynamically (for Confluent plugins, the preview shows the release notes of each version)
 

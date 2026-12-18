@@ -166,7 +166,7 @@ Gotchas:
 | `pause` / `resume` / `restart` / `delete` | REST | API (a restart of a task: `--task-id`) |
 | `stop`, `log-level`, `tasks` (custom), `topics`, `history`, `debug …`, `analyze … -c` | ✅ | ❌ no worker to reach (`connector` commands exit 1 with an error) |
 | `metrics` | JMX task metrics | the Telemetry API (`display-metrics-api`) |
-| `versions` | latest on Confluent Hub | the connector version of each cc-connect image (`connector-plugin fm-versions`, Confluent employees) |
+| `versions` | latest on Confluent Hub | not applicable: Confluent upgrades the connector |
 | `open-docs` | the documentation of the plugin | the Confluent Cloud page of the connector (from the README of the example) |
 | `snippets` | converters | `input.data.format` / `output.data.format` |
 | `diagnose` | status + log digest + lag | status + `error-recommendations` + a check of the service account ACLs |
@@ -336,7 +336,6 @@ playground stop                                                              # d
 | "will our self-managed config work on Confluent Cloud?" | `connector translate` on the self-managed example run with `--environment ccloud`, or the Connector Migration Utility (🚚 session) |
 | "we deploy with Terraform" | `create-or-update --terraform`: the same JSON becomes `connector.tf` (🏗️ session) |
 | "which version of the connector runs in Confluent Cloud?" | `connector-plugin sourcecode -c confluentinc/<Type> --only-show-url` (employees, see the [connector plugins deep dive](/deep-dive-connector-plugin.md)) |
-| "is the fix of connector version X in a cc-connect image yet? what changed in the last images?" | `connector-plugin fm-versions -c confluentinc/<Type> --find-first X` / `--last 50 --with-log` (employees) |
 | "it behaves differently since day X: did Confluent change something?" / "since when is this option available?" | `playground ccloud-changelog --around <date> --category connectors` / `--connector <Type> [--grep <option>]` (the public Confluent Cloud release notes, citable in the reply; dated, not versioned) |
 | "the example uses the wrong cluster" | `playground cleanup-cloud-details`, then export `CLUSTER_NAME`… or `CLUSTER_CLOUD` / `CLUSTER_REGION` |
 | "set up my own clusters in the shared org" | `playground account ccloud setup --profile <org> --dry-run`, then without `--dry-run`, then `playground secrets profile <org>` |
