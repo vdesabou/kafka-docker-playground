@@ -563,10 +563,30 @@ KNOWN_CAUSES = [
                "… using the worker config'); in the worker config, only for the connectors without their own value.converter. "
                "With Avro, Protobuf or an SMT, the schema of the producer or of the SMT declares the field required: make it "
                "optional there"},
+    # the same conversion failure on a SOURCE task: the advice of 🔀 below does not hold. A source connector has no
+    # dead letter queue (DLQs are sink-only), and when the exception comes out of SourceTask.poll() the runtime
+    # catches only a RetriableException there (KIP-298, row "poll() in SourceTask"): errors.tolerance=all does not
+    # skip the record and the task fails. Must come before 🔀 serialization_error, which it excludes.
+    # Matched on "WorkerSourceTask" (the record header) rather than the AbstractWorkerSourceTask.poll frame, because
+    # a record is condensed to its exception chain plus the frames of the deepest cause: the outer frames are gone
+    {"name": "source_task_record_error", "severity": "high", "category": "Connect Issues",
+     "pattern": r"^(?=[\s\S]*WorkerSourceTask)(?![\s\S]*Executing stage 'TRANSFORMATION')[\s\S]*?"
+                r"(?:DataException|Converting byte\[\] to Kafka Connect data failed|SerializationException)",
+     "title": "📤 Source connector failed on a record (no dead letter queue)",
+     "advice": "a source connector has no dead letter queue (DLQs are sink-only). errors.tolerance=all skips a "
+               "record that fails in a transform or in the converter (errors.log.enable=true logs it), but it does "
+               "not cover reading the source system: an exception out of SourceTask.poll() (for example 'Error "
+               "while polling for records') is tolerated only when it is a RetriableException (KIP-298), so the "
+               "task fails whatever errors.tolerance is set to, and the records already read in the same batch are "
+               "lost with it. Read the trace to see which stage failed: if it is the read, fix the data at the "
+               "source (for example cast the offending column in a view or in the query the connector runs)"},
     {"name": "serialization_error", "severity": "medium", "category": "Serialization Issues",
-     "pattern": r"Converting byte\[\] to Kafka Connect data failed|SerializationException"
-                # (not an SMT that throws: 🪄, nor a tombstone skipped by a sink: 🫥)
-                r"|^(?![\s\S]*(?:Executing stage 'TRANSFORMATION'|Skipping null value record))[\s\S]*?DataException",
+     # (not an SMT that throws: 🪄, nor a tombstone skipped by a sink: 🫥, nor a source task: 📤, which has no dead
+     # letter queue and does not tolerate a failure of the read itself)
+     "pattern": r"^(?![\s\S]*WorkerSourceTask)[\s\S]*?"
+                r"(?:Converting byte\[\] to Kafka Connect data failed|SerializationException)"
+                r"|^(?![\s\S]*(?:Executing stage 'TRANSFORMATION'|Skipping null value record"
+                r"|WorkerSourceTask))[\s\S]*?DataException",
      "title": "🔀 Serialization or conversion error",
      "advice": "the converter does not match the format of the records, or a record does not match the schema; "
                "errors.tolerance=all + a dead letter queue keeps the task running (playground topic dlq inspect)"},
@@ -955,7 +975,7 @@ HINT_ORDER = [
     "🆔 Cluster id mismatch", "🧱 KRaft storage not formatted", "🗳️ KRaft quorum not configured",
     "📣 Advertised listener already used by another broker", "🦓 ZooKeeper configuration invalid", "🚪 Port already in use",
     "📝 Broker could not register with the KRaft controllers", "🦓 ZooKeeper unreachable",
-    KILLED_TASK_TITLE, "🧷 Config provider placeholder not resolved", "🧯 errors.tolerance exceeded", "🧩 Plugin not found", "📦 Class loading error",
+    KILLED_TASK_TITLE, "📤 Source connector failed on a record (no dead letter queue)", "🧷 Config provider placeholder not resolved", "🧯 errors.tolerance exceeded", "🧩 Plugin not found", "📦 Class loading error",
     "🧬 Not enough replicas",
     "🔑 Authentication failure", "🪪 MDS / RBAC token error", "🎟️ OAuth token cannot be obtained or validated", "🎫 Kerberos ticket cache past its renewable lifetime", "🎫 Kerberos keytab out of date (key changed on the KDC)", "🎫 Kerberos re-login failing", "🎫 Kerberos ticket not found or not valid", "☁️ Cloud credentials or permission refused", "🧾 Transactional id not authorized", "🔰 Schema Registry refused the client", "🚫 Authorization failure",
     "🗝️ Empty or unreadable truststore", "🕰️ Certificate outside its validity period", "🔐 TLS handshake failure", "🧲 Unknown magic byte",
