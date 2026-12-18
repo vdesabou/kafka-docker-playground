@@ -1905,7 +1905,7 @@
             "--enable-conduktor"
           ],
           "argument": "",
-          "description": "🐺 Enable Conduktor Platform\n\nBy default, Conduktor Platform container is not started for every test\n\nConduktor is reachable at http://127.0.0.1:8080/console (admin/admin)"
+          "description": "🐺 Enable Conduktor Platform\n\nBy default, Conduktor Platform container is not started for every test\n\nConduktor is reachable at http://127.0.0.1:8080/console (create your admin account on first launch)"
         },
         {
           "names": [

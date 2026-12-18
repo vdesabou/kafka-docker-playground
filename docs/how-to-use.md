@@ -805,7 +805,7 @@ By default, [`Conduktor Platform`](https://www.conduktor.io) container is not st
 
 You can enable this with `--enable-conduktor` option of [playground run](/playground%20run) or by setting environment variable `ENABLE_CONDUKTOR=1` in your shell.
 
-Conduktor is reachable at [http://127.0.0.1:8080/console](http://127.0.0.1:8080/console) (`admin`/`admin`).
+Conduktor is reachable at [http://127.0.0.1:8080/console](http://127.0.0.1:8080/console). On first launch, Conduktor Console shows a welcome screen where you create your own admin account (any email and password, and accept the EULA); these credentials are then used to sign in next time.
 
 ### 🧲 Enabling REST Proxy
 

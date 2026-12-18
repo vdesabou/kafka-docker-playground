@@ -27,7 +27,7 @@ connector_extra_version="${args[--connector-extra-version]}"
 boolean_flags_table='
 --enable-ksqldb|ENABLE_KSQLDB|true|1|ccloud|fully_managed|options|🎏|ksqlDB|starts ksqldb-server and ksqldb-cli, REST API on http://127.0.0.1:8088 (then: playground ksqldb)
 --enable-control-center|ENABLE_CONTROL_CENTER|true|1|-|fully_managed|options|💠|Control Center|starts Control Center on http://127.0.0.1:9021 (Next Gen, or the legacy one with the 🧓 option)
---enable-conduktor|ENABLE_CONDUKTOR|true|1|-|fully_managed|options|🐺|Conduktor Platform|starts Conduktor Console on http://127.0.0.1:8080/console (admin/admin)
+--enable-conduktor|ENABLE_CONDUKTOR|true|1|-|fully_managed|options|🐺|Conduktor Platform|starts Conduktor Console on http://127.0.0.1:8080/console (create your admin account on first launch)
 --enable-rest-proxy|ENABLE_RESTPROXY|true|1|ccloud|ccloud|options|🧲|Rest Proxy|starts rest-proxy on http://127.0.0.1:8082
 --enable-jmx-grafana|ENABLE_JMX_GRAFANA|true|1|-|ccloud|options|📊|Grafana|starts Grafana on http://127.0.0.1:3000 (admin/password), Prometheus on :9090 and Pyroscope on :4040, with the JMX metrics of every component
 --enable-multiple-brokers|ENABLE_KAFKA_NODES|true|1|ccloud|ccloud|options|🔢|Multiple brokers|3 brokers instead of 1: the internal topics get 3 replicas and a min ISR of 2, like in production
