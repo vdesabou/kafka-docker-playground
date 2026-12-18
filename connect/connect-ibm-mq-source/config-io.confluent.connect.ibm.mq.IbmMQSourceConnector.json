@@ -45,6 +45,7 @@
     "receiver.threads": "1",
     "security.exit.classpath": "",
     "security.exit.init.data": "",
+    "state.topic.max.message.bytes": "0",
     "state.topic.name": "",
     "task.parallel.transform.chunk.size": "10000",
     "task.parallel.transform.enabled": "false",

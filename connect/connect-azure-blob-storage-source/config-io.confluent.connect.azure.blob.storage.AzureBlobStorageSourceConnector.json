@@ -46,6 +46,8 @@
     "partitioner.class": "io.confluent.connect.storage.partitioner.DefaultPartitioner",
     "path.format": "",
     "record.batch.max.size": "200",
+    "restore.preserve.timestamps": "false",
+    "restore.topic.prefix": "",
     "schema.cache.size": "50",
     "store.url": "",
     "task.batch.size": "10",

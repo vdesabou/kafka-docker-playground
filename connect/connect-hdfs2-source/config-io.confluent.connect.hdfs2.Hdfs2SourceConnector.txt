@@ -432,6 +432,27 @@ Flag to determine if the RFC 4180 parser should be used instead of the default p
 	 - Required: false
 
 ==========================
+Storage
+==========================
+🔘 restore.preserve.timestamps
+
+When true, restores the original record timestamp from the backup envelope. When false (default), Kafka assigns the current time as the record timestamp. Only applies to mode=RESTORE_BACKUP_FULL_RECORD.
+
+	 - Type: BOOLEAN
+	 - Default: false
+	 - Importance: MEDIUM
+	 - Required: false
+
+🔘 restore.topic.prefix
+
+A prefix to prepend to the original topic name when restoring records. For example, 'restored-' would restore topic 'orders' as 'restored-orders'. Only applies to mode=RESTORE_BACKUP_FULL_RECORD. Default is empty (no prefix).
+
+	 - Type: STRING
+	 - Default: 
+	 - Importance: LOW
+	 - Required: false
+
+==========================
 
 ==========================
 🔘 folders

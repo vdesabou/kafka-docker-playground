@@ -442,6 +442,15 @@ The name of the topic to be used in the IBM MQ system to be able to enable EOS s
 	 - Importance: MEDIUM
 	 - Required: false
 
+🔘 state.topic.max.message.bytes
+
+The largest state topic message, in bytes, that the connector reads when it uses exactly-once support. The connector does not read a larger message, which limits the memory a message published to the state topic can use; the task fails instead, until the message is removed or the limit is raised. The default, 0, sets no limit. A limit must be larger than the connector's own state messages, so set it to at least 64 times ``max.pending.messages``, plus 4096.
+
+	 - Type: INT
+	 - Default: 0
+	 - Importance: LOW
+	 - Required: false
+
 ==========================
 Kafka
 ==========================
