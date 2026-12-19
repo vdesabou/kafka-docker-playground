@@ -1,0 +1,1 @@
+debezium-debezium-connector-sqlserver|1796891676|success|48497233742|fae560383c3106ae

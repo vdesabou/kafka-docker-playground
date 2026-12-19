@@ -1,0 +1,1 @@
+confluentinc-kafka-connect-sftp|1796894960|success|48497233742|dd94d4469b3d75cc

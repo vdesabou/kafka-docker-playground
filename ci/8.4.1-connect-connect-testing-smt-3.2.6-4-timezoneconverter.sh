@@ -1,0 +1,1 @@
+debezium-debezium-connector-postgresql|1796892561|success|48497233742|e9092924bf003e27
