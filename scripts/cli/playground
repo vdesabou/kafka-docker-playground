@@ -6463,7 +6463,7 @@ playground_cloud_resources_ccloud_costs_usage() {
 playground_cloud_resources_ccloud_costs_history_usage() {
   if [[ -n $long_usage ]]; then
     printf "playground cloud-resources ccloud costs-history\n\n"
-    printf "  👛 Confluent Cloud costs for each month since last year\n  \n  All you have to do is to be already logged in with confluent CLI. It is using\n  https://docs.confluent.io/cloud/current/billing/overview.html#retrieve-costs-for-a-range-of-dates\n  \n  By default it will only display total cost in dollars. Use the --detailed flag\n  to see more information.\n  \n  🌐 Also writes a self-contained HTML report in --output-dir, opened in the\n  browser in an interactive terminal (--no-open to skip): cost per month and per\n  day (zoomable: drag over a range of days, last 7 / 30 / 90 days; the other\n  tiles follow the selected range), per product, environment and line type, the\n  month x product matrix, the top resources with the ones still billing, and the\n  details of each month.\n\n"
+    printf "  👛 Confluent Cloud costs for each month since last year\n  \n  All you have to do is to be already logged in with confluent CLI. It is using\n  https://docs.confluent.io/cloud/current/billing/overview.html#retrieve-costs-for-a-range-of-dates\n  \n  By default it will only display total cost in dollars. Use the --detailed flag\n  to see more information.\n  \n  🗄️ The months closed for more than 4 days are cached in\n  .ccloud/costs-history-cache/ (one folder per confluent CLI context): a run\n  only calls the Billing API for the last month, as its rate limit is low\n  (Error: Exceeded rate limit, retried with a growing wait). Delete the folder\n  to fetch them again.\n  \n  🌐 Also writes a self-contained HTML report in --output-dir, opened in the\n  browser in an interactive terminal (--no-open to skip): cost per month and per\n  day (zoomable: drag over a range of days, last 7 / 30 / 90 days; the other\n  tiles follow the selected range), per product, environment and line type, the\n  month x product matrix, the top resources with the ones still billing, and the\n  details of each month.\n\n"
   else
     printf "playground cloud-resources ccloud costs-history - 👛 Confluent Cloud costs for each month since last year\n\n"
   fi
@@ -69683,11 +69683,26 @@ playground_cloud_resources_ccloud_costs_command() {
   then
       log "💰 Retrieve ccloud costs for a range from $start_date to $end_date "
   fi
-  confluent billing cost list --start-date "$start_date" --end-date "$end_date" --output json > $INPUT_FILE
-  if [[ $? -ne 0 ]]
+  # the Billing API has a low rate limit per organization ('Error: Exceeded rate limit'): retry with a growing wait
+  cost_ret=1
+  for attempt in 1 2 3 4 5
+  do
+      confluent billing cost list --start-date "$start_date" --end-date "$end_date" --output json > "$INPUT_FILE" 2> "$tmp_dir/cost.err"
+      cost_ret=$?
+      if [[ $cost_ret -eq 0 ]] || ! grep -qi "rate limit" "$tmp_dir/cost.err"
+      then
+          break
+      fi
+      if [[ $attempt -lt 5 ]]
+      then
+          sleep $((attempt * 15))
+      fi
+  done
+  if [[ $cost_ret -ne 0 ]]
   then
-      logerror "❌ failed to retrieve ccloud costs with command: confluent billing cost list --start-date $start_date --end-date $end_date"
-      cat "$INPUT_FILE"
+      # stderr: with --display-only-total-cost, stdout is the total read by costs-history
+      logerror "❌ failed to retrieve ccloud costs with command: confluent billing cost list --start-date $start_date --end-date $end_date" >&2
+      cat "$tmp_dir/cost.err" "$INPUT_FILE" >&2
       exit 1
   fi
   if [[ -n "$raw_output_file" ]]
@@ -69834,6 +69849,36 @@ playground_cloud_resources_ccloud_costs_history_command() {
           date -d "$1" +"%b %d, %Y"
       fi
   }
+  # the costs of a month closed for more than 4 days (cost data can take 72 hours to arrive) no longer change: they are
+  # kept in .ccloud (gitignored), one folder per confluent CLI context, so a run calls the Billing API once or twice
+  # instead of 12 times (its rate limit is low, and every ccloud example runs costs-history in the background)
+  context_name=$(confluent context describe -o json 2>/dev/null | jq -r '.name // empty' 2>/dev/null)
+  cache_dir="$root_folder/.ccloud/costs-history-cache/$(echo "${context_name:-default}" | shasum | cut -c1-12)"
+  mkdir -p "$cache_dir"
+  if [[ "$OSTYPE" == "darwin"* ]]
+  then
+      closed_before=$(date -v-4d +%Y-%m-%d)
+  else
+      closed_before=$(date -d "4 days ago" +%Y-%m-%d)
+  fi
+
+  # total of month $1 _ $2 (the same sum as costs --display-only-total-cost), from the cache or the Billing API
+  month_total () {
+      local month_file="$data_dir/${1}_${2}.json"
+      local cached_file="$cache_dir/${1}_${2}.json"
+      if [ -s "$cached_file" ]
+      then
+          cp "$cached_file" "$month_file"
+      else
+          playground --output-level ERROR cloud-resources ccloud costs --start-date "$1" --end-date "$2" --display-only-total-cost --raw-output-file "$month_file" > /dev/null || return 1
+          if [[ ! "$2" > "$closed_before" ]]
+          then
+              cp "$month_file" "$cached_file"
+          fi
+      fi
+      jq -r '[.[] | .amount | sub("\\$"; ""; "g") | tonumber] | add // 0' "$month_file"
+  }
+
   # Collect costs and display histograms
   while true; do
       # the previous period ended today (same day of the month as the start date): nothing left, an empty period fails
@@ -69849,7 +69894,11 @@ playground_cloud_resources_ccloud_costs_history_command() {
       # Break the loop if end_date is in the future
       if [[ "$end_date" > "$(date +%Y-%m-%d)" ]]; then
           end_date=$(date +%Y-%m-%d) # Set end_date to today
-          cost=$(playground --output-level ERROR cloud-resources ccloud costs --start-date "$current_date" --end-date "$end_date" --display-only-total-cost --raw-output-file "$data_dir/${current_date}_${end_date}.json")
+          if ! cost=$(month_total "$current_date" "$end_date")
+          then
+              logwarn "⚠️ could not get the costs from $(readable_date $current_date) (Confluent Cloud Billing API rate limit?): the months above are complete, retry later"
+              break
+          fi
           display_histogram "$(readable_date $current_date) to $(readable_date $end_date)" "$cost"
           if [[ -n "$detailed" ]]
           then
@@ -69858,8 +69907,11 @@ playground_cloud_resources_ccloud_costs_history_command() {
           break
       fi
 
-      # Call playground --output-level ERROR cloud-resources ccloud costs for the current range
-      cost=$(playground --output-level ERROR cloud-resources ccloud costs --start-date "$current_date" --end-date "$end_date" --display-only-total-cost --raw-output-file "$data_dir/${current_date}_${end_date}.json")
+      if ! cost=$(month_total "$current_date" "$end_date")
+      then
+          logwarn "⚠️ could not get the costs from $(readable_date $current_date) (Confluent Cloud Billing API rate limit?): the months above are complete, retry later"
+          break
+      fi
       display_histogram "$(readable_date $current_date) to $(readable_date $end_date)" "$cost"
 
       if [[ -n "$detailed" ]]

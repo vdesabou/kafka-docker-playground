@@ -81,11 +81,26 @@ if [[ ! -n "$display_only_total_cost" ]]
 then
     log "💰 Retrieve ccloud costs for a range from $start_date to $end_date "
 fi
-confluent billing cost list --start-date "$start_date" --end-date "$end_date" --output json > $INPUT_FILE
-if [[ $? -ne 0 ]]
+# the Billing API has a low rate limit per organization ('Error: Exceeded rate limit'): retry with a growing wait
+cost_ret=1
+for attempt in 1 2 3 4 5
+do
+    confluent billing cost list --start-date "$start_date" --end-date "$end_date" --output json > "$INPUT_FILE" 2> "$tmp_dir/cost.err"
+    cost_ret=$?
+    if [[ $cost_ret -eq 0 ]] || ! grep -qi "rate limit" "$tmp_dir/cost.err"
+    then
+        break
+    fi
+    if [[ $attempt -lt 5 ]]
+    then
+        sleep $((attempt * 15))
+    fi
+done
+if [[ $cost_ret -ne 0 ]]
 then
-    logerror "❌ failed to retrieve ccloud costs with command: confluent billing cost list --start-date $start_date --end-date $end_date"
-    cat "$INPUT_FILE"
+    # stderr: with --display-only-total-cost, stdout is the total read by costs-history
+    logerror "❌ failed to retrieve ccloud costs with command: confluent billing cost list --start-date $start_date --end-date $end_date" >&2
+    cat "$tmp_dir/cost.err" "$INPUT_FILE" >&2
     exit 1
 fi
 if [[ -n "$raw_output_file" ]]
