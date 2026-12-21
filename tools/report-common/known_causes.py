@@ -898,6 +898,20 @@ KNOWN_CAUSES = [
      "advice": "the client sent a request to a broker that no longer leads the partition: expected during a broker "
                "restart, a rolling upgrade or a reassignment, the client retries. Many of them over a long period point "
                "at brokers restarting or leaders moving: playground broker health, playground topic describe"},
+    # the same leadership change seen by a producer on kafka-clients 2.5 or older: the error was renamed
+    # NOT_LEADER_OR_FOLLOWER in 2.6, and acks defaults to 1 up to 2.8 (all since 3.0, KIP-679). A record matches both this
+    # cause and 👑 Partition leadership changed: this one adds the durability risk of the old default
+    {"name": "old_producer_acks_default", "severity": "medium", "category": "Kafka Issues",
+     "pattern": r"\[Producer clientId=[^\]\n]*\][^\n]*?\bError: NOT_LEADER_FOR_PARTITION\b",
+     "title": "📼 Producer on kafka-clients 2.5 or older (acks=1 by default)",
+     "advice": "the error name NOT_LEADER_FOR_PARTITION in a producer log means kafka-clients 2.5 or older (renamed "
+               "NOT_LEADER_OR_FOLLOWER in 2.6), where acks defaults to 1 (all since 3.0). With acks=1, records the old "
+               "leader acknowledged before its followers copied them are removed when it rejoins as a follower: the "
+               "producer callback reported success but the records are not in the topic. When records are missing "
+               "around a leader change, check the acks and enable.idempotence of the producer, and the "
+               "min.insync.replicas and unclean.leader.election.enable of the topic (playground topic describe), and "
+               "ask for the broker logs of the leader change. Kafka Connect source tasks are not concerned: the worker "
+               "sets acks=all for them"},
     # IBM i (AS400) with the IBM Toolbox for Java (jt400) JDBC driver. With secure=true, jt400 20.0.8 and later first ask the
     # server mapper (as-svrmap, TCP 449) for the port of the TLS host connection server (as-hostcnn-s, 9480, IBM i 7.6),
     # whatever port the URL gives: a refused 449 or an IBM i without that server falls back to the database port, but a
@@ -988,6 +1002,7 @@ HINT_ORDER = [
     "🫥 Null value (tombstone) records skipped by the sink",
     "🛑 Task or connector did not stop in time", "⏱️ Timeouts", "📏 Record too large", "🧹 Clients aborted while a task stopped",
     "❓ Unknown topic or partition", "⏮️ Offset out of range", "🚧 Request refused by a broker policy", "👑 Partition leadership changed",
+    "📼 Producer on kafka-clients 2.5 or older (acks=1 by default)",
     "🪵 Debug traces logged at ERROR",
 ]
 
@@ -1005,6 +1020,8 @@ LINKS = {
                                               "#enterprise-license-for-cmcpcc-subscription"},
     "🧲 Unknown magic byte": {"docs": "https://docs.confluent.io/platform/current/schema-registry/fundamentals/serdes-develop/index.html"},
     "🕳️ Null value for a required field": {"docs": "https://docs.confluent.io/platform/current/schema-registry/connect.html#json-schema"},
+    "📼 Producer on kafka-clients 2.5 or older (acks=1 by default)": {
+        "docs": "https://docs.confluent.io/platform/current/installation/configuration/producer-configs.html#acks"},
 }
 
 
