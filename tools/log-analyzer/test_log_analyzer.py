@@ -3653,6 +3653,30 @@ def test_license_topic_not_configured_or_not_reachable():
           and "30-day trial" in causes["📜 License error"]["advice"], list(causes))
 
 
+
+def test_old_producer_acks_default_known_cause():
+    """📼 NOT_LEADER_FOR_PARTITION logged by a producer: kafka-clients 2.5 or older, acks=1 by default. Reported next
+    to 👑 Partition leadership changed, never for the 2.6+ name NOT_LEADER_OR_FOLLOWER, nor for a consumer"""
+    title = "📼 Producer on kafka-clients 2.5 or older (acks=1 by default)"
+    text = ("@@PGFILE@@|app.log|100|0|2|2026-12-01T00:00:00|2026-12-01T01:00:00\n"
+            "@@PGREC@@|WARN|2|10|11|2026-12-01T00:25:52|2026-12-01T00:25:52\n"
+            "2026-12-01 00:25:52.154  WARN 1234 --- [kafka-producer-network-thread | producer-1] "
+            "o.a.k.clients.producer.internals.Sender  : [Producer clientId=producer-1] Got error produce response with "
+            "correlation id 42 on topic-partition my-topic-0, retrying (2147483646 attempts left). Error: NOT_LEADER_FOR_PARTITION\n"
+            "@@PGTS@@|2026-12-01T00:25:52 2026-12-01T00:25:52\n")
+    causes = {h["title"]: h for h in analyzed(text)["known_causes"]}
+    check("📼 reported for an old producer", title in causes, list(causes))
+    check("👑 still reported", "👑 Partition leadership changed" in causes, list(causes))
+    check("advice names acks and the topic settings", title in causes
+          and "acks defaults to 1" in causes[title]["advice"] and "min.insync.replicas" in causes[title]["advice"],
+          causes.get(title))
+    check("docs link to acks", title in causes and causes[title].get("docs", "").endswith("#acks"), causes.get(title))
+    for other in (text.replace("NOT_LEADER_FOR_PARTITION", "NOT_LEADER_OR_FOLLOWER"),
+                  text.replace("[Producer clientId=producer-1]", "[Consumer clientId=consumer-1, groupId=g]")):
+        causes = {h["title"]: h for h in analyzed(other)["known_causes"]}
+        check("📼 not reported for a 2.6+ producer or a consumer", title not in causes
+              and "👑 Partition leadership changed" in causes, list(causes))
+
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]
     failed = 0
