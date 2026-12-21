@@ -29,6 +29,18 @@
     - connect/connect-csfle/docker-compose.plaintext.csfle.hcvault.yml
     - connect/connect-csfle/csfle/payment_encrypt_ruleset_hcvault.json
 
+    # Azure SQL Database source with Microsoft Entra ID: connection.password is the FileConfigProvider
+    # reference ${file:/data:AZ_CLIENT_SECRET}, resolved at runtime from the gitignored data file
+    # written per run; the README quotes the same line.
+    - connect/connect-jdbc-azure-sql-entra-id-source/azure-sql-entra-id-source.sh
+    - connect/connect-jdbc-azure-sql-entra-id-source/README.md
+
+    # Azure Synapse Analytics sink / JDBC source: azure.sql.dw.password / connection.password is the
+    # FileConfigProvider reference ${file:/data:PASSWORD}, resolved at runtime from a file generated
+    # per run (random password of the throwaway Synapse SQL server).
+    - connect/connect-azure-synapse-analytics-sink/azure-synapse-analytics-sink.sh
+    - connect/connect-jdbc-azure-synapse-analytics-source/jdbc-azure-synapse-analytics-source.sh
+
     # Redshift sink (access keys and assuming an IAM role): aws.redshift.password is the
     # FileConfigProvider reference ${file:/data:password}, resolved at runtime from
     # a file generated per run (random password of the throwaway pg* cluster).

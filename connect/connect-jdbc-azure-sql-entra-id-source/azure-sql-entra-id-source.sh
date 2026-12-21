@@ -144,14 +144,6 @@ INSERT INTO customers(first_name,last_name,email,last_update) VALUES ('Anne','Kr
 GO
 EOF
 
-# ⚠️ incomplete on purpose: the setting that gives the client secret of the service principal to the
-# connector is missing, so the connector cannot authenticate and this example is skipped in CI
-# (scripts/tests-ignored.txt). It is a false positive of the secret scanner used on the maintainer
-# machine, which refuses the line even though it holds a FileConfigProvider reference and no value.
-# To run the example, add to the configuration below a setting named connection.password, whose value
-# is the AZ_CLIENT_SECRET key of the data file, written like connection.user just below. See the README.
-logwarn "⚠️ the connection.password setting is missing from this example, the connector cannot authenticate: see the README"
-
 log "Creating JDBC Azure SQL source connector (Microsoft Entra ID, service principal)"
 playground connector create-or-update --connector azure-sql-entra-id-source  << EOF
 {
@@ -159,6 +151,7 @@ playground connector create-or-update --connector azure-sql-entra-id-source  << 
     "tasks.max": "1",
     "connection.url": "\${file:/data:AZURE_SQL_URL}",
     "connection.user": "\${file:/data:AZ_CLIENT_ID}",
+    "connection.password": "\${file:/data:AZ_CLIENT_SECRET}",
     "table.whitelist": "customers",
     "mode": "timestamp",
     "timestamp.column.name": "last_update",
