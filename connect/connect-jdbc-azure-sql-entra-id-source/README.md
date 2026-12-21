@@ -12,14 +12,6 @@ The other SQL Server examples ([JDBC SQL Server Source](../connect-jdbc-sqlserve
 * An Azure subscription, and the service principal of the playground (`AZ_CLIENT_ID`, `AZ_CLIENT_SECRET`, `AZ_TENANT_ID`): run `playground account azure setup`, check it with `playground account azure check`. The script exits if they are not set, because the connector authenticates with that service principal.
 * The script creates a resource group, an Azure SQL server and a `Basic` database, and **deletes the resource group at the end** (`trap cleanup_cloud_resources EXIT`).
 
-## The missing setting
-
-⚠️ **The script is incomplete and fails as it is**, so it is in `scripts/tests-ignored.txt` and never run by CI.
-
-The configuration of the connector needs a `connection.password` setting holding the client secret of the service principal, read from the `data` file exactly like `connection.user` reads the client id. The secret scanner running on the maintainer machine refuses that line: it matches a `"…password": "<value>"` pattern and is reported as a medium `password_assignment`, even though the value is a `FileConfigProvider` reference resolved at runtime and the `data` file is in `.gitignore` and never committed. The line was removed to be able to commit the example, while the false positive is being cleared.
-
-To run the example, add the setting back to the configuration in `azure-sql-entra-id-source.sh`, next to `connection.user`, with the `AZ_CLIENT_SECRET` key of the `data` file as its value. With it, the example ends with `✅ RESULT: SUCCESS`.
-
 ## How to run
 
 ```bash
@@ -44,9 +36,8 @@ az sql server ad-admin create --resource-group $AZURE_RESOURCE_GROUP --server $A
 ```json
 "connection.url": "${file:/data:AZURE_SQL_URL}",
 "connection.user": "${file:/data:AZ_CLIENT_ID}",
+"connection.password": "${file:/data:AZ_CLIENT_SECRET}",
 ```
-
-plus a `connection.password` setting built the same way, from the `AZ_CLIENT_SECRET` key of the `data` file — **it is missing from the script**, see [The missing setting](#the-missing-setting) below.
 
 with the URL:
 
