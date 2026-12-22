@@ -18216,6 +18216,97 @@ subcommands:
     aliases:
     - edit
     - alter
+- name: connect
+  description: "\U0001F3D7️ Connect cluster commands: the worker group and the config
+    topic\n\n'playground connector ...' looks at one connector. These look at the\nConnect
+    cluster that runs them:\n\n  describe       the worker group: members, generation,
+    leader, protocol, assignment per worker, scheduled rebalance, internal topics,
+    session key\n  config-topic   every record of the config topic, decoded: configs,
+    task configs, commits, target states, session keys, loggers\n\n\U0001F393 Tip:
+    the timeline of one connector (status and config changes) is\n'playground connector
+    history --connector <name>'."
+  usage: playground connect COMMAND
+  options: []
+  subcommands:
+  - name: describe
+    description: "\U0001F3D7️ Describe the worker group of the Connect cluster\n\n'playground
+      connector status' shows where each task runs, not the\ngroup. This reads the
+      latest 'Joined group at generation' line of\neach worker log (the generation,
+      the protocol: eager, compatible or\nsessioned, the leader, what the worker got
+      and what it had to give\nback, the scheduled rebalance delay left), counts the
+      rebalances since\nthe worker started, describes the three internal topics and
+      reads the\nsession key from the config topic. Then one ✅ / ⚠️ / ❌ line per\nproblem,
+      with what to do:\n\n  cluster               workers with another group.id or
+      other storage\n                        topics (two clusters sharing a topic)\n
+      \ worker configs        converters, connect.protocol or\n                        scheduled.rebalance.max.delay.ms
+      that differ\n  group                 a worker that never joined, a rebalance
+      in\n                        progress or stuck, different generations or\n                        leaders,
+      an assignment error\n  scheduled rebalance   lost assignments held for a departed
+      worker,\n                        and the time left\n  coordinator           the
+      group coordinator lost and the assignment\n                        revoked\n
+      \ assignment            connectors and tasks of the REST API that no\n                        worker
+      got\n  internal topics       not compacted, a config topic with more than\n
+      \                       one partition, a replication factor below 3\n  session
+      key           older than inter.worker.key.ttl.ms (not\n                        rotated
+      by the leader)\n\nExits with 1 when there is a problem (❌).\n\n\U0001F9EA Docker
+      only: not cfk, not ccloud."
+    usage: playground connect describe [OPTIONS]
+    options:
+    - names:
+      - "--verbose"
+      - "-v"
+      argument: ''
+      description: "\U0001F41E Show command being ran."
+    - names:
+      - "--worker"
+      - "-w"
+      argument: WORKER
+      description: "\U0001F433 Worker container (default: every running connect, connect2,
+        connect3 container)\n\nRepeatable: ✓ Yes"
+    - names:
+      - "--json"
+      argument: ''
+      description: "\U0001F916 Print the result as JSON on stdout, and nothing else
+        (the log lines go to stderr)"
+  - name: config-topic
+    description: "\U0001F4DC Decode the config topic of the Connect cluster, record
+      by record\n\nEvery record of config.storage.topic with its offset and time:\nconnector
+      configs (created, changed keys with the secrets masked,\ndeleted), task configs,
+      the commits that apply them, target states\n(PAUSED, STOPPED), session key rotations
+      and the cluster-wide logger\nlevels (KIP-976), followed by the anomalies:\n\n
+      \ a connector deleted then created again (the config came back: a\n  script,
+      a GitOps tool or CFK wrote it back)\n\n  task configs written without a commit
+      after them: an incomplete set\n  that Connect does not apply, the tasks keep
+      their previous configs\n\n'playground connector history' gives the timeline
+      of one connector\n(with its status changes); this is the raw view of the whole
+      topic."
+    usage: playground connect config-topic [OPTIONS]
+    options:
+    - names:
+      - "--verbose"
+      - "-v"
+      argument: ''
+      description: "\U0001F41E Show command being ran."
+    - names:
+      - "--connector"
+      - "-c"
+      argument: CONNECTOR
+      description: "\U0001F517 Only the records of this connector"
+    - names:
+      - "--config-topic"
+      argument: CONFIG_TOPIC
+      description: "\U0001F5C2️ Config topic of the connect cluster (default: config.storage.topic
+        of the worker, connect-configs)"
+    - names:
+      - "--limit"
+      argument: LIMIT
+      description: "\U0001F522 Show the last <limit> records (0: all)\n\nDefault value:
+        50"
+    - names:
+      - "--json"
+      argument: ''
+      description: "\U0001F916 Print the result as JSON on stdout, and nothing else
+        (the log lines go to stderr)"
 - name: ec2
   description: "✨ Create and manage AWS EC2 instances (using Cloud Formation) to run
     kafka-docker-playground\n\n\U0001FA84 Open EC2 instances directly in Visual Studio

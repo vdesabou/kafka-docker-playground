@@ -1,0 +1,120 @@
+name: connect
+expose: always
+group: Connector
+help: |-
+  🏗️ Connect cluster commands: the worker group and the config topic
+
+  'playground connector ...' looks at one connector. These look at the
+  Connect cluster that runs them:
+
+    describe       the worker group: members, generation, leader, protocol, assignment per worker, scheduled rebalance, internal topics, session key
+    config-topic   every record of the config topic, decoded: configs, task configs, commits, target states, session keys, loggers
+
+  🎓 Tip: the timeline of one connector (status and config changes) is
+  'playground connector history --connector <name>'.
+commands:
+
+  - name: describe
+    dependencies:
+      python3: visit https://www.python.org/downloads/ to install
+    help: |-
+      🏗️ Describe the worker group of the Connect cluster
+
+      'playground connector status' shows where each task runs, not the
+      group. This reads the latest 'Joined group at generation' line of
+      each worker log (the generation, the protocol: eager, compatible or
+      sessioned, the leader, what the worker got and what it had to give
+      back, the scheduled rebalance delay left), counts the rebalances since
+      the worker started, describes the three internal topics and reads the
+      session key from the config topic. Then one ✅ / ⚠️ / ❌ line per
+      problem, with what to do:
+
+        cluster               workers with another group.id or other storage
+                              topics (two clusters sharing a topic)
+        worker configs        converters, connect.protocol or
+                              scheduled.rebalance.max.delay.ms that differ
+        group                 a worker that never joined, a rebalance in
+                              progress or stuck, different generations or
+                              leaders, an assignment error
+        scheduled rebalance   lost assignments held for a departed worker,
+                              and the time left
+        coordinator           the group coordinator lost and the assignment
+                              revoked
+        assignment            connectors and tasks of the REST API that no
+                              worker got
+        internal topics       not compacted, a config topic with more than
+                              one partition, a replication factor below 3
+        session key           older than inter.worker.key.ttl.ms (not
+                              rotated by the leader)
+
+      Exits with 1 when there is a problem (❌).
+
+      🧪 Docker only: not cfk, not ccloud.
+    filters:
+    - not_cfk_environment
+    flags:
+      - import: src/flags/verbose.yml
+      - long: --worker
+        short: -w
+        arg: worker
+        required: false
+        repeatable: true
+        completions:
+          dynamic:
+          - playground get-container-list
+        help: |-
+          🐳 Worker container (default: every running connect, connect2, connect3 container)
+      - import: src/flags/json.yml
+    examples:
+    - playground connect describe
+    - playground connect describe --worker connect --worker connect2
+    - "playground connect describe --json | jq '.workers[] | {name, generation: .last_join.generation}'"
+
+  - name: config-topic
+    dependencies:
+      python3: visit https://www.python.org/downloads/ to install
+    help: |-
+      📜 Decode the config topic of the Connect cluster, record by record
+
+      Every record of config.storage.topic with its offset and time:
+      connector configs (created, changed keys with the secrets masked,
+      deleted), task configs, the commits that apply them, target states
+      (PAUSED, STOPPED), session key rotations and the cluster-wide logger
+      levels (KIP-976), followed by the anomalies:
+
+        a connector deleted then created again (the config came back: a
+        script, a GitOps tool or CFK wrote it back)
+
+        task configs written without a commit after them: an incomplete set
+        that Connect does not apply, the tasks keep their previous configs
+
+      'playground connector history' gives the timeline of one connector
+      (with its status changes); this is the raw view of the whole topic.
+    flags:
+      - import: src/flags/verbose.yml
+      - long: --connector
+        short: -c
+        arg: connector
+        required: false
+        completions:
+          dynamic:
+          - playground get-connector-list
+        help: |-
+          🔗 Only the records of this connector
+      - long: --config-topic
+        arg: config_topic
+        required: false
+        help: |-
+          🗂️ Config topic of the connect cluster (default: config.storage.topic of the worker, connect-configs)
+      - long: --limit
+        arg: limit
+        required: false
+        default: "50"
+        validate: integer
+        help: |-
+          🔢 Show the last <limit> records (0: all)
+      - import: src/flags/json.yml
+    examples:
+    - playground connect config-topic
+    - playground connect config-topic --connector filestream-sink
+    - playground connect config-topic --limit 0 --json | jq '.anomalies'

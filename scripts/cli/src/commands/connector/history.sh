@@ -41,31 +41,6 @@ then
     fi
 fi
 
-# prints the records of internal topic $1 as "<timestamp ms>|<key>|<value>" lines (a tombstone value is "null"), the
-# errors of the consumer go to file $2
-function read_internal_topic() {
-    local topic="$1"
-    local errfile="$2"
-    # --property works with every version (only deprecated in favor of --formatter-property since Kafka 4.0)
-    local consumer_args=(--topic "$topic" --from-beginning --timeout-ms 6000 --property print.key=true --property print.timestamp=true --property key.separator='|')
-    if [[ "$environment" == "ccloud" ]]
-    then
-        source $KAFKA_DOCKER_PLAYGROUND_DIR/.ccloud/env.delta
-        get_connect_image
-        [[ -n "$verbose" ]] && log "🐞 kafka-console-consumer ${consumer_args[*]} --bootstrap-server $BOOTSTRAP_SERVERS --consumer.config /tmp/configuration/ccloud.properties"
-        docker run --quiet --rm -v $KAFKA_DOCKER_PLAYGROUND_DIR/.ccloud/ak-tools-ccloud.delta:/tmp/configuration/ccloud.properties ${CP_CONNECT_IMAGE}:${CP_CONNECT_TAG} kafka-console-consumer "${consumer_args[@]}" --bootstrap-server $BOOTSTRAP_SERVERS --consumer.config /tmp/configuration/ccloud.properties 2>> "$errfile"
-    else
-        get_security_broker "--consumer.config"
-        [[ -n "$verbose" ]] && log "🐞 kafka-console-consumer ${consumer_args[*]} --bootstrap-server $bootstrap_server $security (in $container)"
-        if [[ "$environment" == cfk* ]]
-        then
-            kubectl -n confluent exec -i $container -- kafka-console-consumer "${consumer_args[@]}" --bootstrap-server $bootstrap_server $security 2>> "$errfile"
-        else
-            docker exec -i $container kafka-console-consumer "${consumer_args[@]}" --bootstrap-server $bootstrap_server $security 2>> "$errfile"
-        fi
-    fi | awk '/^(CreateTime|LogAppendTime):[0-9]+\|/ { sub(/^[A-Za-z]+:/, ""); print }'
-}
-
 if [[ -z "$json" ]]
 then
     log "🕰️ Reading the internal topics $config_topic and $status_topic"
