@@ -7,8 +7,8 @@ help: |-
   Turn what you collected into findings: each command reads a file (a
   dump, a log, a bundle, a report, yours or one a customer sent) or takes
   it from a running container, and prints a digest with what is wrong and
-  what to do, plus an HTML report to share (opened in your browser). They
-  all work offline, and --sample runs them on the samples shipped with the
+  what to do, plus (except config) an HTML report to share (opened in your
+  browser). They all work offline, and --sample runs them on the samples shipped with the
   playground, to see what they report.
 
     thread-dump             deadlocks, lock contention, stuck threads
@@ -16,6 +16,8 @@ help: |-
     heap-dump               Eclipse MAT leak suspects, retained sizes
     logs                    ERROR/FATAL digest of logs, folders, zips, CFK support bundles
     oracle-xstream-report   Oracle XStream diagnostics (orclcdc_diag)
+    config                  worker, broker, producer, consumer .properties:
+                            settings that fail, lose records or are ignored
     flight-recorder         JFR: where the time of the connector tasks goes
     tcp-dump                network capture: resets, TLS alerts, Kafka errors
     jscissors               traced method calls: arguments, durations, exceptions
@@ -426,6 +428,121 @@ commands:
   - playground analyze watch --since 120 --once
   - playground analyze watch --folder ~/Desktop/cases --output-dir /tmp/log-reports
   - playground analyze watch --analyze-logs-args "--errors-only --max-findings 20"
+
+- name: config
+  dependencies:
+    python3: visit https://www.python.org/downloads/ to install
+  help: |-
+    🧪 Best-practice warnings on Kafka .properties files: Connect worker, broker / KRaft controller, producer, consumer
+
+    'connector lint' checks connector configs. This command checks the
+    other files of a support bundle: settings that fail at startup, lose
+    records, or are silently ignored. The type of each file is detected
+    (--type to force it), and several worker files of one Connect cluster
+    are compared with each other.
+
+    Connect worker: security settings at the top level only (the producers
+    and consumers of the tasks only read producer.* / consumer.*, the
+    admin clients inherit the top level: topic creation works and the
+    tasks connect in PLAINTEXT), producer.* / consumer.* security without
+    the top level (the worker itself in PLAINTEXT), missing required keys,
+    one topic used for two internal topics, replication factors above the
+    number of brokers or of 1, *.override.* keys (a connector setting,
+    ignored by the worker), an Avro / Protobuf / JSON Schema converter
+    without schema.registry.url, connect.protocol=eager. Across workers of
+    one group: different internal topics, converters, override policy,
+    plugin.path or config providers, and two groups sharing a config topic.
+
+    Broker / KRaft controller: node.id, quorum and controller listener
+    missing, a controller listener on a broker-only node, listeners
+    without a security protocol, advertised.listeners with 0.0.0.0 or
+    localhost, inter.broker.listener.name not in listeners,
+    min.insync.replicas equal to or above the replication factor, internal
+    topics with a replication factor of 1 or above the number of brokers,
+    log.dirs not set, an authorizer without super.users,
+    unclean.leader.election.enable, ZooKeeper mode.
+
+    Producer / consumer (the checks the Kafka 4.1 clients do at startup):
+    enable.idempotence=true with acks not all or retries=0,
+    max.in.flight.requests.per.connection above 5, transactional.id
+    without idempotence, delivery.timeout.ms below linger.ms +
+    request.timeout.ms, session.timeout.ms / heartbeat.interval.ms /
+    partition.assignment.strategy with group.protocol=consumer, acks 0 or
+    1, heartbeat.interval.ms against session.timeout.ms,
+    max.poll.interval.ms below 60 s.
+
+    Every file: SASL without sasl.jaas.config, a login module that does not
+    match sasl.mechanism, ${provider:...} references without
+    config.providers, keys defined twice, an empty
+    ssl.endpoint.identification.algorithm, Confluent Cloud without
+    SASL_SSL, passwords in clear text.
+
+    Severity: 🔴 HIGH (fails), 🟠 MEDIUM (loses records or misbehaves),
+    🟡 LOW (risky), 🔵 INFO (a note, does not count). Exits with 1 when there
+    is at least one warning. Text or --json, no HTML report.
+
+    🐳 With --container, it reads the properties file the Confluent images
+    write from their environment variables (connect, broker, controller;
+    cfk: the pods), and the number of brokers of the running environment.
+
+    🧪 With --sample, it lints the samples shipped in tools/config-lint/samples.
+  flags:
+  - import: src/flags/verbose.yml
+  - long: --file
+    short: -f
+    required: false
+    repeatable: true
+    arg: file
+    help: |-
+      📄 A .properties file, or a folder (every .properties inside, logging and JAAS files excluded, the files that are not a Kafka config are skipped). Can be repeated: several worker files of one cluster are compared
+  - long: --container
+    short: -c
+    required: false
+    repeatable: true
+    arg: container
+    completions:
+      dynamic:
+      - playground get-container-list
+    help: |-
+      🐳 Lint the properties file of this running container (connect, broker, controller...). Can be repeated
+  - long: --sample
+    short: -s
+    required: false
+    help: |-
+      🧪 Lint the samples of tools/config-lint/samples (a worker, a broker, a producer)
+  - long: --type
+    required: false
+    arg: type
+    allowed: [worker, broker, producer, consumer, client]
+    help: |-
+      🏷️ Type of the file(s), when the detection is wrong (default: detected from the keys and the file name)
+  - long: --brokers
+    required: false
+    arg: brokers
+    validate: integer
+    help: |-
+      🔢 Number of brokers of the target cluster (the customer's), to check the replication factors
+  - import: src/flags/json.yml
+  examples:
+  - playground analyze config --file ~/bundle/connect-distributed.properties --brokers 3
+  - playground analyze config --file ~/bundle/
+  - playground analyze config --container connect --container broker
+  - playground analyze config --sample
+  - playground analyze config --file producer.properties --json
+  x_example_outputs:
+  - command: playground analyze config --file connect-distributed.properties (a worker with SASL_SSL at the top level only)
+    output: |-
+      🧪 connect-distributed.properties (Connect worker, distributed, 18 keys)
+      🔴 HIGH   producer.security.protocol
+                why: the worker sets security.protocol=SASL_SSL at the top level, but the source task producers only read producer.*: they connect in PLAINTEXT (the admin clients inherit the top level, so topic creation works and the tasks fail)
+                fix: copy the security settings with the producer. prefix: producer.sasl.jaas.config, producer.sasl.mechanism, producer.security.protocol
+      🔴 HIGH   consumer.security.protocol
+                why: the worker sets security.protocol=SASL_SSL at the top level, but the sink task consumers only read consumer.*: they connect in PLAINTEXT (the admin clients inherit the top level, so topic creation works and the tasks fail)
+                fix: copy the security settings with the consumer. prefix: consumer.sasl.jaas.config, consumer.sasl.mechanism, consumer.security.protocol
+      🟠 MEDIUM consumer.override.max.poll.records = 10
+                why: consumer.override.* is a connector setting: the worker ignores it
+                fix: in the worker, use consumer.max.poll.records; in a connector config, keep consumer.override.max.poll.records
+      ❌ 3 warning(s), 0 note(s)
 
 - name: gc-logs
   dependencies:
