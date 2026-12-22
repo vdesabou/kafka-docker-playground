@@ -6350,7 +6350,7 @@
     },
     {
       "name": "debug",
-      "description": "🐞 Debug commands\n\nThe heavy tooling, made usable: the JDK utilities, tcpdump, iptables and\nthe analysis tools are run inside the right container, installed on the\nfly when missing, and their output is brought back to your machine.\n\n🐌 It hangs, or it is slow\n  thread-dump         what every thread is doing right now\n  flight-recorder     record the JVM from start to stop, then analyze it\n\n💾 It eats memory, or runs short of resources\n  heap-dump           take a .hprof, optionally as a histogram\n  resources           limit cpus and memory on the fly, fill the disk\n\n🌐 It is a network or TLS problem\n  tcp-dump            capture traffic, analyze it, open it in Wireshark\n  testssl             probe a TLS endpoint, locally or in the cloud\n  block-traffic       cut a route with iptables, to simulate an outage\n  degrade-traffic     add latency, packet loss or corruption with tc\n  dns                 fake the DNS answers of a hostname: NXDOMAIN,\n                      a wrong ip, a slow resolver\n  java-debug          turn on the JVM SSL, Kerberos or class loading traces\n  kerberos            check Kerberos step by step: KDC, clock, keytab,\n                      kinit, service tickets of the brokers\n\n⏰ It depends on the time\n  clock               shift the clock of a container (libfaketime)\n\n🔬 It is in the code\n  log-level set       raise the level of any package, without a restart\n  enable-remote-debugging   attach your IDE debugger to a container\n  jscissors           trace method calls, arguments and return values\n\n📦 Hand it over\n  generate-diagnostics   a support bundle for connect or broker\n\n🔎 To analyze what you collected (thread dumps, GC logs, heap dumps,\nlogs, Oracle XStream reports, CFK bundles, flight recordings, network\ncaptures): playground analyze",
+      "description": "🐞 Debug commands\n\nThe heavy tooling, made usable: the JDK utilities, tcpdump, iptables and\nthe analysis tools are run inside the right container, installed on the\nfly when missing, and their output is brought back to your machine.\n\n🐌 It hangs, or it is slow\n  thread-dump         what every thread is doing right now\n  flight-recorder     record the JVM from start to stop, then analyze it\n\n💾 It eats memory, or runs short of resources\n  heap-dump           take a .hprof, optionally as a histogram\n  resources           limit cpus and memory on the fly, fill the disk\n\n🌐 It is a network or TLS problem\n  tcp-dump            capture traffic, analyze it, open it in Wireshark\n  testssl             probe a TLS endpoint, locally or in the cloud\n  block-traffic       cut a route with iptables, to simulate an outage\n  degrade-traffic     add latency, packet loss or corruption with tc\n  dns                 fake the DNS answers of a hostname: NXDOMAIN,\n                      a wrong ip, a slow resolver\n  java-debug          turn on the JVM SSL, Kerberos or class loading traces\n  kerberos            check Kerberos step by step: KDC, clock, keytab,\n                      kinit, service tickets of the brokers\n  oauth               check OAuth (OAUTHBEARER) step by step: token\n                      endpoint, token claims against the broker\n                      settings, JWKS, allowed URLs\n\n⏰ It depends on the time\n  clock               shift the clock of a container (libfaketime)\n\n🔬 It is in the code\n  log-level set       raise the level of any package, without a restart\n  enable-remote-debugging   attach your IDE debugger to a container\n  jscissors           trace method calls, arguments and return values\n\n📦 Hand it over\n  generate-diagnostics   a support bundle for connect or broker\n\n🔎 To analyze what you collected (thread dumps, GC logs, heap dumps,\nlogs, Oracle XStream reports, CFK bundles, flight recordings, network\ncaptures): playground analyze",
       "usage": "playground debug COMMAND",
       "options": [],
       "subcommands": [
@@ -6885,6 +6885,66 @@
               ],
               "argument": "BOOTSTRAP-SERVER",
               "description": "🌐 Broker hosts to get service tickets for, host:port,... (default: bootstrap.servers and the advertised hosts of the local brokers)"
+            },
+            {
+              "names": [
+                "--json"
+              ],
+              "argument": "",
+              "description": "🤖 Print the result as JSON on stdout, and nothing else (the log lines go to stderr)"
+            }
+          ]
+        },
+        {
+          "name": "oauth",
+          "description": "🪪 Check OAuth (SASL/OAUTHBEARER) from a container, step by step: token endpoint, token, broker validation\n\nAn OAuth login fails in the JVM with a terse error. This reads how the\nJVM of the container logs in (each sasl.jaas.config with\nOAuthBearerLoginModule of the worker, broker or client properties:\ntoken endpoint, clientId, clientSecret, scope, login callback handler,\n-Dorg.apache.kafka.sasl.oauthbearer.allowed.urls), asks the token\nendpoint for a token like the Kafka client does (client_credentials),\nthen checks the token the way the local broker validates it\n(sasl.oauthbearer.jwks.endpoint.url, expected issuer and audience,\nsub claim name, clock skew), with one ✅ / ❌ line per check and what\nto do:\n\n  allowed URLs          the token endpoint (client JVM) and the JWKS\n                        (broker JVM) are listed: Kafka 4.0 / CP 8.0\n                        allow no URL by default\n  DNS, TCP, TLS         the token endpoint and the JWKS answer from the\n                        container (and from the broker)\n  token request         HTTP status, error and error_description of\n                        the IdP explained (invalid_client,\n                        unauthorized_client, invalid_scope, 404...)\n  token                 a JWT, signed with an asymmetric key\n  JWKS                  the kid of the token is in the JWKS of the\n                        broker, RS256/384/512 signature verified\n  expiry, clock         exp, iat, nbf against the clock of the broker\n                        and of the container (its login validates\n                        the token too)\n  issuer, audience      iss and aud against what the broker expects\n  principal             the claim of sasl.oauthbearer.sub.claim.name:\n                        the User: of the ACLs / RBAC bindings\n\nThe requests run in a sidecar container (nicolaka/netshoot) that\nshares the network of the container. A container that restarts in a\nloop because its login fails is checked too: its files are read with\ndocker cp and the sidecar joins its docker network. The token and the\nclient secrets are never printed (claims only). Exits with 1 when a\ncheck fails.\n\n🧪 Docker only (not cfk).",
+          "usage": "playground debug oauth [OPTIONS]",
+          "options": [
+            {
+              "names": [
+                "--verbose",
+                "-v"
+              ],
+              "argument": "",
+              "description": "🐞 Show command being ran."
+            },
+            {
+              "names": [
+                "--container",
+                "-c",
+                "--pod",
+                "-p"
+              ],
+              "argument": "CONTAINER",
+              "description": "🐳 container name (or pod name when cfk environment is used)\n\n🎓 Tip: you can pass multiple containers by specifying --container multiple times\n\nRepeatable: ✓ Yes\nDefault value: connect"
+            },
+            {
+              "names": [
+                "--token-endpoint-url"
+              ],
+              "argument": "TOKEN-ENDPOINT-URL",
+              "description": "🌐 Token endpoint to use (default: sasl.oauthbearer.token.endpoint.url of the container)"
+            },
+            {
+              "names": [
+                "--client-id"
+              ],
+              "argument": "CLIENT-ID",
+              "description": "👤 Client id to use (default: clientId of the JAAS config of the container)"
+            },
+            {
+              "names": [
+                "--client-secret"
+              ],
+              "argument": "CLIENT-SECRET",
+              "description": "🔑 Client secret to use (default: clientSecret of the JAAS config; needed when it comes from a config provider)"
+            },
+            {
+              "names": [
+                "--scope"
+              ],
+              "argument": "SCOPE",
+              "description": "🎯 Scope to ask for (default: scope of the JAAS config or sasl.oauthbearer.scope)"
             },
             {
               "names": [

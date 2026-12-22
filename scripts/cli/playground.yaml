@@ -7124,14 +7124,17 @@ subcommands:
     answers of a hostname: NXDOMAIN,\n                      a wrong ip, a slow resolver\n
     \ java-debug          turn on the JVM SSL, Kerberos or class loading traces\n
     \ kerberos            check Kerberos step by step: KDC, clock, keytab,\n                      kinit,
-    service tickets of the brokers\n\n⏰ It depends on the time\n  clock               shift
-    the clock of a container (libfaketime)\n\n\U0001F52C It is in the code\n  log-level
-    set       raise the level of any package, without a restart\n  enable-remote-debugging
-    \  attach your IDE debugger to a container\n  jscissors           trace method
-    calls, arguments and return values\n\n\U0001F4E6 Hand it over\n  generate-diagnostics
-    \  a support bundle for connect or broker\n\n\U0001F50E To analyze what you collected
-    (thread dumps, GC logs, heap dumps,\nlogs, Oracle XStream reports, CFK bundles,
-    flight recordings, network\ncaptures): playground analyze"
+    service tickets of the brokers\n  oauth               check OAuth (OAUTHBEARER)
+    step by step: token\n                      endpoint, token claims against the
+    broker\n                      settings, JWKS, allowed URLs\n\n⏰ It depends on
+    the time\n  clock               shift the clock of a container (libfaketime)\n\n\U0001F52C
+    It is in the code\n  log-level set       raise the level of any package, without
+    a restart\n  enable-remote-debugging   attach your IDE debugger to a container\n
+    \ jscissors           trace method calls, arguments and return values\n\n\U0001F4E6
+    Hand it over\n  generate-diagnostics   a support bundle for connect or broker\n\n\U0001F50E
+    To analyze what you collected (thread dumps, GC logs, heap dumps,\nlogs, Oracle
+    XStream reports, CFK bundles, flight recordings, network\ncaptures): playground
+    analyze"
   usage: playground debug COMMAND
   options: []
   subcommands:
@@ -7713,6 +7716,76 @@ subcommands:
       argument: BOOTSTRAP-SERVER
       description: "\U0001F310 Broker hosts to get service tickets for, host:port,...
         (default: bootstrap.servers and the advertised hosts of the local brokers)"
+    - names:
+      - "--json"
+      argument: ''
+      description: "\U0001F916 Print the result as JSON on stdout, and nothing else
+        (the log lines go to stderr)"
+  - name: oauth
+    description: "\U0001FAAA Check OAuth (SASL/OAUTHBEARER) from a container, step
+      by step: token endpoint, token, broker validation\n\nAn OAuth login fails in
+      the JVM with a terse error. This reads how the\nJVM of the container logs in
+      (each sasl.jaas.config with\nOAuthBearerLoginModule of the worker, broker or
+      client properties:\ntoken endpoint, clientId, clientSecret, scope, login callback
+      handler,\n-Dorg.apache.kafka.sasl.oauthbearer.allowed.urls), asks the token\nendpoint
+      for a token like the Kafka client does (client_credentials),\nthen checks the
+      token the way the local broker validates it\n(sasl.oauthbearer.jwks.endpoint.url,
+      expected issuer and audience,\nsub claim name, clock skew), with one ✅ / ❌ line
+      per check and what\nto do:\n\n  allowed URLs          the token endpoint (client
+      JVM) and the JWKS\n                        (broker JVM) are listed: Kafka 4.0
+      / CP 8.0\n                        allow no URL by default\n  DNS, TCP, TLS         the
+      token endpoint and the JWKS answer from the\n                        container
+      (and from the broker)\n  token request         HTTP status, error and error_description
+      of\n                        the IdP explained (invalid_client,\n                        unauthorized_client,
+      invalid_scope, 404...)\n  token                 a JWT, signed with an asymmetric
+      key\n  JWKS                  the kid of the token is in the JWKS of the\n                        broker,
+      RS256/384/512 signature verified\n  expiry, clock         exp, iat, nbf against
+      the clock of the broker\n                        and of the container (its login
+      validates\n                        the token too)\n  issuer, audience      iss
+      and aud against what the broker expects\n  principal             the claim of
+      sasl.oauthbearer.sub.claim.name:\n                        the User: of the ACLs
+      / RBAC bindings\n\nThe requests run in a sidecar container (nicolaka/netshoot)
+      that\nshares the network of the container. A container that restarts in a\nloop
+      because its login fails is checked too: its files are read with\ndocker cp and
+      the sidecar joins its docker network. The token and the\nclient secrets are
+      never printed (claims only). Exits with 1 when a\ncheck fails.\n\n\U0001F9EA
+      Docker only (not cfk)."
+    usage: playground debug oauth [OPTIONS]
+    options:
+    - names:
+      - "--verbose"
+      - "-v"
+      argument: ''
+      description: "\U0001F41E Show command being ran."
+    - names:
+      - "--container"
+      - "-c"
+      - "--pod"
+      - "-p"
+      argument: CONTAINER
+      description: "\U0001F433 container name (or pod name when cfk environment is
+        used)\n\n\U0001F393 Tip: you can pass multiple containers by specifying --container
+        multiple times\n\nRepeatable: ✓ Yes\nDefault value: connect"
+    - names:
+      - "--token-endpoint-url"
+      argument: TOKEN-ENDPOINT-URL
+      description: "\U0001F310 Token endpoint to use (default: sasl.oauthbearer.token.endpoint.url
+        of the container)"
+    - names:
+      - "--client-id"
+      argument: CLIENT-ID
+      description: "\U0001F464 Client id to use (default: clientId of the JAAS config
+        of the container)"
+    - names:
+      - "--client-secret"
+      argument: CLIENT-SECRET
+      description: "\U0001F511 Client secret to use (default: clientSecret of the
+        JAAS config; needed when it comes from a config provider)"
+    - names:
+      - "--scope"
+      argument: SCOPE
+      description: "\U0001F3AF Scope to ask for (default: scope of the JAAS config
+        or sasl.oauthbearer.scope)"
     - names:
       - "--json"
       argument: ''
