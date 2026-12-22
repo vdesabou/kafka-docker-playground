@@ -6350,7 +6350,7 @@
     },
     {
       "name": "debug",
-      "description": "🐞 Debug commands\n\nThe heavy tooling, made usable: the JDK utilities, tcpdump, iptables and\nthe analysis tools are run inside the right container, installed on the\nfly when missing, and their output is brought back to your machine.\n\n🐌 It hangs, or it is slow\n  thread-dump         what every thread is doing right now\n  flight-recorder     record the JVM from start to stop, then analyze it\n\n💾 It eats memory, or runs short of resources\n  heap-dump           take a .hprof, optionally as a histogram\n  resources           limit cpus and memory on the fly, fill the disk\n\n🌐 It is a network or TLS problem\n  tcp-dump            capture traffic, analyze it, open it in Wireshark\n  testssl             probe a TLS endpoint, locally or in the cloud\n  block-traffic       cut a route with iptables, to simulate an outage\n  degrade-traffic     add latency, packet loss or corruption with tc\n  dns                 fake the DNS answers of a hostname: NXDOMAIN,\n                      a wrong ip, a slow resolver\n  java-debug          turn on the JVM SSL, Kerberos or class loading traces\n\n⏰ It depends on the time\n  clock               shift the clock of a container (libfaketime)\n\n🔬 It is in the code\n  log-level set       raise the level of any package, without a restart\n  enable-remote-debugging   attach your IDE debugger to a container\n  jscissors           trace method calls, arguments and return values\n\n📦 Hand it over\n  generate-diagnostics   a support bundle for connect or broker\n\n🔎 To analyze what you collected (thread dumps, GC logs, heap dumps,\nlogs, Oracle XStream reports, CFK bundles, flight recordings, network\ncaptures): playground analyze",
+      "description": "🐞 Debug commands\n\nThe heavy tooling, made usable: the JDK utilities, tcpdump, iptables and\nthe analysis tools are run inside the right container, installed on the\nfly when missing, and their output is brought back to your machine.\n\n🐌 It hangs, or it is slow\n  thread-dump         what every thread is doing right now\n  flight-recorder     record the JVM from start to stop, then analyze it\n\n💾 It eats memory, or runs short of resources\n  heap-dump           take a .hprof, optionally as a histogram\n  resources           limit cpus and memory on the fly, fill the disk\n\n🌐 It is a network or TLS problem\n  tcp-dump            capture traffic, analyze it, open it in Wireshark\n  testssl             probe a TLS endpoint, locally or in the cloud\n  block-traffic       cut a route with iptables, to simulate an outage\n  degrade-traffic     add latency, packet loss or corruption with tc\n  dns                 fake the DNS answers of a hostname: NXDOMAIN,\n                      a wrong ip, a slow resolver\n  java-debug          turn on the JVM SSL, Kerberos or class loading traces\n  kerberos            check Kerberos step by step: KDC, clock, keytab,\n                      kinit, service tickets of the brokers\n\n⏰ It depends on the time\n  clock               shift the clock of a container (libfaketime)\n\n🔬 It is in the code\n  log-level set       raise the level of any package, without a restart\n  enable-remote-debugging   attach your IDE debugger to a container\n  jscissors           trace method calls, arguments and return values\n\n📦 Hand it over\n  generate-diagnostics   a support bundle for connect or broker\n\n🔎 To analyze what you collected (thread dumps, GC logs, heap dumps,\nlogs, Oracle XStream reports, CFK bundles, flight recordings, network\ncaptures): playground analyze",
       "usage": "playground debug COMMAND",
       "options": [],
       "subcommands": [
@@ -6832,6 +6832,66 @@
               ],
               "argument": "",
               "description": "🧽 Back to the original cpu and memory limits, and remove the fill file\n\nConflicts with: --cpus, --memory, --fill-disk"
+            }
+          ]
+        },
+        {
+          "name": "kerberos",
+          "description": "🎟️ Check Kerberos from a container, step by step: krb5.conf, KDC, clock, keytab, kinit, service tickets\n\n'debug java-debug --type kerberos' gives the traces of the JVM, but\nnot a verdict. This reads how the JVM of the container authenticates\n(sasl.jaas.config of the worker or broker properties, the JAAS file of\n-Djava.security.auth.login.config, -Djava.security.krb5.conf,\nsasl.kerberos.service.name, bootstrap.servers and the advertised hosts\nof the local brokers), then runs each step with the MIT Kerberos tools\nand prints one ✅ / ❌ line per check, with what to do:\n\n  krb5.conf             realm of the principal, its kdc entries\n  KDC                   the name resolves, TCP 88 answers\n  clock                 skew with the kdc container (or this machine),\n                        Kerberos allows 5 minutes\n  keytab                a key for the principal, kvno, encryption types\n                        (no AES)\n  kinit                 a ticket from the KDC with the keytab; the\n                        error explained (clock skew, principal not\n                        found, key rotated, KDC unreachable...)\n  service tickets       a ticket for <service name>/<broker host>@REALM\n                        for each broker host (the principal the Kafka\n                        client asks for: the host name it connects to,\n                        not canonicalized), and its kvno against the\n                        keytab of the broker when the broker runs\n                        locally (keys rotated on the KDC, old keytab on\n                        the broker)\n  reverse DNS           noted when the broker ip resolves to another\n                        name\n\nThe checks run in a sidecar container (nicolaka/netshoot, the\nMIT Kerberos tools installed with apk) that shares the network of the\ncontainer, with copies of its keytab and krb5.conf: nothing is\ninstalled in the container. Exits with 1 when a check fails.\n\n🧪 Docker only (not cfk).",
+          "usage": "playground debug kerberos [OPTIONS]",
+          "options": [
+            {
+              "names": [
+                "--verbose",
+                "-v"
+              ],
+              "argument": "",
+              "description": "🐞 Show command being ran."
+            },
+            {
+              "names": [
+                "--container",
+                "-c",
+                "--pod",
+                "-p"
+              ],
+              "argument": "CONTAINER",
+              "description": "🐳 container name (or pod name when cfk environment is used)\n\n🎓 Tip: you can pass multiple containers by specifying --container multiple times\n\nRepeatable: ✓ Yes\nDefault value: connect"
+            },
+            {
+              "names": [
+                "--principal"
+              ],
+              "argument": "PRINCIPAL",
+              "description": "👤 Principal to check (default: the one of the JAAS config of the container)"
+            },
+            {
+              "names": [
+                "--keytab"
+              ],
+              "argument": "KEYTAB",
+              "description": "🔑 Keytab to use, path inside the container (default: keyTab of the JAAS config)"
+            },
+            {
+              "names": [
+                "--service-name"
+              ],
+              "argument": "SERVICE-NAME",
+              "description": "🏷️ Service name of the brokers, first part of their principals (default: sasl.kerberos.service.name)"
+            },
+            {
+              "names": [
+                "--bootstrap-server"
+              ],
+              "argument": "BOOTSTRAP-SERVER",
+              "description": "🌐 Broker hosts to get service tickets for, host:port,... (default: bootstrap.servers and the advertised hosts of the local brokers)"
+            },
+            {
+              "names": [
+                "--json"
+              ],
+              "argument": "",
+              "description": "🤖 Print the result as JSON on stdout, and nothing else (the log lines go to stderr)"
             }
           ]
         },
