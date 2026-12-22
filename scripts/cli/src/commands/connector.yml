@@ -21,6 +21,8 @@ help: |-
     offsets get             where the connector is reading or writing
     topics                  the topics a connector is using
     show-config             the configuration actually applied
+    effective-config        the producer / consumer / admin configs the
+                            tasks really use, and where each value comes from
     diff                    config vs a file, a connector or the defaults
     reconcile               did every record reach the table? lost,
                             duplicated, different rows
@@ -2376,6 +2378,129 @@ commands:
   examples:
   - playground connector show-config --connector filestream-sink
   - playground connector show-config --connector filestream-sink --force-rest-endpoint
+
+- name: effective-config
+  help: |-
+    🎛️ The client configs the connector's tasks really use, and where each value comes from
+
+    'show-config' prints the connector config. The producers, consumers
+    and admin clients that Connect creates for the tasks get their settings
+    from several layers, and the only place where the final values are
+    visible is the block each Kafka client logs when it starts
+    (ProducerConfig values:, ConsumerConfig values:, AdminClientConfig
+    values:). This command finds those blocks for the clients of a
+    connector, keeps the last one of each client, and labels where every
+    value comes from, following the Connect runtime (Worker.java):
+
+    producer / consumer: values set by Connect (acks=all,
+    enable.auto.commit=false...), then worker producer.* / consumer.*, then
+    connector producer.override.* / consumer.override.*. The top-level
+    settings of the worker are not inherited (bootstrap.servers excepted).
+
+    admin client: values set by Connect, then every top-level worker
+    setting, then worker admin.*, then connector admin.override.*.
+
+    Clients listed: task producer (source), task consumer (sink), task
+    admin client, dead letter queue producer and admin client, connector
+    level clients, and the clients the connector code creates under its log
+    context (license manager, schema history...).
+
+    Findings: 🔴 a security setting (security.protocol, sasl.*, ssl.*) set
+    at the top level of the worker but not under producer. / consumer.,
+    so the task clients don't use it (the admin client does, so topic
+    creation works and the task fails); 🟠 a value that differs from what
+    the worker or the connector sets now (changed after the task started:
+    restart the task); 🟡 tasks of one connector running with different
+    values; 🔁 keys that changed since the previous start of a client.
+
+    By default only the values set by the worker or a connector override
+    are listed: --key to pick keys (regex), --all for every key.
+
+    🗂️ Live: reads the logs of the connect containers (cfk: the connect
+    pods), the worker properties file and the connector configs. Offline:
+    --log-file on a customer log (or a folder of logs), with
+    --worker-config and --connector-config when the bundle has them.
+    Without a worker file, the top-level worker settings come from the
+    DistributedConfig values: block of the log.
+
+    ☁️ Fully managed: not supported (the logs of the workers are not available)
+
+    🍪 Deep dive: https://kafka-docker-playground.io/#/deep-dive-connector-troubleshooting
+  flags:
+  - import: src/flags/verbose.yml
+  - long: --connector
+    short: -c
+    required: false
+    arg: connector
+    completions:
+      dynamic:
+      - playground get-connector-list
+    help: |-
+      🔗 Connector name (all the connectors found in the logs when not set)
+  - long: --client
+    required: false
+    arg: client
+    default: "all"
+    allowed: [all, producer, consumer, admin, dlq, other]
+    help: |-
+      🧩 Kind of client: producer (source tasks), consumer (sink tasks), admin, dlq (dead letter queue producer and admin), other (created by the connector code)
+  - long: --task
+    required: false
+    arg: task
+    help: |-
+      🔢 Task number (0, 1...), or worker for the connector level clients
+  - long: --key
+    short: -k
+    required: false
+    arg: key
+    repeatable: true
+    help: |-
+      🔑 Only these keys (regular expression, can be repeated): max.poll, security.protocol|sasl
+  - long: --all
+    required: false
+    help: |-
+      📜 Every key of the client config, the client defaults included
+  - long: --log-file
+    required: false
+    arg: log-file
+    repeatable: true
+    help: |-
+      📄 Read this worker log (or every log of this folder, .gz included) instead of the running connect containers. Can be repeated
+  - long: --worker-config
+    required: false
+    arg: worker-config
+    validate: file_exists
+    help: |-
+      ⚙️ Worker properties file (connect-distributed.properties) of the customer, to label worker producer.* / consumer.* / admin.* values
+  - long: --connector-config
+    required: false
+    arg: connector-config
+    validate: file_exists
+    help: |-
+      🧾 Connector config of the customer (json, CFK / Strimzi custom resource, terraform, .properties), to label the *.override.* values. Its name, or --connector, tells which connector it is
+  - import: src/flags/json.yml
+  examples:
+  - playground connector effective-config --connector jdbc-sink
+  - playground connector effective-config --connector jdbc-sink --key 'max.poll|session.timeout'
+  - playground connector effective-config --client consumer --task 0 --all
+  - playground connector effective-config --log-file ~/bundle/connect.log --worker-config ~/bundle/connect-distributed.properties --connector-config ~/bundle/jdbc-sink.json
+  - playground connector effective-config --connector jdbc-sink --json
+  x_example_outputs:
+  - command: playground connector effective-config --log-file connect.log --connector jdbc-sink (a worker with security.protocol=SASL_PLAINTEXT at the top level only)
+    output: |-
+      🔌 jdbc-sink task 0: consumer  client.id=connector-consumer-jdbc-sink-0
+         logged 2026-12-22 10:05:00,000 in connect.log:59, 2 blocks (latest shown)
+         🔁 changed since the previous start: max.poll.records 100 → 200
+         (nothing set by the worker or a connector override: Connect and client defaults; --all to list them)
+
+      🔌 jdbc-sink task 0: dead letter queue admin client  client.id=connector-dlq-adminclient-jdbc-sink-0
+         logged 2026-12-22 10:01:00,300 in connect.log:44
+         sasl.mechanism     PLAIN           worker sasl.mechanism (top level, inherited by the admin clients)
+         security.protocol  SASL_PLAINTEXT  worker security.protocol (top level, inherited by the admin clients)
+
+      🔎 Findings
+        🔴 HIGH jdbc-sink: the worker sets security.protocol=SASL_PLAINTEXT at the top level, but the consumer of tasks 0, 1 uses PLAINTEXT: top-level worker settings are not inherited by the connector producers and consumers. Set consumer.security.protocol in the worker, or consumer.override.security.protocol in the connector
+        🟡 LOW jdbc-sink: the tasks run their consumer with different max.poll.records: task 0=200, task 1=500
 
 - name: show-config-parameters
   help: |-

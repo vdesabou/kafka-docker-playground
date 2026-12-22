@@ -15184,7 +15184,7 @@
     },
     {
       "name": "connector",
-      "description": "🔗 Connector commands\n\nEverything you would otherwise do with curl on the Connect REST API, with\nthe right host, port and credentials already figured out. Most commands\nwork whether the connector is self managed in the connect container or\nfully managed in Confluent Cloud: the \"☁️ Fully managed\" line of the help\nof each command says whether it does.\n\n🔍 Look at what is running\n  diagnose                status, errors, lag or offsets, next steps\n  status                  is it RUNNING, and if not, the stack trace\n  wait                    wait until it is RUNNING (or another state)\n  tasks                   state, worker, config, partitions of each task\n  history                 states, failures, restarts, config changes\n  metrics                 throughput, time and errors per task\n  show-lag                consumer lag of a sink (--once: a snapshot)\n  offsets get             where the connector is reading or writing\n  topics                  the topics a connector is using\n  show-config             the configuration actually applied\n  diff                    config vs a file, a connector or the defaults\n  reconcile               did every record reach the table? lost,\n                          duplicated, different rows\n  logs                    connect logs, or the fully managed logs\n  error-recommendations   fixes for a failed fully managed connector\n  display-metrics-api     Telemetry API metrics (fully managed)\n  display-metrics-api-with-grafana\n                          the same, plotted in Grafana\n  display-leader-name     the leader of the connect workers\n  open-ccloud-connector-in-browser\n                          its page in the Confluent Cloud console\n  benchmark               records per second, vs the previous run\n  smt test                what a transform chain does to a record\n\n🛠️ Change it\n  create-or-update        create it, or apply a new config, from stdin\n  validate                check a config with the plugin, create nothing\n  lint                    best-practice warnings on a config\n  upgrade-check           what changes for a config with a newer plugin\n  convert                 a customer config (CFK, terraform...) to another\n                          format\n  update                  edit the running config in your editor\n  pause / resume / stop / restart / delete\n  offsets alter / reset   rewind or fast-forward a connector\n  offsets get-offsets-request-status\n                          did the last fully managed change apply\n\n🧑‍🔬 Understand it\n  show-config-parameters  every parameter the plugin accepts\n  select-config           pick parameters interactively\n  snippets                converter (or data format) and dlq config\n  plugins                 plugins installed (--all: transforms...)\n  versions                installed version vs latest on Confluent Hub\n  sourcecode              the source on GitHub, grep it, diff versions\n  open-docs               open the Confluent documentation\n\n🐞 Dig deeper\n  log-level               raise connect log level for this connector\n  enable-remote-debugging / disable-remote-debugging\n                          attach a java debugger to the connector code\n  oracle-cdc-xstream      Oracle XStream queries and diagnostics report\n\n🚚 Move it to Confluent Cloud\n  translate               self managed config to fully managed config\n  connect-migration-utility\n                          discovery, then migrate with the offsets\n\nWithout --connector, commands apply to every connector of the example,\nwhich is usually what you want since most examples run only one.\n\n🤖 For scripts and AI agents: status, wait, diagnose, validate, tasks,\ntopics, history, metrics, show-lag, offsets get, diff and smt test take\n--json (only the JSON on stdout, the log lines on stderr), and status\nand diagnose take --fail-on-error for an exit code.",
+      "description": "🔗 Connector commands\n\nEverything you would otherwise do with curl on the Connect REST API, with\nthe right host, port and credentials already figured out. Most commands\nwork whether the connector is self managed in the connect container or\nfully managed in Confluent Cloud: the \"☁️ Fully managed\" line of the help\nof each command says whether it does.\n\n🔍 Look at what is running\n  diagnose                status, errors, lag or offsets, next steps\n  status                  is it RUNNING, and if not, the stack trace\n  wait                    wait until it is RUNNING (or another state)\n  tasks                   state, worker, config, partitions of each task\n  history                 states, failures, restarts, config changes\n  metrics                 throughput, time and errors per task\n  show-lag                consumer lag of a sink (--once: a snapshot)\n  offsets get             where the connector is reading or writing\n  topics                  the topics a connector is using\n  show-config             the configuration actually applied\n  effective-config        the producer / consumer / admin configs the\n                          tasks really use, and where each value comes from\n  diff                    config vs a file, a connector or the defaults\n  reconcile               did every record reach the table? lost,\n                          duplicated, different rows\n  logs                    connect logs, or the fully managed logs\n  error-recommendations   fixes for a failed fully managed connector\n  display-metrics-api     Telemetry API metrics (fully managed)\n  display-metrics-api-with-grafana\n                          the same, plotted in Grafana\n  display-leader-name     the leader of the connect workers\n  open-ccloud-connector-in-browser\n                          its page in the Confluent Cloud console\n  benchmark               records per second, vs the previous run\n  smt test                what a transform chain does to a record\n\n🛠️ Change it\n  create-or-update        create it, or apply a new config, from stdin\n  validate                check a config with the plugin, create nothing\n  lint                    best-practice warnings on a config\n  upgrade-check           what changes for a config with a newer plugin\n  convert                 a customer config (CFK, terraform...) to another\n                          format\n  update                  edit the running config in your editor\n  pause / resume / stop / restart / delete\n  offsets alter / reset   rewind or fast-forward a connector\n  offsets get-offsets-request-status\n                          did the last fully managed change apply\n\n🧑‍🔬 Understand it\n  show-config-parameters  every parameter the plugin accepts\n  select-config           pick parameters interactively\n  snippets                converter (or data format) and dlq config\n  plugins                 plugins installed (--all: transforms...)\n  versions                installed version vs latest on Confluent Hub\n  sourcecode              the source on GitHub, grep it, diff versions\n  open-docs               open the Confluent documentation\n\n🐞 Dig deeper\n  log-level               raise connect log level for this connector\n  enable-remote-debugging / disable-remote-debugging\n                          attach a java debugger to the connector code\n  oracle-cdc-xstream      Oracle XStream queries and diagnostics report\n\n🚚 Move it to Confluent Cloud\n  translate               self managed config to fully managed config\n  connect-migration-utility\n                          discovery, then migrate with the offsets\n\nWithout --connector, commands apply to every connector of the example,\nwhich is usually what you want since most examples run only one.\n\n🤖 For scripts and AI agents: status, wait, diagnose, validate, tasks,\ntopics, history, metrics, show-lag, offsets get, diff and smt test take\n--json (only the JSON on stdout, the log lines on stderr), and status\nand diagnose take --fail-on-error for an exit code.",
       "usage": "playground connector COMMAND",
       "options": [],
       "subcommands": [
@@ -16822,6 +16822,86 @@
               ],
               "argument": "CLUSTER",
               "description": "🌍 Cluster to use in an mdc-* environment (us or europe)\n\nDefault: the PLAYGROUND_CLUSTER environment variable, else the value set with 'playground state set run.cluster <cluster>'. Ignored in the other environments.\n\nAllowed values: us, europe"
+            }
+          ]
+        },
+        {
+          "name": "effective-config",
+          "description": "🎛️ The client configs the connector's tasks really use, and where each value comes from\n\n'show-config' prints the connector config. The producers, consumers\nand admin clients that Connect creates for the tasks get their settings\nfrom several layers, and the only place where the final values are\nvisible is the block each Kafka client logs when it starts\n(ProducerConfig values:, ConsumerConfig values:, AdminClientConfig\nvalues:). This command finds those blocks for the clients of a\nconnector, keeps the last one of each client, and labels where every\nvalue comes from, following the Connect runtime (Worker.java):\n\nproducer / consumer: values set by Connect (acks=all,\nenable.auto.commit=false...), then worker producer.* / consumer.*, then\nconnector producer.override.* / consumer.override.*. The top-level\nsettings of the worker are not inherited (bootstrap.servers excepted).\n\nadmin client: values set by Connect, then every top-level worker\nsetting, then worker admin.*, then connector admin.override.*.\n\nClients listed: task producer (source), task consumer (sink), task\nadmin client, dead letter queue producer and admin client, connector\nlevel clients, and the clients the connector code creates under its log\ncontext (license manager, schema history...).\n\nFindings: 🔴 a security setting (security.protocol, sasl.*, ssl.*) set\nat the top level of the worker but not under producer. / consumer.,\nso the task clients don't use it (the admin client does, so topic\ncreation works and the task fails); 🟠 a value that differs from what\nthe worker or the connector sets now (changed after the task started:\nrestart the task); 🟡 tasks of one connector running with different\nvalues; 🔁 keys that changed since the previous start of a client.\n\nBy default only the values set by the worker or a connector override\nare listed: --key to pick keys (regex), --all for every key.\n\n🗂️ Live: reads the logs of the connect containers (cfk: the connect\npods), the worker properties file and the connector configs. Offline:\n--log-file on a customer log (or a folder of logs), with\n--worker-config and --connector-config when the bundle has them.\nWithout a worker file, the top-level worker settings come from the\nDistributedConfig values: block of the log.\n\n☁️ Fully managed: not supported (the logs of the workers are not available)\n\n🍪 Deep dive: https://kafka-docker-playground.io/#/deep-dive-connector-troubleshooting",
+          "usage": "playground connector effective-config [OPTIONS]",
+          "options": [
+            {
+              "names": [
+                "--verbose",
+                "-v"
+              ],
+              "argument": "",
+              "description": "🐞 Show command being ran."
+            },
+            {
+              "names": [
+                "--connector",
+                "-c"
+              ],
+              "argument": "CONNECTOR",
+              "description": "🔗 Connector name (all the connectors found in the logs when not set)"
+            },
+            {
+              "names": [
+                "--client"
+              ],
+              "argument": "CLIENT",
+              "description": "🧩 Kind of client: producer (source tasks), consumer (sink tasks), admin, dlq (dead letter queue producer and admin), other (created by the connector code)\n\nDefault value: all\nAllowed values: all, producer, consumer, admin, dlq, other"
+            },
+            {
+              "names": [
+                "--task"
+              ],
+              "argument": "TASK",
+              "description": "🔢 Task number (0, 1...), or worker for the connector level clients"
+            },
+            {
+              "names": [
+                "--key",
+                "-k"
+              ],
+              "argument": "KEY",
+              "description": "🔑 Only these keys (regular expression, can be repeated): max.poll, security.protocol|sasl\n\nRepeatable: ✓ Yes"
+            },
+            {
+              "names": [
+                "--all"
+              ],
+              "argument": "",
+              "description": "📜 Every key of the client config, the client defaults included"
+            },
+            {
+              "names": [
+                "--log-file"
+              ],
+              "argument": "LOG-FILE",
+              "description": "📄 Read this worker log (or every log of this folder, .gz included) instead of the running connect containers. Can be repeated\n\nRepeatable: ✓ Yes"
+            },
+            {
+              "names": [
+                "--worker-config"
+              ],
+              "argument": "WORKER-CONFIG",
+              "description": "⚙️ Worker properties file (connect-distributed.properties) of the customer, to label worker producer.* / consumer.* / admin.* values"
+            },
+            {
+              "names": [
+                "--connector-config"
+              ],
+              "argument": "CONNECTOR-CONFIG",
+              "description": "🧾 Connector config of the customer (json, CFK / Strimzi custom resource, terraform, .properties), to label the *.override.* values. Its name, or --connector, tells which connector it is"
+            },
+            {
+              "names": [
+                "--json"
+              ],
+              "argument": "",
+              "description": "🤖 Print the result as JSON on stdout, and nothing else (the log lines go to stderr)"
             }
           ]
         },
