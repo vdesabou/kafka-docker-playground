@@ -503,6 +503,9 @@ playground_usage() {
   printf "  %s   🧩 Run Kafka Connector Migration Utility (see https://github.com/confluentinc/connect-migration-utility/) on running connect cluster\n" "$(green "connector connect-migration-utility")       "
   printf "  %s   🧑‍🎨 Create or update connector\n" "$(green "connector create-or-update")                "
   printf "  %s   🛠️ Update connector configuration by opening current connector config in text editor set with playground config editor <editor> (default is code). Once file is saved, the new configuration is updated.\n" "$(green "connector update")                          "
+  printf "  %s   🏗️ Connect cluster commands: the worker group and the config topic\n" "$(green "connect")                                   "
+  printf "  %s   🏗️ Describe the worker group of the Connect cluster\n" "$(green "connect describe")                          "
+  printf "  %s   📜 Decode the config topic of the Connect cluster, record by record\n" "$(green "connect config-topic")                      "
   echo
   printf "%s\n" "$(bold "EC2 commands:")"
   printf "  %s   ✨ Create and manage AWS EC2 instances (using Cloud Formation) to run kafka-docker-playground\n" "$(green "ec2")                                       "
@@ -31919,6 +31922,149 @@ playground_connector_update_usage() {
 }
 
 # :command.usage
+playground_connect_usage() {
+  if [[ -n $long_usage ]]; then
+    printf "playground connect\n\n"
+    printf "  🏗️ Connect cluster commands: the worker group and the config topic\n  \n  'playground connector ...' looks at one connector. These look at the\n  Connect cluster that runs them:\n  \n    describe       the worker group: members, generation, leader, protocol,\n  assignment per worker, scheduled rebalance, internal topics, session key\n    config-topic   every record of the config topic, decoded: configs, task\n  configs, commits, target states, session keys, loggers\n  \n  🎓 Tip: the timeline of one connector (status and config changes) is\n  'playground connector history --connector <name>'.\n\n"
+  else
+    printf "playground connect - 🏗️ Connect cluster commands: the worker group and the config topic\n\n"
+  fi
+
+  printf "%s\n" "$(bold "== Usage ==")"
+  printf "  playground connect COMMAND\n"
+  printf "  playground connect [COMMAND] --help | -h\n"
+  echo
+  # :command.usage_commands
+  printf "%s\n" "$(bold "== Commands ==")"
+  printf "  %s   🏗️ Describe the worker group of the Connect cluster\n" "$(green "describe")    "
+  printf "  %s   📜 Decode the config topic of the Connect cluster, record by record\n" "$(green "config-topic")"
+  echo
+
+  # :command.long_usage
+  if [[ -n "$long_usage" ]]; then
+    # :command.usage_options
+    printf "%s\n" "$(bold "== Options ==")"
+
+    # :command.usage_fixed_flags
+    printf "  %s\n" "$(magenta "--help, -h")"
+    printf "    Show this help\n"
+    echo
+
+  fi
+}
+
+# :command.usage
+playground_connect_describe_usage() {
+  if [[ -n $long_usage ]]; then
+    printf "playground connect describe\n\n"
+    printf "  🏗️ Describe the worker group of the Connect cluster\n  \n  'playground connector status' shows where each task runs, not the\n  group. This reads the latest 'Joined group at generation' line of\n  each worker log (the generation, the protocol: eager, compatible or\n  sessioned, the leader, what the worker got and what it had to give\n  back, the scheduled rebalance delay left), counts the rebalances since\n  the worker started, describes the three internal topics and reads the\n  session key from the config topic. Then one ✅ / ⚠️ / ❌ line per\n  problem, with what to do:\n  \n    cluster               workers with another group.id or other storage\n                          topics (two clusters sharing a topic)\n    worker configs        converters, connect.protocol or\n                          scheduled.rebalance.max.delay.ms that differ\n    group                 a worker that never joined, a rebalance in\n                          progress or stuck, different generations or\n                          leaders, an assignment error\n    scheduled rebalance   lost assignments held for a departed worker,\n                          and the time left\n    coordinator           the group coordinator lost and the assignment\n                          revoked\n    assignment            connectors and tasks of the REST API that no\n                          worker got\n    internal topics       not compacted, a config topic with more than\n                          one partition, a replication factor below 3\n    session key           older than inter.worker.key.ttl.ms (not\n                          rotated by the leader)\n  \n  Exits with 1 when there is a problem (❌).\n  \n  🧪 Docker only: not cfk, not ccloud.\n\n"
+  else
+    printf "playground connect describe - 🏗️ Describe the worker group of the Connect cluster\n\n"
+  fi
+
+  printf "%s\n" "$(bold "== Usage ==")"
+  printf "  playground connect describe [OPTIONS]\n"
+  printf "  playground connect describe --help | -h\n"
+  echo
+
+  # :command.long_usage
+  if [[ -n "$long_usage" ]]; then
+    # :command.usage_options
+    printf "%s\n" "$(bold "== Options ==")"
+
+    # :command.usage_flags
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--verbose, -v")"
+    printf "    🐞 Show command being ran.\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--worker, -w WORKER (repeatable)")"
+    printf "    🐳 Worker container (default: every running connect, connect2, connect3\n    container)\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--json")"
+    printf "    🤖 Print the result as JSON on stdout, and nothing else (the log lines go to\n    stderr)\n"
+    echo
+
+    # :command.usage_fixed_flags
+    printf "  %s\n" "$(magenta "--help, -h")"
+    printf "    Show this help\n"
+    echo
+
+    # :command.usage_examples
+    printf "%s\n" "$(bold "Examples")"
+    printf "  playground connect describe\n"
+    printf "  playground connect describe --worker connect --worker connect2\n"
+    printf "  playground connect describe --json | jq '.workers[] | {name, generation:\n  .last_join.generation}'\n"
+    echo
+
+  fi
+}
+
+# :command.usage
+playground_connect_config_topic_usage() {
+  if [[ -n $long_usage ]]; then
+    printf "playground connect config-topic\n\n"
+    printf "  📜 Decode the config topic of the Connect cluster, record by record\n  \n  Every record of config.storage.topic with its offset and time:\n  connector configs (created, changed keys with the secrets masked,\n  deleted), task configs, the commits that apply them, target states\n  (PAUSED, STOPPED), session key rotations and the cluster-wide logger\n  levels (KIP-976), followed by the anomalies:\n  \n    a connector deleted then created again (the config came back: a\n    script, a GitOps tool or CFK wrote it back)\n  \n    task configs written without a commit after them: an incomplete set\n    that Connect does not apply, the tasks keep their previous configs\n  \n  'playground connector history' gives the timeline of one connector\n  (with its status changes); this is the raw view of the whole topic.\n\n"
+  else
+    printf "playground connect config-topic - 📜 Decode the config topic of the Connect cluster, record by record\n\n"
+  fi
+
+  printf "%s\n" "$(bold "== Usage ==")"
+  printf "  playground connect config-topic [OPTIONS]\n"
+  printf "  playground connect config-topic --help | -h\n"
+  echo
+
+  # :command.long_usage
+  if [[ -n "$long_usage" ]]; then
+    # :command.usage_options
+    printf "%s\n" "$(bold "== Options ==")"
+
+    # :command.usage_flags
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--verbose, -v")"
+    printf "    🐞 Show command being ran.\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--connector, -c CONNECTOR")"
+    printf "    🔗 Only the records of this connector\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--config-topic CONFIG_TOPIC")"
+    printf "    🗂️ Config topic of the connect cluster (default: config.storage.topic of the\n    worker, connect-configs)\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--limit LIMIT")"
+    printf "    🔢 Show the last <limit> records (0: all)\n"
+    printf "    %s\n" "Default: 50"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--json")"
+    printf "    🤖 Print the result as JSON on stdout, and nothing else (the log lines go to\n    stderr)\n"
+    echo
+
+    # :command.usage_fixed_flags
+    printf "  %s\n" "$(magenta "--help, -h")"
+    printf "    Show this help\n"
+    echo
+
+    # :command.usage_examples
+    printf "%s\n" "$(bold "Examples")"
+    printf "  playground connect config-topic\n"
+    printf "  playground connect config-topic --connector filestream-sink\n"
+    printf "  playground connect config-topic --limit 0 --json | jq '.anomalies'\n"
+    echo
+
+  fi
+}
+
+# :command.usage
 playground_ec2_usage() {
   if [[ -n $long_usage ]]; then
     printf "playground ec2\n\n"
@@ -48018,6 +48164,43 @@ function get_checkout_of_file () {
     fi
     dir=$(dirname "$dir")
   done
+}
+
+# prints the records of internal topic $1 of the connect cluster as "<timestamp ms>|<key>|<value>" lines (a tombstone
+# value is "null"), the errors of the consumer go to file $2. With $3 = raw: the lines of kafka-console-consumer as they
+# are, with the partition and the offset ("CreateTime:<ms>|Partition:<p>|Offset:<o>|<key>|<value>"). Reads
+# $environment and $verbose; ccloud needs .ccloud/env.delta + ak-tools-ccloud.delta (checked by the caller)
+function read_internal_topic() {
+    local topic="$1"
+    local errfile="$2"
+    local raw="$3"
+    # --property works with every version (only deprecated in favor of --formatter-property since Kafka 4.0)
+    local consumer_args=(--topic "$topic" --from-beginning --timeout-ms 6000 --property print.key=true --property print.timestamp=true --property key.separator='|')
+    if [[ "$raw" == "raw" ]]
+    then
+        consumer_args+=(--property print.partition=true --property print.offset=true)
+    fi
+    if [[ "$environment" == "ccloud" ]]
+    then
+        source $KAFKA_DOCKER_PLAYGROUND_DIR/.ccloud/env.delta
+        get_connect_image
+        [[ -n "$verbose" ]] && log "🐞 kafka-console-consumer ${consumer_args[*]} --bootstrap-server $BOOTSTRAP_SERVERS --consumer.config /tmp/configuration/ccloud.properties"
+        docker run --quiet --rm -v $KAFKA_DOCKER_PLAYGROUND_DIR/.ccloud/ak-tools-ccloud.delta:/tmp/configuration/ccloud.properties ${CP_CONNECT_IMAGE}:${CP_CONNECT_TAG} kafka-console-consumer "${consumer_args[@]}" --bootstrap-server $BOOTSTRAP_SERVERS --consumer.config /tmp/configuration/ccloud.properties 2>> "$errfile"
+    else
+        get_security_broker "--consumer.config"
+        [[ -n "$verbose" ]] && log "🐞 kafka-console-consumer ${consumer_args[*]} --bootstrap-server $bootstrap_server $security (in $container)"
+        if [[ "$environment" == cfk* ]]
+        then
+            kubectl -n confluent exec -i $container -- kafka-console-consumer "${consumer_args[@]}" --bootstrap-server $bootstrap_server $security 2>> "$errfile"
+        else
+            docker exec -i $container kafka-console-consumer "${consumer_args[@]}" --bootstrap-server $bootstrap_server $security 2>> "$errfile"
+        fi
+    fi | if [[ "$raw" == "raw" ]]
+    then
+        grep -E '^(CreateTime|LogAppendTime):' || true
+    else
+        awk '/^(CreateTime|LogAppendTime):[0-9]+\|/ { sub(/^[A-Za-z]+:/, ""); print }'
+    fi
 }
 
 # src/lib/colors.sh
@@ -119767,31 +119950,6 @@ playground_connector_history_command() {
       fi
   fi
 
-  # prints the records of internal topic $1 as "<timestamp ms>|<key>|<value>" lines (a tombstone value is "null"), the
-  # errors of the consumer go to file $2
-  function read_internal_topic() {
-      local topic="$1"
-      local errfile="$2"
-      # --property works with every version (only deprecated in favor of --formatter-property since Kafka 4.0)
-      local consumer_args=(--topic "$topic" --from-beginning --timeout-ms 6000 --property print.key=true --property print.timestamp=true --property key.separator='|')
-      if [[ "$environment" == "ccloud" ]]
-      then
-          source $KAFKA_DOCKER_PLAYGROUND_DIR/.ccloud/env.delta
-          get_connect_image
-          [[ -n "$verbose" ]] && log "🐞 kafka-console-consumer ${consumer_args[*]} --bootstrap-server $BOOTSTRAP_SERVERS --consumer.config /tmp/configuration/ccloud.properties"
-          docker run --quiet --rm -v $KAFKA_DOCKER_PLAYGROUND_DIR/.ccloud/ak-tools-ccloud.delta:/tmp/configuration/ccloud.properties ${CP_CONNECT_IMAGE}:${CP_CONNECT_TAG} kafka-console-consumer "${consumer_args[@]}" --bootstrap-server $BOOTSTRAP_SERVERS --consumer.config /tmp/configuration/ccloud.properties 2>> "$errfile"
-      else
-          get_security_broker "--consumer.config"
-          [[ -n "$verbose" ]] && log "🐞 kafka-console-consumer ${consumer_args[*]} --bootstrap-server $bootstrap_server $security (in $container)"
-          if [[ "$environment" == cfk* ]]
-          then
-              kubectl -n confluent exec -i $container -- kafka-console-consumer "${consumer_args[@]}" --bootstrap-server $bootstrap_server $security 2>> "$errfile"
-          else
-              docker exec -i $container kafka-console-consumer "${consumer_args[@]}" --bootstrap-server $bootstrap_server $security 2>> "$errfile"
-          fi
-      fi | awk '/^(CreateTime|LogAppendTime):[0-9]+\|/ { sub(/^[A-Za-z]+:/, ""); print }'
-  }
-
   if [[ -z "$json" ]]
   then
       log "🕰️ Reading the internal topics $config_topic and $status_topic"
@@ -126207,6 +126365,185 @@ playground_connector_update_command() {
 }
 
 # :command.function
+playground_connect_describe_command() {
+
+  # src/commands/connect/describe.sh
+  eval "workers=(${args[--worker]})"
+  verbose="${args[--verbose]}"
+  output_json="${args[--json]}"
+
+  # --json: the JSON result is the only thing on stdout (fd 3), the log lines go to stderr
+  if [[ -n "$output_json" ]]
+  then
+      exec 3>&1 1>&2
+  fi
+
+  get_environment_used
+  if [[ "$environment" == cfk* ]] || [[ "$environment" == "ccloud" ]]
+  then
+      logerror "❌ playground connect describe reads the logs of the worker containers: not supported with $environment"
+      exit 1
+  fi
+
+  tool_dir="$root_folder/tools/connect-describe"
+  if [[ ${#workers[@]} -eq 0 ]]
+  then
+      if is_mdc_environment
+      then
+          get_connect_container
+          workers=("$connect_container")
+      else
+          for w in connect connect2 connect3
+          do
+              is_container_running "$w" && workers+=("$w")
+          done
+      fi
+  fi
+  if [[ ${#workers[@]} -eq 0 ]]
+  then
+      logerror "❌ no connect worker is running"
+      exit 1
+  fi
+
+  tmp_dir=$(mktemp -d -t pg-XXXXXXXXXX)
+  if [ -z "$PG_VERBOSE_MODE" ]
+  then
+      trap 'rm -rf $tmp_dir' EXIT
+  else
+      log "🐛📂 not deleting tmp dir $tmp_dir"
+  fi
+
+  log "🏗️ Reading the worker group of ${workers[*]}"
+  for w in "${workers[@]}"
+  do
+      if ! docker inspect "$w" > /dev/null 2>&1
+      then
+          logerror "❌ container $w does not exist"
+          exit 1
+      fi
+      mkdir -p "$tmp_dir/workers/$w"
+      playground container get-properties -c "$w" 2> /dev/null | grep -v -E '^\S*[0-9]{2}:[0-9]{2}:[0-9]{2} ' > "$tmp_dir/workers/$w/properties" || true
+      # the group lines of the log, since the container was created (docker logs keeps the restarts)
+      docker logs "$w" 2>&1 | grep -E "Kafka Connect (distributed )?worker initializ|Kafka Connect started|Rebalance started|Joined group at generation|Finished starting connectors and tasks|Broker coordinator was unreachable" > "$tmp_dir/workers/$w/log" || true
+  done
+  config_topic=$(grep -E '^config\.storage\.topic=' "$tmp_dir/workers/${workers[0]}/properties" | cut -d= -f2 | tr -d '\r')
+  offset_topic=$(grep -E '^offset\.storage\.topic=' "$tmp_dir/workers/${workers[0]}/properties" | cut -d= -f2 | tr -d '\r')
+  status_topic=$(grep -E '^status\.storage\.topic=' "$tmp_dir/workers/${workers[0]}/properties" | cut -d= -f2 | tr -d '\r')
+  config_topic=${config_topic:-connect-configs}
+  offset_topic=${offset_topic:-connect-offsets}
+  status_topic=${status_topic:-connect-status}
+
+  # connectors and tasks, from the REST API
+  set +e
+  get_connect_url_and_security
+  handle_onprem_connect_rest_api "curl $security -s \"$connect_url/connectors?expand=status\"" > /dev/null 2>&1
+  if echo "$curl_output" | jq -e 'type == "object"' > /dev/null 2>&1
+  then
+      echo "$curl_output" > "$tmp_dir/rest.json"
+  fi
+  set -e
+
+  log "📦 Describing the internal topics $config_topic, $offset_topic, $status_topic"
+  for t in "$config_topic" "$offset_topic" "$status_topic"
+  do
+      run_kafka_admin_tool kafka-topics --describe --topic "$t" >> "$tmp_dir/topics.txt" 2>&1 || true
+  done
+  get_broker_ids 2> /dev/null | grep -c . > "$tmp_dir/brokers" || true
+  read_internal_topic "$config_topic" "$tmp_dir/config.err" raw > "$tmp_dir/config.records" 2> /dev/null || true
+
+  set +e
+  if [[ -n "$output_json" ]]
+  then
+      python3 -I "$tool_dir/connect_describe.py" describe --dir "$tmp_dir" --now "$(($(date +%s) * 1000))" --json >&3
+  else
+      python3 -I "$tool_dir/connect_describe.py" describe --dir "$tmp_dir" --now "$(($(date +%s) * 1000))"
+  fi
+  ret=$?
+  set -e
+  if [[ -z "$output_json" ]]
+  then
+      log "🎓 history of the config topic: playground connect config-topic, of one connector: playground connector history --connector <name>"
+  fi
+  exit $ret
+
+}
+
+# :command.function
+playground_connect_config_topic_command() {
+
+  # src/commands/connect/config-topic.sh
+  connector="${args[--connector]}"
+  config_topic="${args[--config-topic]}"
+  limit="${args[--limit]}"
+  verbose="${args[--verbose]}"
+  output_json="${args[--json]}"
+
+  # --json: the JSON result is the only thing on stdout (fd 3), the log lines go to stderr
+  if [[ -n "$output_json" ]]
+  then
+      exec 3>&1 1>&2
+  fi
+
+  get_environment_used
+  connector_type=$(playground state get run.connector_type)
+  if [ "$connector_type" == "$CONNECTOR_TYPE_FULLY_MANAGED" ] || [ "$connector_type" == "$CONNECTOR_TYPE_CUSTOM" ]
+  then
+      logerror "❌ the config topic of a $connector_type connector cluster is not readable"
+      exit 1
+  fi
+  if [[ "$environment" == "ccloud" ]]
+  then
+      get_kafka_docker_playground_dir
+      if [ ! -f $KAFKA_DOCKER_PLAYGROUND_DIR/.ccloud/env.delta ] || [ ! -f $KAFKA_DOCKER_PLAYGROUND_DIR/.ccloud/ak-tools-ccloud.delta ]
+      then
+          logerror "❌ $KAFKA_DOCKER_PLAYGROUND_DIR/.ccloud/env.delta or ak-tools-ccloud.delta has not been generated"
+          exit 1
+      fi
+  fi
+
+  tool_dir="$root_folder/tools/connect-describe"
+  if [[ -z "$config_topic" ]]
+  then
+      connect_container="connect"
+      [[ "$environment" == cfk* ]] && connect_container="connect-0"
+      [[ "$environment" == mdc* ]] && get_connect_container
+      config_topic=$(playground container get-properties -c "$connect_container" 2> /dev/null | grep -E "^config\.storage\.topic=" | cut -d= -f2 | tr -d '\r' || true)
+      config_topic=${config_topic:-connect-configs}
+  fi
+
+  tmp_dir=$(mktemp -d -t pg-XXXXXXXXXX)
+  trap 'rm -rf $tmp_dir' EXIT
+
+  log "📜 Reading the config topic $config_topic"
+  read_internal_topic "$config_topic" "$tmp_dir/config.err" raw > "$tmp_dir/config.records"
+  if [[ ! -s "$tmp_dir/config.records" ]]
+  then
+      logerror "❌ No record found in $config_topic: wrong topic name? (--config-topic)"
+      errors=$(grep -v -E "^WARNING:|KIP-848|^Processed a total of|^[[:space:]]+at |TimeoutException|Error processing message, terminating consumer process" "$tmp_dir/config.err" 2> /dev/null | sort -u | tail -10)
+      if [[ -n "$errors" ]]
+      then
+          logerror "❌ the consumer reported:"
+          echo "$errors"
+      fi
+      exit 1
+  fi
+
+  py_args=(config-topic --records "$tmp_dir/config.records" --limit "${limit:-50}" --now "$(($(date +%s) * 1000))")
+  [[ -n "$connector" ]] && py_args+=(--connector "$connector")
+  set +e
+  if [[ -n "$output_json" ]]
+  then
+      python3 -I "$tool_dir/connect_describe.py" "${py_args[@]}" --json >&3
+  else
+      python3 -I "$tool_dir/connect_describe.py" "${py_args[@]}"
+  fi
+  ret=$?
+  set -e
+  exit $ret
+
+}
+
+# :command.function
 playground_ec2_create_command() {
 
   # src/commands/ec2/create.sh
@@ -128393,6 +128730,13 @@ parse_requirements() {
       action="connector"
       shift
       playground_connector_parse_requirements "$@"
+      shift $#
+      ;;
+
+    connect)
+      action="connect"
+      shift
+      playground_connect_parse_requirements "$@"
       shift $#
       ;;
 
@@ -203844,6 +204188,357 @@ playground_connector_update_parse_requirements() {
 }
 
 # :command.parse_requirements
+playground_connect_parse_requirements() {
+  local key
+
+  # :command.fixed_flags_filter
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      --help | -h)
+        long_usage=yes
+        playground_connect_usage
+        exit
+        ;;
+
+      *)
+        break
+        ;;
+
+    esac
+  done
+
+  # :command.command_filter
+  action=${1:-}
+
+  case $action in
+    -*) ;;
+
+    describe)
+      action="describe"
+      shift
+      playground_connect_describe_parse_requirements "$@"
+      shift $#
+      ;;
+
+    config-topic)
+      action="config-topic"
+      shift
+      playground_connect_config_topic_parse_requirements "$@"
+      shift $#
+      ;;
+
+    # :command.command_fallback
+    "")
+      playground_connect_usage >&2
+      exit 1
+      ;;
+
+    *)
+      printf "invalid command: %s\n" "$action" >&2
+      exit 1
+      ;;
+
+  esac
+
+  # :command.parse_requirements_while
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+
+      --)
+        shift
+        while [[ $# -gt 0 ]]; do
+          key="$1"
+          # :command.parse_requirements_case
+          # :command.parse_requirements_case_simple
+          printf "invalid argument: %s\n" "$key" >&2
+          exit 1
+
+        done
+        break
+        ;;
+
+      -?*)
+        printf "invalid option: %s\n" "$key" >&2
+        exit 1
+        ;;
+
+      *)
+        # :command.parse_requirements_case
+        # :command.parse_requirements_case_simple
+        printf "invalid argument: %s\n" "$key" >&2
+        exit 1
+
+        ;;
+
+    esac
+  done
+
+}
+
+# :command.parse_requirements
+playground_connect_describe_parse_requirements() {
+  local key
+
+  # :command.fixed_flags_filter
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      --help | -h)
+        long_usage=yes
+        playground_connect_describe_usage
+        exit
+        ;;
+
+      *)
+        break
+        ;;
+
+    esac
+  done
+
+  # :command.dependencies_filter
+  missing_deps=
+  # :dependency.filter
+  if ! command -v python3 >/dev/null 2>&1; then
+    printf "missing dependency: python3\n" >&2
+    printf "%s\n\n" "visit https://www.python.org/downloads/ to install" >&2
+    missing_deps=1
+  else
+    deps['python3']="$(command -v python3 | head -n1)"
+  fi
+
+  if [[ -n $missing_deps ]]; then
+    exit 1
+  fi
+
+  # :command.command_filter
+  action="connect describe"
+
+  # :command.parse_requirements_while
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      # :flag.case
+      --verbose | -v)
+
+        # :flag.case_no_arg
+        args['--verbose']=1
+        shift
+        ;;
+
+      # :flag.case
+      --worker | -w)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          escaped="$(printf '%q' "$2")"
+          if [[ -z ${args['--worker']+x} ]]; then
+            args['--worker']="$escaped"
+          else
+            args['--worker']="${args['--worker']} $escaped"
+          fi
+          shift
+          shift
+        else
+          printf "%s\n" "--worker requires an argument: --worker, -w WORKER" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --json)
+
+        # :flag.case_no_arg
+        args['--json']=1
+        shift
+        ;;
+
+      --)
+        shift
+        while [[ $# -gt 0 ]]; do
+          key="$1"
+          # :command.parse_requirements_case
+          # :command.parse_requirements_case_simple
+          printf "invalid argument: %s\n" "$key" >&2
+          exit 1
+
+        done
+        break
+        ;;
+
+      -?*)
+        printf "invalid option: %s\n" "$key" >&2
+        exit 1
+        ;;
+
+      *)
+        # :command.parse_requirements_case
+        # :command.parse_requirements_case_simple
+        printf "invalid argument: %s\n" "$key" >&2
+        exit 1
+
+        ;;
+
+    esac
+  done
+
+  # :command.user_filter
+  filter_error=$(filter_not_cfk_environment)
+  if [[ -n $filter_error ]]; then
+    echo "$filter_error" >&2
+    exit 1
+  fi
+
+}
+
+# :command.parse_requirements
+playground_connect_config_topic_parse_requirements() {
+  local key
+
+  # :command.fixed_flags_filter
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      --help | -h)
+        long_usage=yes
+        playground_connect_config_topic_usage
+        exit
+        ;;
+
+      *)
+        break
+        ;;
+
+    esac
+  done
+
+  # :command.dependencies_filter
+  missing_deps=
+  # :dependency.filter
+  if ! command -v python3 >/dev/null 2>&1; then
+    printf "missing dependency: python3\n" >&2
+    printf "%s\n\n" "visit https://www.python.org/downloads/ to install" >&2
+    missing_deps=1
+  else
+    deps['python3']="$(command -v python3 | head -n1)"
+  fi
+
+  if [[ -n $missing_deps ]]; then
+    exit 1
+  fi
+
+  # :command.command_filter
+  action="connect config-topic"
+
+  # :command.parse_requirements_while
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      # :flag.case
+      --verbose | -v)
+
+        # :flag.case_no_arg
+        args['--verbose']=1
+        shift
+        ;;
+
+      # :flag.case
+      --connector | -c)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--connector']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--connector requires an argument: --connector, -c CONNECTOR" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --config-topic)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--config-topic']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--config-topic requires an argument: --config-topic CONFIG_TOPIC" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --limit)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--limit']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--limit requires an argument: --limit LIMIT" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --json)
+
+        # :flag.case_no_arg
+        args['--json']=1
+        shift
+        ;;
+
+      --)
+        shift
+        while [[ $# -gt 0 ]]; do
+          key="$1"
+          # :command.parse_requirements_case
+          # :command.parse_requirements_case_simple
+          printf "invalid argument: %s\n" "$key" >&2
+          exit 1
+
+        done
+        break
+        ;;
+
+      -?*)
+        printf "invalid option: %s\n" "$key" >&2
+        exit 1
+        ;;
+
+      *)
+        # :command.parse_requirements_case
+        # :command.parse_requirements_case_simple
+        printf "invalid argument: %s\n" "$key" >&2
+        exit 1
+
+        ;;
+
+    esac
+  done
+
+  # :command.default_assignments
+  [[ -n ${args['--limit']:-} ]] || args['--limit']="50"
+
+  # :command.validations
+  # :flag.validations
+  if [[ -v args['--limit'] ]]; then
+    validation_output="$(validate_integer "${args['--limit']:-}")"
+    if [[ -n "${validation_output}" ]]; then
+      printf "validation error in %s:\n%s\n" "--limit LIMIT" "$validation_output" >&2
+      exit 1
+    fi
+  fi
+
+}
+
+# :command.parse_requirements
 playground_ec2_parse_requirements() {
   local key
 
@@ -207188,6 +207883,11 @@ playground_completion() {
         playground_connector_completion "$completion_current" "$@"
         return
         ;;
+      connect)
+        shift
+        playground_connect_completion "$completion_current" "$@"
+        return
+        ;;
       ec2)
         shift
         playground_ec2_completion "$completion_current" "$@"
@@ -207232,7 +207932,7 @@ playground_completion() {
         ;;
     esac
   done
-  completion_candidates "$completion_current" help status doctor config secrets account cloud-resources run re-run get-ci-result history find-example find-command switch-ccloud switch-back switch-podman switch-docker update-version open stop remove-all-docker-images remove-cp-docker-images docker-cleanup forgotten-environment refresh-cp-docker-images cleanup-cloud-details open-docs open-changelog cp-changelog ccloud-changelog repro get-docker-compose schema tcp-proxy tools analyze debug get-jmx-metrics container pod topic quota broker ansible cfk consumer-group share-group control-center client-metrics cluster-link flink ksqldb streams db storage mq rbac connector-plugin connector ec2 codespace
+  completion_candidates "$completion_current" help status doctor config secrets account cloud-resources run re-run get-ci-result history find-example find-command switch-ccloud switch-back switch-podman switch-docker update-version open stop remove-all-docker-images remove-cp-docker-images docker-cleanup forgotten-environment refresh-cp-docker-images cleanup-cloud-details open-docs open-changelog cp-changelog ccloud-changelog repro get-docker-compose schema tcp-proxy tools analyze debug get-jmx-metrics container pod topic quota broker ansible cfk consumer-group share-group control-center client-metrics cluster-link flink ksqldb streams db storage mq rbac connector-plugin connector connect ec2 codespace
 
   if [[ $completion_current == -* ]]; then
     completion_flag_candidates --help "$completion_current" --help -h
@@ -245389,6 +246089,159 @@ playground_connector_update_completion() {
 }
 
 # :command.completion_function
+playground_connect_completion() {
+  local completion_current="$1"
+  shift
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      describe)
+        shift
+        playground_connect_describe_completion "$completion_current" "$@"
+        return
+        ;;
+      config-topic)
+        shift
+        playground_connect_config_topic_completion "$completion_current" "$@"
+        return
+        ;;
+      --help | -h)
+        completion_blocked_flags["--help"]=1
+        shift
+        ;;
+      *)
+        return
+        ;;
+    esac
+  done
+  completion_candidates "$completion_current" describe config-topic
+
+  if [[ $completion_current == -* ]]; then
+    completion_flag_candidates --help "$completion_current" --help -h
+  fi
+
+}
+
+# :command.completion_function
+playground_connect_describe_completion() {
+  local completion_current="$1"
+  shift
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --help | -h)
+        completion_blocked_flags["--help"]=1
+        shift
+        ;;
+      --verbose | -v)
+        completion_blocked_flags["--verbose"]=1
+
+        shift
+        ;;
+      --worker | -w)
+        shift
+        if [[ $# -eq 0 ]]; then
+          if completion_output="$({ playground get-container-list; } 2>/dev/null)"; then
+            completion_dynamic_candidates "$completion_current" "$completion_output"
+          fi
+
+          return
+        fi
+        shift
+
+        ;;
+      --json)
+        completion_blocked_flags["--json"]=1
+
+        shift
+        ;;
+      *)
+        return
+        ;;
+    esac
+  done
+
+  if [[ $completion_current == -* ]]; then
+    completion_flag_candidates --help "$completion_current" --help -h
+    completion_flag_candidates --verbose "$completion_current" --verbose -v
+    completion_flag_candidates --worker "$completion_current" --worker -w
+    completion_flag_candidates --json "$completion_current" --json
+  fi
+
+}
+
+# :command.completion_function
+playground_connect_config_topic_completion() {
+  local completion_current="$1"
+  shift
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --help | -h)
+        completion_blocked_flags["--help"]=1
+        shift
+        ;;
+      --verbose | -v)
+        completion_blocked_flags["--verbose"]=1
+
+        shift
+        ;;
+      --connector | -c)
+        shift
+        if [[ $# -eq 0 ]]; then
+          if completion_output="$({ playground get-connector-list; } 2>/dev/null)"; then
+            completion_dynamic_candidates "$completion_current" "$completion_output"
+          fi
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--connector"]=1
+
+        ;;
+      --config-topic)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--config-topic"]=1
+
+        ;;
+      --limit)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--limit"]=1
+
+        ;;
+      --json)
+        completion_blocked_flags["--json"]=1
+
+        shift
+        ;;
+      *)
+        return
+        ;;
+    esac
+  done
+
+  if [[ $completion_current == -* ]]; then
+    completion_flag_candidates --help "$completion_current" --help -h
+    completion_flag_candidates --verbose "$completion_current" --verbose -v
+    completion_flag_candidates --connector "$completion_current" --connector -c
+    completion_flag_candidates --config-topic "$completion_current" --config-topic
+    completion_flag_candidates --limit "$completion_current" --limit
+    completion_flag_candidates --json "$completion_current" --json
+  fi
+
+}
+
+# :command.completion_function
 playground_ec2_completion() {
   local completion_current="$1"
   shift
@@ -247377,6 +248230,9 @@ run() {
     "connector connect-migration-utility migrate") playground_connector_connect_migration_utility_migrate_command ;;
     "connector create-or-update") playground_connector_create_or_update_command ;;
     "connector update") playground_connector_update_command ;;
+    "connect") playground_connect_command ;;
+    "connect describe") playground_connect_describe_command ;;
+    "connect config-topic") playground_connect_config_topic_command ;;
     "ec2") playground_ec2_command ;;
     "ec2 create") playground_ec2_create_command ;;
     "ec2 delete") playground_ec2_delete_command ;;

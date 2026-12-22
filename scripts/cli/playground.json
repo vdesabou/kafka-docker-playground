@@ -17732,6 +17732,88 @@
       ]
     },
     {
+      "name": "connect",
+      "description": "🏗️ Connect cluster commands: the worker group and the config topic\n\n'playground connector ...' looks at one connector. These look at the\nConnect cluster that runs them:\n\n  describe       the worker group: members, generation, leader, protocol, assignment per worker, scheduled rebalance, internal topics, session key\n  config-topic   every record of the config topic, decoded: configs, task configs, commits, target states, session keys, loggers\n\n🎓 Tip: the timeline of one connector (status and config changes) is\n'playground connector history --connector <name>'.",
+      "usage": "playground connect COMMAND",
+      "options": [],
+      "subcommands": [
+        {
+          "name": "describe",
+          "description": "🏗️ Describe the worker group of the Connect cluster\n\n'playground connector status' shows where each task runs, not the\ngroup. This reads the latest 'Joined group at generation' line of\neach worker log (the generation, the protocol: eager, compatible or\nsessioned, the leader, what the worker got and what it had to give\nback, the scheduled rebalance delay left), counts the rebalances since\nthe worker started, describes the three internal topics and reads the\nsession key from the config topic. Then one ✅ / ⚠️ / ❌ line per\nproblem, with what to do:\n\n  cluster               workers with another group.id or other storage\n                        topics (two clusters sharing a topic)\n  worker configs        converters, connect.protocol or\n                        scheduled.rebalance.max.delay.ms that differ\n  group                 a worker that never joined, a rebalance in\n                        progress or stuck, different generations or\n                        leaders, an assignment error\n  scheduled rebalance   lost assignments held for a departed worker,\n                        and the time left\n  coordinator           the group coordinator lost and the assignment\n                        revoked\n  assignment            connectors and tasks of the REST API that no\n                        worker got\n  internal topics       not compacted, a config topic with more than\n                        one partition, a replication factor below 3\n  session key           older than inter.worker.key.ttl.ms (not\n                        rotated by the leader)\n\nExits with 1 when there is a problem (❌).\n\n🧪 Docker only: not cfk, not ccloud.",
+          "usage": "playground connect describe [OPTIONS]",
+          "options": [
+            {
+              "names": [
+                "--verbose",
+                "-v"
+              ],
+              "argument": "",
+              "description": "🐞 Show command being ran."
+            },
+            {
+              "names": [
+                "--worker",
+                "-w"
+              ],
+              "argument": "WORKER",
+              "description": "🐳 Worker container (default: every running connect, connect2, connect3 container)\n\nRepeatable: ✓ Yes"
+            },
+            {
+              "names": [
+                "--json"
+              ],
+              "argument": "",
+              "description": "🤖 Print the result as JSON on stdout, and nothing else (the log lines go to stderr)"
+            }
+          ]
+        },
+        {
+          "name": "config-topic",
+          "description": "📜 Decode the config topic of the Connect cluster, record by record\n\nEvery record of config.storage.topic with its offset and time:\nconnector configs (created, changed keys with the secrets masked,\ndeleted), task configs, the commits that apply them, target states\n(PAUSED, STOPPED), session key rotations and the cluster-wide logger\nlevels (KIP-976), followed by the anomalies:\n\n  a connector deleted then created again (the config came back: a\n  script, a GitOps tool or CFK wrote it back)\n\n  task configs written without a commit after them: an incomplete set\n  that Connect does not apply, the tasks keep their previous configs\n\n'playground connector history' gives the timeline of one connector\n(with its status changes); this is the raw view of the whole topic.",
+          "usage": "playground connect config-topic [OPTIONS]",
+          "options": [
+            {
+              "names": [
+                "--verbose",
+                "-v"
+              ],
+              "argument": "",
+              "description": "🐞 Show command being ran."
+            },
+            {
+              "names": [
+                "--connector",
+                "-c"
+              ],
+              "argument": "CONNECTOR",
+              "description": "🔗 Only the records of this connector"
+            },
+            {
+              "names": [
+                "--config-topic"
+              ],
+              "argument": "CONFIG_TOPIC",
+              "description": "🗂️ Config topic of the connect cluster (default: config.storage.topic of the worker, connect-configs)"
+            },
+            {
+              "names": [
+                "--limit"
+              ],
+              "argument": "LIMIT",
+              "description": "🔢 Show the last <limit> records (0: all)\n\nDefault value: 50"
+            },
+            {
+              "names": [
+                "--json"
+              ],
+              "argument": "",
+              "description": "🤖 Print the result as JSON on stdout, and nothing else (the log lines go to stderr)"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "ec2",
       "description": "✨ Create and manage AWS EC2 instances (using Cloud Formation) to run kafka-docker-playground\n\n🪄 Open EC2 instances directly in Visual Studio code using Remote Development (over SSH)\n\nRun the playground on a remote machine instead of your laptop, which is\nwhat you want for an example that needs far more CPU or memory than you\nhave, or one that must run for hours.\n\n  create              provision the instance with Cloud Formation\n  open                open it in VS Code over SSH, as if it were local\n  push-secrets        send your credentials to it, over ssh\n  sync-repro-folder   keep reproduction-models in step, both directions\n  list / status / start / stop / delete\n  auto-stop           stop the instances left running, every evening\n\n💰 The instance is billed while it runs. Use 'playground ec2 stop' when\n   you pause, and 'playground ec2 delete' when you are done;\n   'playground status' reminds you when one is still up, and\n   'playground ec2 auto-stop enable' stops them every evening if idle.\n\n🔐 A pem file is created at the root of the repository when the instance\n   is created. Back it up, it is the only way in, and only your current\n   ip address is allowed to connect.\n\n🍪 Deep dive: https://kafka-docker-playground.io/#/deep-dive-ec2",
       "usage": "playground ec2 COMMAND",
