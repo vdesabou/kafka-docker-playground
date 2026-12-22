@@ -5823,14 +5823,16 @@ subcommands:
   description: "\U0001F50E Analyze commands\n\nTurn what you collected into findings:
     each command reads a file (a\ndump, a log, a bundle, a report, yours or one a
     customer sent) or takes\nit from a running container, and prints a digest with
-    what is wrong and\nwhat to do, plus an HTML report to share (opened in your browser).
-    They\nall work offline, and --sample runs them on the samples shipped with the\nplayground,
-    to see what they report.\n\n  thread-dump             deadlocks, lock contention,
-    stuck threads\n  gc-logs                 GC pauses, failures, live set, leak trend\n
-    \ heap-dump               Eclipse MAT leak suspects, retained sizes\n  logs                    ERROR/FATAL
-    digest of logs, folders, zips, CFK support bundles\n  oracle-xstream-report   Oracle
-    XStream diagnostics (orclcdc_diag)\n  flight-recorder         JFR: where the time
-    of the connector tasks goes\n  tcp-dump                network capture: resets,
+    what is wrong and\nwhat to do, plus (except config) an HTML report to share (opened
+    in your\nbrowser). They all work offline, and --sample runs them on the samples
+    shipped with the\nplayground, to see what they report.\n\n  thread-dump             deadlocks,
+    lock contention, stuck threads\n  gc-logs                 GC pauses, failures,
+    live set, leak trend\n  heap-dump               Eclipse MAT leak suspects, retained
+    sizes\n  logs                    ERROR/FATAL digest of logs, folders, zips, CFK
+    support bundles\n  oracle-xstream-report   Oracle XStream diagnostics (orclcdc_diag)\n
+    \ config                  worker, broker, producer, consumer .properties:\n                          settings
+    that fail, lose records or are ignored\n  flight-recorder         JFR: where the
+    time of the connector tasks goes\n  tcp-dump                network capture: resets,
     TLS alerts, Kafka errors\n  jscissors               traced method calls: arguments,
     durations, exceptions\n\nTo collect them: playground debug thread-dump, heap-dump,
     flight-recorder, tcp-dump, jscissors,\nplayground connector oracle-cdc-xstream
@@ -6616,6 +6618,87 @@ subcommands:
       argument: ''
       description: "\U0001F5D1️ macOS: remove the LaunchAgent of --install-launch-agent\n\nConflicts
         with: --install-launch-agent"
+  - name: config
+    description: "\U0001F9EA Best-practice warnings on Kafka .properties files: Connect
+      worker, broker / KRaft controller, producer, consumer\n\n'connector lint' checks
+      connector configs. This command checks the\nother files of a support bundle:
+      settings that fail at startup, lose\nrecords, or are silently ignored. The type
+      of each file is detected\n(--type to force it), and several worker files of
+      one Connect cluster\nare compared with each other.\n\nConnect worker: security
+      settings at the top level only (the producers\nand consumers of the tasks only
+      read producer.* / consumer.*, the\nadmin clients inherit the top level: topic
+      creation works and the\ntasks connect in PLAINTEXT), producer.* / consumer.*
+      security without\nthe top level (the worker itself in PLAINTEXT), missing required
+      keys,\none topic used for two internal topics, replication factors above the\nnumber
+      of brokers or of 1, *.override.* keys (a connector setting,\nignored by the
+      worker), an Avro / Protobuf / JSON Schema converter\nwithout schema.registry.url,
+      connect.protocol=eager. Across workers of\none group: different internal topics,
+      converters, override policy,\nplugin.path or config providers, and two groups
+      sharing a config topic.\n\nBroker / KRaft controller: node.id, quorum and controller
+      listener\nmissing, a controller listener on a broker-only node, listeners\nwithout
+      a security protocol, advertised.listeners with 0.0.0.0 or\nlocalhost, inter.broker.listener.name
+      not in listeners,\nmin.insync.replicas equal to or above the replication factor,
+      internal\ntopics with a replication factor of 1 or above the number of brokers,\nlog.dirs
+      not set, an authorizer without super.users,\nunclean.leader.election.enable,
+      ZooKeeper mode.\n\nProducer / consumer (the checks the Kafka 4.1 clients do
+      at startup):\nenable.idempotence=true with acks not all or retries=0,\nmax.in.flight.requests.per.connection
+      above 5, transactional.id\nwithout idempotence, delivery.timeout.ms below linger.ms
+      +\nrequest.timeout.ms, session.timeout.ms / heartbeat.interval.ms /\npartition.assignment.strategy
+      with group.protocol=consumer, acks 0 or\n1, heartbeat.interval.ms against session.timeout.ms,\nmax.poll.interval.ms
+      below 60 s.\n\nEvery file: SASL without sasl.jaas.config, a login module that
+      does not\nmatch sasl.mechanism, ${provider:...} references without\nconfig.providers,
+      keys defined twice, an empty\nssl.endpoint.identification.algorithm, Confluent
+      Cloud without\nSASL_SSL, passwords in clear text.\n\nSeverity: \U0001F534 HIGH
+      (fails), \U0001F7E0 MEDIUM (loses records or misbehaves),\n\U0001F7E1 LOW (risky),
+      \U0001F535 INFO (a note, does not count). Exits with 1 when there\nis at least
+      one warning. Text or --json, no HTML report.\n\n\U0001F433 With --container,
+      it reads the properties file the Confluent images\nwrite from their environment
+      variables (connect, broker, controller;\ncfk: the pods), and the number of brokers
+      of the running environment.\n\n\U0001F9EA With --sample, it lints the samples
+      shipped in tools/config-lint/samples."
+    usage: playground analyze config [OPTIONS]
+    options:
+    - names:
+      - "--verbose"
+      - "-v"
+      argument: ''
+      description: "\U0001F41E Show command being ran."
+    - names:
+      - "--file"
+      - "-f"
+      argument: FILE
+      description: "\U0001F4C4 A .properties file, or a folder (every .properties
+        inside, logging and JAAS files excluded, the files that are not a Kafka config
+        are skipped). Can be repeated: several worker files of one cluster are compared\n\nRepeatable:
+        ✓ Yes"
+    - names:
+      - "--container"
+      - "-c"
+      argument: CONTAINER
+      description: "\U0001F433 Lint the properties file of this running container
+        (connect, broker, controller...). Can be repeated\n\nRepeatable: ✓ Yes"
+    - names:
+      - "--sample"
+      - "-s"
+      argument: ''
+      description: "\U0001F9EA Lint the samples of tools/config-lint/samples (a worker,
+        a broker, a producer)"
+    - names:
+      - "--type"
+      argument: TYPE
+      description: "\U0001F3F7️ Type of the file(s), when the detection is wrong (default:
+        detected from the keys and the file name)\n\nAllowed values: worker, broker,
+        producer, consumer, client"
+    - names:
+      - "--brokers"
+      argument: BROKERS
+      description: "\U0001F522 Number of brokers of the target cluster (the customer's),
+        to check the replication factors"
+    - names:
+      - "--json"
+      argument: ''
+      description: "\U0001F916 Print the result as JSON on stdout, and nothing else
+        (the log lines go to stderr)"
   - name: gc-logs
     description: "\U0001F4C8 Analyze JVM Garbage Collection logs\n\n\U0001F4CA Parses
       GC logs from local files / folders or a running container: pause statistics,
