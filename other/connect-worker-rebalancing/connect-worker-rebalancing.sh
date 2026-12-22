@@ -94,7 +94,7 @@ function session_key_records () {
 }
 
 function leader_name () {
-  playground connector display-leader-name 2>/dev/null | tail -1
+  playground connect leader 2>/dev/null | tail -1
 }
 
 # the playground CLI talks to the REST API of connect (localhost:8083): keep it up, and make another worker the leader

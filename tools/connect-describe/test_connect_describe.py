@@ -144,6 +144,16 @@ class TestDescribe(Base):
         self.assertIn("cluster", self.checks(out, "fail"))
         self.assertIn("worker configs", self.checks(out, "warn"))
 
+    def test_health(self):
+        self.stable()
+        self.write("health.json", json.dumps([{"worker": "connect", "http_code": 200, "healthy": True},
+                                              {"worker": "connect2", "http_code": 500, "healthy": False}]))
+        ret, out = self.describe()
+        self.assertEqual(ret, 1)
+        self.assertIn("health", self.checks(out, "fail"))
+        _, text = self.describe_text()
+        self.assertIn("health", text.splitlines()[3])
+
     def test_internal_topics(self):
         self.stable()
         self.write("topics.txt", TOPICS.replace("PartitionCount: 1\tReplicationFactor: 3\tConfigs: cleanup.policy="

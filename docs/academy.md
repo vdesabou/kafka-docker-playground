@@ -5594,7 +5594,7 @@ scheduled.rebalance.max.delay.ms=120000
 ```
 
 The leader explains it at `DEBUG` (`org.apache.kafka.connect.runtime.distributed.IncrementalCooperativeAssignor`,
-enabled in this exercise). [playground connector display-leader-name](/playground%20connector%20display-leader-name)
+enabled in this exercise). [playground connect leader](/playground%20connect%20leader)
 gives the leader (`connect3` in this run, it can be `connect`), then
 `playground container logs -c connect3 --no-follow --grep "rebalance delay"`:
 
@@ -7384,7 +7384,7 @@ Kafka Streams with `exactly_once_v2` needs the same, on `<application.id>-…`.
 | ⭐⭐ | 🔗 Connect | [S3 sink: duplicated records in the bucket after a worker crash](/academy?id=s3-sink-duplicated-records-in-the-bucket-after-a-worker-crash) | when the S3 sink is exactly-once, and when it is not | `storage ls`, `storage cat --summary`, `connector reconcile` |
 | ⭐⭐ | 🖥️ Brokers & clients | [Broker: some records are lost, always for the same partitions](/academy?id=broker-some-records-are-lost-always-for-the-same-partitions) | `listeners` vs `advertised.listeners`, replication | `broker describe`, `broker health`, `topic get-offsets`, `topic describe` |
 | ⭐⭐ | 🔗 Connect · 🖥️ Brokers & clients | [HTTP sink: the same records are sent again and again](/academy?id=http-sink-the-same-records-are-sent-again-and-again) | the poll loop of a sink task, `max.poll.interval.ms` | `connector diagnose`, `connector show-lag`, `tools http-server requests` |
-| ⭐⭐ | 🔗 Connect | [Connect: a worker crashed, and 2 tasks stopped for 5 minutes](/academy?id=connect-a-worker-crashed-and-2-tasks-stopped-for-5-minutes) | incremental cooperative rebalancing, `scheduled.rebalance.max.delay.ms`, a stale status | `connector status`, `container kill\|stop\|start`, `connector display-leader-name`, `container get-properties` |
+| ⭐⭐ | 🔗 Connect | [Connect: a worker crashed, and 2 tasks stopped for 5 minutes](/academy?id=connect-a-worker-crashed-and-2-tasks-stopped-for-5-minutes) | incremental cooperative rebalancing, `scheduled.rebalance.max.delay.ms`, a stale status | `connector status`, `container kill\|stop\|start`, `connect leader`, `container get-properties` |
 | ⭐⭐ | 🛡️ Platform & security · 🔗 Connect | [TLS: the connector fails when it uses the IP address of the broker](/academy?id=tls-the-connector-fails-when-it-uses-the-ip-address-of-the-broker) | hostname verification, the SANs of a certificate | `connector diagnose`, `tools cert inspect` |
 | ⭐⭐ | 🛡️ Platform & security · 🔗 Connect | [RBAC: the connector runs as its own service account, and is not authorized](/academy?id=rbac-the-connector-runs-as-its-own-service-account-and-is-not-authorized) | `principal.service.name`, the role bindings of a sink | `rbac role-binding list\|create`, `connector diagnose` |
 | ⭐⭐ | 🛡️ Platform & security · 🔗 Connect | [OAuth: the connector cannot get its token after a secret rotation](/academy?id=oauth-the-connector-cannot-get-its-token-after-a-secret-rotation) | the token endpoint, the OAuth client of a connector | `connector diagnose`, `analyze logs` |

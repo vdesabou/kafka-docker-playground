@@ -38,8 +38,8 @@ function set_plugin_version_of_connector () {
         exit 1
     fi
 
-    # the versions of the class installed on the worker, from playground connector plugins (class, version, type)
-    installed_versions=$(playground connector plugins 2>/dev/null | awk -v c="$connector_class" '$1 == c {print $2}' | sort -V | tr '\n' ' ' | sed 's/ $//')
+    # the versions of the class installed on the worker, from playground connect plugins (class, version, type)
+    installed_versions=$(playground connect plugins 2>/dev/null | awk -v c="$connector_class" '$1 == c {print $2}' | sort -V | tr '\n' ' ' | sed 's/ $//')
     log "🔢 $connector ($connector_class) runs $running_version (connector.plugin.version: ${current_setting:-not set}), installed on the worker: ${installed_versions:-?}"
 
     if [ "$version" == "latest" ]
@@ -108,7 +108,7 @@ function set_plugin_version_of_connector () {
                 fi
             done
             wait_container_ready
-            installed_versions=$(playground connector plugins 2>/dev/null | awk -v c="$connector_class" '$1 == c {print $2}' | sort -V | tr '\n' ' ' | sed 's/ $//')
+            installed_versions=$(playground connect plugins 2>/dev/null | awk -v c="$connector_class" '$1 == c {print $2}' | sort -V | tr '\n' ' ' | sed 's/ $//')
             if [[ " $installed_versions " != *" $version "* ]]
             then
                 logerror "❌ $connector_class $version is still not listed by the worker after the restart (installed: $installed_versions)"

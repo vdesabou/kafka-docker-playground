@@ -384,7 +384,7 @@ lab_run playground connector status --connector sensors-source
 lab_expect_contains "shown RUNNING on connect2, but connect2 is down: they run nowhere"
 lab_expect_contains "connect=2 connect2=down connect3=2"
 wait_for_output 200 "connect and connect3 run 6 task(s)" sensors_tasks_per_worker
-leader=$(playground connector display-leader-name 2>/dev/null | tail -1)
+leader=$(playground connect leader 2>/dev/null | tail -1)
 lab_run playground container logs -c "$leader" --no-follow --grep "No single candidate worker was found"
 lab_expect_contains "Treating lost tasks as new tasks"
 

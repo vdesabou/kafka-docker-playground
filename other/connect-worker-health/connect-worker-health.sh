@@ -20,7 +20,7 @@ health_json=""
 health_exit_code=0
 function get_health () {
     set +e
-    health_json=$(playground connector worker-health --json 2>/dev/null)
+    health_json=$(playground connect health --json 2>/dev/null)
     health_exit_code=$?
     set -e
     log "📋 GET /health: $(echo "$health_json" | jq -r '.[0] | "\(.http_code) \(.status // "no answer") - \(.message // "")"')"
@@ -39,7 +39,7 @@ function expect_health () {
 }
 
 log "1️⃣ the worker is up: GET /health answers 200 healthy"
-playground connector worker-health
+playground connect health
 get_health
 expect_health healthy 0
 
@@ -120,7 +120,7 @@ set -e
 
 log "4️⃣ the network is normal again: the worker finishes its startup and the connector runs again"
 playground debug degrade-traffic --container broker --destination connect --action stop
-playground connector worker-health --wait-healthy --max-wait 300
+playground connect health --wait-healthy --max-wait 300
 get_health
 expect_health healthy 0
 playground connector status --connector filestream-health

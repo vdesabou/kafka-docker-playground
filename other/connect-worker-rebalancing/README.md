@@ -156,7 +156,7 @@ restarted first, which moves the leadership to another worker.
   (`playground connector status` does it for the playground workers).
 - With `connect.protocol=eager` (or a worker on a version before 2.3 in the group), every rebalance stops all the
   tasks of the cluster ("stop the world").
-- `playground connector display-leader-name` gives the leader, and `playground connector history --with-logs` puts the
+- `playground connect leader` gives the leader, and `playground connector history --with-logs` puts the
   rebalances, the kills and the task states in one timeline.
 - "`Internal request contained invalid signature`" in the logs of a worker: it read an older session key than the one
   the sender used. A worker that cannot read the config topic (ACLs), one back from a long GC pause, or one that

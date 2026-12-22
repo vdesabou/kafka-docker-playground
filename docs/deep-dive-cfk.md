@@ -93,7 +93,7 @@ read it. Takes about 15 minutes to read, and about 10 minutes to run the lab.
 | `connector delete` | `kubectl delete connector` |
 | `connector stop` | the Connect REST API (CFK has no annotation for it) |
 | `connector wait` | the Connect REST API through the port-forward, started again on each failed try (the pod was restarted) |
-| `connector plugins` | `status.connectorPlugins` of the `Connect` CR |
+| `connect plugins` | `status.connectorPlugins` of the `Connect` CR |
 | `topic create` / `delete` / `describe` | `kafka-topics` in connect-0, `kafka:9071` (+ `kubectl delete` / `describe kafkatopic` when the topic has a `KafkaTopic` resource) |
 | `topic produce` / `consume`, `get-number-records`, `consumer-group`, `show-lag` | the console tools in connect-0, `kafka:9071` |
 | `container exec` / `logs` / `cp` / `get-properties` / `get-ip-addresses` | `kubectl exec` / `kubectl logs --all-containers` (`--previous` for the instance before a restart) / `kubectl cp` / … on the pod |
@@ -578,7 +578,7 @@ k3d cluster delete playground-cfk    # when you are done with CFK
 | "the connector works with Docker, not on our CFK cluster" | the same example with `--environment cfk`, then `connector create-or-update --dry-run` to compare the `Connector` CR with theirs |
 | "the customer deploys connectors with a `Connector` CR" | the example under `cfk`, `connector status` shows the CR state next to the Connect state; `kubectl -n confluent get connector <c> -o yaml` for the whole resource |
 | "the Connect pods do not start / the plugins do not install" (support bundle) | `playground analyze logs -f <bundle>`: the 🧩 `Plugin Issues` finding gives the plugins of `spec.build.onDemand`, the state of the `config-init-container`, the install error and the next steps (air-gapped: `plugins.url` on an internal server or a custom image) |
-| "a plugin is missing / the wrong version on our Connect pods" | `--environment cfk --connector-tag <version>`: the plugin comes from `spec.build.onDemand` like on their cluster; `playground connector plugins` lists what the `Connect` CR reports |
+| "a plugin is missing / the wrong version on our Connect pods" | `--environment cfk --connector-tag <version>`: the plugin comes from `spec.build.onDemand` like on their cluster; `playground connect plugins` lists what the `Connect` CR reports |
 | "a connector restart / pause through annotations does nothing" | `playground connector pause` / `resume` / `restart` print the `kubectl annotate` they run: try the same on the lab connector |
 | "the Connect pod was restarted and the connector lost its state" | `playground container restart -c connect` (deletes connect-0), then `connector wait`, `container logs -c connect --previous` for the instance before |
 | "the customer sent a support bundle" | `playground analyze logs -f <bundle> --output-dir /tmp/cfk-reports` (no environment needed), `--component connect` |

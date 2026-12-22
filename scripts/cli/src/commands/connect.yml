@@ -7,7 +7,10 @@ help: |-
   'playground connector ...' looks at one connector. These look at the
   Connect cluster that runs them:
 
-    describe       the worker group: members, generation, leader, protocol, assignment per worker, scheduled rebalance, internal topics, session key
+    describe       the worker group: members, health, generation, leader, protocol, assignment per worker, scheduled rebalance, internal topics, session key
+    health         GET /health of each worker (KIP-1017): healthy, starting, or blocked
+    leader         the name of the leader worker (JMX, also on cfk)
+    plugins        the connector plugins installed on the workers (--all: transforms, converters, predicates)
     config-topic   every record of the config topic, decoded: configs, task configs, commits, target states, session keys, loggers
 
   🎓 Tip: the timeline of one connector (status and config changes) is
@@ -22,13 +25,15 @@ commands:
 
       'playground connector status' shows where each task runs, not the
       group. This reads the latest 'Joined group at generation' line of
-      each worker log (the generation, the protocol: eager, compatible or
+      each worker log (its GET /health, the generation, the protocol: eager, compatible or
       sessioned, the leader, what the worker got and what it had to give
       back, the scheduled rebalance delay left), counts the rebalances since
       the worker started, describes the three internal topics and reads the
       session key from the config topic. Then one ✅ / ⚠️ / ❌ line per
       problem, with what to do:
 
+        health                a worker blocked (GET /health 500: its herder
+                              thread does not answer), starting, or gone
         cluster               workers with another group.id or other storage
                               topics (two clusters sharing a topic)
         worker configs        converters, connect.protocol or
@@ -118,3 +123,99 @@ commands:
     - playground connect config-topic
     - playground connect config-topic --connector filestream-sink
     - playground connect config-topic --limit 0 --json | jq '.anomalies'
+
+  - name: health
+    help: |-
+      🩺 Health of the Connect workers (GET /health, KIP-1017)
+
+      Says whether each worker is able to work, which "curl /connectors" does
+      not: the health endpoint is served by the herder tick thread, the same
+      thread that reads the config topic, runs the rebalances and answers the
+      connector endpoints.
+
+        - ✅ 200 healthy: startup is done and the worker answers
+        - ⏳ 503 starting: startup is not finished (reading the internal
+          topics, joining the group). Every other endpoint fails meanwhile,
+          usually with "Cannot complete request momentarily due to no known
+          leader URL"
+        - ❌ 500 unhealthy: startup is done, but the thread did not answer
+          within the 10 seconds the endpoint waits: it is blocked, and the
+          /connectors endpoints hang or time out too
+        - 💀 no answer at all: the REST API does not listen (the container is
+          starting or gone)
+
+      Checks connect, connect2 and connect3 when they run (--worker for one of
+      them), the port-forwarded service on cfk. Exits 1 when a worker is not
+      healthy, so it can gate a script, with --wait-healthy to wait for the
+      workers to be up.
+
+      The endpoint needs Apache Kafka 3.9 / CP 7.9 or later (🤷 404 before
+      that).
+
+      ☁️ Fully managed: not supported
+
+      🍪 Deep dive: https://kafka-docker-playground.io/#/deep-dive-connector-troubleshooting
+    flags:
+    - import: src/flags/cluster.yml
+    - long: --worker
+      arg: worker
+      required: false
+      help: |-
+        🔍 Only this worker (connect, connect2, connect3), instead of every running one
+    - long: --wait-healthy
+      required: false
+      help: |-
+        ⏳ Wait until every worker is healthy (up to --max-wait seconds)
+    - long: --max-wait
+      arg: max-wait
+      required: false
+      validate: integer
+      default: "120"
+      help: |-
+        ⏳ Maximum time to wait with --wait-healthy, in seconds (default 120)
+    - long: --json
+      required: false
+      help: |-
+        📜 Output as json, one entry per worker (http_code, status, message, healthy)
+    examples:
+    - playground connect health
+    - playground connect health --worker connect2
+    - playground connect health --wait-healthy --max-wait 180
+    - playground connect health --json
+
+  - name: leader
+    help: |-
+      👑 Display Connect Worker leader name using JMX MBean leader-name from kafka.connect:type=connect-worker-rebalance-metrics
+
+      This is useful when you have multiple connect workers and want to know which one is the leader. 'playground connect describe' shows it too, with the generation and the assignment of each worker (docker only).
+
+      For self managed connectors, it reads the leader-name attribute with "playground get-jmx-metrics --container <worker> --domain kafka.connect" on each running connect worker (connect, connect2, connect3, or the connect-N pods on cfk) until one answers.
+
+      For Fully Managed connectors, this is not available as JMX is not accessible.
+
+      ☁️ Fully managed: not supported
+    flags:
+    - import: src/flags/cluster.yml
+    examples:
+    - playground connect leader
+
+  - name: plugins
+    help: |-
+      🎨 Show all connector plugins installed. You can also display transforms, converters and predicates using --all flag
+
+      The first thing to check when a connector fails to be created with
+      "Failed to find any class that implements Connector": the class you
+      asked for is not in this list, so the plugin was not installed or not
+      picked up from the plugin path.
+
+      ☁️ Fully managed: supported, without --all (the plugins available in Confluent Cloud)
+    flags:
+    - import: src/flags/verbose.yml
+    - long: --all
+      required: false
+      help: |-
+        🌕 Show also transforms, converters, predicates available
+    - import: src/flags/cluster.yml
+    examples:
+    - playground connect plugins
+    - playground connect plugins --all

@@ -289,6 +289,29 @@ def describe(args):
                 ", ".join(f"{w['name']} {len(w['last'][what])}" for w in joined) +
                 " (eager protocol, or balanced again at the next rebalance)")
 
+    # GET /health of each worker (playground connect health --json)
+    health = {}
+    try:
+        for h in json.loads(read(os.path.join(d, "health.json")) or "[]"):
+            health[h.get("worker")] = h
+    except (ValueError, AttributeError, TypeError):
+        health = {}
+    for w in workers:
+        h = health.get(w["name"])
+        if not h:
+            continue
+        code = h.get("http_code")
+        if code == 500:
+            add("fail", "health", f"{w['name']}: GET /health 500 unhealthy: its herder thread is blocked (it still "
+                f"answers /connectors from memory, but runs no rebalance and applies no config)",
+                f"playground debug thread-dump --container {w['name']} (the herder thread: DistributedHerder)")
+        elif code == 503:
+            add("warn", "health", f"{w['name']}: GET /health 503 starting: still reading its internal topics or "
+                f"joining the group", "wait, then playground container logs -c " + w["name"] + " --errors")
+        elif code == 0:
+            add("warn", "health", f"{w['name']}: no answer from GET /health (the REST API does not listen)",
+                "playground container logs -c " + w["name"] + " --errors")
+
     # internal topics
     topics, missing = parse_topics(read(os.path.join(d, "topics.txt")))
     brokers = int(read(os.path.join(d, "brokers")).strip() or 0)
@@ -338,7 +361,7 @@ def describe(args):
                            "rebalances": w["log"]["rebalances"], "last_rebalance": w["log"]["last_rebalance"],
                            "started": w["log"]["started"]} for w in workers],
               "leader_url": leader_url, "generations": sorted(generations), "internal_topics": internal,
-              "brokers": brokers, "session_key": session, "findings": findings}
+              "brokers": brokers, "session_key": session, "health": health, "findings": findings}
     failed = [f for f in findings if f["status"] == "fail"]
     warned = [f for f in findings if f["status"] == "warn"]
     if args.json:
@@ -353,18 +376,24 @@ def describe(args):
     if leader_url:
         print(f"👑 leader {leader_url}")
     print()
-    rows = [("worker", "advertised url", "gen", "connectors", "tasks", "revoked", "rebalances", "last rebalance", "")]
+    health_icon = {200: "✅", 503: "⏳", 500: "❌", 404: "-", 0: "💀"}
+    rows = [("worker", "health", "advertised url", "gen", "connectors", "tasks", "revoked", "rebalances",
+             "last rebalance", "")]
     for w in workers:
         last = w["last"] or {}
-        rows.append((w["name"], w["url"],
+        code = (health.get(w["name"]) or {}).get("http_code")
+        rows.append((w["name"], health_icon.get(code, "?") if code is not None else "-", w["url"],
                      str(last.get("generation", "-")), str(len(last.get("connectors", []))),
                      str(len(last.get("tasks", []))),
                      str(len(last.get("revoked_connectors", [])) + len(last.get("revoked_tasks", []))),
                      str(w["log"]["rebalances"]), ago(w["log"]["last_rebalance"], now),
                      "👑 leader" if leader_url and w["url"] == leader_url else ""))
-    widths = [max(len(r[i]) for r in rows) for i in range(len(rows[0]))]
+    # emoji cells: pad on the display width (2 columns for an emoji)
+    def width(c):
+        return sum(2 if ord(ch) > 0x2000 and ch not in "\ufe0f" else (0 if ch == "\ufe0f" else 1) for ch in c)
+    widths = [max(width(r[i]) for r in rows) for i in range(len(rows[0]))]
     for r in rows:
-        print("  " + "  ".join(c.ljust(widths[i]) for i, c in enumerate(r)).rstrip())
+        print("  " + "  ".join(c + " " * (widths[i] - width(c)) for i, c in enumerate(r)).rstrip())
     for w in joined:
         what = w["last"]["connectors"] + w["last"]["tasks"]
         if what:

@@ -317,7 +317,7 @@ do
             then
                 next_steps+=("🧩 the worker does not know ${missing_class:-the class of the connector}: plugin.discovery=service_load only loads the plugins that have a ServiceLoader manifest. playground container exec -c $diagnose_connect_container --command \"connect-plugin-path list --worker-config /etc/kafka-connect/kafka-connect.properties\" shows hasManifest per plugin; connect-plugin-path sync-manifests adds them (or plugin.discovery=hybrid_warn, the default)")
             else
-                next_steps+=("🧩 the worker does not know ${missing_class:-the class of the connector}: the plugin is not installed, or not in plugin.path (playground connector plugins lists what the worker loaded)")
+                next_steps+=("🧩 the worker does not know ${missing_class:-the class of the connector}: the plugin is not installed, or not in plugin.path (playground connect plugins lists what the worker loaded)")
             fi
         fi
         # a license check that failed: since CP 8.1 the worker checks a license before starting any connector (a

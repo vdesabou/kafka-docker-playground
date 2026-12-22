@@ -32,7 +32,7 @@ like a Connect pod on Kubernetes.
 
 ## What the script does
 
-Outputs of a run with CP 8.4.1, through `playground connector worker-health`:
+Outputs of a run with CP 8.4.1, through `playground connect health`:
 
 1. The worker is up, and a FileStream source runs:
 
@@ -83,7 +83,7 @@ Outputs of a run with CP 8.4.1, through `playground connector worker-health`:
    its port, and with the traffic fully **cut** (step 2) a restarted worker never binds its REST port at all — it needs
    the brokers first — so a dead port and `503 starting` are two different problems.
 
-4. The link is normal again, `playground connector worker-health --wait-healthy` waits for the worker, the connector
+4. The link is normal again, `playground connect health --wait-healthy` waits for the worker, the connector
    runs again and its 100 records are consumed from the topic.
 
 ## As a Kubernetes probe
@@ -110,7 +110,7 @@ leave it a few failures, and remember that `starting` and `unhealthy` are both a
 
 ## Good to know for support cases
 
-- **"The worker is up, the REST API answers, but nothing happens"**: `playground connector worker-health`. A 500
+- **"The worker is up, the REST API answers, but nothing happens"**: `playground connect health`. A 500
   `unhealthy` names the operation the tick thread is stuck in; the next step is `playground broker health` (the worker
   needs the brokers) and `playground debug thread-dump --container connect`.
 - **A probe on `GET /` or `GET /connectors` proves nothing**: both are served without the herder, and `/connectors`
