@@ -26,6 +26,9 @@ help: |-
     java-debug          turn on the JVM SSL, Kerberos or class loading traces
     kerberos            check Kerberos step by step: KDC, clock, keytab,
                         kinit, service tickets of the brokers
+    oauth               check OAuth (OAUTHBEARER) step by step: token
+                        endpoint, token claims against the broker
+                        settings, JWKS, allowed URLs
 
   ⏰ It depends on the time
     clock               shift the clock of a container (libfaketime)
@@ -834,6 +837,81 @@ commands:
   - playground debug kerberos --container connect --bootstrap-server broker.kerberos-demo.local:9092
   - playground debug kerberos --principal connect@TEST.CONFLUENT.IO --keytab /var/lib/secret/kafka-connect.key
   - playground debug kerberos --json
+
+- name: oauth
+  filters:
+  - not_cfk_environment
+  dependencies:
+    python3: visit https://www.python.org/downloads/ to install
+  help: |-
+    🪪 Check OAuth (SASL/OAUTHBEARER) from a container, step by step: token endpoint, token, broker validation
+
+    An OAuth login fails in the JVM with a terse error. This reads how the
+    JVM of the container logs in (each sasl.jaas.config with
+    OAuthBearerLoginModule of the worker, broker or client properties:
+    token endpoint, clientId, clientSecret, scope, login callback handler,
+    -Dorg.apache.kafka.sasl.oauthbearer.allowed.urls), asks the token
+    endpoint for a token like the Kafka client does (client_credentials),
+    then checks the token the way the local broker validates it
+    (sasl.oauthbearer.jwks.endpoint.url, expected issuer and audience,
+    sub claim name, clock skew), with one ✅ / ❌ line per check and what
+    to do:
+
+      allowed URLs          the token endpoint (client JVM) and the JWKS
+                            (broker JVM) are listed: Kafka 4.0 / CP 8.0
+                            allow no URL by default
+      DNS, TCP, TLS         the token endpoint and the JWKS answer from the
+                            container (and from the broker)
+      token request         HTTP status, error and error_description of
+                            the IdP explained (invalid_client,
+                            unauthorized_client, invalid_scope, 404...)
+      token                 a JWT, signed with an asymmetric key
+      JWKS                  the kid of the token is in the JWKS of the
+                            broker, RS256/384/512 signature verified
+      expiry, clock         exp, iat, nbf against the clock of the broker
+                            and of the container (its login validates
+                            the token too)
+      issuer, audience      iss and aud against what the broker expects
+      principal             the claim of sasl.oauthbearer.sub.claim.name:
+                            the User: of the ACLs / RBAC bindings
+
+    The requests run in a sidecar container (nicolaka/netshoot) that
+    shares the network of the container. A container that restarts in a
+    loop because its login fails is checked too: its files are read with
+    docker cp and the sidecar joins its docker network. The token and the
+    client secrets are never printed (claims only). Exits with 1 when a
+    check fails.
+
+    🧪 Docker only (not cfk).
+  flags:
+    - import: src/flags/verbose.yml
+    - import: src/flags/container.yml
+    - long: --token-endpoint-url
+      arg: token-endpoint-url
+      required: false
+      help: |-
+        🌐 Token endpoint to use (default: sasl.oauthbearer.token.endpoint.url of the container)
+    - long: --client-id
+      arg: client-id
+      required: false
+      help: |-
+        👤 Client id to use (default: clientId of the JAAS config of the container)
+    - long: --client-secret
+      arg: client-secret
+      required: false
+      help: |-
+        🔑 Client secret to use (default: clientSecret of the JAAS config; needed when it comes from a config provider)
+    - long: --scope
+      arg: scope
+      required: false
+      help: |-
+        🎯 Scope to ask for (default: scope of the JAAS config or sasl.oauthbearer.scope)
+    - import: src/flags/json.yml
+  examples:
+  - playground debug oauth
+  - playground debug oauth --container broker
+  - playground debug oauth --container connect --client-id connect --client-secret connect-secret
+  - playground debug oauth --json
 
 - name: java-debug
   help: |-

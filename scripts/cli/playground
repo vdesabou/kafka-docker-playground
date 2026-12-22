@@ -295,6 +295,7 @@ playground_usage() {
   printf "  %s   🔤 Break the name resolution of a hostname inside a container: NXDOMAIN, a wrong ip, a slow resolver\n" "$(green "debug dns")                                 "
   printf "  %s   🏋️ Limit the cpus and memory of a running container, or fill its disk: OOM, GC pressure, disk full\n" "$(green "debug resources")                           "
   printf "  %s   🎟️ Check Kerberos from a container, step by step: krb5.conf, KDC, clock, keytab, kinit, service tickets\n" "$(green "debug kerberos")                            "
+  printf "  %s   🪪 Check OAuth (SASL/OAUTHBEARER) from a container, step by step: token endpoint, token, broker validation\n" "$(green "debug oauth")                               "
   printf "  %s   🤎 JVM arguments for SSL, Kerberos or Class Loading\n" "$(green "debug java-debug")                          "
   printf "  %s   ✂️ Trace the calls of any method of a running JVM: arguments, return values, durations, exceptions, call tree\n" "$(green "debug jscissors")                           "
   printf "  %s   🛩️ Record a JVM with Java Flight Recorder, from --action start to --action stop\n" "$(green "debug flight-recorder")                     "
@@ -14143,7 +14144,7 @@ playground_analyze_tcp_dump_usage() {
 playground_debug_usage() {
   if [[ -n $long_usage ]]; then
     printf "playground debug\n\n"
-    printf "  🐞 Debug commands\n  \n  The heavy tooling, made usable: the JDK utilities, tcpdump, iptables and\n  the analysis tools are run inside the right container, installed on the\n  fly when missing, and their output is brought back to your machine.\n  \n  🐌 It hangs, or it is slow\n    thread-dump         what every thread is doing right now\n    flight-recorder     record the JVM from start to stop, then analyze it\n  \n  💾 It eats memory, or runs short of resources\n    heap-dump           take a .hprof, optionally as a histogram\n    resources           limit cpus and memory on the fly, fill the disk\n  \n  🌐 It is a network or TLS problem\n    tcp-dump            capture traffic, analyze it, open it in Wireshark\n    testssl             probe a TLS endpoint, locally or in the cloud\n    block-traffic       cut a route with iptables, to simulate an outage\n    degrade-traffic     add latency, packet loss or corruption with tc\n    dns                 fake the DNS answers of a hostname: NXDOMAIN,\n                        a wrong ip, a slow resolver\n    java-debug          turn on the JVM SSL, Kerberos or class loading traces\n    kerberos            check Kerberos step by step: KDC, clock, keytab,\n                        kinit, service tickets of the brokers\n  \n  ⏰ It depends on the time\n    clock               shift the clock of a container (libfaketime)\n  \n  🔬 It is in the code\n    log-level set       raise the level of any package, without a restart\n    enable-remote-debugging   attach your IDE debugger to a container\n    jscissors           trace method calls, arguments and return values\n  \n  📦 Hand it over\n    generate-diagnostics   a support bundle for connect or broker\n  \n  🔎 To analyze what you collected (thread dumps, GC logs, heap dumps,\n  logs, Oracle XStream reports, CFK bundles, flight recordings, network\n  captures): playground analyze\n\n"
+    printf "  🐞 Debug commands\n  \n  The heavy tooling, made usable: the JDK utilities, tcpdump, iptables and\n  the analysis tools are run inside the right container, installed on the\n  fly when missing, and their output is brought back to your machine.\n  \n  🐌 It hangs, or it is slow\n    thread-dump         what every thread is doing right now\n    flight-recorder     record the JVM from start to stop, then analyze it\n  \n  💾 It eats memory, or runs short of resources\n    heap-dump           take a .hprof, optionally as a histogram\n    resources           limit cpus and memory on the fly, fill the disk\n  \n  🌐 It is a network or TLS problem\n    tcp-dump            capture traffic, analyze it, open it in Wireshark\n    testssl             probe a TLS endpoint, locally or in the cloud\n    block-traffic       cut a route with iptables, to simulate an outage\n    degrade-traffic     add latency, packet loss or corruption with tc\n    dns                 fake the DNS answers of a hostname: NXDOMAIN,\n                        a wrong ip, a slow resolver\n    java-debug          turn on the JVM SSL, Kerberos or class loading traces\n    kerberos            check Kerberos step by step: KDC, clock, keytab,\n                        kinit, service tickets of the brokers\n    oauth               check OAuth (OAUTHBEARER) step by step: token\n                        endpoint, token claims against the broker\n                        settings, JWKS, allowed URLs\n  \n  ⏰ It depends on the time\n    clock               shift the clock of a container (libfaketime)\n  \n  🔬 It is in the code\n    log-level set       raise the level of any package, without a restart\n    enable-remote-debugging   attach your IDE debugger to a container\n    jscissors           trace method calls, arguments and return values\n  \n  📦 Hand it over\n    generate-diagnostics   a support bundle for connect or broker\n  \n  🔎 To analyze what you collected (thread dumps, GC logs, heap dumps,\n  logs, Oracle XStream reports, CFK bundles, flight recordings, network\n  captures): playground analyze\n\n"
   else
     printf "playground debug - 🐞 Debug commands\n\n"
   fi
@@ -14171,6 +14172,7 @@ playground_debug_usage() {
   printf "  %s   🔤 Break the name resolution of a hostname inside a container: NXDOMAIN, a wrong ip, a slow resolver\n" "$(green "dns")                     "
   printf "  %s   🏋️ Limit the cpus and memory of a running container, or fill its disk: OOM, GC pressure, disk full\n" "$(green "resources")               "
   printf "  %s   🎟️ Check Kerberos from a container, step by step: krb5.conf, KDC, clock, keytab, kinit, service tickets\n" "$(green "kerberos")                "
+  printf "  %s   🪪 Check OAuth (SASL/OAUTHBEARER) from a container, step by step: token endpoint, token, broker validation\n" "$(green "oauth")                   "
   printf "  %s   🤎 JVM arguments for SSL, Kerberos or Class Loading\n" "$(green "java-debug")              "
   printf "  %s   ✂️ Trace the calls of any method of a running JVM: arguments, return values, durations, exceptions, call tree\n" "$(green "jscissors")               "
   printf "  %s   🛩️ Record a JVM with Java Flight Recorder, from --action start to --action stop\n" "$(green "flight-recorder")         "
@@ -15362,6 +15364,78 @@ playground_debug_kerberos_usage() {
     printf "  playground debug kerberos --container connect --bootstrap-server\n  broker.kerberos-demo.local:9092\n"
     printf "  playground debug kerberos --principal connect@TEST.CONFLUENT.IO --keytab\n  /var/lib/secret/kafka-connect.key\n"
     printf "  playground debug kerberos --json\n"
+    echo
+
+  fi
+}
+
+# :command.usage
+playground_debug_oauth_usage() {
+  if [[ -n $long_usage ]]; then
+    printf "playground debug oauth\n\n"
+    printf "  🪪 Check OAuth (SASL/OAUTHBEARER) from a container, step by step: token\n  endpoint, token, broker validation\n  \n  An OAuth login fails in the JVM with a terse error. This reads how the\n  JVM of the container logs in (each sasl.jaas.config with\n  OAuthBearerLoginModule of the worker, broker or client properties:\n  token endpoint, clientId, clientSecret, scope, login callback handler,\n  -Dorg.apache.kafka.sasl.oauthbearer.allowed.urls), asks the token\n  endpoint for a token like the Kafka client does (client_credentials),\n  then checks the token the way the local broker validates it\n  (sasl.oauthbearer.jwks.endpoint.url, expected issuer and audience,\n  sub claim name, clock skew), with one ✅ / ❌ line per check and what\n  to do:\n  \n    allowed URLs          the token endpoint (client JVM) and the JWKS\n                          (broker JVM) are listed: Kafka 4.0 / CP 8.0\n                          allow no URL by default\n    DNS, TCP, TLS         the token endpoint and the JWKS answer from the\n                          container (and from the broker)\n    token request         HTTP status, error and error_description of\n                          the IdP explained (invalid_client,\n                          unauthorized_client, invalid_scope, 404...)\n    token                 a JWT, signed with an asymmetric key\n    JWKS                  the kid of the token is in the JWKS of the\n                          broker, RS256/384/512 signature verified\n    expiry, clock         exp, iat, nbf against the clock of the broker\n                          and of the container (its login validates\n                          the token too)\n    issuer, audience      iss and aud against what the broker expects\n    principal             the claim of sasl.oauthbearer.sub.claim.name:\n                          the User: of the ACLs / RBAC bindings\n  \n  The requests run in a sidecar container (nicolaka/netshoot) that\n  shares the network of the container. A container that restarts in a\n  loop because its login fails is checked too: its files are read with\n  docker cp and the sidecar joins its docker network. The token and the\n  client secrets are never printed (claims only). Exits with 1 when a\n  check fails.\n  \n  🧪 Docker only (not cfk).\n\n"
+  else
+    printf "playground debug oauth - 🪪 Check OAuth (SASL/OAUTHBEARER) from a container, step by step: token endpoint, token, broker validation\n\n"
+  fi
+
+  printf "%s\n" "$(bold "== Usage ==")"
+  printf "  playground debug oauth [OPTIONS]\n"
+  printf "  playground debug oauth --help | -h\n"
+  echo
+
+  # :command.long_usage
+  if [[ -n "$long_usage" ]]; then
+    # :command.usage_options
+    printf "%s\n" "$(bold "== Options ==")"
+
+    # :command.usage_flags
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--verbose, -v")"
+    printf "    🐞 Show command being ran.\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--container, -c, --pod, -p CONTAINER (repeatable)")"
+    printf "    🐳 container name (or pod name when cfk environment is used)\n    \n    🎓 Tip: you can pass multiple containers by specifying --container multiple\n    times\n"
+    printf "    %s\n" "Default: connect"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--token-endpoint-url TOKEN-ENDPOINT-URL")"
+    printf "    🌐 Token endpoint to use (default: sasl.oauthbearer.token.endpoint.url of the\n    container)\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--client-id CLIENT-ID")"
+    printf "    👤 Client id to use (default: clientId of the JAAS config of the container)\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--client-secret CLIENT-SECRET")"
+    printf "    🔑 Client secret to use (default: clientSecret of the JAAS config; needed\n    when it comes from a config provider)\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--scope SCOPE")"
+    printf "    🎯 Scope to ask for (default: scope of the JAAS config or\n    sasl.oauthbearer.scope)\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--json")"
+    printf "    🤖 Print the result as JSON on stdout, and nothing else (the log lines go to\n    stderr)\n"
+    echo
+
+    # :command.usage_fixed_flags
+    printf "  %s\n" "$(magenta "--help, -h")"
+    printf "    Show this help\n"
+    echo
+
+    # :command.usage_examples
+    printf "%s\n" "$(bold "Examples")"
+    printf "  playground debug oauth\n"
+    printf "  playground debug oauth --container broker\n"
+    printf "  playground debug oauth --container connect --client-id connect --client-secret\n  connect-secret\n"
+    printf "  playground debug oauth --json\n"
     echo
 
   fi
@@ -94846,6 +94920,213 @@ playground_debug_kerberos_command() {
 }
 
 # :command.function
+playground_debug_oauth_command() {
+
+  # src/commands/debug/oauth.sh
+  eval "containers=(${args[--container]})"
+  token_endpoint_url="${args[--token-endpoint-url]}"
+  client_id="${args[--client-id]}"
+  client_secret="${args[--client-secret]}"
+  scope="${args[--scope]}"
+  verbose="${args[--verbose]}"
+  output_json="${args[--json]}"
+
+  # --json: the JSON result is the only thing on stdout (fd 3), the log lines go to stderr
+  if [[ -n "$output_json" ]]
+  then
+      exec 3>&1 1>&2
+  fi
+
+  get_environment_used
+  if [[ "$environment" == cfk* ]]
+  then
+      logerror "❌ playground debug oauth is not supported with cfk yet"
+      exit 1
+  fi
+  if ! command -v python3 > /dev/null 2>&1
+  then
+      logerror "❌ python3 is required"
+      exit 1
+  fi
+
+  tool_dir="$root_folder/tools/oauth-check"
+  container="${containers[0]}"
+  if ! docker inspect "$container" > /dev/null 2>&1
+  then
+      logerror "❌ container $container does not exist"
+      exit 1
+  fi
+  # up for docker exec: docker says Running=true for a container that restarts
+  function is_up () {
+      [[ "$(docker inspect -f '{{.State.Running}} {{.State.Restarting}}' "$1" 2>/dev/null)" == "true false" ]] && is_container_running "$1"
+  }
+
+  # docker network for a sidecar: the network namespace of the container, or its docker network when it is not up
+  function sidecar_network () {
+      if is_up "$1"
+      then
+          echo "container:$1"
+      else
+          docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}' "$1" | awk '{print $1}'
+      fi
+  }
+
+  # clock of a container: date in it, or this machine + the libfaketime offset of playground debug clock when it is
+  # not up (a clock shifted ahead makes the login fail, so the container restarts)
+  function container_epoch () {
+      local c="$1" e rc_file rc=""
+      if is_up "$c"
+      then
+          e=$(docker exec "$c" date +%s 2>/dev/null || true)
+          [[ "$e" =~ ^[0-9]+$ ]] && { echo "$e"; return; }
+      fi
+      rc_file=$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$c" 2>/dev/null | sed -n -e 's/^FAKETIME_TIMESTAMP_FILE=//p' | head -1)
+      if [[ -n "$rc_file" ]]
+      then
+          rc=$(docker cp "$c:$rc_file" - 2>/dev/null | tar -xO 2>/dev/null || true)
+      fi
+      python3 -I "$tool_dir/oauth_check.py" clock --faketime "$rc" --host-now "$(date +%s)"
+  }
+
+  # a container that crash-loops on its OAuth login is the usual case: read its files with docker cp and run the
+  # sidecar on its docker network
+  network=$(sidecar_network "$container")
+  if ! is_up "$container"
+  then
+      logwarn "⚠️ $container is not running ($(docker inspect -f '{{.State.Status}}' "$container")): files read with docker cp, checks run on the docker network ${network:-?}"
+      if [[ -z "$network" ]]
+      then
+          logerror "❌ no docker network found for $container"
+          exit 1
+      fi
+  fi
+
+  tmp_dir=$(mktemp -d -t pg-XXXXXXXXXX)
+  # the folder holds the client secrets and the tokens: always deleted
+  trap 'rm -rf $tmp_dir' EXIT
+
+  # the properties file, java command lines + environment, and the kafka-clients version of a container
+  function collect_container_files () {
+      local c="$1" dir="$2" name="$3" f jar=""
+      mkdir -p "$dir"
+      # docker cp also works when the container is stopped or restarting
+      for f in /etc/kafka-connect/kafka-connect.properties /etc/kafka/kafka.properties /etc/kafka/server.properties /etc/kafka/connect-distributed.properties /etc/schema-registry/schema-registry.properties
+      do
+          if docker cp -L "$c:$f" "$dir/$name.properties" > /dev/null 2>&1 && [[ -s "$dir/$name.properties" ]]
+          then
+              break
+          fi
+          rm -f "$dir/$name.properties"
+      done
+      # shellcheck disable=SC2016
+      {
+          if is_up "$c"
+          then
+              docker exec "$c" sh -c 'for p in /proc/[0-9]*; do tr "\0" " " < "$p/cmdline" 2>/dev/null; echo; done' 2>/dev/null | grep -i java
+          fi
+          docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$c" 2>/dev/null
+      } > "$dir/$name.runtime" || true
+      if is_up "$c"
+      then
+          jar=$(docker exec "$c" sh -c 'ls /usr/share/java/kafka/kafka-clients-*.jar /usr/share/java/cp-base-new/kafka-clients-*.jar /opt/kafka/libs/kafka-clients-*.jar 2>/dev/null | head -1' 2>/dev/null || true)
+      fi
+      if [[ -n "$jar" ]]
+      then
+          basename "$jar" .jar | sed -e 's/^kafka-clients-//' > "$dir/$name.kafka_version"
+      else
+          # the tag of a Confluent image is the CP version
+          docker inspect -f '{{.Config.Image}}' "$c" 2>/dev/null | sed -n -e 's/^.*:\([0-9][0-9.]*\).*$/\1/p' > "$dir/$name.kafka_version" || true
+      fi
+  }
+
+  collect_container_files "$container" "$tmp_dir/target" "x"
+  mv "$tmp_dir/target/x.properties" "$tmp_dir/target/properties" 2>/dev/null || true
+  mv "$tmp_dir/target/x.runtime" "$tmp_dir/target/runtime" 2>/dev/null || true
+  mv "$tmp_dir/target/x.kafka_version" "$tmp_dir/target/kafka_version" 2>/dev/null || true
+  for broker in broker broker2 broker3 broker4
+  do
+      if [[ "$broker" != "$container" ]] && is_container_running "$broker"
+      then
+          collect_container_files "$broker" "$tmp_dir/target/brokers" "$broker"
+      fi
+  done
+
+  plan_args=(plan --dir "$tmp_dir/target" --secrets-dir "$tmp_dir/oc")
+  [[ -n "$token_endpoint_url" ]] && plan_args+=(--token-endpoint-url "$token_endpoint_url")
+  [[ -n "$client_id" ]] && plan_args+=(--client-id "$client_id")
+  [[ -n "$client_secret" ]] && plan_args+=(--client-secret "$client_secret")
+  [[ -n "$scope" ]] && plan_args+=(--scope "$scope")
+  if ! python3 -I "$tool_dir/oauth_check.py" "${plan_args[@]}" > "$tmp_dir/plan.json"
+  then
+      logerror "❌ could not read the OAuth settings of $container"
+      exit 1
+  fi
+  if [[ -n "$verbose" ]]
+  then
+      log "🐞 plan (no secret in it): $(jq -c . "$tmp_dir/plan.json")"
+  fi
+
+  results="$tmp_dir/results.txt"
+  : > "$results"
+  mkdir -p "$tmp_dir/out"
+  chmod 777 "$tmp_dir/out"
+
+  entries=$(jq -r '.entries | to_entries[] | select(.value.kind == "client_credentials" and .value.token_url != "") | "\(.key)|\(.value.token_url)|\(.value.client_id)|\(.value.scope)"' "$tmp_dir/plan.json")
+  if [[ -n "$entries" ]]
+  then
+      log "🔑 asking a token from $container for each OAuth client (sidecar container on its network)"
+      if ! docker run --rm --network "$network" \
+          -v "$tmp_dir/oc:/oc:ro" -v "$tmp_dir/out:/out" -v "$tool_dir/check.sh:/check.sh:ro" \
+          -e "OC_ENTRIES=$entries" \
+          --entrypoint bash $PLAYGROUND_NETSHOOT_IMAGE /check.sh >> "$results" 2> "$tmp_dir/sidecar.err"
+      then
+          logerror "❌ the check container failed: $(tail -1 "$tmp_dir/sidecar.err")"
+          exit 1
+      fi
+  fi
+  now=$(container_epoch "$container")
+
+  broker_now=""
+  broker_container=$(jq -r '.broker.container // empty' "$tmp_dir/plan.json")
+  [[ "$broker_container" == "target" ]] && broker_container="$container"
+  jwks_url=$(jq -r '.broker.jwks_url // empty' "$tmp_dir/plan.json")
+  if [[ -n "$broker_container" ]] && [[ -n "$jwks_url" ]]
+  then
+      log "🛡️  fetching the JWKS from $broker_container"
+      broker_network=$(sidecar_network "$broker_container")
+      if [[ -z "$broker_network" ]]
+      then
+          logerror "❌ no docker network found for $broker_container"
+          exit 1
+      fi
+      is_up "$broker_container" || logwarn "⚠️ $broker_container is not running: JWKS fetched from its docker network $broker_network"
+      if ! docker run --rm --network "$broker_network" \
+          -v "$tmp_dir/out:/out" -v "$tool_dir/check.sh:/check.sh:ro" \
+          -e "OC_JWKS=$jwks_url" \
+          --entrypoint bash $PLAYGROUND_NETSHOOT_IMAGE /check.sh >> "$results" 2> "$tmp_dir/sidecar.err"
+      then
+          logerror "❌ the check container failed: $(tail -1 "$tmp_dir/sidecar.err")"
+          exit 1
+      fi
+      broker_now=$(container_epoch "$broker_container")
+  fi
+
+  render_args=(render --plan "$tmp_dir/plan.json" --results "$results" --out-dir "$tmp_dir/out" --now "$now")
+  [[ -n "$broker_now" ]] && render_args+=(--broker-now "$broker_now")
+  set +e
+  if [[ -n "$output_json" ]]
+  then
+      python3 -I "$tool_dir/oauth_check.py" "${render_args[@]}" --json >&3
+  else
+      python3 -I "$tool_dir/oauth_check.py" "${render_args[@]}"
+  fi
+  ret=$?
+  set -e
+  exit $ret
+
+}
+
+# :command.function
 playground_debug_java_debug_command() {
 
   # src/commands/debug/java-debug.sh
@@ -160614,6 +160895,13 @@ playground_debug_parse_requirements() {
       shift $#
       ;;
 
+    oauth)
+      action="oauth"
+      shift
+      playground_debug_oauth_parse_requirements "$@"
+      shift $#
+      ;;
+
     java-debug)
       action="java-debug"
       shift
@@ -163549,6 +163837,181 @@ playground_debug_kerberos_parse_requirements() {
           shift
         else
           printf "%s\n" "--bootstrap-server requires an argument: --bootstrap-server BOOTSTRAP-SERVER" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --json)
+
+        # :flag.case_no_arg
+        args['--json']=1
+        shift
+        ;;
+
+      --)
+        shift
+        while [[ $# -gt 0 ]]; do
+          key="$1"
+          # :command.parse_requirements_case
+          # :command.parse_requirements_case_simple
+          printf "invalid argument: %s\n" "$key" >&2
+          exit 1
+
+        done
+        break
+        ;;
+
+      -?*)
+        printf "invalid option: %s\n" "$key" >&2
+        exit 1
+        ;;
+
+      *)
+        # :command.parse_requirements_case
+        # :command.parse_requirements_case_simple
+        printf "invalid argument: %s\n" "$key" >&2
+        exit 1
+
+        ;;
+
+    esac
+  done
+
+  # :command.default_assignments
+  [[ -n ${args['--container']:-} ]] || args['--container']="connect"
+
+  # :command.user_filter
+  filter_error=$(filter_not_cfk_environment)
+  if [[ -n $filter_error ]]; then
+    echo "$filter_error" >&2
+    exit 1
+  fi
+
+}
+
+# :command.parse_requirements
+playground_debug_oauth_parse_requirements() {
+  local key
+
+  # :command.fixed_flags_filter
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      --help | -h)
+        long_usage=yes
+        playground_debug_oauth_usage
+        exit
+        ;;
+
+      *)
+        break
+        ;;
+
+    esac
+  done
+
+  # :command.dependencies_filter
+  missing_deps=
+  # :dependency.filter
+  if ! command -v python3 >/dev/null 2>&1; then
+    printf "missing dependency: python3\n" >&2
+    printf "%s\n\n" "visit https://www.python.org/downloads/ to install" >&2
+    missing_deps=1
+  else
+    deps['python3']="$(command -v python3 | head -n1)"
+  fi
+
+  if [[ -n $missing_deps ]]; then
+    exit 1
+  fi
+
+  # :command.command_filter
+  action="debug oauth"
+
+  # :command.parse_requirements_while
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      # :flag.case
+      --verbose | -v)
+
+        # :flag.case_no_arg
+        args['--verbose']=1
+        shift
+        ;;
+
+      # :flag.case
+      --container | -c | --pod | -p)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          escaped="$(printf '%q' "$2")"
+          if [[ -z ${args['--container']+x} ]]; then
+            args['--container']="$escaped"
+          else
+            args['--container']="${args['--container']} $escaped"
+          fi
+          shift
+          shift
+        else
+          printf "%s\n" "--container requires an argument: --container, -c, --pod, -p CONTAINER" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --token-endpoint-url)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--token-endpoint-url']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--token-endpoint-url requires an argument: --token-endpoint-url TOKEN-ENDPOINT-URL" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --client-id)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--client-id']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--client-id requires an argument: --client-id CLIENT-ID" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --client-secret)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--client-secret']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--client-secret requires an argument: --client-secret CLIENT-SECRET" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --scope)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--scope']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--scope requires an argument: --scope SCOPE" >&2
           exit 1
         fi
         ;;
@@ -222313,6 +222776,11 @@ playground_debug_completion() {
         playground_debug_kerberos_completion "$completion_current" "$@"
         return
         ;;
+      oauth)
+        shift
+        playground_debug_oauth_completion "$completion_current" "$@"
+        return
+        ;;
       java-debug)
         shift
         playground_debug_java_debug_completion "$completion_current" "$@"
@@ -222347,7 +222815,7 @@ playground_debug_completion() {
         ;;
     esac
   done
-  completion_candidates "$completion_current" enable-remote-debugging disable-remote-debugging testssl generate-diagnostics thread-dump heap-dump tcp-dump block-traffic degrade-traffic clock dns resources kerberos java-debug jscissors flight-recorder log-level cfk
+  completion_candidates "$completion_current" enable-remote-debugging disable-remote-debugging testssl generate-diagnostics thread-dump heap-dump tcp-dump block-traffic degrade-traffic clock dns resources kerberos oauth java-debug jscissors flight-recorder log-level cfk
 
   if [[ $completion_current == -* ]]; then
     completion_flag_candidates --help "$completion_current" --help -h
@@ -223950,6 +224418,98 @@ playground_debug_kerberos_completion() {
     completion_flag_candidates --keytab "$completion_current" --keytab
     completion_flag_candidates --service-name "$completion_current" --service-name
     completion_flag_candidates --bootstrap-server "$completion_current" --bootstrap-server
+    completion_flag_candidates --json "$completion_current" --json
+  fi
+
+}
+
+# :command.completion_function
+playground_debug_oauth_completion() {
+  local completion_current="$1"
+  shift
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --help | -h)
+        completion_blocked_flags["--help"]=1
+        shift
+        ;;
+      --verbose | -v)
+        completion_blocked_flags["--verbose"]=1
+
+        shift
+        ;;
+      --container | -c | --pod | -p)
+        shift
+        if [[ $# -eq 0 ]]; then
+          if completion_output="$({ playground get-container-list; } 2>/dev/null)"; then
+            completion_dynamic_candidates "$completion_current" "$completion_output"
+          fi
+
+          return
+        fi
+        shift
+
+        ;;
+      --token-endpoint-url)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--token-endpoint-url"]=1
+
+        ;;
+      --client-id)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--client-id"]=1
+
+        ;;
+      --client-secret)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--client-secret"]=1
+
+        ;;
+      --scope)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--scope"]=1
+
+        ;;
+      --json)
+        completion_blocked_flags["--json"]=1
+
+        shift
+        ;;
+      *)
+        return
+        ;;
+    esac
+  done
+
+  if [[ $completion_current == -* ]]; then
+    completion_flag_candidates --help "$completion_current" --help -h
+    completion_flag_candidates --verbose "$completion_current" --verbose -v
+    completion_flag_candidates --container "$completion_current" --container -c --pod -p
+    completion_flag_candidates --token-endpoint-url "$completion_current" --token-endpoint-url
+    completion_flag_candidates --client-id "$completion_current" --client-id
+    completion_flag_candidates --client-secret "$completion_current" --client-secret
+    completion_flag_candidates --scope "$completion_current" --scope
     completion_flag_candidates --json "$completion_current" --json
   fi
 
@@ -246534,6 +247094,7 @@ run() {
     "debug dns") playground_debug_dns_command ;;
     "debug resources") playground_debug_resources_command ;;
     "debug kerberos") playground_debug_kerberos_command ;;
+    "debug oauth") playground_debug_oauth_command ;;
     "debug java-debug") playground_debug_java_debug_command ;;
     "debug jscissors") playground_debug_jscissors_command ;;
     "debug flight-recorder") playground_debug_flight_recorder_command ;;
