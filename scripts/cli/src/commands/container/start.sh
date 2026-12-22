@@ -20,7 +20,7 @@ do
 
     if [[ ${resolved_container} == connect* ]] && [[ -n "$no_wait" ]]
     then
-        log "🚀 --no-wait: not waiting for the REST API of ${resolved_container} (playground connector worker-health tells what the worker is doing)"
+        log "🚀 --no-wait: not waiting for the REST API of ${resolved_container} (playground connect health tells what the worker is doing)"
     elif [[ ${resolved_container} == connect* ]]
     then
         # the REST API of this worker, from inside its container (connect2 and connect3 have no fixed host port in
@@ -66,7 +66,7 @@ do
             if [[ $(( SECONDS - start_wait )) -gt $max_wait ]]
             then
                 logerror "❌ the REST API of ${resolved_container} is still not up after $max_wait seconds (last answer on $endpoint: HTTP ${http_code:-none})"
-                logerror "💡 playground connector worker-health says what the worker is doing (503 starting, 500 unhealthy), playground container logs --container ${resolved_container} --errors, playground container start --container ${resolved_container} --no-wait to start it without waiting"
+                logerror "💡 playground connect health says what the worker is doing (503 starting, 500 unhealthy), playground container logs --container ${resolved_container} --errors, playground container start --container ${resolved_container} --no-wait to start it without waiting"
                 exit 1
             fi
             sleep 2

@@ -70,8 +70,8 @@ then
     exit 1
 fi
 log "📋 the plugins the worker sees now: no datagen, no spooldir"
-playground connector plugins
-if playground connector plugins 2>/dev/null | grep -q "DatagenConnector"
+playground connect plugins
+if playground connect plugins 2>/dev/null | grep -q "DatagenConnector"
 then
     logerror "❌ the datagen connector is still listed with service_load"
     exit 1
@@ -151,10 +151,10 @@ fi
 log "♻️ restarting connect, still with service_load"
 playground container restart --container connect
 log "⏱️ $(scan_times)"
-if ! playground connector plugins 2>/dev/null | grep -q "DatagenConnector"
+if ! playground connect plugins 2>/dev/null | grep -q "DatagenConnector"
 then
     logerror "❌ the datagen connector is not listed with service_load after sync-manifests"
-    playground connector plugins
+    playground connect plugins
     exit 1
 fi
 log "✅ datagen is found by service_load now"

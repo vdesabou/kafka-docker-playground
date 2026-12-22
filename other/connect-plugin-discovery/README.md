@@ -58,7 +58,7 @@ Outputs of a run with CP 8.4.1:
 
 3. `plugin.discovery=service_load` (`playground container set-environment-variables --env "CONNECT_PLUGIN_DISCOVERY: service_load"`):
    no reflection scan any more (`⏱️ ServiceLoaderScanner 172 ms`), the REST API is up 3 seconds after the start of the
-   container, and `playground connector plugins` lists only JDBC and the MirrorMaker 2 connectors. The **existing**
+   container, and `playground connect plugins` lists only JDBC and the MirrorMaker 2 connectors. The **existing**
    connector fails, and a new one is refused:
 
    ```text

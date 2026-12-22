@@ -50,7 +50,7 @@ wait_for_2_tasks_per_worker
 # group elects another one
 for attempt in 1 2 3
 do
-  leader=$(playground connector display-leader-name 2>/dev/null | tail -1)
+  leader=$(playground connect leader 2>/dev/null | tail -1)
   if [[ -n "$leader" ]] && [[ "$leader" != "connect2" ]]
   then
     break

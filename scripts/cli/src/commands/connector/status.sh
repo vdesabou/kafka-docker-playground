@@ -68,7 +68,7 @@ else
 
     if [[ "$multiple_connect_workers_running" == true ]] && [[ "$environment" != cfk* ]]
     then
-        leader_name=$(playground --output-level WARN connector display-leader-name || true)
+        leader_name=$(playground --output-level WARN connect leader || true)
         leader_name=$(echo "$leader_name" | tr -d '[:space:]')
 
         # what each worker really runs: the status topic keeps the last state each worker wrote, so after a crash the

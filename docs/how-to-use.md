@@ -659,7 +659,7 @@ playground run -f connect/connect-http-sink/http_no_auth.sh --connector-extra-ve
 🔢 Installing confluentinc/kafka-connect-http:1.7.12 next to 1.7.15 (KIP-891): a connector with "connector.plugin.version": "1.7.12" runs it
 ```
 
-`playground connector plugins` then lists both versions. Move a connector to a version (it validates, updates the config and waits for the tasks), and back to the latest one. A version that is not installed yet is installed next to the others, then connect restarts (every connector restarts once; `--no-install` refuses instead):
+`playground connect plugins` then lists both versions. Move a connector to a version (it validates, updates the config and waits for the tasks), and back to the latest one. A version that is not installed yet is installed next to the others, then connect restarts (every connector restarts once; `--no-install` refuses instead):
 
 ```bash
 playground connector set-plugin-version --connector http-sink --version 1.7.12

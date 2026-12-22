@@ -467,7 +467,7 @@ playground_usage() {
   printf "  %s   🅾️ Specific Oracle CDC Xstream commands\n" "$(green "connector oracle-cdc-xstream")              "
   printf "  %s   🧪 Single message transforms (SMT)\n" "$(green "connector smt")                             "
   printf "  %s   💈 Handle source and sink connectors offsets\n" "$(green "connector offsets")                         "
-  printf "  %s   🎨 Show all connector plugins installed. You can also display transforms, converters and predicates using --all flag\n" "$(green "connector plugins")                         "
+  [[ -n "${PLAYGROUND_SHOW_PRIVATE:-}" ]] && printf "  %s   🎨 Moved to 'playground connect plugins' (kept for the scripts that call it)\n" "$(green "connector plugins")                         "
   printf "  %s   ⏸️ Pause connector\n" "$(green "connector pause")                           "
   printf "  %s   🧞 Get current and latest versions available on Confluent Hub for connector(s) used in example\n" "$(green "connector versions")                        "
   printf "  %s   🔢 Run a connector on another version of its plugin installed on the worker (connector.plugin.version, KIP-891, CP 8.1+)\n" "$(green "connector set-plugin-version")              "
@@ -497,8 +497,8 @@ playground_usage() {
   printf "  %s   🧬 Set connect log level\n" "$(green "connector log-level")                       "
   printf "  %s   🕵️ Tail and follow connect logs\n" "$(green "connector logs")                            "
   printf "  %s   🤖 Open Fully Managed connector in browser (Confluent Cloud dashboard)\n" "$(green "connector open-ccloud-connector-in-browser")"
-  printf "  %s   👑 Display Connect Worker leader name using JMX MBean leader-name from kafka.connect:type=connect-worker-rebalance-metrics\n" "$(green "connector display-leader-name")             "
-  printf "  %s   🩺 Health of the Connect workers (GET /health, KIP-1017)\n" "$(green "connector worker-health")                   "
+  [[ -n "${PLAYGROUND_SHOW_PRIVATE:-}" ]] && printf "  %s   👑 Moved to 'playground connect leader' (kept for the scripts that call it)\n" "$(green "connector display-leader-name")             "
+  [[ -n "${PLAYGROUND_SHOW_PRIVATE:-}" ]] && printf "  %s   🩺 Moved to 'playground connect health' (kept for the scripts that call it)\n" "$(green "connector worker-health")                   "
   printf "  %s   💱 Translate Self Managed Connector Plugin Configurations to Fully Managed Connector Plugin Configuration\n" "$(green "connector translate")                       "
   printf "  %s   🧩 Run Kafka Connector Migration Utility (see https://github.com/confluentinc/connect-migration-utility/) on running connect cluster\n" "$(green "connector connect-migration-utility")       "
   printf "  %s   🧑‍🎨 Create or update connector\n" "$(green "connector create-or-update")                "
@@ -506,6 +506,9 @@ playground_usage() {
   printf "  %s   🏗️ Connect cluster commands: the worker group and the config topic\n" "$(green "connect")                                   "
   printf "  %s   🏗️ Describe the worker group of the Connect cluster\n" "$(green "connect describe")                          "
   printf "  %s   📜 Decode the config topic of the Connect cluster, record by record\n" "$(green "connect config-topic")                      "
+  printf "  %s   🩺 Health of the Connect workers (GET /health, KIP-1017)\n" "$(green "connect health")                            "
+  printf "  %s   👑 Display Connect Worker leader name using JMX MBean leader-name from kafka.connect:type=connect-worker-rebalance-metrics\n" "$(green "connect leader")                            "
+  printf "  %s   🎨 Show all connector plugins installed. You can also display transforms, converters and predicates using --all flag\n" "$(green "connect plugins")                           "
   echo
   printf "%s\n" "$(bold "EC2 commands:")"
   printf "  %s   ✨ Create and manage AWS EC2 instances (using Cloud Formation) to run kafka-docker-playground\n" "$(green "ec2")                                       "
@@ -7148,7 +7151,7 @@ playground_run_usage() {
 
     # :flag.usage
     printf "  %s\n" "$(magenta "--connector-extra-version VERSION")"
-    printf "    🔢 Other version(s) of the connector plugin, installed next to the version of\n    the example (comma-separated, for example 1.7.12,1.7.13)\n    \n    CP 8.1+ (KIP-891): a connector picks a version with\n    \"connector.plugin.version\": \"1.7.12\", and runs the latest version installed\n    without it. Then 'playground connector plugins' lists the versions\n    installed, and 'playground connector status' the version each connector and\n    task runs.\n    \n    Then 'playground connector set-plugin-version --connector <name> --version\n    <version>' moves a connector to one of them (latest: back to the default).\n    \n    Each version goes in a version-<version> subfolder of the plugin folder (a\n    separate plugin location, with its own class loader). A bare version is for\n    the first Confluent Hub plugin of the example (the order of\n    CONNECT_PLUGIN_PATH); owner/name:version for another one, for example\n    1.6.3,confluentinc/kafka-connect-http:1.7.12.\n    \n    Only a plugin that reports its version can be picked: datagen before 0.7.4\n    and the SMTs of confluentinc/connect-transforms report none ('null' or\n    'undefined' in 'playground connector plugins --all').\n    \n    🎓 Tip: set to \" \" in order to select the version dynamically\n"
+    printf "    🔢 Other version(s) of the connector plugin, installed next to the version of\n    the example (comma-separated, for example 1.7.12,1.7.13)\n    \n    CP 8.1+ (KIP-891): a connector picks a version with\n    \"connector.plugin.version\": \"1.7.12\", and runs the latest version installed\n    without it. Then 'playground connect plugins' lists the versions installed,\n    and 'playground connector status' the version each connector and task runs.\n    \n    Then 'playground connector set-plugin-version --connector <name> --version\n    <version>' moves a connector to one of them (latest: back to the default).\n    \n    Each version goes in a version-<version> subfolder of the plugin folder (a\n    separate plugin location, with its own class loader). A bare version is for\n    the first Confluent Hub plugin of the example (the order of\n    CONNECT_PLUGIN_PATH); owner/name:version for another one, for example\n    1.6.3,confluentinc/kafka-connect-http:1.7.12.\n    \n    Only a plugin that reports its version can be picked: datagen before 0.7.4\n    and the SMTs of confluentinc/connect-transforms report none ('null' or\n    'undefined' in 'playground connect plugins --all').\n    \n    🎓 Tip: set to \" \" in order to select the version dynamically\n"
     echo
 
     # :flag.usage
@@ -16923,7 +16926,7 @@ playground_container_stop_usage() {
 playground_container_start_usage() {
   if [[ -n $long_usage ]]; then
     printf "playground container start\n\n"
-    printf "  ▶️ Start a stopped container\n  \n  Starts again a container stopped with 'playground container stop' or\n  'playground container kill', keeping its definition and its data. For a\n  Connect worker, waits until its REST API answers.\n  \n  --no-wait returns as soon as the container is started: a worker that\n  cannot finish its startup (the brokers are unreachable) answers 503\n  starting on /health and nothing on /connectors, so waiting for the\n  REST API would always fail. See 'playground connector worker-health'.\n\n"
+    printf "  ▶️ Start a stopped container\n  \n  Starts again a container stopped with 'playground container stop' or\n  'playground container kill', keeping its definition and its data. For a\n  Connect worker, waits until its REST API answers.\n  \n  --no-wait returns as soon as the container is started: a worker that\n  cannot finish its startup (the brokers are unreachable) answers 503\n  starting on /health and nothing on /connectors, so waiting for the\n  REST API would always fail. See 'playground connect health'.\n\n"
   else
     printf "playground container start - ▶️ Start a stopped container\n\n"
   fi
@@ -28265,7 +28268,7 @@ playground_connector_plugin_sourcecode_usage() {
 playground_connector_usage() {
   if [[ -n $long_usage ]]; then
     printf "playground connector\n\n"
-    printf "  🔗 Connector commands\n  \n  Everything you would otherwise do with curl on the Connect REST API, with\n  the right host, port and credentials already figured out. Most commands\n  work whether the connector is self managed in the connect container or\n  fully managed in Confluent Cloud: the \"☁️ Fully managed\" line of the help\n  of each command says whether it does.\n  \n  🔍 Look at what is running\n    diagnose                status, errors, lag or offsets, next steps\n    status                  is it RUNNING, and if not, the stack trace\n    wait                    wait until it is RUNNING (or another state)\n    tasks                   state, worker, config, partitions of each task\n    history                 states, failures, restarts, config changes\n    metrics                 throughput, time and errors per task\n    show-lag                consumer lag of a sink (--once: a snapshot)\n    offsets get             where the connector is reading or writing\n    topics                  the topics a connector is using\n    show-config             the configuration actually applied\n    effective-config        the producer / consumer / admin configs the\n                            tasks really use, and where each value comes from\n    diff                    config vs a file, a connector or the defaults\n    reconcile               did every record reach the table? lost,\n                            duplicated, different rows\n    logs                    connect logs, or the fully managed logs\n    error-recommendations   fixes for a failed fully managed connector\n    display-metrics-api     Telemetry API metrics (fully managed)\n    display-metrics-api-with-grafana\n                            the same, plotted in Grafana\n    display-leader-name     the leader of the connect workers\n    open-ccloud-connector-in-browser\n                            its page in the Confluent Cloud console\n    benchmark               records per second, vs the previous run\n    smt test                what a transform chain does to a record\n  \n  🛠️ Change it\n    create-or-update        create it, or apply a new config, from stdin\n    validate                check a config with the plugin, create nothing\n    lint                    best-practice warnings on a config\n    upgrade-check           what changes for a config with a newer plugin\n    convert                 a customer config (CFK, terraform...) to another\n                            format\n    update                  edit the running config in your editor\n    pause / resume / stop / restart / delete\n    offsets alter / reset   rewind or fast-forward a connector\n    offsets get-offsets-request-status\n                            did the last fully managed change apply\n  \n  🧑‍🔬 Understand it\n    show-config-parameters  every parameter the plugin accepts\n    select-config           pick parameters interactively\n    snippets                converter (or data format) and dlq config\n    plugins                 plugins installed (--all: transforms...)\n    versions                installed version vs latest on Confluent Hub\n    sourcecode              the source on GitHub, grep it, diff versions\n    open-docs               open the Confluent documentation\n  \n  🐞 Dig deeper\n    log-level               raise connect log level for this connector\n    enable-remote-debugging / disable-remote-debugging\n                            attach a java debugger to the connector code\n    oracle-cdc-xstream      Oracle XStream queries and diagnostics report\n  \n  🚚 Move it to Confluent Cloud\n    translate               self managed config to fully managed config\n    connect-migration-utility\n                            discovery, then migrate with the offsets\n  \n  Without --connector, commands apply to every connector of the example,\n  which is usually what you want since most examples run only one.\n  \n  🤖 For scripts and AI agents: status, wait, diagnose, validate, tasks,\n  topics, history, metrics, show-lag, offsets get, diff and smt test take\n  --json (only the JSON on stdout, the log lines on stderr), and status\n  and diagnose take --fail-on-error for an exit code.\n\n"
+    printf "  🔗 Connector commands\n  \n  Everything you would otherwise do with curl on the Connect REST API, with\n  the right host, port and credentials already figured out. Most commands\n  work whether the connector is self managed in the connect container or\n  fully managed in Confluent Cloud: the \"☁️ Fully managed\" line of the help\n  of each command says whether it does.\n  \n  🔍 Look at what is running\n    diagnose                status, errors, lag or offsets, next steps\n    status                  is it RUNNING, and if not, the stack trace\n    wait                    wait until it is RUNNING (or another state)\n    tasks                   state, worker, config, partitions of each task\n    history                 states, failures, restarts, config changes\n    metrics                 throughput, time and errors per task\n    show-lag                consumer lag of a sink (--once: a snapshot)\n    offsets get             where the connector is reading or writing\n    topics                  the topics a connector is using\n    show-config             the configuration actually applied\n    effective-config        the producer / consumer / admin configs the\n                            tasks really use, and where each value comes from\n    diff                    config vs a file, a connector or the defaults\n    reconcile               did every record reach the table? lost,\n                            duplicated, different rows\n    logs                    connect logs, or the fully managed logs\n    error-recommendations   fixes for a failed fully managed connector\n    display-metrics-api     Telemetry API metrics (fully managed)\n    display-metrics-api-with-grafana\n                            the same, plotted in Grafana\n    open-ccloud-connector-in-browser\n                            its page in the Confluent Cloud console\n    benchmark               records per second, vs the previous run\n    smt test                what a transform chain does to a record\n  \n  🛠️ Change it\n    create-or-update        create it, or apply a new config, from stdin\n    validate                check a config with the plugin, create nothing\n    lint                    best-practice warnings on a config\n    upgrade-check           what changes for a config with a newer plugin\n    convert                 a customer config (CFK, terraform...) to another\n                            format\n    update                  edit the running config in your editor\n    pause / resume / stop / restart / delete\n    offsets alter / reset   rewind or fast-forward a connector\n    offsets get-offsets-request-status\n                            did the last fully managed change apply\n  \n  🧑‍🔬 Understand it\n    show-config-parameters  every parameter the plugin accepts\n    select-config           pick parameters interactively\n    snippets                converter (or data format) and dlq config\n    versions                installed version vs latest on Confluent Hub\n    sourcecode              the source on GitHub, grep it, diff versions\n    open-docs               open the Confluent documentation\n  \n  🐞 Dig deeper\n    log-level               raise connect log level for this connector\n    enable-remote-debugging / disable-remote-debugging\n                            attach a java debugger to the connector code\n    oracle-cdc-xstream      Oracle XStream queries and diagnostics report\n  \n  🚚 Move it to Confluent Cloud\n    translate               self managed config to fully managed config\n    connect-migration-utility\n                            discovery, then migrate with the offsets\n  \n  🏗️ The Connect cluster (workers, leader, health, installed plugins, config\n  topic): playground connect\n  \n  Without --connector, commands apply to every connector of the example,\n  which is usually what you want since most examples run only one.\n  \n  🤖 For scripts and AI agents: status, wait, diagnose, validate, tasks,\n  topics, history, metrics, show-lag, offsets get, diff and smt test take\n  --json (only the JSON on stdout, the log lines on stderr), and status\n  and diagnose take --fail-on-error for an exit code.\n\n"
   else
     printf "playground connector - 🔗 Connector commands\n\n"
   fi
@@ -28288,7 +28291,7 @@ playground_connector_usage() {
   printf "  %s   🅾️ Specific Oracle CDC Xstream commands\n" "$(green "oracle-cdc-xstream")              "
   printf "  %s   🧪 Single message transforms (SMT)\n" "$(green "smt")                             "
   printf "  %s   💈 Handle source and sink connectors offsets\n" "$(green "offsets")                         "
-  printf "  %s   🎨 Show all connector plugins installed. You can also display transforms, converters and predicates using --all flag\n" "$(green "plugins")                         "
+  [[ -n "${PLAYGROUND_SHOW_PRIVATE:-}" ]] && printf "  %s   🎨 Moved to 'playground connect plugins' (kept for the scripts that call it)\n" "$(green "plugins")                         "
   printf "  %s   ⏸️ Pause connector\n" "$(green "pause")                           "
   printf "  %s   🧞 Get current and latest versions available on Confluent Hub for connector(s) used in example\n" "$(green "versions")                        "
   printf "  %s   🔢 Run a connector on another version of its plugin installed on the worker (connector.plugin.version, KIP-891, CP 8.1+)\n" "$(green "set-plugin-version")              "
@@ -28318,8 +28321,8 @@ playground_connector_usage() {
   printf "  %s   🧬 Set connect log level\n" "$(green "log-level")                       "
   printf "  %s   🕵️ Tail and follow connect logs\n" "$(green "logs")                            "
   printf "  %s   🤖 Open Fully Managed connector in browser (Confluent Cloud dashboard)\n" "$(green "open-ccloud-connector-in-browser")"
-  printf "  %s   👑 Display Connect Worker leader name using JMX MBean leader-name from kafka.connect:type=connect-worker-rebalance-metrics\n" "$(green "display-leader-name")             "
-  printf "  %s   🩺 Health of the Connect workers (GET /health, KIP-1017)\n" "$(green "worker-health")                   "
+  [[ -n "${PLAYGROUND_SHOW_PRIVATE:-}" ]] && printf "  %s   👑 Moved to 'playground connect leader' (kept for the scripts that call it)\n" "$(green "display-leader-name")             "
+  [[ -n "${PLAYGROUND_SHOW_PRIVATE:-}" ]] && printf "  %s   🩺 Moved to 'playground connect health' (kept for the scripts that call it)\n" "$(green "worker-health")                   "
   printf "  %s   💱 Translate Self Managed Connector Plugin Configurations to Fully Managed Connector Plugin Configuration\n" "$(green "translate")                       "
   printf "  %s   🧩 Run Kafka Connector Migration Utility (see https://github.com/confluentinc/connect-migration-utility/) on running connect cluster\n" "$(green "connect-migration-utility")       "
   printf "  %s   🧑‍🎨 Create or update connector\n" "$(green "create-or-update")                "
@@ -29541,12 +29544,7 @@ playground_connector_offsets_get_offsets_request_status_usage() {
 
 # :command.usage
 playground_connector_plugins_usage() {
-  if [[ -n $long_usage ]]; then
-    printf "playground connector plugins\n\n"
-    printf "  🎨 Show all connector plugins installed. You can also display transforms,\n  converters and predicates using --all flag\n  \n  The first thing to check when a connector fails to be created with\n  \"Failed to find any class that implements Connector\": the class you\n  asked for is not in this list, so the plugin was not installed or not\n  picked up from the plugin path.\n  \n  ☁️ Fully managed: supported, without --all (the plugins available in Confluent\n  Cloud)\n\n"
-  else
-    printf "playground connector plugins - 🎨 Show all connector plugins installed. You can also display transforms, converters and predicates using --all flag\n\n"
-  fi
+  printf "playground connector plugins - 🎨 Moved to 'playground connect plugins' (kept for the scripts that call it)\n\n"
 
   printf "%s\n" "$(bold "== Usage ==")"
   printf "  playground connector plugins [OPTIONS]\n"
@@ -29578,12 +29576,6 @@ playground_connector_plugins_usage() {
     # :command.usage_fixed_flags
     printf "  %s\n" "$(magenta "--help, -h")"
     printf "    Show this help\n"
-    echo
-
-    # :command.usage_examples
-    printf "%s\n" "$(bold "Examples")"
-    printf "  playground connector plugins\n"
-    printf "  playground connector plugins --all\n"
     echo
 
   fi
@@ -31439,12 +31431,7 @@ playground_connector_open_ccloud_connector_in_browser_usage() {
 
 # :command.usage
 playground_connector_display_leader_name_usage() {
-  if [[ -n $long_usage ]]; then
-    printf "playground connector display-leader-name\n\n"
-    printf "  👑 Display Connect Worker leader name using JMX MBean leader-name from\n  kafka.connect:type=connect-worker-rebalance-metrics\n  \n  This is useful when you have multiple connect workers and want to know which\n  one is the leader.\n  \n  For self managed connectors, it reads the leader-name attribute with\n  \"playground get-jmx-metrics --container <worker> --domain kafka.connect\" on\n  each running connect worker (connect, connect2, connect3, or the connect-N\n  pods on cfk) until one answers.\n  \n  For Fully Managed connectors, this is not available as JMX is not accessible.\n  \n  ☁️ Fully managed: not supported\n\n"
-  else
-    printf "playground connector display-leader-name - 👑 Display Connect Worker leader name using JMX MBean leader-name from kafka.connect:type=connect-worker-rebalance-metrics\n\n"
-  fi
+  printf "playground connector display-leader-name - 👑 Moved to 'playground connect leader' (kept for the scripts that call it)\n\n"
 
   printf "%s\n" "$(bold "== Usage ==")"
   printf "  playground connector display-leader-name [OPTIONS]\n"
@@ -31468,22 +31455,12 @@ playground_connector_display_leader_name_usage() {
     printf "    Show this help\n"
     echo
 
-    # :command.usage_examples
-    printf "%s\n" "$(bold "Examples")"
-    printf "  playground connector display-leader-name\n"
-    echo
-
   fi
 }
 
 # :command.usage
 playground_connector_worker_health_usage() {
-  if [[ -n $long_usage ]]; then
-    printf "playground connector worker-health\n\n"
-    printf "  🩺 Health of the Connect workers (GET /health, KIP-1017)\n  \n  Says whether each worker is able to work, which \"curl /connectors\" does\n  not: the health endpoint is served by the herder tick thread, the same\n  thread that reads the config topic, runs the rebalances and answers the\n  connector endpoints.\n  \n    - ✅ 200 healthy: startup is done and the worker answers\n    - ⏳ 503 starting: startup is not finished (reading the internal\n      topics, joining the group). Every other endpoint fails meanwhile,\n      usually with \"Cannot complete request momentarily due to no known\n      leader URL\"\n    - ❌ 500 unhealthy: startup is done, but the thread did not answer\n      within the 10 seconds the endpoint waits: it is blocked, and the\n      /connectors endpoints hang or time out too\n    - 💀 no answer at all: the REST API does not listen (the container is\n      starting or gone)\n  \n  Checks connect, connect2 and connect3 when they run (--worker for one of\n  them), the port-forwarded service on cfk. Exits 1 when a worker is not\n  healthy, so it can gate a script, with --wait-healthy to wait for the\n  workers to be up.\n  \n  The endpoint needs Apache Kafka 3.9 / CP 7.9 or later (🤷 404 before\n  that).\n  \n  ☁️ Fully managed: not supported\n  \n  🍪 Deep dive:\n  https://kafka-docker-playground.io/#/deep-dive-connector-troubleshooting\n\n"
-  else
-    printf "playground connector worker-health - 🩺 Health of the Connect workers (GET /health, KIP-1017)\n\n"
-  fi
+  printf "playground connector worker-health - 🩺 Moved to 'playground connect health' (kept for the scripts that call it)\n\n"
 
   printf "%s\n" "$(bold "== Usage ==")"
   printf "  playground connector worker-health [OPTIONS]\n"
@@ -31504,36 +31481,28 @@ playground_connector_worker_health_usage() {
 
     # :flag.usage
     printf "  %s\n" "$(magenta "--worker WORKER")"
-    printf "    🔍 Only this worker (connect, connect2, connect3), instead of every running\n    one\n"
+    printf "    🔍 Only this worker\n"
     echo
 
     # :flag.usage
     printf "  %s\n" "$(magenta "--wait-healthy")"
-    printf "    ⏳ Wait until every worker is healthy (up to --max-wait seconds)\n"
+    printf "    ⏳ Wait until every worker is healthy\n"
     echo
 
     # :flag.usage
     printf "  %s\n" "$(magenta "--max-wait MAX-WAIT")"
-    printf "    ⏳ Maximum time to wait with --wait-healthy, in seconds (default 120)\n"
+    printf "    ⏳ Maximum time to wait with --wait-healthy, in seconds\n"
     printf "    %s\n" "Default: 120"
     echo
 
     # :flag.usage
     printf "  %s\n" "$(magenta "--json")"
-    printf "    📜 Output as json, one entry per worker (http_code, status, message, healthy)\n"
+    printf "    📜 Output as json\n"
     echo
 
     # :command.usage_fixed_flags
     printf "  %s\n" "$(magenta "--help, -h")"
     printf "    Show this help\n"
-    echo
-
-    # :command.usage_examples
-    printf "%s\n" "$(bold "Examples")"
-    printf "  playground connector worker-health\n"
-    printf "  playground connector worker-health --worker connect2\n"
-    printf "  playground connector worker-health --wait-healthy --max-wait 180\n"
-    printf "  playground connector worker-health --json\n"
     echo
 
   fi
@@ -31925,7 +31894,7 @@ playground_connector_update_usage() {
 playground_connect_usage() {
   if [[ -n $long_usage ]]; then
     printf "playground connect\n\n"
-    printf "  🏗️ Connect cluster commands: the worker group and the config topic\n  \n  'playground connector ...' looks at one connector. These look at the\n  Connect cluster that runs them:\n  \n    describe       the worker group: members, generation, leader, protocol,\n  assignment per worker, scheduled rebalance, internal topics, session key\n    config-topic   every record of the config topic, decoded: configs, task\n  configs, commits, target states, session keys, loggers\n  \n  🎓 Tip: the timeline of one connector (status and config changes) is\n  'playground connector history --connector <name>'.\n\n"
+    printf "  🏗️ Connect cluster commands: the worker group and the config topic\n  \n  'playground connector ...' looks at one connector. These look at the\n  Connect cluster that runs them:\n  \n    describe       the worker group: members, health, generation, leader,\n  protocol, assignment per worker, scheduled rebalance, internal topics, session\n  key\n    health         GET /health of each worker (KIP-1017): healthy, starting, or\n  blocked\n    leader         the name of the leader worker (JMX, also on cfk)\n    plugins        the connector plugins installed on the workers (--all:\n  transforms, converters, predicates)\n    config-topic   every record of the config topic, decoded: configs, task\n  configs, commits, target states, session keys, loggers\n  \n  🎓 Tip: the timeline of one connector (status and config changes) is\n  'playground connector history --connector <name>'.\n\n"
   else
     printf "playground connect - 🏗️ Connect cluster commands: the worker group and the config topic\n\n"
   fi
@@ -31938,6 +31907,9 @@ playground_connect_usage() {
   printf "%s\n" "$(bold "== Commands ==")"
   printf "  %s   🏗️ Describe the worker group of the Connect cluster\n" "$(green "describe")    "
   printf "  %s   📜 Decode the config topic of the Connect cluster, record by record\n" "$(green "config-topic")"
+  printf "  %s   🩺 Health of the Connect workers (GET /health, KIP-1017)\n" "$(green "health")      "
+  printf "  %s   👑 Display Connect Worker leader name using JMX MBean leader-name from kafka.connect:type=connect-worker-rebalance-metrics\n" "$(green "leader")      "
+  printf "  %s   🎨 Show all connector plugins installed. You can also display transforms, converters and predicates using --all flag\n" "$(green "plugins")     "
   echo
 
   # :command.long_usage
@@ -31957,7 +31929,7 @@ playground_connect_usage() {
 playground_connect_describe_usage() {
   if [[ -n $long_usage ]]; then
     printf "playground connect describe\n\n"
-    printf "  🏗️ Describe the worker group of the Connect cluster\n  \n  'playground connector status' shows where each task runs, not the\n  group. This reads the latest 'Joined group at generation' line of\n  each worker log (the generation, the protocol: eager, compatible or\n  sessioned, the leader, what the worker got and what it had to give\n  back, the scheduled rebalance delay left), counts the rebalances since\n  the worker started, describes the three internal topics and reads the\n  session key from the config topic. Then one ✅ / ⚠️ / ❌ line per\n  problem, with what to do:\n  \n    cluster               workers with another group.id or other storage\n                          topics (two clusters sharing a topic)\n    worker configs        converters, connect.protocol or\n                          scheduled.rebalance.max.delay.ms that differ\n    group                 a worker that never joined, a rebalance in\n                          progress or stuck, different generations or\n                          leaders, an assignment error\n    scheduled rebalance   lost assignments held for a departed worker,\n                          and the time left\n    coordinator           the group coordinator lost and the assignment\n                          revoked\n    assignment            connectors and tasks of the REST API that no\n                          worker got\n    internal topics       not compacted, a config topic with more than\n                          one partition, a replication factor below 3\n    session key           older than inter.worker.key.ttl.ms (not\n                          rotated by the leader)\n  \n  Exits with 1 when there is a problem (❌).\n  \n  🧪 Docker only: not cfk, not ccloud.\n\n"
+    printf "  🏗️ Describe the worker group of the Connect cluster\n  \n  'playground connector status' shows where each task runs, not the\n  group. This reads the latest 'Joined group at generation' line of\n  each worker log (its GET /health, the generation, the protocol: eager,\n  compatible or\n  sessioned, the leader, what the worker got and what it had to give\n  back, the scheduled rebalance delay left), counts the rebalances since\n  the worker started, describes the three internal topics and reads the\n  session key from the config topic. Then one ✅ / ⚠️ / ❌ line per\n  problem, with what to do:\n  \n    health                a worker blocked (GET /health 500: its herder\n                          thread does not answer), starting, or gone\n    cluster               workers with another group.id or other storage\n                          topics (two clusters sharing a topic)\n    worker configs        converters, connect.protocol or\n                          scheduled.rebalance.max.delay.ms that differ\n    group                 a worker that never joined, a rebalance in\n                          progress or stuck, different generations or\n                          leaders, an assignment error\n    scheduled rebalance   lost assignments held for a departed worker,\n                          and the time left\n    coordinator           the group coordinator lost and the assignment\n                          revoked\n    assignment            connectors and tasks of the REST API that no\n                          worker got\n    internal topics       not compacted, a config topic with more than\n                          one partition, a replication factor below 3\n    session key           older than inter.worker.key.ttl.ms (not\n                          rotated by the leader)\n  \n  Exits with 1 when there is a problem (❌).\n  \n  🧪 Docker only: not cfk, not ccloud.\n\n"
   else
     printf "playground connect describe - 🏗️ Describe the worker group of the Connect cluster\n\n"
   fi
@@ -32059,6 +32031,158 @@ playground_connect_config_topic_usage() {
     printf "  playground connect config-topic\n"
     printf "  playground connect config-topic --connector filestream-sink\n"
     printf "  playground connect config-topic --limit 0 --json | jq '.anomalies'\n"
+    echo
+
+  fi
+}
+
+# :command.usage
+playground_connect_health_usage() {
+  if [[ -n $long_usage ]]; then
+    printf "playground connect health\n\n"
+    printf "  🩺 Health of the Connect workers (GET /health, KIP-1017)\n  \n  Says whether each worker is able to work, which \"curl /connectors\" does\n  not: the health endpoint is served by the herder tick thread, the same\n  thread that reads the config topic, runs the rebalances and answers the\n  connector endpoints.\n  \n    - ✅ 200 healthy: startup is done and the worker answers\n    - ⏳ 503 starting: startup is not finished (reading the internal\n      topics, joining the group). Every other endpoint fails meanwhile,\n      usually with \"Cannot complete request momentarily due to no known\n      leader URL\"\n    - ❌ 500 unhealthy: startup is done, but the thread did not answer\n      within the 10 seconds the endpoint waits: it is blocked, and the\n      /connectors endpoints hang or time out too\n    - 💀 no answer at all: the REST API does not listen (the container is\n      starting or gone)\n  \n  Checks connect, connect2 and connect3 when they run (--worker for one of\n  them), the port-forwarded service on cfk. Exits 1 when a worker is not\n  healthy, so it can gate a script, with --wait-healthy to wait for the\n  workers to be up.\n  \n  The endpoint needs Apache Kafka 3.9 / CP 7.9 or later (🤷 404 before\n  that).\n  \n  ☁️ Fully managed: not supported\n  \n  🍪 Deep dive:\n  https://kafka-docker-playground.io/#/deep-dive-connector-troubleshooting\n\n"
+  else
+    printf "playground connect health - 🩺 Health of the Connect workers (GET /health, KIP-1017)\n\n"
+  fi
+
+  printf "%s\n" "$(bold "== Usage ==")"
+  printf "  playground connect health [OPTIONS]\n"
+  printf "  playground connect health --help | -h\n"
+  echo
+
+  # :command.long_usage
+  if [[ -n "$long_usage" ]]; then
+    # :command.usage_options
+    printf "%s\n" "$(bold "== Options ==")"
+
+    # :command.usage_flags
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--cluster CLUSTER")"
+    printf "    🌍 Cluster to use in an mdc-* environment (us or europe)\n    \n    Default: the PLAYGROUND_CLUSTER environment variable, else the value set\n    with 'playground state set run.cluster <cluster>'. Ignored in the other\n    environments.\n"
+    printf "    %s\n" "Allowed: us, europe"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--worker WORKER")"
+    printf "    🔍 Only this worker (connect, connect2, connect3), instead of every running\n    one\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--wait-healthy")"
+    printf "    ⏳ Wait until every worker is healthy (up to --max-wait seconds)\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--max-wait MAX-WAIT")"
+    printf "    ⏳ Maximum time to wait with --wait-healthy, in seconds (default 120)\n"
+    printf "    %s\n" "Default: 120"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--json")"
+    printf "    📜 Output as json, one entry per worker (http_code, status, message, healthy)\n"
+    echo
+
+    # :command.usage_fixed_flags
+    printf "  %s\n" "$(magenta "--help, -h")"
+    printf "    Show this help\n"
+    echo
+
+    # :command.usage_examples
+    printf "%s\n" "$(bold "Examples")"
+    printf "  playground connect health\n"
+    printf "  playground connect health --worker connect2\n"
+    printf "  playground connect health --wait-healthy --max-wait 180\n"
+    printf "  playground connect health --json\n"
+    echo
+
+  fi
+}
+
+# :command.usage
+playground_connect_leader_usage() {
+  if [[ -n $long_usage ]]; then
+    printf "playground connect leader\n\n"
+    printf "  👑 Display Connect Worker leader name using JMX MBean leader-name from\n  kafka.connect:type=connect-worker-rebalance-metrics\n  \n  This is useful when you have multiple connect workers and want to know which\n  one is the leader. 'playground connect describe' shows it too, with the\n  generation and the assignment of each worker (docker only).\n  \n  For self managed connectors, it reads the leader-name attribute with\n  \"playground get-jmx-metrics --container <worker> --domain kafka.connect\" on\n  each running connect worker (connect, connect2, connect3, or the connect-N\n  pods on cfk) until one answers.\n  \n  For Fully Managed connectors, this is not available as JMX is not accessible.\n  \n  ☁️ Fully managed: not supported\n\n"
+  else
+    printf "playground connect leader - 👑 Display Connect Worker leader name using JMX MBean leader-name from kafka.connect:type=connect-worker-rebalance-metrics\n\n"
+  fi
+
+  printf "%s\n" "$(bold "== Usage ==")"
+  printf "  playground connect leader [OPTIONS]\n"
+  printf "  playground connect leader --help | -h\n"
+  echo
+
+  # :command.long_usage
+  if [[ -n "$long_usage" ]]; then
+    # :command.usage_options
+    printf "%s\n" "$(bold "== Options ==")"
+
+    # :command.usage_flags
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--cluster CLUSTER")"
+    printf "    🌍 Cluster to use in an mdc-* environment (us or europe)\n    \n    Default: the PLAYGROUND_CLUSTER environment variable, else the value set\n    with 'playground state set run.cluster <cluster>'. Ignored in the other\n    environments.\n"
+    printf "    %s\n" "Allowed: us, europe"
+    echo
+
+    # :command.usage_fixed_flags
+    printf "  %s\n" "$(magenta "--help, -h")"
+    printf "    Show this help\n"
+    echo
+
+    # :command.usage_examples
+    printf "%s\n" "$(bold "Examples")"
+    printf "  playground connect leader\n"
+    echo
+
+  fi
+}
+
+# :command.usage
+playground_connect_plugins_usage() {
+  if [[ -n $long_usage ]]; then
+    printf "playground connect plugins\n\n"
+    printf "  🎨 Show all connector plugins installed. You can also display transforms,\n  converters and predicates using --all flag\n  \n  The first thing to check when a connector fails to be created with\n  \"Failed to find any class that implements Connector\": the class you\n  asked for is not in this list, so the plugin was not installed or not\n  picked up from the plugin path.\n  \n  ☁️ Fully managed: supported, without --all (the plugins available in Confluent\n  Cloud)\n\n"
+  else
+    printf "playground connect plugins - 🎨 Show all connector plugins installed. You can also display transforms, converters and predicates using --all flag\n\n"
+  fi
+
+  printf "%s\n" "$(bold "== Usage ==")"
+  printf "  playground connect plugins [OPTIONS]\n"
+  printf "  playground connect plugins --help | -h\n"
+  echo
+
+  # :command.long_usage
+  if [[ -n "$long_usage" ]]; then
+    # :command.usage_options
+    printf "%s\n" "$(bold "== Options ==")"
+
+    # :command.usage_flags
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--verbose, -v")"
+    printf "    🐞 Show command being ran.\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--all")"
+    printf "    🌕 Show also transforms, converters, predicates available\n"
+    echo
+
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--cluster CLUSTER")"
+    printf "    🌍 Cluster to use in an mdc-* environment (us or europe)\n    \n    Default: the PLAYGROUND_CLUSTER environment variable, else the value set\n    with 'playground state set run.cluster <cluster>'. Ignored in the other\n    environments.\n"
+    printf "    %s\n" "Allowed: us, europe"
+    echo
+
+    # :command.usage_fixed_flags
+    printf "  %s\n" "$(magenta "--help, -h")"
+    printf "    Show this help\n"
+    echo
+
+    # :command.usage_examples
+    printf "%s\n" "$(bold "Examples")"
+    printf "  playground connect plugins\n"
+    printf "  playground connect plugins --all\n"
     echo
 
   fi
@@ -98088,7 +98212,7 @@ playground_container_start_command() {
 
       if [[ ${resolved_container} == connect* ]] && [[ -n "$no_wait" ]]
       then
-          log "🚀 --no-wait: not waiting for the REST API of ${resolved_container} (playground connector worker-health tells what the worker is doing)"
+          log "🚀 --no-wait: not waiting for the REST API of ${resolved_container} (playground connect health tells what the worker is doing)"
       elif [[ ${resolved_container} == connect* ]]
       then
           # the REST API of this worker, from inside its container (connect2 and connect3 have no fixed host port in
@@ -98134,7 +98258,7 @@ playground_container_start_command() {
               if [[ $(( SECONDS - start_wait )) -gt $max_wait ]]
               then
                   logerror "❌ the REST API of ${resolved_container} is still not up after $max_wait seconds (last answer on $endpoint: HTTP ${http_code:-none})"
-                  logerror "💡 playground connector worker-health says what the worker is doing (503 starting, 500 unhealthy), playground container logs --container ${resolved_container} --errors, playground container start --container ${resolved_container} --no-wait to start it without waiting"
+                  logerror "💡 playground connect health says what the worker is doing (503 starting, 500 unhealthy), playground container logs --container ${resolved_container} --errors, playground container start --container ${resolved_container} --no-wait to start it without waiting"
                   exit 1
               fi
               sleep 2
@@ -98728,7 +98852,7 @@ playground_container_wait_for_connect_rest_api_ready_command() {
         if [ $use_health -eq 1 ]
         then
           # what the worker says of itself: 503 starting (startup not finished), 500 unhealthy (herder thread blocked),
-          # 000 no answer at all. 'playground connector worker-health' explains each of them
+          # 000 no answer at all. 'playground connect health' explains each of them
           logerror "❌ GET /health: ${health_code} ${health_status:-} ${health_message:-}"
         fi
         # -S -w: show the curl error (for example "Operation timed out") or the HTTP status, not only the body
@@ -114802,7 +114926,7 @@ playground_connector_status_command() {
 
       if [[ "$multiple_connect_workers_running" == true ]] && [[ "$environment" != cfk* ]]
       then
-          leader_name=$(playground --output-level WARN connector display-leader-name || true)
+          leader_name=$(playground --output-level WARN connect leader || true)
           leader_name=$(echo "$leader_name" | tr -d '[:space:]')
 
           # what each worker really runs: the status topic keeps the last state each worker wrote, so after a crash the
@@ -118084,47 +118208,13 @@ playground_connector_offsets_get_offsets_request_status_command() {
 playground_connector_plugins_command() {
 
   # src/commands/connector/plugins.sh
-  all="${args[--all]}"
-  verbose="${args[--verbose]}"
-
-  connector_type=$(playground state get run.connector_type)
-  environment=$(playground state get run.environment)
-
-  log "🎨 Displaying all connector plugins installed"
-  if [[ -n "$all" ]]
-  then
-      log "🌕 Displaying also transforms, converters, predicates available"
-      if [ "$connector_type" == "$CONNECTOR_TYPE_FULLY_MANAGED" ] || [ "$connector_type" == "$CONNECTOR_TYPE_CUSTOM" ]
-      then
-          logerror "❌ --all is set but not supported with $connector_type connector"
-          exit 1
-      elif [[ "$environment" == cfk* ]]
-      then
-          log "☸️ kubectl -n confluent get connect connect -o json"
-          curl_output=$(kubectl -n confluent get connect connect -o json 2>/dev/null | jq -c '.status.connectorPlugins // []')
-      else
-          get_connect_url_and_security
-          handle_onprem_connect_rest_api "curl $security -s -X GET -H \"Content-Type: application/json\" \"$connect_url/connector-plugins?connectorsOnly=false\""
-      fi
-
-      echo "$curl_output" | jq -r '.[] | [.class , .version , .type] | @tsv' | column -t
-
-  else
-      if [ "$connector_type" == "$CONNECTOR_TYPE_FULLY_MANAGED" ] || [ "$connector_type" == "$CONNECTOR_TYPE_CUSTOM" ]
-      then
-          get_ccloud_connect
-          handle_ccloud_connect_rest_api "curl -s --request GET \"https://api.confluent.cloud/connect/v1/environments/$environment/clusters/$cluster/connector-plugins\" --header \"authorization: Basic $authorization\""
-      elif [[ "$environment" == cfk* ]]
-      then
-          log "☸️ kubectl -n confluent get connect connect -o json"
-          curl_output=$(kubectl -n confluent get connect connect -o json 2>/dev/null | jq -c '.status.connectorPlugins // []')
-      else
-          get_connect_url_and_security
-          handle_onprem_connect_rest_api "curl $security -s -X GET -H \"Content-Type: application/json\" \"$connect_url/connector-plugins\""
-      fi
-
-      echo "$curl_output" | jq -r '.[] | [.class , .version , .type] | @tsv' | column -t
-  fi
+  # moved to playground connect plugins: kept for the scripts that call it
+  logwarn "⚠️ playground connector plugins moved to: playground connect plugins" >&2
+  plugins_args=()
+  [[ -n "${args[--all]}" ]] && plugins_args+=(--all)
+  [[ -n "${args[--verbose]}" ]] && plugins_args+=(--verbose)
+  [[ -n "${args[--cluster]}" ]] && plugins_args+=(--cluster "${args[--cluster]}")
+  playground connect plugins "${plugins_args[@]}"
 
 }
 
@@ -118348,8 +118438,8 @@ playground_connector_set_plugin_version_command() {
           exit 1
       fi
 
-      # the versions of the class installed on the worker, from playground connector plugins (class, version, type)
-      installed_versions=$(playground connector plugins 2>/dev/null | awk -v c="$connector_class" '$1 == c {print $2}' | sort -V | tr '\n' ' ' | sed 's/ $//')
+      # the versions of the class installed on the worker, from playground connect plugins (class, version, type)
+      installed_versions=$(playground connect plugins 2>/dev/null | awk -v c="$connector_class" '$1 == c {print $2}' | sort -V | tr '\n' ' ' | sed 's/ $//')
       log "🔢 $connector ($connector_class) runs $running_version (connector.plugin.version: ${current_setting:-not set}), installed on the worker: ${installed_versions:-?}"
 
       if [ "$version" == "latest" ]
@@ -118418,7 +118508,7 @@ playground_connector_set_plugin_version_command() {
                   fi
               done
               wait_container_ready
-              installed_versions=$(playground connector plugins 2>/dev/null | awk -v c="$connector_class" '$1 == c {print $2}' | sort -V | tr '\n' ' ' | sed 's/ $//')
+              installed_versions=$(playground connect plugins 2>/dev/null | awk -v c="$connector_class" '$1 == c {print $2}' | sort -V | tr '\n' ' ' | sed 's/ $//')
               if [[ " $installed_versions " != *" $version "* ]]
               then
                   logerror "❌ $connector_class $version is still not listed by the worker after the restart (installed: $installed_versions)"
@@ -119778,7 +119868,7 @@ playground_connector_diagnose_command() {
               then
                   next_steps+=("🧩 the worker does not know ${missing_class:-the class of the connector}: plugin.discovery=service_load only loads the plugins that have a ServiceLoader manifest. playground container exec -c $diagnose_connect_container --command \"connect-plugin-path list --worker-config /etc/kafka-connect/kafka-connect.properties\" shows hasManifest per plugin; connect-plugin-path sync-manifests adds them (or plugin.discovery=hybrid_warn, the default)")
               else
-                  next_steps+=("🧩 the worker does not know ${missing_class:-the class of the connector}: the plugin is not installed, or not in plugin.path (playground connector plugins lists what the worker loaded)")
+                  next_steps+=("🧩 the worker does not know ${missing_class:-the class of the connector}: the plugin is not installed, or not in plugin.path (playground connect plugins lists what the worker loaded)")
               fi
           fi
           # a license check that failed: since CP 8.1 the worker checks a license before starting any connector (a
@@ -123282,7 +123372,7 @@ playground_connector_metrics_command() {
       # one failed rebalance when a worker starts (its first join, before the group coordinator is ready) is normal
       log "🎓 rebalances keep growing (rebalances per hour), last rebalance seconds ago stays small: the workers rebalance in a loop,"
       log "   see playground connector history and playground container logs -c <worker> --errors"
-      log "🎓 the leader of the workers: playground connector display-leader-name"
+      log "🎓 the leader of the workers: playground connect leader"
       log "🎓 the tasks of one connector: playground connector metrics --connector <name>"
       exit 0
   fi
@@ -124968,66 +125058,11 @@ playground_connector_open_ccloud_connector_in_browser_command() {
 playground_connector_display_leader_name_command() {
 
   # src/commands/connector/display-leader-name.sh
-  connector_type=$(playground state get run.connector_type)
-  if [ "$connector_type" == "$CONNECTOR_TYPE_CUSTOM" ] || [ "$connector_type" == "$CONNECTOR_TYPE_FULLY_MANAGED" ]
-  then
-      logerror "❌ playground connector display-leader-name command is not supported with $connector_type connector"
-      exit 1
-  fi
-
-  get_environment_used
-
-  # Build list of connect containers to try: the running workers, rather than the ENABLE_CONNECT_NODES flag (same
-  # detection as playground connector status)
-  connect_containers=()
-  if [[ "$environment" == cfk* ]]
-  then
-      # CFK uses numbered pods: connect-0, connect-1, connect-2, etc.
-      connect_containers=($(kubectl -n confluent get pods -o name 2>/dev/null | sed 's#pod/##' | grep -E '^connect-[0-9]+$' || true))
-      if [ ${#connect_containers[@]} -eq 0 ]
-      then
-          connect_containers=("connect-0")
-      fi
-  else
-      # Docker uses: connect, connect2, connect3, etc.
-      get_connect_container
-      connect_containers=("$connect_container")
-      if ! is_mdc_environment && is_multiple_connect_workers_running
-      then
-          for worker in connect2 connect3
-          do
-              if is_container_running "$worker"
-              then
-                  connect_containers+=("$worker")
-              fi
-          done
-      fi
-  fi
-
-  # Try to get leader name from available connect pods
-  leader_name=""
-  for container in "${connect_containers[@]}"
-  do
-      resolved_container=$(resolve_container_name_for_environment "$container")
-      if leader_name=$(playground get-jmx-metrics --container "$resolved_container" --domain kafka.connect 2>/dev/null | awk -F'=' '/leader-name/ {print $2}' | tr -d ' ;')
-      then
-          if [[ -n "$leader_name" ]]
-          then
-              break
-          fi
-      fi
-  done
-
-  if [[ -z "$leader_name" ]]
-  then
-      logerror "❌ Could not retrieve leader name from connect cluster"
-      exit 1
-  fi
-
-  log "👑 leader name is:"
-  # Convert values like http://connect:8083/ to connect
-  # Also handle Kubernetes DNS names like connect-1.connect.confluent.svc.cluster.local
-  echo "$leader_name" | sed -E 's#^[a-zA-Z]+://##' | cut -d'/' -f1 | cut -d':' -f1 | cut -d'.' -f1
+  # moved to playground connect leader: kept for the scripts that call it
+  logwarn "⚠️ playground connector display-leader-name moved to: playground connect leader" >&2
+  leader_args=()
+  [[ -n "${args[--cluster]}" ]] && leader_args+=(--cluster "${args[--cluster]}")
+  playground connect leader "${leader_args[@]}"
 
 }
 
@@ -125035,148 +125070,16 @@ playground_connector_display_leader_name_command() {
 playground_connector_worker_health_command() {
 
   # src/commands/connector/worker-health.sh
-  connector_type=$(playground state get run.connector_type)
-  if [ "$connector_type" == "$CONNECTOR_TYPE_CUSTOM" ] || [ "$connector_type" == "$CONNECTOR_TYPE_FULLY_MANAGED" ]
-  then
-      logerror "❌ playground connector worker-health command is not supported with $connector_type connector"
-      exit 1
-  fi
-
-  worker="${args[--worker]}"
-  wait_healthy="${args[--wait-healthy]}"
-  max_wait="${args[--max-wait]}"
-  json="${args[--json]}"
-
-  get_environment_used
-  get_connect_url_and_security
-
-  # scheme and host of the REST API, the port is the one of each worker
-  connect_scheme="${connect_url%%://*}"
-  connect_host="${connect_url#*://}"
-  connect_host="${connect_host%%:*}"
-
-  # the workers to check: container name and REST API url. On cfk and mdc there is a single url (a port-forward of the
-  # service on cfk), elsewhere connect / connect2 / connect3 publish 8083 / 8283 / 8383
-  worker_names=()
-  worker_urls=()
-  if [[ "$environment" == cfk* ]] || [[ "$environment" == mdc* ]]
-  then
-      worker_names+=("connect")
-      worker_urls+=("$connect_url")
-  else
-      for candidate in connect:8083 connect2:8283 connect3:8383
-      do
-          candidate_container="${candidate%%:*}"
-          candidate_port="${candidate##*:}"
-          if is_container_running "$candidate_container"
-          then
-              worker_names+=("$candidate_container")
-              worker_urls+=("$connect_scheme://$connect_host:$candidate_port")
-          fi
-      done
-      if [ ${#worker_names[@]} -eq 0 ]
-      then
-          logerror "❌ no connect worker container is running (connect, connect2 or connect3)"
-          exit 1
-      fi
-  fi
-
-  if [[ -n "$worker" ]]
-  then
-      found=""
-      for i in "${!worker_names[@]}"
-      do
-          if [[ "${worker_names[$i]}" == "$worker" ]]
-          then
-              found="$i"
-          fi
-      done
-      if [[ -z "$found" ]]
-      then
-          logerror "❌ worker $worker is not running, available: ${worker_names[*]}"
-          exit 1
-      fi
-      single_name="${worker_names[$found]}"
-      single_url="${worker_urls[$found]}"
-      worker_names=("$single_name")
-      worker_urls=("$single_url")
-  fi
-
-  # GET /health of one worker: connect_worker_health_probe (cli_function.sh), shared with
-  # 'playground container wait-for-connect-rest-api-ready'. The endpoint is meant to answer within 10 seconds;
-  # a worker whose herder thread is blocked can take longer, hence the 30 seconds given to curl
-  start_time=$SECONDS
-  while true
-  do
-      all_healthy=1
-      results_json="[]"
-      output=""
-      for i in "${!worker_names[@]}"
-      do
-          name="${worker_names[$i]}"
-          url="${worker_urls[$i]}"
-          connect_worker_health_probe "$url" 30
-          case "$health_code" in
-              200)
-                  output+="✅ $name: 200 $health_status - $health_message"$'\n'
-              ;;
-              503)
-                  all_healthy=0
-                  output+="⏳ $name: 503 ${health_status:-starting} - ${health_message:-Worker is still starting up}"$'\n'
-                  output+="   startup is not finished: the worker is reading its internal topics and joining the group, and every other endpoint fails meanwhile"$'\n'
-              ;;
-              500)
-                  all_healthy=0
-                  output+="❌ $name: 500 ${health_status:-unhealthy} - ${health_message:-Worker was unable to handle this request and may be unable to handle other requests}"$'\n'
-                  output+="   startup is done but the herder thread did not answer within 10 seconds: it is blocked, and the /connectors endpoints hang or time out too"$'\n'
-              ;;
-              404)
-                  all_healthy=0
-                  output+="🤷 $name: 404 - no GET /health endpoint: a worker before Apache Kafka 3.9 / CP 7.9 (KIP-1017), or one that has just bound its REST port and not registered its resources yet"$'\n'
-              ;;
-              000)
-                  all_healthy=0
-                  output+="💀 $name: no answer from $url/health (the REST API does not listen, the container is starting or gone)"$'\n'
-              ;;
-              *)
-                  all_healthy=0
-                  output+="❓ $name: $health_code ${health_status:-} - ${health_message:-$health_body}"$'\n'
-              ;;
-          esac
-          results_json=$(echo "$results_json" | jq \
-              --arg worker "$name" \
-              --arg url "$url/health" \
-              --arg code "$health_code" \
-              --arg status "$health_status" \
-              --arg message "$health_message" \
-              '. + [{worker: $worker, url: $url, http_code: ($code | tonumber), status: (if $status == "" then null else $status end), message: (if $message == "" then null else $message end), healthy: ($code == "200")}]')
-      done
-
-      if [ $all_healthy -eq 1 ] || [[ -z "$wait_healthy" ]] || [ $((SECONDS - start_time)) -ge $max_wait ]
-      then
-          break
-      fi
-      if [[ -z "$json" ]]
-      then
-          log "⏳ not every worker is healthy yet, waiting... ($((SECONDS - start_time))s/${max_wait}s)"
-      fi
-      sleep 5
-  done
-
-  if [[ -n "$json" ]]
-  then
-      echo "$results_json" | jq .
-      [ $all_healthy -eq 1 ] && exit 0 || exit 1
-  fi
-
-  log "🩺 Health of the Connect worker(s) (GET /health, KIP-1017)"
-  printf "%s" "$output"
-  if [ $all_healthy -eq 1 ]
-  then
-      exit 0
-  fi
-  log "💡 a worker that is not healthy: playground container logs --container <worker> --errors, playground broker health (the worker needs the brokers to read its internal topics), playground debug thread-dump --container <worker> when it is blocked"
-  exit 1
+  # moved to playground connect health: kept for the scripts that call it
+  health_args=()
+  [[ -n "${args[--cluster]}" ]] && health_args+=(--cluster "${args[--cluster]}")
+  [[ -n "${args[--worker]}" ]] && health_args+=(--worker "${args[--worker]}")
+  [[ -n "${args[--wait-healthy]}" ]] && health_args+=(--wait-healthy)
+  [[ -n "${args[--max-wait]}" ]] && health_args+=(--max-wait "${args[--max-wait]}")
+  [[ -n "${args[--json]}" ]] && health_args+=(--json)
+  # stderr: the output of a script that captures it stays the same
+  logwarn "⚠️ playground connector worker-health moved to: playground connect health" >&2
+  playground connect health "${health_args[@]}"
 
 }
 
@@ -126443,6 +126346,9 @@ playground_connect_describe_command() {
   fi
   set -e
 
+  # GET /health of each worker (KIP-1017): a worker can answer /connectors from memory while its herder thread is blocked
+  playground connect health --json > "$tmp_dir/health.json" 2> /dev/null || true
+
   log "📦 Describing the internal topics $config_topic, $offset_topic, $status_topic"
   for t in "$config_topic" "$offset_topic" "$status_topic"
   do
@@ -126540,6 +126446,270 @@ playground_connect_config_topic_command() {
   ret=$?
   set -e
   exit $ret
+
+}
+
+# :command.function
+playground_connect_health_command() {
+
+  # src/commands/connect/health.sh
+  connector_type=$(playground state get run.connector_type)
+  if [ "$connector_type" == "$CONNECTOR_TYPE_CUSTOM" ] || [ "$connector_type" == "$CONNECTOR_TYPE_FULLY_MANAGED" ]
+  then
+      logerror "❌ playground connect health is not supported with $connector_type connector"
+      exit 1
+  fi
+
+  worker="${args[--worker]}"
+  wait_healthy="${args[--wait-healthy]}"
+  max_wait="${args[--max-wait]}"
+  json="${args[--json]}"
+
+  get_environment_used
+  get_connect_url_and_security
+
+  # scheme and host of the REST API, the port is the one of each worker
+  connect_scheme="${connect_url%%://*}"
+  connect_host="${connect_url#*://}"
+  connect_host="${connect_host%%:*}"
+
+  # the workers to check: container name and REST API url. On cfk and mdc there is a single url (a port-forward of the
+  # service on cfk), elsewhere connect / connect2 / connect3 publish 8083 / 8283 / 8383
+  worker_names=()
+  worker_urls=()
+  if [[ "$environment" == cfk* ]] || [[ "$environment" == mdc* ]]
+  then
+      worker_names+=("connect")
+      worker_urls+=("$connect_url")
+  else
+      for candidate in connect:8083 connect2:8283 connect3:8383
+      do
+          candidate_container="${candidate%%:*}"
+          candidate_port="${candidate##*:}"
+          if is_container_running "$candidate_container"
+          then
+              worker_names+=("$candidate_container")
+              worker_urls+=("$connect_scheme://$connect_host:$candidate_port")
+          fi
+      done
+      if [ ${#worker_names[@]} -eq 0 ]
+      then
+          logerror "❌ no connect worker container is running (connect, connect2 or connect3)"
+          exit 1
+      fi
+  fi
+
+  if [[ -n "$worker" ]]
+  then
+      found=""
+      for i in "${!worker_names[@]}"
+      do
+          if [[ "${worker_names[$i]}" == "$worker" ]]
+          then
+              found="$i"
+          fi
+      done
+      if [[ -z "$found" ]]
+      then
+          logerror "❌ worker $worker is not running, available: ${worker_names[*]}"
+          exit 1
+      fi
+      single_name="${worker_names[$found]}"
+      single_url="${worker_urls[$found]}"
+      worker_names=("$single_name")
+      worker_urls=("$single_url")
+  fi
+
+  # GET /health of one worker: connect_worker_health_probe (cli_function.sh), shared with
+  # 'playground container wait-for-connect-rest-api-ready'. The endpoint is meant to answer within 10 seconds;
+  # a worker whose herder thread is blocked can take longer, hence the 30 seconds given to curl
+  start_time=$SECONDS
+  while true
+  do
+      all_healthy=1
+      results_json="[]"
+      output=""
+      for i in "${!worker_names[@]}"
+      do
+          name="${worker_names[$i]}"
+          url="${worker_urls[$i]}"
+          connect_worker_health_probe "$url" 30
+          case "$health_code" in
+              200)
+                  output+="✅ $name: 200 $health_status - $health_message"$'\n'
+              ;;
+              503)
+                  all_healthy=0
+                  output+="⏳ $name: 503 ${health_status:-starting} - ${health_message:-Worker is still starting up}"$'\n'
+                  output+="   startup is not finished: the worker is reading its internal topics and joining the group, and every other endpoint fails meanwhile"$'\n'
+              ;;
+              500)
+                  all_healthy=0
+                  output+="❌ $name: 500 ${health_status:-unhealthy} - ${health_message:-Worker was unable to handle this request and may be unable to handle other requests}"$'\n'
+                  output+="   startup is done but the herder thread did not answer within 10 seconds: it is blocked, and the /connectors endpoints hang or time out too"$'\n'
+              ;;
+              404)
+                  all_healthy=0
+                  output+="🤷 $name: 404 - no GET /health endpoint: a worker before Apache Kafka 3.9 / CP 7.9 (KIP-1017), or one that has just bound its REST port and not registered its resources yet"$'\n'
+              ;;
+              000)
+                  all_healthy=0
+                  output+="💀 $name: no answer from $url/health (the REST API does not listen, the container is starting or gone)"$'\n'
+              ;;
+              *)
+                  all_healthy=0
+                  output+="❓ $name: $health_code ${health_status:-} - ${health_message:-$health_body}"$'\n'
+              ;;
+          esac
+          results_json=$(echo "$results_json" | jq \
+              --arg worker "$name" \
+              --arg url "$url/health" \
+              --arg code "$health_code" \
+              --arg status "$health_status" \
+              --arg message "$health_message" \
+              '. + [{worker: $worker, url: $url, http_code: ($code | tonumber), status: (if $status == "" then null else $status end), message: (if $message == "" then null else $message end), healthy: ($code == "200")}]')
+      done
+
+      if [ $all_healthy -eq 1 ] || [[ -z "$wait_healthy" ]] || [ $((SECONDS - start_time)) -ge $max_wait ]
+      then
+          break
+      fi
+      if [[ -z "$json" ]]
+      then
+          log "⏳ not every worker is healthy yet, waiting... ($((SECONDS - start_time))s/${max_wait}s)"
+      fi
+      sleep 5
+  done
+
+  if [[ -n "$json" ]]
+  then
+      echo "$results_json" | jq .
+      [ $all_healthy -eq 1 ] && exit 0 || exit 1
+  fi
+
+  log "🩺 Health of the Connect worker(s) (GET /health, KIP-1017)"
+  printf "%s" "$output"
+  if [ $all_healthy -eq 1 ]
+  then
+      exit 0
+  fi
+  log "💡 a worker that is not healthy: playground container logs --container <worker> --errors, playground broker health (the worker needs the brokers to read its internal topics), playground debug thread-dump --container <worker> when it is blocked"
+  exit 1
+
+}
+
+# :command.function
+playground_connect_leader_command() {
+
+  # src/commands/connect/leader.sh
+  connector_type=$(playground state get run.connector_type)
+  if [ "$connector_type" == "$CONNECTOR_TYPE_CUSTOM" ] || [ "$connector_type" == "$CONNECTOR_TYPE_FULLY_MANAGED" ]
+  then
+      logerror "❌ playground connect leader is not supported with $connector_type connector"
+      exit 1
+  fi
+
+  get_environment_used
+
+  # Build list of connect containers to try: the running workers, rather than the ENABLE_CONNECT_NODES flag (same
+  # detection as playground connector status)
+  connect_containers=()
+  if [[ "$environment" == cfk* ]]
+  then
+      # CFK uses numbered pods: connect-0, connect-1, connect-2, etc.
+      connect_containers=($(kubectl -n confluent get pods -o name 2>/dev/null | sed 's#pod/##' | grep -E '^connect-[0-9]+$' || true))
+      if [ ${#connect_containers[@]} -eq 0 ]
+      then
+          connect_containers=("connect-0")
+      fi
+  else
+      # Docker uses: connect, connect2, connect3, etc.
+      get_connect_container
+      connect_containers=("$connect_container")
+      if ! is_mdc_environment && is_multiple_connect_workers_running
+      then
+          for worker in connect2 connect3
+          do
+              if is_container_running "$worker"
+              then
+                  connect_containers+=("$worker")
+              fi
+          done
+      fi
+  fi
+
+  # Try to get leader name from available connect pods
+  leader_name=""
+  for container in "${connect_containers[@]}"
+  do
+      resolved_container=$(resolve_container_name_for_environment "$container")
+      if leader_name=$(playground get-jmx-metrics --container "$resolved_container" --domain kafka.connect 2>/dev/null | awk -F'=' '/leader-name/ {print $2}' | tr -d ' ;')
+      then
+          if [[ -n "$leader_name" ]]
+          then
+              break
+          fi
+      fi
+  done
+
+  if [[ -z "$leader_name" ]]
+  then
+      logerror "❌ Could not retrieve leader name from connect cluster"
+      exit 1
+  fi
+
+  log "👑 leader name is:"
+  # Convert values like http://connect:8083/ to connect
+  # Also handle Kubernetes DNS names like connect-1.connect.confluent.svc.cluster.local
+  echo "$leader_name" | sed -E 's#^[a-zA-Z]+://##' | cut -d'/' -f1 | cut -d':' -f1 | cut -d'.' -f1
+
+}
+
+# :command.function
+playground_connect_plugins_command() {
+
+  # src/commands/connect/plugins.sh
+  all="${args[--all]}"
+  verbose="${args[--verbose]}"
+
+  connector_type=$(playground state get run.connector_type)
+  environment=$(playground state get run.environment)
+
+  log "🎨 Displaying all connector plugins installed"
+  if [[ -n "$all" ]]
+  then
+      log "🌕 Displaying also transforms, converters, predicates available"
+      if [ "$connector_type" == "$CONNECTOR_TYPE_FULLY_MANAGED" ] || [ "$connector_type" == "$CONNECTOR_TYPE_CUSTOM" ]
+      then
+          logerror "❌ --all is set but not supported with $connector_type connector"
+          exit 1
+      elif [[ "$environment" == cfk* ]]
+      then
+          log "☸️ kubectl -n confluent get connect connect -o json"
+          curl_output=$(kubectl -n confluent get connect connect -o json 2>/dev/null | jq -c '.status.connectorPlugins // []')
+      else
+          get_connect_url_and_security
+          handle_onprem_connect_rest_api "curl $security -s -X GET -H \"Content-Type: application/json\" \"$connect_url/connector-plugins?connectorsOnly=false\""
+      fi
+
+      echo "$curl_output" | jq -r '.[] | [.class , .version , .type] | @tsv' | column -t
+
+  else
+      if [ "$connector_type" == "$CONNECTOR_TYPE_FULLY_MANAGED" ] || [ "$connector_type" == "$CONNECTOR_TYPE_CUSTOM" ]
+      then
+          get_ccloud_connect
+          handle_ccloud_connect_rest_api "curl -s --request GET \"https://api.confluent.cloud/connect/v1/environments/$environment/clusters/$cluster/connector-plugins\" --header \"authorization: Basic $authorization\""
+      elif [[ "$environment" == cfk* ]]
+      then
+          log "☸️ kubectl -n confluent get connect connect -o json"
+          curl_output=$(kubectl -n confluent get connect connect -o json 2>/dev/null | jq -c '.status.connectorPlugins // []')
+      else
+          get_connect_url_and_security
+          handle_onprem_connect_rest_api "curl $security -s -X GET -H \"Content-Type: application/json\" \"$connect_url/connector-plugins\""
+      fi
+
+      echo "$curl_output" | jq -r '.[] | [.class , .version , .type] | @tsv' | column -t
+  fi
 
 }
 
@@ -204228,6 +204398,27 @@ playground_connect_parse_requirements() {
       shift $#
       ;;
 
+    health)
+      action="health"
+      shift
+      playground_connect_health_parse_requirements "$@"
+      shift $#
+      ;;
+
+    leader)
+      action="leader"
+      shift
+      playground_connect_leader_parse_requirements "$@"
+      shift $#
+      ;;
+
+    plugins)
+      action="plugins"
+      shift
+      playground_connect_plugins_parse_requirements "$@"
+      shift $#
+      ;;
+
     # :command.command_fallback
     "")
       playground_connect_usage >&2
@@ -204534,6 +204725,316 @@ playground_connect_config_topic_parse_requirements() {
       printf "validation error in %s:\n%s\n" "--limit LIMIT" "$validation_output" >&2
       exit 1
     fi
+  fi
+
+}
+
+# :command.parse_requirements
+playground_connect_health_parse_requirements() {
+  local key
+
+  # :command.fixed_flags_filter
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      --help | -h)
+        long_usage=yes
+        playground_connect_health_usage
+        exit
+        ;;
+
+      *)
+        break
+        ;;
+
+    esac
+  done
+
+  # :command.command_filter
+  action="connect health"
+
+  # :command.parse_requirements_while
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      # :flag.case
+      --cluster)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--cluster']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--cluster requires an argument: --cluster CLUSTER" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --worker)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--worker']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--worker requires an argument: --worker WORKER" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --wait-healthy)
+
+        # :flag.case_no_arg
+        args['--wait-healthy']=1
+        shift
+        ;;
+
+      # :flag.case
+      --max-wait)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--max-wait']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--max-wait requires an argument: --max-wait MAX-WAIT" >&2
+          exit 1
+        fi
+        ;;
+
+      # :flag.case
+      --json)
+
+        # :flag.case_no_arg
+        args['--json']=1
+        shift
+        ;;
+
+      --)
+        shift
+        while [[ $# -gt 0 ]]; do
+          key="$1"
+          # :command.parse_requirements_case
+          # :command.parse_requirements_case_simple
+          printf "invalid argument: %s\n" "$key" >&2
+          exit 1
+
+        done
+        break
+        ;;
+
+      -?*)
+        printf "invalid option: %s\n" "$key" >&2
+        exit 1
+        ;;
+
+      *)
+        # :command.parse_requirements_case
+        # :command.parse_requirements_case_simple
+        printf "invalid argument: %s\n" "$key" >&2
+        exit 1
+
+        ;;
+
+    esac
+  done
+
+  # :command.default_assignments
+  [[ -n ${args['--max-wait']:-} ]] || args['--max-wait']="120"
+
+  # :command.validations
+  # :flag.validations
+  if [[ -v args['--max-wait'] ]]; then
+    validation_output="$(validate_integer "${args['--max-wait']:-}")"
+    if [[ -n "${validation_output}" ]]; then
+      printf "validation error in %s:\n%s\n" "--max-wait MAX-WAIT" "$validation_output" >&2
+      exit 1
+    fi
+  fi
+
+  # :command.whitelist_filter
+  if [[ ${args['--cluster']:-} ]] && [[ ! ${args['--cluster']:-} =~ ^(us|europe)$ ]]; then
+    printf "%s\n" "--cluster must be one of: us, europe" >&2
+    exit 1
+  fi
+
+}
+
+# :command.parse_requirements
+playground_connect_leader_parse_requirements() {
+  local key
+
+  # :command.fixed_flags_filter
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      --help | -h)
+        long_usage=yes
+        playground_connect_leader_usage
+        exit
+        ;;
+
+      *)
+        break
+        ;;
+
+    esac
+  done
+
+  # :command.command_filter
+  action="connect leader"
+
+  # :command.parse_requirements_while
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      # :flag.case
+      --cluster)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--cluster']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--cluster requires an argument: --cluster CLUSTER" >&2
+          exit 1
+        fi
+        ;;
+
+      --)
+        shift
+        while [[ $# -gt 0 ]]; do
+          key="$1"
+          # :command.parse_requirements_case
+          # :command.parse_requirements_case_simple
+          printf "invalid argument: %s\n" "$key" >&2
+          exit 1
+
+        done
+        break
+        ;;
+
+      -?*)
+        printf "invalid option: %s\n" "$key" >&2
+        exit 1
+        ;;
+
+      *)
+        # :command.parse_requirements_case
+        # :command.parse_requirements_case_simple
+        printf "invalid argument: %s\n" "$key" >&2
+        exit 1
+
+        ;;
+
+    esac
+  done
+
+  # :command.whitelist_filter
+  if [[ ${args['--cluster']:-} ]] && [[ ! ${args['--cluster']:-} =~ ^(us|europe)$ ]]; then
+    printf "%s\n" "--cluster must be one of: us, europe" >&2
+    exit 1
+  fi
+
+}
+
+# :command.parse_requirements
+playground_connect_plugins_parse_requirements() {
+  local key
+
+  # :command.fixed_flags_filter
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      --help | -h)
+        long_usage=yes
+        playground_connect_plugins_usage
+        exit
+        ;;
+
+      *)
+        break
+        ;;
+
+    esac
+  done
+
+  # :command.command_filter
+  action="connect plugins"
+
+  # :command.parse_requirements_while
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      # :flag.case
+      --verbose | -v)
+
+        # :flag.case_no_arg
+        args['--verbose']=1
+        shift
+        ;;
+
+      # :flag.case
+      --all)
+
+        # :flag.case_no_arg
+        args['--all']=1
+        shift
+        ;;
+
+      # :flag.case
+      --cluster)
+
+        # :flag.case_arg
+        if [[ -n ${2+x} ]]; then
+          args['--cluster']="$2"
+          shift
+          shift
+        else
+          printf "%s\n" "--cluster requires an argument: --cluster CLUSTER" >&2
+          exit 1
+        fi
+        ;;
+
+      --)
+        shift
+        while [[ $# -gt 0 ]]; do
+          key="$1"
+          # :command.parse_requirements_case
+          # :command.parse_requirements_case_simple
+          printf "invalid argument: %s\n" "$key" >&2
+          exit 1
+
+        done
+        break
+        ;;
+
+      -?*)
+        printf "invalid option: %s\n" "$key" >&2
+        exit 1
+        ;;
+
+      *)
+        # :command.parse_requirements_case
+        # :command.parse_requirements_case_simple
+        printf "invalid argument: %s\n" "$key" >&2
+        exit 1
+
+        ;;
+
+    esac
+  done
+
+  # :command.whitelist_filter
+  if [[ ${args['--cluster']:-} ]] && [[ ! ${args['--cluster']:-} =~ ^(us|europe)$ ]]; then
+    printf "%s\n" "--cluster must be one of: us, europe" >&2
+    exit 1
   fi
 
 }
@@ -241716,11 +242217,6 @@ playground_connector_completion() {
         playground_connector_offsets_completion "$completion_current" "$@"
         return
         ;;
-      plugins)
-        shift
-        playground_connector_plugins_completion "$completion_current" "$@"
-        return
-        ;;
       pause)
         shift
         playground_connector_pause_completion "$completion_current" "$@"
@@ -241866,16 +242362,6 @@ playground_connector_completion() {
         playground_connector_open_ccloud_connector_in_browser_completion "$completion_current" "$@"
         return
         ;;
-      display-leader-name)
-        shift
-        playground_connector_display_leader_name_completion "$completion_current" "$@"
-        return
-        ;;
-      worker-health)
-        shift
-        playground_connector_worker_health_completion "$completion_current" "$@"
-        return
-        ;;
       translate)
         shift
         playground_connector_translate_completion "$completion_current" "$@"
@@ -241905,7 +242391,7 @@ playground_connector_completion() {
         ;;
     esac
   done
-  completion_candidates "$completion_current" status wait validate lint diff upgrade-check reconcile convert error-recommendations oracle-cdc-xstream smt offsets plugins pause versions set-plugin-version sourcecode enable-remote-debugging disable-remote-debugging restart tasks topics flow stop resume unpause delete diagnose history show-lag benchmark show-config effective-config show-config-parameters metrics display-metrics-api display-metrics-api-with-grafana select-config snippets open-docs log-level logs open-ccloud-connector-in-browser display-leader-name worker-health translate connect-migration-utility create-or-update update edit alter
+  completion_candidates "$completion_current" status wait validate lint diff upgrade-check reconcile convert error-recommendations oracle-cdc-xstream smt offsets pause versions set-plugin-version sourcecode enable-remote-debugging disable-remote-debugging restart tasks topics flow stop resume unpause delete diagnose history show-lag benchmark show-config effective-config show-config-parameters metrics display-metrics-api display-metrics-api-with-grafana select-config snippets open-docs log-level logs open-ccloud-connector-in-browser translate connect-migration-utility create-or-update update edit alter
 
   if [[ $completion_current == -* ]]; then
     completion_flag_candidates --help "$completion_current" --help -h
@@ -246105,6 +246591,21 @@ playground_connect_completion() {
         playground_connect_config_topic_completion "$completion_current" "$@"
         return
         ;;
+      health)
+        shift
+        playground_connect_health_completion "$completion_current" "$@"
+        return
+        ;;
+      leader)
+        shift
+        playground_connect_leader_completion "$completion_current" "$@"
+        return
+        ;;
+      plugins)
+        shift
+        playground_connect_plugins_completion "$completion_current" "$@"
+        return
+        ;;
       --help | -h)
         completion_blocked_flags["--help"]=1
         shift
@@ -246114,7 +246615,7 @@ playground_connect_completion() {
         ;;
     esac
   done
-  completion_candidates "$completion_current" describe config-topic
+  completion_candidates "$completion_current" describe config-topic health leader plugins
 
   if [[ $completion_current == -* ]]; then
     completion_flag_candidates --help "$completion_current" --help -h
@@ -246237,6 +246738,169 @@ playground_connect_config_topic_completion() {
     completion_flag_candidates --config-topic "$completion_current" --config-topic
     completion_flag_candidates --limit "$completion_current" --limit
     completion_flag_candidates --json "$completion_current" --json
+  fi
+
+}
+
+# :command.completion_function
+playground_connect_health_completion() {
+  local completion_current="$1"
+  shift
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --help | -h)
+        completion_blocked_flags["--help"]=1
+        shift
+        ;;
+      --cluster)
+        shift
+        if [[ $# -eq 0 ]]; then
+          local -a completion_values=(
+            "us"
+            "europe"
+          )
+          completion_candidates "$completion_current" "${completion_values[@]}"
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--cluster"]=1
+
+        ;;
+      --worker)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--worker"]=1
+
+        ;;
+      --wait-healthy)
+        completion_blocked_flags["--wait-healthy"]=1
+
+        shift
+        ;;
+      --max-wait)
+        shift
+        if [[ $# -eq 0 ]]; then
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--max-wait"]=1
+
+        ;;
+      --json)
+        completion_blocked_flags["--json"]=1
+
+        shift
+        ;;
+      *)
+        return
+        ;;
+    esac
+  done
+
+  if [[ $completion_current == -* ]]; then
+    completion_flag_candidates --help "$completion_current" --help -h
+    completion_flag_candidates --cluster "$completion_current" --cluster
+    completion_flag_candidates --worker "$completion_current" --worker
+    completion_flag_candidates --wait-healthy "$completion_current" --wait-healthy
+    completion_flag_candidates --max-wait "$completion_current" --max-wait
+    completion_flag_candidates --json "$completion_current" --json
+  fi
+
+}
+
+# :command.completion_function
+playground_connect_leader_completion() {
+  local completion_current="$1"
+  shift
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --help | -h)
+        completion_blocked_flags["--help"]=1
+        shift
+        ;;
+      --cluster)
+        shift
+        if [[ $# -eq 0 ]]; then
+          local -a completion_values=(
+            "us"
+            "europe"
+          )
+          completion_candidates "$completion_current" "${completion_values[@]}"
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--cluster"]=1
+
+        ;;
+      *)
+        return
+        ;;
+    esac
+  done
+
+  if [[ $completion_current == -* ]]; then
+    completion_flag_candidates --help "$completion_current" --help -h
+    completion_flag_candidates --cluster "$completion_current" --cluster
+  fi
+
+}
+
+# :command.completion_function
+playground_connect_plugins_completion() {
+  local completion_current="$1"
+  shift
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --help | -h)
+        completion_blocked_flags["--help"]=1
+        shift
+        ;;
+      --verbose | -v)
+        completion_blocked_flags["--verbose"]=1
+
+        shift
+        ;;
+      --all)
+        completion_blocked_flags["--all"]=1
+
+        shift
+        ;;
+      --cluster)
+        shift
+        if [[ $# -eq 0 ]]; then
+          local -a completion_values=(
+            "us"
+            "europe"
+          )
+          completion_candidates "$completion_current" "${completion_values[@]}"
+
+          return
+        fi
+        shift
+        completion_blocked_flags["--cluster"]=1
+
+        ;;
+      *)
+        return
+        ;;
+    esac
+  done
+
+  if [[ $completion_current == -* ]]; then
+    completion_flag_candidates --help "$completion_current" --help -h
+    completion_flag_candidates --verbose "$completion_current" --verbose -v
+    completion_flag_candidates --all "$completion_current" --all
+    completion_flag_candidates --cluster "$completion_current" --cluster
   fi
 
 }
@@ -248233,6 +248897,9 @@ run() {
     "connect") playground_connect_command ;;
     "connect describe") playground_connect_describe_command ;;
     "connect config-topic") playground_connect_config_topic_command ;;
+    "connect health") playground_connect_health_command ;;
+    "connect leader") playground_connect_leader_command ;;
+    "connect plugins") playground_connect_plugins_command ;;
     "ec2") playground_ec2_command ;;
     "ec2 create") playground_ec2_create_command ;;
     "ec2 delete") playground_ec2_delete_command ;;

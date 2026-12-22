@@ -102,7 +102,7 @@ Last heartbeat (seconds ago)|kafka.connect:type=connect-coordinator-metrics,clie
     # one failed rebalance when a worker starts (its first join, before the group coordinator is ready) is normal
     log "🎓 rebalances keep growing (rebalances per hour), last rebalance seconds ago stays small: the workers rebalance in a loop,"
     log "   see playground connector history and playground container logs -c <worker> --errors"
-    log "🎓 the leader of the workers: playground connector display-leader-name"
+    log "🎓 the leader of the workers: playground connect leader"
     log "🎓 the tasks of one connector: playground connector metrics --connector <name>"
     exit 0
 fi

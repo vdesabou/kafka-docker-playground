@@ -31,7 +31,6 @@ help: |-
     display-metrics-api     Telemetry API metrics (fully managed)
     display-metrics-api-with-grafana
                             the same, plotted in Grafana
-    display-leader-name     the leader of the connect workers
     open-ccloud-connector-in-browser
                             its page in the Confluent Cloud console
     benchmark               records per second, vs the previous run
@@ -54,7 +53,6 @@ help: |-
     show-config-parameters  every parameter the plugin accepts
     select-config           pick parameters interactively
     snippets                converter (or data format) and dlq config
-    plugins                 plugins installed (--all: transforms...)
     versions                installed version vs latest on Confluent Hub
     sourcecode              the source on GitHub, grep it, diff versions
     open-docs               open the Confluent documentation
@@ -69,6 +67,9 @@ help: |-
     translate               self managed config to fully managed config
     connect-migration-utility
                             discovery, then migrate with the offsets
+
+  🏗️ The Connect cluster (workers, leader, health, installed plugins, config
+  topic): playground connect
 
   Without --connector, commands apply to every connector of the example,
   which is usually what you want since most examples run only one.
@@ -1262,15 +1263,9 @@ commands:
     - playground connector offsets get-offsets-request-status --connector MySinkConnector
 
 - name: plugins
+  private: true
   help: |-
-    🎨 Show all connector plugins installed. You can also display transforms, converters and predicates using --all flag
-
-    The first thing to check when a connector fails to be created with
-    "Failed to find any class that implements Connector": the class you
-    asked for is not in this list, so the plugin was not installed or not
-    picked up from the plugin path.
-
-    ☁️ Fully managed: supported, without --all (the plugins available in Confluent Cloud)
+    🎨 Moved to 'playground connect plugins' (kept for the scripts that call it)
   flags:
   - import: src/flags/verbose.yml
   - long: --all
@@ -1278,9 +1273,6 @@ commands:
     help: |-
       🌕 Show also transforms, converters, predicates available
   - import: src/flags/cluster.yml
-  examples:
-  - playground connector plugins
-  - playground connector plugins --all
 
 - name: pause
   help: |-
@@ -2867,79 +2859,38 @@ commands:
   - playground connector open-ccloud-connector-in-browser --connector MySinkConnector --only-show-url
 
 - name: display-leader-name
+  private: true
   help: |-
-    👑 Display Connect Worker leader name using JMX MBean leader-name from kafka.connect:type=connect-worker-rebalance-metrics
-
-    This is useful when you have multiple connect workers and want to know which one is the leader.
-
-    For self managed connectors, it reads the leader-name attribute with "playground get-jmx-metrics --container <worker> --domain kafka.connect" on each running connect worker (connect, connect2, connect3, or the connect-N pods on cfk) until one answers.
-
-    For Fully Managed connectors, this is not available as JMX is not accessible.
-
-    ☁️ Fully managed: not supported
+    👑 Moved to 'playground connect leader' (kept for the scripts that call it)
   flags:
   - import: src/flags/cluster.yml
-  examples:
-  - playground connector display-leader-name
 
 - name: worker-health
+  private: true
   help: |-
-    🩺 Health of the Connect workers (GET /health, KIP-1017)
-
-    Says whether each worker is able to work, which "curl /connectors" does
-    not: the health endpoint is served by the herder tick thread, the same
-    thread that reads the config topic, runs the rebalances and answers the
-    connector endpoints.
-
-      - ✅ 200 healthy: startup is done and the worker answers
-      - ⏳ 503 starting: startup is not finished (reading the internal
-        topics, joining the group). Every other endpoint fails meanwhile,
-        usually with "Cannot complete request momentarily due to no known
-        leader URL"
-      - ❌ 500 unhealthy: startup is done, but the thread did not answer
-        within the 10 seconds the endpoint waits: it is blocked, and the
-        /connectors endpoints hang or time out too
-      - 💀 no answer at all: the REST API does not listen (the container is
-        starting or gone)
-
-    Checks connect, connect2 and connect3 when they run (--worker for one of
-    them), the port-forwarded service on cfk. Exits 1 when a worker is not
-    healthy, so it can gate a script, with --wait-healthy to wait for the
-    workers to be up.
-
-    The endpoint needs Apache Kafka 3.9 / CP 7.9 or later (🤷 404 before
-    that).
-
-    ☁️ Fully managed: not supported
-
-    🍪 Deep dive: https://kafka-docker-playground.io/#/deep-dive-connector-troubleshooting
+    🩺 Moved to 'playground connect health' (kept for the scripts that call it)
   flags:
   - import: src/flags/cluster.yml
   - long: --worker
     arg: worker
     required: false
     help: |-
-      🔍 Only this worker (connect, connect2, connect3), instead of every running one
+      🔍 Only this worker
   - long: --wait-healthy
     required: false
     help: |-
-      ⏳ Wait until every worker is healthy (up to --max-wait seconds)
+      ⏳ Wait until every worker is healthy
   - long: --max-wait
     arg: max-wait
     required: false
     validate: integer
     default: "120"
     help: |-
-      ⏳ Maximum time to wait with --wait-healthy, in seconds (default 120)
+      ⏳ Maximum time to wait with --wait-healthy, in seconds
   - long: --json
     required: false
     help: |-
-      📜 Output as json, one entry per worker (http_code, status, message, healthy)
-  examples:
-  - playground connector worker-health
-  - playground connector worker-health --worker connect2
-  - playground connector worker-health --wait-healthy --max-wait 180
-  - playground connector worker-health --json
+      📜 Output as json
 
 - name: translate
   help: |

@@ -39,7 +39,7 @@ install_additional_connector_version "$OLDER_VERSION" confluentinc/kafka-connect
 playground start-environment --environment "${PLAYGROUND_ENVIRONMENT}" --docker-compose-override-file "${PWD}/docker-compose.plaintext.yml"
 
 log "🎨 Both versions of HttpSinkConnector are installed on the worker ($OLDER_VERSION and $LATEST_VERSION)"
-playground connector plugins | tee /tmp/http-plugin-versions-plugins.txt
+playground connect plugins | tee /tmp/http-plugin-versions-plugins.txt
 nb_versions=$(grep -c "io.confluent.connect.http.HttpSinkConnector " /tmp/http-plugin-versions-plugins.txt || true)
 if [ "$nb_versions" != "2" ]
 then

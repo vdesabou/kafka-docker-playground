@@ -61,7 +61,7 @@ else
       if [ $use_health -eq 1 ]
       then
         # what the worker says of itself: 503 starting (startup not finished), 500 unhealthy (herder thread blocked),
-        # 000 no answer at all. 'playground connector worker-health' explains each of them
+        # 000 no answer at all. 'playground connect health' explains each of them
         logerror "❌ GET /health: ${health_code} ${health_status:-} ${health_message:-}"
       fi
       # -S -w: show the curl error (for example "Operation timed out") or the HTTP status, not only the body

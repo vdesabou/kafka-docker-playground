@@ -73,6 +73,9 @@ then
 fi
 set -e
 
+# GET /health of each worker (KIP-1017): a worker can answer /connectors from memory while its herder thread is blocked
+playground connect health --json > "$tmp_dir/health.json" 2> /dev/null || true
+
 log "📦 Describing the internal topics $config_topic, $offset_topic, $status_topic"
 for t in "$config_topic" "$offset_topic" "$status_topic"
 do
