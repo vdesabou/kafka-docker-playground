@@ -2198,7 +2198,7 @@ playground_state_del_usage() {
 playground_config_usage() {
   if [[ -n $long_usage ]]; then
     printf "playground config\n\n"
-    printf "  ⚙️ Configure CLI\n  \n  Your preferences, kept between sessions:\n  \n    editor <name>                      the editor every command opens files\n                                       with (code, vi, nano...)\n    folder_zip_or_jar <dir>...         where to look for connector zips and\n                                       jars, in addition to the current\n                                       folder\n    clipboard true|false               copy connector config to the\n                                       clipboard (macOS only)\n    container-kill-all-before-run      kill every container before each run,\n                                       or just stop the example\n    cleanup-ccloud-resources-after-run delete the Confluent Cloud connectors\n                                       and topics of the last ccloud run on\n                                       stop and before the next run\n                                       (ask, true or false)\n    check-and-update-repo-version      warn when your clone is out of date\n    account-check-before-run           playground account <provider> check\n                                       before the run (true by default)\n    run-log true|false                 write a masked log of each\n                                       'playground run' to share it\n    run-log-folder <dir>               where to write the run logs\n    open-diagnose-report-on-failure    open the HTML report of the 'connector\n                                       diagnose' run when a connector fails\n                                       (true or false)\n    display-last-updated-connector-plugins\n                                       list the connector plugins released\n                                       recently at the end of a\n                                       self-managed run (true or false,\n                                       -days <n>, -vendor <vendor|all>)\n    open-ccloud-connector-in-browser   open fully managed connectors, and in\n    open-grafana-in-browser            which browser\n  \n  🎓 Tip: all of them can also be changed from the '🔧 CLI preferences'\n  entry of the 'playground run' menu.\n\n"
+    printf "  ⚙️ Configure CLI\n  \n  Your preferences, kept between sessions:\n  \n    editor <name>                      the editor every command opens files\n                                       with (code, vi, nano...)\n    folder_zip_or_jar <dir>...         where to look for connector zips and\n                                       jars, in addition to the current\n                                       folder\n    clipboard true|false               copy connector config to the\n                                       clipboard (macOS only)\n    container-kill-all-before-run      kill every container before each run,\n                                       or just stop the example\n    cleanup-ccloud-resources-after-run delete the Confluent Cloud connectors\n                                       and topics of the last ccloud run on\n                                       stop and before the next run\n                                       (ask, true or false)\n    check-and-update-repo-version      warn when your clone is out of date\n    account-check-before-run           playground account <provider> check\n                                       before the run (true by default)\n    ccloud-api-key-expiration-days     lifetime of the Confluent Cloud API\n                                       keys the playground stores and reuses\n                                       (30 by default, 0: no expiration)\n    run-log true|false                 write a masked log of each\n                                       'playground run' to share it\n    run-log-folder <dir>               where to write the run logs\n    open-diagnose-report-on-failure    open the HTML report of the 'connector\n                                       diagnose' run when a connector fails\n                                       (true or false)\n    display-last-updated-connector-plugins\n                                       list the connector plugins released\n                                       recently at the end of a\n                                       self-managed run (true or false,\n                                       -days <n>, -vendor <vendor|all>)\n    open-ccloud-connector-in-browser   open fully managed connectors, and in\n    open-grafana-in-browser            which browser\n  \n  🎓 Tip: all of them can also be changed from the '🔧 CLI preferences'\n  entry of the 'playground run' menu.\n\n"
   else
     printf "playground config - ⚙️ Configure CLI\n\n"
   fi
@@ -2223,6 +2223,7 @@ playground_config_usage() {
   printf "  %s   🗂️ folder of the run logs\n" "$(green "run-log-folder")                               "
   printf "  %s   🩺 open the HTML report when a connector fails (default true)\n" "$(green "open-diagnose-report-on-failure")              "
   printf "  %s   🆕 at the end of a self-managed connector run, list the connector plugins released recently on Confluent Hub (default false)\n" "$(green "display-last-updated-connector-plugins")       "
+  printf "  %s   ⏳ lifetime in days of the Confluent Cloud API keys that the playground stores and reuses: CLUSTER_CREDS and SCHEMA_REGISTRY_CREDS (playground.ini, the cluster configs cache, playground account ccloud setup) and the Flink API key of playground flink sql\n" "$(green "ccloud-api-key-expiration-days")               "
   printf "  %s   📅 number of days to look back for display-last-updated-connector-plugins\n" "$(green "display-last-updated-connector-plugins-days")  "
   printf "  %s   🏢 vendor of the connector plugins listed by display-last-updated-connector-plugins\n" "$(green "display-last-updated-connector-plugins-vendor")"
   printf "  %s   🧹 delete the Confluent Cloud resources left by the last ccloud example\n" "$(green "cleanup-ccloud-resources-after-run")           "
@@ -2913,6 +2914,47 @@ playground_config_display_last_updated_connector_plugins_usage() {
     printf "%s\n" "$(bold "Examples")"
     printf "  playground config display-last-updated-connector-plugins false\n"
     printf "  playground config display-last-updated-connector-plugins true\n"
+    echo
+
+  fi
+}
+
+# :command.usage
+playground_config_ccloud_api_key_expiration_days_usage() {
+  if [[ -n $long_usage ]]; then
+    printf "playground config ccloud-api-key-expiration-days\n\n"
+    printf "  ⏳ lifetime in days of the Confluent Cloud API keys that the playground stores\n  and reuses: CLUSTER_CREDS and SCHEMA_REGISTRY_CREDS (playground.ini, the\n  cluster configs cache, playground account ccloud setup) and the Flink API key\n  of playground flink sql\n  \n  Default is 30. 0: no expiration (unless the organization sets a maximum API\n  key expiration). Otherwise at least 14.\n  \n  A stored key that expires within 7 days is replaced by the next run (same\n  resource and owner, written where the old one is kept: playground.ini, or the\n  secrets store with playground secrets set, which also updates the GitHub\n  Actions secret when secrets.github-repo is set); the old key is not deleted,\n  it expires by itself. A key exported in your shell only gets a warning, and so\n  does CI, which cannot update its own secrets: a local run within the 7 days\n  replaces and pushes them. Requires Confluent CLI 4.85.0 or later (confluent\n  api-key create --expires-at), checked before any key is created.\n  \n  Keys that a run deletes itself (ccloud/tableflow, ccloud/rtce…) always expire\n  the next day.\n\n"
+  else
+    printf "playground config ccloud-api-key-expiration-days - ⏳ lifetime in days of the Confluent Cloud API keys that the playground stores and reuses: CLUSTER_CREDS and SCHEMA_REGISTRY_CREDS (playground.ini, the cluster configs cache, playground account ccloud setup) and the Flink API key of playground flink sql\n\n"
+  fi
+
+  printf "%s\n" "$(bold "== Usage ==")"
+  printf "  playground config ccloud-api-key-expiration-days DAYS\n"
+  printf "  playground config ccloud-api-key-expiration-days --help | -h\n"
+  echo
+
+  # :command.long_usage
+  if [[ -n "$long_usage" ]]; then
+    # :command.usage_options
+    printf "%s\n" "$(bold "== Options ==")"
+
+    # :command.usage_fixed_flags
+    printf "  %s\n" "$(magenta "--help, -h")"
+    printf "    Show this help\n"
+    echo
+
+    # :command.usage_args
+    printf "%s\n" "$(bold "== Arguments ==")"
+
+    # :argument.usage
+    printf "  %s\n" "$(blue "DAYS")"
+    printf "    days\n"
+    echo
+
+    # :command.usage_examples
+    printf "%s\n" "$(bold "Examples")"
+    printf "  playground config ccloud-api-key-expiration-days 90\n"
+    printf "  playground config ccloud-api-key-expiration-days 0\n"
     echo
 
   fi
@@ -48975,6 +49017,8 @@ function get_ccloud_flink_context () {
     logerror "❌ the confluent CLI is required for Confluent Cloud Flink statements: https://docs.confluent.io/confluent-cli/current/install.html"
     return 1
   fi
+  # creates a Flink API key with an expiration (confluent api-key create --expires-at)
+  check_confluent_version "$CONFLUENT_CLI_MIN_VERSION"
   ccloud_flink_env=$(playground state get ccloud.ENVIRONMENT 2>/dev/null)
   ccloud_flink_env=${ccloud_flink_env:-$ENVIRONMENT}
   ccloud_flink_cluster_name=$(playground state get ccloud.CLUSTER_NAME 2>/dev/null)
@@ -49036,7 +49080,8 @@ function get_ccloud_flink_context () {
 # organization id and Flink API key of the region, to read the statement results with the REST API: FLINK_API_KEY and
 # FLINK_API_SECRET when exported, else the key kept in the playground secrets store (playground secrets, outside the
 # repository: keychain, 1Password… see playground secrets backend) for this environment and region, else a new key owned
-# by the logged in user, stored there and reused by the next calls. Sets ccloud_flink_rest_url and ccloud_flink_rest_auth.
+# by the logged in user, stored there and reused by the next calls (it expires after playground config
+# ccloud-api-key-expiration-days days, 30 by default, and is replaced a few days before). Sets ccloud_flink_rest_url and ccloud_flink_rest_auth.
 # On CI (GITHUB_ACTIONS), or when the store fails, the new key cannot outlive the runner: it is kept in
 # ccloud_flink_ephemeral_key, reused by the next queries of the same call and deleted on exit (delete_ccloud_flink_ephemeral_key),
 # otherwise every CI run leaves one more key in the organization.
@@ -49062,6 +49107,13 @@ function get_ccloud_flink_api_key () {
     then
       key=$(secret_get_from_store FLINK_API_KEY 2>/dev/null)
       secret=$(secret_get_from_store FLINK_API_SECRET 2>/dev/null)
+      if [[ -n "$key" ]] && ccloud_api_key_expiring "$key"
+      then
+        # not deleted: it expires by itself, and another call may still use it
+        log "🔑 the Flink API key $key expires at the end of $(ccloud_api_key_expires_at "$key") (UTC): replacing it" >&2
+        key=""
+        secret=""
+      fi
     fi
   fi
   if [[ -z "$key" ]] || [[ -z "$secret" ]]
@@ -49078,6 +49130,9 @@ function get_ccloud_flink_api_key () {
     then
       # deleted when the call exits: expires tomorrow (UTC) too, in case that does not run
       expires_at_flags=$(ccloud_api_key_expires_at_flags)
+    else
+      # stored and reused: expires in ccloud_api_key_lifetime_days days, replaced before
+      expires_at_flags=$(ccloud_api_key_expires_at_flags "$(ccloud_api_key_lifetime_days)")
     fi
     created=$(confluent api-key create --resource flink "${ccloud_flink_location_flags[@]}" $expires_at_flags --description "kafka-docker-playground playground flink sql (${USER})" -o json 2>/dev/null)
     key=$(echo "$created" | jq -r '.api_key // empty' 2>/dev/null)
@@ -51070,6 +51125,45 @@ function read_secret_value_interactively () {
     return 1
   fi
   printf '%s' "$value"
+}
+
+#
+# 🐙 Push $1 (of profile $2) to the GitHub Actions secrets of the repository the workflows run in, when
+# secrets.github-repo is set. Used by `playground secrets set` and by the renewal of the Confluent Cloud API keys
+# (ccloud_renew_api_key_if_expiring). push-github reads the value from the store and gives it to gh on stdin: it is
+# never on a command line. Never fails: the value is already stored and rotated by then, and losing that outcome over
+# an expired gh token would be absurd.
+#
+# Opt in through a config key rather than a hardcoded username: `whoami` is the
+# same on the ec2 playground instances, where gh is usually not authenticated,
+# and an explicit OWNER/REPO means a clone of a fork can never be written to by
+# accident (push-github otherwise guesses the target from the remote).
+#
+#   playground config set secrets.github-repo vdesabou/kafka-docker-playground
+#
+# Not hooked in secret_store_value(): `secrets import` would fire one gh call per
+# line, and the "save this for next time" menu of `playground run` would quietly
+# publish to GitHub.
+#
+# Not from a throwaway store either: PLAYGROUND_SECRETS_DIR is how a test, a
+# deep dive lab or a demo isolates itself, and its dummy values must never
+# overwrite the real ones the workflows use. Nor on CI.
+#
+function secret_push_github_if_configured () {
+  local name="$1" profile="${2:-$(get_active_secret_profile)}" github_repo
+  github_repo=$(playground config get secrets.github-repo 2> /dev/null)
+  if [ -n "$github_repo" ] && [ -n "${PLAYGROUND_SECRETS_DIR:-}" ]
+  then
+    log "🐙 not pushed to $github_repo: PLAYGROUND_SECRETS_DIR points at another store"
+  elif [ -n "$github_repo" ] && [ -z "$GITHUB_RUN_NUMBER" ] && command -v gh > /dev/null 2>&1
+  then
+    if ! playground secrets push-github "$name" --repo "$github_repo" --profile "$profile"
+    then
+      logwarn "⚠️ $name was stored but could not be pushed to $github_repo"
+      logwarn "👉 playground secrets push-github $name"
+    fi
+  fi
+  return 0
 }
 
 #
@@ -53206,13 +53300,40 @@ function get_ansible_version() {
   ansible --version | grep "core" | cut -d'[' -f2 | cut -d']' -f1 | cut -d' ' -f 2
 }
 
+# minimum Confluent CLI for everything that creates Confluent Cloud API keys (bootstrap_ccloud_environment, playground flink
+# sql on Confluent Cloud, playground account ccloud setup): 4.85.0 has confluent api-key create --expires-at, which the
+# playground uses so that its keys expire and are rotated (ccloud_api_key_expires_at_flags, ccloud_renew_api_key_if_expiring).
+# CI installs the latest one
+CONFLUENT_CLI_MIN_VERSION="4.85.0"
+
+# the command that updates the Confluent CLI, for how it was installed: the Homebrew formula of the Confluent tap
+# (confluentinc/tap/cli) is updated by brew, 'confluent update' would be refused or undone by the next brew upgrade
+function confluent_cli_update_command () {
+  local path
+  path=$(command -v confluent 2> /dev/null)
+  path=$(readlink -f "$path" 2> /dev/null || echo "$path")
+  if [[ "$path" == */Cellar/cli/* ]]
+  then
+    echo "brew upgrade confluentinc/tap/cli"
+  elif [[ "$path" == */Caskroom/* ]] || [[ "$path" == */Cellar/confluent-cli/* ]]
+  then
+    echo "brew upgrade confluent-cli"
+  else
+    echo "confluent update --yes"
+  fi
+}
+
 function check_confluent_version() {
   REQUIRED_CONFLUENT_VER=${1:-"4.0.0"}
   CONFLUENT_VER=$(get_confluent_version)
 
   if version_gt $REQUIRED_CONFLUENT_VER $CONFLUENT_VER; then
-    log "confluent version ${REQUIRED_CONFLUENT_VER} or greater is required.  Current reported version: ${CONFLUENT_VER}"
-    echo 'To update run: confluent update'
+    logerror "❌ Confluent CLI ${REQUIRED_CONFLUENT_VER} or later is required, this one is ${CONFLUENT_VER}"
+    if [ "$REQUIRED_CONFLUENT_VER" == "$CONFLUENT_CLI_MIN_VERSION" ]
+    then
+      logerror "   it creates the API keys of the playground with an expiration (confluent api-key create --expires-at), so that they are rotated"
+    fi
+    logerror "👉 update it with: $(confluent_cli_update_command)"
     exit 1
   fi
 }
@@ -54911,6 +55032,15 @@ function ccloud_restore_cluster_configs_cache () {
       then
         continue
       fi
+      # the Schema Registry key of the cache, used when SCHEMA_REGISTRY_CREDS is not set: not when it is about to expire
+      local cached_sr_key
+      cached_sr_key=$(grep '^export SCHEMA_REGISTRY_BASIC_AUTH_USER_INFO=' "$(dirname "$info")/env.delta" 2> /dev/null | cut -d '"' -f 2 | cut -d ':' -f 1)
+      if [ -z "$SCHEMA_REGISTRY_CREDS" ] && [ -n "$cached_sr_key" ] && ccloud_api_key_expiring "$cached_sr_key"
+      then
+        log "⏳ the Schema Registry API key $cached_sr_key of the cached configs of cluster $CLUSTER_NAME expires at the end of $(ccloud_api_key_expires_at "$cached_sr_key") (UTC): generating them again"
+        rm -rf "$(dirname "$info")"
+        continue
+      fi
       cluster_id=$(ccloud_cache_info_get "$info" CLUSTER_ID)
       cache_dir=$(dirname "$info")
       break
@@ -54973,6 +55103,11 @@ function ccloud_reuse_known_schema_registry_creds () {
     then
       continue
     fi
+    if ccloud_api_key_expiring "${creds%%:*}"
+    then
+      log "⏳ not reusing the cached Schema Registry API key ${creds%%:*}: it expires at the end of $(ccloud_api_key_expires_at "${creds%%:*}") (UTC)"
+      continue
+    fi
     code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 -u "$creds" "$url/subjects")
     if [[ "$code" =~ ^(200|403)$ ]]
     then
@@ -55018,7 +55153,7 @@ function bootstrap_ccloud_environment () {
   local connect_migration_utility="$3"
   local ccloud_cluster_list=""
   local per_cloud_cluster_forced=""
-  local prefix name_var
+  local prefix name_var creds_origin=""
 
   DIR_UTILS="$( cd "$( dirname "${BASH_SOURCE[0]}" )" >/dev/null && pwd )"
   get_kafka_docker_playground_dir
@@ -55033,7 +55168,7 @@ function bootstrap_ccloud_environment () {
     ccloud_cluster_list=$(mktemp)
     confluent kafka cluster list --output json > "$ccloud_cluster_list" 2>&1 &
     local ccloud_cluster_list_pid=$!
-    check_confluent_version 4.32.0 || exit 1
+    check_confluent_version "$CONFLUENT_CLI_MIN_VERSION" || exit 1
     wait $ccloud_cluster_list_pid || true
     if grep -q -e "You must login to run that command" -e "Your session has expired" "$ccloud_cluster_list"
     then
@@ -55195,6 +55330,7 @@ function bootstrap_ccloud_environment () {
       CLUSTER_REGION=$(playground state get ccloud.CLUSTER_REGION)
       CLUSTER_CREDS=$(playground state get ccloud.CLUSTER_CREDS)
       SCHEMA_REGISTRY_CREDS=$(playground state get ccloud.SCHEMA_REGISTRY_CREDS)
+      creds_origin=state
       ;;
     n|N )
 
@@ -55212,6 +55348,10 @@ function bootstrap_ccloud_environment () {
       ;;
     esac
   fi
+
+  # stored keys about to expire: replaced before the cache lookup (keyed by the credentials: a new key regenerates the configs)
+  ccloud_renew_api_key_if_expiring CLUSTER_CREDS "$creds_origin"
+  ccloud_renew_api_key_if_expiring SCHEMA_REGISTRY_CREDS "$creds_origin"
 
   ccloud_check_schema_registry_creds_environment
 
@@ -55464,17 +55604,171 @@ function source_secrets_library () {
   fi
 }
 
-# flags of confluent api-key create for a key the run deletes itself: --expires-at tomorrow (a UTC date, the minimum: the
-# key stays valid until 23:59:59 UTC of that day), a safety net when the cleanup does not run (crash, timeout, kill).
-# Needs Confluent CLI 4.85.0 or later: with an older one nothing is printed, the key does not expire and the cleanup
-# still deletes it. Unquoted on purpose: confluent api-key create --resource global $(ccloud_api_key_expires_at_flags) ...
+# a UTC date $1 days from today (YYYY-MM-DD), with GNU or BSD date
+function ccloud_utc_date_in_days () {
+  date -u -d "+$1 day" +%F 2> /dev/null || date -u -v+"$1"d +%F
+}
+
+# flags of confluent api-key create for an expiration $1 days from today (UTC, the key stays valid until 23:59:59 UTC of
+# that day), 1 by default: a key the run deletes itself, the expiration is a safety net when the cleanup does not run
+# (crash, timeout, kill). 0: no expiration. Needs Confluent CLI 4.85.0 or later, which the entry points require
+# (check_confluent_version "$CONFLUENT_CLI_MIN_VERSION"): when called with an older one anyway, nothing is printed
+# and the key does not expire. Unquoted on purpose: confluent api-key create --resource global $(ccloud_api_key_expires_at_flags) ...
 function ccloud_api_key_expires_at_flags () {
+  local days="${1:-1}"
+  [ "$days" == "0" ] && return 0
   if confluent api-key create --help 2>&1 | grep -q -- "--expires-at"
   then
-    echo "--expires-at $(date -u -d '+1 day' +%F 2> /dev/null || date -u -v+1d +%F)"
-  else
+    echo "--expires-at $(ccloud_utc_date_in_days "$days")"
+  elif [ "$days" == "1" ]
+  then
     logwarn "⏳ Confluent CLI older than 4.85.0 (no api-key create --expires-at): the API key does not expire, the cleanup deletes it" >&2
   fi
+}
+
+# lifetime in days of the API keys that the playground stores and reuses (CLUSTER_CREDS, SCHEMA_REGISTRY_CREDS, the
+# Flink API key, playground account ccloud setup): playground config ccloud-api-key-expiration-days, 30 by default, 0 for
+# no expiration. They are replaced automatically CCLOUD_API_KEY_RENEW_DAYS days before they expire
+CCLOUD_API_KEY_RENEW_DAYS=7
+function ccloud_api_key_lifetime_days () {
+  local days
+  days=$(playground config get ccloud-api-key-expiration-days 2> /dev/null)
+  if ! [[ "$days" =~ ^[0-9]+$ ]]
+  then
+    days=30
+  fi
+  echo "$days"
+}
+
+# expiration date of an API key (YYYY-MM-DD), "never", or nothing when it is unknown (Confluent CLI older than 4.85.0,
+# key of another organization). Kept in playground.ini (ccloud.api_key_expires_at_<key>): one describe per key
+function ccloud_api_key_expires_at () {
+  local key="$1" value
+  [ -n "$key" ] || return 0
+  value=$(playground state get "ccloud.api_key_expires_at_$key" 2> /dev/null)
+  if [ -z "$value" ]
+  then
+    confluent api-key create --help 2>&1 | grep -q -- "--expires-at" || return 0
+    value=$(confluent api-key describe "$key" -o json 2> /dev/null | jq -r '(if type == "array" then .[0] else . end) | if .key == null then empty else (.expires_at // "never") end' 2> /dev/null || true)
+    [ -n "$value" ] || return 0
+    playground state set "ccloud.api_key_expires_at_$key" "$value"
+  fi
+  echo "$value"
+}
+
+# true when the API key $1 expires within CCLOUD_API_KEY_RENEW_DAYS days, or has expired
+function ccloud_api_key_expiring () {
+  local expires_at
+  expires_at=$(ccloud_api_key_expires_at "$1")
+  [[ "$expires_at" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || return 1
+  [[ ! "$expires_at" > "$(ccloud_utc_date_in_days "$CCLOUD_API_KEY_RENEW_DAYS")" ]]
+}
+
+# $1: CLUSTER_CREDS or SCHEMA_REGISTRY_CREDS (key:secret). When its API key expires within CCLOUD_API_KEY_RENEW_DAYS days:
+# a new key for the same resource and owner, expiring in ccloud_api_key_lifetime_days days, written where the playground
+# keeps the old one (the secrets store, under every name holding it, or playground.ini when $2 is "state") and exported.
+# The secrets store is written with playground secrets set, which also pushes the GitHub Actions secret when
+# secrets.github-repo is set (CI uses the same keys). The old key is not deleted (an environment still running, or CI
+# until then, may use it): it expires by itself. A key the playground does not keep (exported in the shell, a GitHub
+# Actions secret on CI, which cannot update its own secrets) only gets a warning
+function ccloud_renew_api_key_if_expiring () {
+  # handles a secret: never traced, even when the run uses set -x (restored after)
+  local xtrace_was_on=0 rc
+  if [[ $- == *x* ]]
+  then
+    xtrace_was_on=1
+    set +x
+  fi
+  ccloud_renew_api_key_if_expiring_untraced "$@"
+  rc=$?
+  if [ $xtrace_was_on -eq 1 ]
+  then
+    set -x
+  fi
+  return $rc
+}
+
+function ccloud_renew_api_key_if_expiring_untraced () {
+  local var="$1" origin="$2" creds key expires_at info owner resource description new_json new_key new_secret new_creds name
+  creds="${!var}"
+  key="${creds%%:*}"
+  [ -n "$key" ] && [ "$key" != "$creds" ] || return 0
+  ccloud_api_key_expiring "$key" || return 0
+  expires_at=$(ccloud_api_key_expires_at "$key")
+
+  source_secrets_library
+  local names=("$var")
+  if [ "$var" == "CLUSTER_CREDS" ]
+  then
+    names+=(AWS_CLUSTER_CREDS GCP_CLUSTER_CREDS AZURE_CLUSTER_CREDS AWS_DATABRICKS_CLUSTER_CREDS)
+  fi
+  local stored=()
+  if type secret_get_from_store > /dev/null 2>&1
+  then
+    for name in "${names[@]}"
+    do
+      if [ "$(secret_get_from_store "$name" 2> /dev/null)" == "$creds" ]
+      then
+        stored+=("$name")
+      fi
+    done
+  fi
+  if [ -n "$GITHUB_RUN_NUMBER" ] || { [ ${#stored[@]} -eq 0 ] && [ "$origin" != "state" ]; }
+  then
+    if [ -n "$GITHUB_RUN_NUMBER" ]
+    then
+      # CI cannot update its own secrets: a local run replaces the key in the secrets store and pushes it
+      logwarn "⏳ the API key $key of $var expires at the end of $expires_at (UTC): run a ccloud example (or playground account ccloud setup) where it is kept in the secrets store with secrets.github-repo set, it is replaced there and pushed to the GitHub Actions secret"
+    else
+      logwarn "⏳ the API key $key of $var expires at the end of $expires_at (UTC), and it is not kept by the playground (exported in the shell): replace it"
+    fi
+    return 0
+  fi
+
+  info=$(confluent api-key describe "$key" -o json 2> /dev/null | jq -c 'if type == "array" then .[0] else . end' 2> /dev/null || true)
+  owner=$(echo "$info" | jq -r '.owner // empty' 2> /dev/null)
+  resource=$(echo "$info" | jq -r '.resource // empty' 2> /dev/null)
+  description=$(echo "$info" | jq -r '.description // empty' 2> /dev/null)
+  if [ -z "$resource" ]
+  then
+    logwarn "⏳ the API key $key of $var expires at the end of $expires_at (UTC), and its resource could not be read (confluent api-key describe $key): replace it"
+    return 0
+  fi
+  local owner_flags=()
+  if [[ "$owner" == sa-* ]]
+  then
+    owner_flags=(--service-account "$owner")
+  fi
+  new_json=$(confluent api-key create --resource "$resource" "${owner_flags[@]}" ${ENVIRONMENT:+--environment "$ENVIRONMENT"} $(ccloud_api_key_expires_at_flags "$(ccloud_api_key_lifetime_days)") --description "${description:-kafka-docker-playground $var (${USER})}" -o json 2> /dev/null || true)
+  new_key=$(echo "$new_json" | jq -r '.api_key // empty' 2> /dev/null)
+  new_secret=$(echo "$new_json" | jq -r '.api_secret // empty' 2> /dev/null)
+  if [ -z "$new_key" ] || [ -z "$new_secret" ]
+  then
+    logwarn "⏳ the API key $key of $var expires at the end of $expires_at (UTC), and a new key for $resource could not be created: replace it"
+    return 0
+  fi
+  new_creds="$new_key:$new_secret"
+  local out stored_ok=()
+  for name in "${stored[@]}"
+  do
+    # secret_store_value, not 'playground secrets set --value': the secret is never on a command line (ps). Then the
+    # GitHub Actions secret, as playground secrets set does when secrets.github-repo is set: CI uses the same keys and
+    # gets the new one before the old one expires. stdin may be the heredoc of an example: a 1Password CLI reading it
+    # would fail. Outputs are printed with the secret masked, in case a backend error repeats it
+    if ! out=$(secret_store_value "$name" "$new_creds" "" secret < /dev/null 2>&1)
+    then
+      logwarn "could not store the new API key $new_key in $name of the secrets store: ${out//$new_secret/<secret>}"
+    else
+      stored_ok+=("$name")
+      out=$(secret_push_github_if_configured "$name" < /dev/null 2>&1)
+      printf '%s\n' "${out//$new_secret/<secret>}" | grep -e "🐙" -e "⚠️" -e "👉" >&2 || true
+    fi
+    export "$name=$new_creds"
+  done
+  export "$var=$new_creds"
+  playground state set "ccloud.$var" "$new_creds"
+  playground state set "ccloud.api_key_expires_at_$new_key" "$(echo "$new_json" | jq -r '.expires_at // "never"')"
+  log "🔑 the API key $key of $var expires at the end of $expires_at (UTC): replaced by $new_key (${owner:-you}, $resource), stored in ${stored_ok[*]:-playground.ini${stored[*]:+ only (not in the secrets store, see above)}}${stored_ok[*]:+ (secrets store, and GitHub Actions secrets when secrets.github-repo is set)}. The old key is not deleted, it expires by itself"
 }
 
 function create_ccloud_connector() {
@@ -57298,7 +57592,8 @@ function ccloud::create_credentials_resource() {
   SERVICE_ACCOUNT_ID=$1
   RESOURCE=$2
 
-  OUTPUT=$(confluent api-key create --service-account $SERVICE_ACCOUNT_ID --resource $RESOURCE ${ENVIRONMENT:+--environment $ENVIRONMENT} -o json)
+  # reused by the next runs (playground.ini, cache): expires in ccloud_api_key_lifetime_days days, renewed before
+  OUTPUT=$(confluent api-key create --service-account $SERVICE_ACCOUNT_ID --resource $RESOURCE ${ENVIRONMENT:+--environment $ENVIRONMENT} $(ccloud_api_key_expires_at_flags "$(ccloud_api_key_lifetime_days)") -o json)
   API_KEY_SA=$(echo "$OUTPUT" | jq -r ".api_key")
   API_SECRET_SA=$(echo "$OUTPUT" | jq -r ".api_secret")
   echo "${API_KEY_SA}:${API_SECRET_SA}"
@@ -57617,7 +57912,7 @@ function ccloud::setup_schema_registry() {
     else
       # owned by the logged-in user (who could create the role binding of a service account, so has the access):
       # no service account left behind. Found again with 'playground cloud-resources ccloud list'
-      sr_creds=$(confluent api-key create --resource "$sr_cluster" --environment "$ENVIRONMENT" --description "kafka-docker-playground SCHEMA_REGISTRY_CREDS (${USER})" -o json | jq -r '"\(.api_key):\(.api_secret)"')
+      sr_creds=$(confluent api-key create --resource "$sr_cluster" --environment "$ENVIRONMENT" $(ccloud_api_key_expires_at_flags "$(ccloud_api_key_lifetime_days)") --description "kafka-docker-playground SCHEMA_REGISTRY_CREDS (${USER})" -o json | jq -r '"\(.api_key):\(.api_secret)"')
       sr_created_for_user=1
     fi
     if [[ -z "${sr_creds%%:*}" ]] || [[ "${sr_creds%%:*}" == "null" ]]
@@ -64246,6 +64541,21 @@ playground_config_display_last_updated_connector_plugins_command() {
 }
 
 # :command.function
+playground_config_ccloud_api_key_expiration_days_command() {
+
+  # src/commands/config/ccloud-api-key-expiration-days.sh
+  days="${args[days]}"
+  if [ "$days" != "0" ] && [ "$days" -lt 14 ]
+  then
+    logerror "❌ ccloud-api-key-expiration-days must be 0 (no expiration) or at least 14: stored keys are replaced 7 days before they expire"
+    exit 1
+  fi
+  log "⏳ configuring ccloud-api-key-expiration-days with $days"
+  playground config set ccloud-api-key-expiration-days "$days"
+
+}
+
+# :command.function
 playground_config_display_last_updated_connector_plugins_days_command() {
 
   # src/commands/config/display-last-updated-connector-plugins-days.sh
@@ -64309,42 +64619,8 @@ playground_secrets_set_command() {
 
   secret_store_value "$name" "$value" "$profile" "$force"
 
-  #
-  # 🐙 Keep the GitHub Actions configuration in sync, for whoever maintains the
-  # repository the workflows run in.
-  #
-  # Opt in through a config key rather than a hardcoded username: `whoami` is the
-  # same on the ec2 playground instances, where gh is usually not authenticated,
-  # and an explicit OWNER/REPO means a clone of a fork can never be written to by
-  # accident (push-github otherwise guesses the target from the remote).
-  #
-  #   playground config set secrets.github-repo vdesabou/kafka-docker-playground
-  #
-  # Hooked here and not in secret_store_value(): `secrets import` would fire one
-  # gh call per line, and the "save this for next time" menu of `playground run`
-  # would quietly publish to GitHub.
-  #
-  #
-  # Not from a throwaway store either: PLAYGROUND_SECRETS_DIR is how a test, a
-  # deep dive lab or a demo isolates itself, and its dummy values must never
-  # overwrite the real ones the workflows use.
-  #
-  github_repo=$(playground config get secrets.github-repo 2> /dev/null)
-  if [ -n "$github_repo" ] && [ -n "${PLAYGROUND_SECRETS_DIR:-}" ]
-  then
-      log "🐙 not pushed to $github_repo: PLAYGROUND_SECRETS_DIR points at another store"
-  elif [ -n "$github_repo" ] && [ -z "$GITHUB_RUN_NUMBER" ] && command -v gh > /dev/null 2>&1
-  then
-      #
-      # Never fail `secrets set` on this: the value is already stored and rotated
-      # by now, and losing that outcome over an expired gh token would be absurd.
-      #
-      if ! playground secrets push-github "$name" --repo "$github_repo" --profile "$profile"
-      then
-          logwarn "⚠️ $name was stored but could not be pushed to $github_repo"
-          logwarn "👉 playground secrets push-github $name"
-      fi
-  fi
+  # 🐙 the GitHub Actions secret too, when secrets.github-repo is set (see secret_push_github_if_configured)
+  secret_push_github_if_configured "$name" "$profile"
 
 }
 
@@ -65583,6 +65859,9 @@ playground_account_ccloud_setup_command() {
       log "🐛📂 not deleting tmp dir $tmp_dir"
   fi
 
+  # creates API keys with an expiration (confluent api-key create --expires-at)
+  check_confluent_version "$CONFLUENT_CLI_MIN_VERSION"
+
   if ! confluent environment list -o json > "$tmp_dir/environments.json" 2> "$tmp_dir/error.txt"
   then
       if grep -q -e "You must login" -e "Your session has expired" "$tmp_dir/error.txt"
@@ -65608,12 +65887,19 @@ playground_account_ccloud_setup_command() {
       local creds key
       creds=$(secret_get_from_store "$1" "$profile" 2> /dev/null) || return 1
       key="${creds%%:*}"
-      [ -n "$key" ] && [ -n "${creds#*:}" ] && jq -e --arg k "$key" --arg r "$2" 'any(.[]; .key == $k and .resource == $r)' "$tmp_dir/api-keys.json" > /dev/null
+      [ -n "$key" ] && [ -n "${creds#*:}" ] && jq -e --arg k "$key" --arg r "$2" 'any(.[]; .key == $k and .resource == $r)' "$tmp_dir/api-keys.json" > /dev/null || return 1
+      # about to expire: a new key (the old one is not deleted, it expires by itself)
+      if ccloud_api_key_expiring "$key"
+      then
+          log "⏳ $1 of profile $profile (API key $key) expires at the end of $(ccloud_api_key_expires_at "$key") (UTC): replacing it"
+          return 1
+      fi
   }
 
-  # $1 = resource id, $2 = description: a new API key owned by the logged-in user, as key:secret
+  # $1 = resource id, $2 = description: a new API key owned by the logged-in user, as key:secret, expiring after
+  # playground config ccloud-api-key-expiration-days days (30 by default), replaced automatically a few days before
   function create_user_api_key () {
-      confluent api-key create --resource "$1" --environment "$environment_id" --description "$2" -o json 2> "$tmp_dir/error.txt" | jq -r 'select(.api_key != null) | "\(.api_key):\(.api_secret)"'
+      confluent api-key create --resource "$1" --environment "$environment_id" $(ccloud_api_key_expires_at_flags "$(ccloud_api_key_lifetime_days)") --description "$2" -o json 2> "$tmp_dir/error.txt" | jq -r 'select(.api_key != null) | "\(.api_key):\(.api_secret)"'
   }
 
   # what gets stored at the end: name, value, and plain/secret
@@ -133048,6 +133334,13 @@ playground_config_parse_requirements() {
       shift $#
       ;;
 
+    ccloud-api-key-expiration-days)
+      action="ccloud-api-key-expiration-days"
+      shift
+      playground_config_ccloud_api_key_expiration_days_parse_requirements "$@"
+      shift $#
+      ;;
+
     display-last-updated-connector-plugins-days)
       action="display-last-updated-connector-plugins-days"
       shift
@@ -134591,6 +134884,99 @@ playground_config_display_last_updated_connector_plugins_parse_requirements() {
   if [[ -n ${args['enabled']:-} ]] && [[ ! ${args['enabled']:-} =~ ^(true|false)$ ]]; then
     printf "%s\n" "enabled must be one of: true, false" >&2
     exit 1
+  fi
+
+}
+
+# :command.parse_requirements
+playground_config_ccloud_api_key_expiration_days_parse_requirements() {
+  local key
+
+  # :command.fixed_flags_filter
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+      --help | -h)
+        long_usage=yes
+        playground_config_ccloud_api_key_expiration_days_usage
+        exit
+        ;;
+
+      *)
+        break
+        ;;
+
+    esac
+  done
+
+  # :command.command_filter
+  action="config ccloud-api-key-expiration-days"
+
+  # :command.parse_requirements_while
+  while [[ $# -gt 0 ]]; do
+    key="$1"
+    case "$key" in
+
+      --)
+        shift
+        while [[ $# -gt 0 ]]; do
+          key="$1"
+          # :command.parse_requirements_case
+          # :command.parse_requirements_case_simple
+          # :argument.case
+          if [[ -z ${args['days']+x} ]]; then
+            args['days']=$1
+            shift
+          else
+            printf "invalid argument: %s\n" "$key" >&2
+            exit 1
+          fi
+
+        done
+        break
+        ;;
+
+      -?*)
+        printf "invalid option: %s\n" "$key" >&2
+        exit 1
+        ;;
+
+      *)
+        # :command.parse_requirements_case
+        # :command.parse_requirements_case_simple
+        # :argument.case
+        if [[ -z ${args['days']+x} ]]; then
+          args['days']=$1
+          shift
+        else
+          printf "invalid argument: %s\n" "$key" >&2
+          exit 1
+        fi
+
+        ;;
+
+    esac
+  done
+
+  # :command.required_args_filter
+  if [[ -z ${args['days']+x} ]]; then
+    printf "missing required argument: DAYS\nusage: playground config ccloud-api-key-expiration-days DAYS\n" >&2
+    # :command.examples_on_error
+    printf "examples:\n" >&2
+    printf "  playground config ccloud-api-key-expiration-days 90\n" >&2
+    printf "  playground config ccloud-api-key-expiration-days 0\n" >&2
+
+    exit 1
+  fi
+
+  # :command.validations
+  # :argument.validations
+  if [[ -v args['days'] ]]; then
+    validation_output="$(validate_integer "${args['days']:-}")"
+    if [[ -n "$validation_output" ]]; then
+      printf "validation error in %s:\n%s\n" "DAYS" "$validation_output" >&2
+      exit 1
+    fi
   fi
 
 }
@@ -210119,6 +210505,11 @@ playground_config_completion() {
         playground_config_display_last_updated_connector_plugins_completion "$completion_current" "$@"
         return
         ;;
+      ccloud-api-key-expiration-days)
+        shift
+        playground_config_ccloud_api_key_expiration_days_completion "$completion_current" "$@"
+        return
+        ;;
       display-last-updated-connector-plugins-days)
         shift
         playground_config_display_last_updated_connector_plugins_days_completion "$completion_current" "$@"
@@ -210148,7 +210539,7 @@ playground_config_completion() {
         ;;
     esac
   done
-  completion_candidates "$completion_current" editor folder_zip_or_jar clipboard open-ccloud-connector-in-browser open-grafana-in-browser container-kill-all-before-run account-check-before-run run-log run-log-folder open-diagnose-report-on-failure display-last-updated-connector-plugins display-last-updated-connector-plugins-days display-last-updated-connector-plugins-vendor cleanup-ccloud-resources-after-run check-and-update-repo-version
+  completion_candidates "$completion_current" editor folder_zip_or_jar clipboard open-ccloud-connector-in-browser open-grafana-in-browser container-kill-all-before-run account-check-before-run run-log run-log-folder open-diagnose-report-on-failure display-last-updated-connector-plugins ccloud-api-key-expiration-days display-last-updated-connector-plugins-days display-last-updated-connector-plugins-vendor cleanup-ccloud-resources-after-run check-and-update-repo-version
 
   if [[ $completion_current == -* ]]; then
     completion_flag_candidates --help "$completion_current" --help -h
@@ -210719,6 +211110,35 @@ playground_config_display_last_updated_connector_plugins_completion() {
         completion_candidates "$completion_current" "${completion_values[@]}"
         ;;
     esac
+  fi
+
+}
+
+# :command.completion_function
+playground_config_ccloud_api_key_expiration_days_completion() {
+  local completion_current="$1"
+  local completion_arg_index=0
+  shift
+
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --help | -h)
+        completion_blocked_flags["--help"]=1
+        shift
+        ;;
+      *)
+        if [[ $completion_arg_index -ge 1 ]]; then
+          return
+        fi
+        completion_arg_index=$((completion_arg_index + 1))
+        shift
+
+        ;;
+    esac
+  done
+
+  if [[ $completion_current == -* ]]; then
+    completion_flag_candidates --help "$completion_current" --help -h
   fi
 
 }
@@ -248414,6 +248834,7 @@ run() {
     "config run-log-folder") playground_config_run_log_folder_command ;;
     "config open-diagnose-report-on-failure") playground_config_open_diagnose_report_on_failure_command ;;
     "config display-last-updated-connector-plugins") playground_config_display_last_updated_connector_plugins_command ;;
+    "config ccloud-api-key-expiration-days") playground_config_ccloud_api_key_expiration_days_command ;;
     "config display-last-updated-connector-plugins-days") playground_config_display_last_updated_connector_plugins_days_command ;;
     "config display-last-updated-connector-plugins-vendor") playground_config_display_last_updated_connector_plugins_vendor_command ;;
     "config cleanup-ccloud-resources-after-run") playground_config_cleanup_ccloud_resources_after_run_command ;;

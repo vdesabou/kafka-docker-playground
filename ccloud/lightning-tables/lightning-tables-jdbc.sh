@@ -170,7 +170,7 @@ fi
 log "✅ the Lightning Table of topic $TOPIC is ACTIVE with the 10 orders"
 
 log "Creating a Global API key: the JDBC driver authenticates with it"
-# expires tomorrow (UTC) with Confluent CLI 4.85.0 or later, in case the cleanup does not run
+# expires tomorrow (UTC), in case the cleanup does not run
 created=$(confluent api-key create --resource global $(ccloud_api_key_expires_at_flags) --description "kafka-docker-playground ccloud/lightning-tables jdbc (${USER})" -o json)
 GLOBAL_API_KEY=$(echo "$created" | jq -r '.api_key')
 GLOBAL_API_SECRET=$(echo "$created" | jq -r '.api_secret')

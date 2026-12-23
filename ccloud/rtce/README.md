@@ -21,9 +21,8 @@ See [Confluent Cloud examples](https://kafka-docker-playground.io/#/how-to-use?i
 
 - a Basic, Standard, Enterprise or Dedicated cluster on AWS, in a region where Lightning Tables are available
   (`confluent rtce region list --cloud aws`). Otherwise the script exits with code 111 (skipped)
-- the Global API key expires the next day (UTC) with Confluent CLI 4.85.0 or later (`confluent api-key create
-  --expires-at`), in case the cleanup does not run. With an older CLI it doesn't expire. Either way, the cleanup
-  deletes it when the script exits
+- the Global API key expires the next day (UTC, `confluent api-key create --expires-at`), in case the cleanup does
+  not run, which deletes it when the script exits
 - Confluent CLI 4.82.0 or later
 - the user needs `CloudClusterAdmin` (or `ResourceOwner` on the topic) to enable a Lightning Table, and must be allowed
   to create a Global API key. The key has the permissions of the user: `DeveloperRead` on the topic and the Schema

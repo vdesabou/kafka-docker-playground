@@ -30,7 +30,7 @@ playground run -f tableflow<tab>
 | Environment variable | Description |
 | --- | --- |
 | `FLINK_COMPUTE_POOL` | compute pool for the snapshot query (`lfcp-xxx`). Default: an existing pool of the environment in the region of the cluster, else a new one `kdp-flink-<cloud>-<region>` |
-| `FLINK_API_KEY` / `FLINK_API_SECRET` | Flink API key of the region. Default: a key created once by `playground flink sql` and kept in the playground secrets store; on CI, a key per call, deleted when the call ends |
+| `FLINK_API_KEY` / `FLINK_API_SECRET` | Flink API key of the region. Default: a key created by `playground flink sql` (replaced a few days before it expires) and kept in the playground secrets store; on CI, a key per call, deleted when the call ends |
 
 ## What the script does
 
@@ -44,8 +44,8 @@ playground run -f tableflow<tab>
    ```
 
    and waits for `phase` `RUNNING` in `confluent tableflow topic describe`.
-4. Creates a Tableflow API key (`confluent api-key create --resource tableflow`, deleted when the script exits and,
-   with Confluent CLI 4.85.0 or later, expiring the next day in case that does not run) and reads the table through the
+4. Creates a Tableflow API key (`confluent api-key create --resource tableflow`, deleted when the script exits, and
+   expiring the next day in case that does not run) and reads the table through the
    Iceberg REST Catalog, like Spark, Trino or DuckDB would:
    - endpoint `https://tableflow.<region>.<aws|gcp>.confluent.cloud/iceberg/catalog/organizations/<org id>/environments/<env id>`
    - OAuth 2.0 token from `<endpoint>/v1/oauth/tokens` (client credentials = the key and secret)

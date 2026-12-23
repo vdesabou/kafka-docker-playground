@@ -59,6 +59,9 @@ else
     log "🐛📂 not deleting tmp dir $tmp_dir"
 fi
 
+# creates API keys with an expiration (confluent api-key create --expires-at)
+check_confluent_version "$CONFLUENT_CLI_MIN_VERSION"
+
 if ! confluent environment list -o json > "$tmp_dir/environments.json" 2> "$tmp_dir/error.txt"
 then
     if grep -q -e "You must login" -e "Your session has expired" "$tmp_dir/error.txt"
@@ -84,12 +87,19 @@ function stored_key_belongs_to () {
     local creds key
     creds=$(secret_get_from_store "$1" "$profile" 2> /dev/null) || return 1
     key="${creds%%:*}"
-    [ -n "$key" ] && [ -n "${creds#*:}" ] && jq -e --arg k "$key" --arg r "$2" 'any(.[]; .key == $k and .resource == $r)' "$tmp_dir/api-keys.json" > /dev/null
+    [ -n "$key" ] && [ -n "${creds#*:}" ] && jq -e --arg k "$key" --arg r "$2" 'any(.[]; .key == $k and .resource == $r)' "$tmp_dir/api-keys.json" > /dev/null || return 1
+    # about to expire: a new key (the old one is not deleted, it expires by itself)
+    if ccloud_api_key_expiring "$key"
+    then
+        log "⏳ $1 of profile $profile (API key $key) expires at the end of $(ccloud_api_key_expires_at "$key") (UTC): replacing it"
+        return 1
+    fi
 }
 
-# $1 = resource id, $2 = description: a new API key owned by the logged-in user, as key:secret
+# $1 = resource id, $2 = description: a new API key owned by the logged-in user, as key:secret, expiring after
+# playground config ccloud-api-key-expiration-days days (30 by default), replaced automatically a few days before
 function create_user_api_key () {
-    confluent api-key create --resource "$1" --environment "$environment_id" --description "$2" -o json 2> "$tmp_dir/error.txt" | jq -r 'select(.api_key != null) | "\(.api_key):\(.api_secret)"'
+    confluent api-key create --resource "$1" --environment "$environment_id" $(ccloud_api_key_expires_at_flags "$(ccloud_api_key_lifetime_days)") --description "$2" -o json 2> "$tmp_dir/error.txt" | jq -r 'select(.api_key != null) | "\(.api_key):\(.api_secret)"'
 }
 
 # what gets stored at the end: name, value, and plain/secret
