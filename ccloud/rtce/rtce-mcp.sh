@@ -142,29 +142,12 @@ confluent rtce rtce-topic create --cloud aws --region "$CLUSTER_REGION" --topic-
 confluent rtce rtce-topic describe "$TOPIC" --cluster "$CLUSTER_ID" --environment "$ENVIRONMENT"
 
 log "Creating a Global API key: the MCP endpoint uses HTTP Basic authentication with it"
-# the key expires the next day (a UTC date: valid through 23:59:59 UTC of that day, 1 day ahead is the minimum), in case
-# the cleanup does not run. --expiration needs a Confluent CLI with confluentinc/cli#3500 (not in 4.83), and an
-# organization with API key expiration enabled (Early Access): otherwise the server ignores the date
-expiration_args=()
-if confluent api-key create --help 2>&1 | grep -q -- "--expiration"
-then
-    expiration_args=(--expiration "$(date -u -d '+1 day' +%F 2> /dev/null || date -u -v+1d +%F)")
-else
-    logwarn "⏳ this Confluent CLI has no api-key create --expiration: the Global API key does not expire, the cleanup deletes it"
-fi
-created=$(confluent api-key create --resource global "${expiration_args[@]}" --description "kafka-docker-playground ccloud/rtce (${USER})" -o json)
+# expires tomorrow (UTC) with Confluent CLI 4.85.0 or later, in case the cleanup does not run
+created=$(confluent api-key create --resource global $(ccloud_api_key_expires_at_flags) --description "kafka-docker-playground ccloud/rtce (${USER})" -o json)
 GLOBAL_API_KEY=$(echo "$created" | jq -r '.api_key')
 GLOBAL_API_SECRET=$(echo "$created" | jq -r '.api_secret')
-if [ ${#expiration_args[@]} -gt 0 ]
-then
-    expiration=$(confluent api-key describe "$GLOBAL_API_KEY" -o json 2> /dev/null | jq -r '[.. | .expiration? // empty] | first // empty')
-    if [ -n "$expiration" ]
-    then
-        log "⏳ the Global API key $GLOBAL_API_KEY expires at the end of $expiration (UTC)"
-    else
-        logwarn "⏳ the Global API key $GLOBAL_API_KEY has no expiration: API key expiration is not enabled for this organization"
-    fi
-fi
+expires_at=$(echo "$created" | jq -r '.expires_at // empty')
+log "🔑 Global API key $GLOBAL_API_KEY created${expires_at:+, it expires at the end of $expires_at (UTC)}"
 TOKEN=$(printf '%s:%s' "$GLOBAL_API_KEY" "$GLOBAL_API_SECRET" | base64 | tr -d '\n')
 
 MCP_URL="https://mcp.${CLUSTER_REGION}.aws.confluent.cloud/mcp/v1/context-engine/organizations/${ORG_ID}/environments/${ENVIRONMENT}/kafka-clusters/${CLUSTER_ID}"

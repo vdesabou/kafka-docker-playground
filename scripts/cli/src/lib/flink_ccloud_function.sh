@@ -138,8 +138,13 @@ function get_ccloud_flink_api_key () {
       return 0
     fi
     log "🔑 creating a Flink API key for $ccloud_flink_cloud $ccloud_flink_region (environment $ccloud_flink_env), to read the results of the queries" >&2
-    local created
-    created=$(confluent api-key create --resource flink "${ccloud_flink_location_flags[@]}" --description "kafka-docker-playground playground flink sql (${USER})" -o json 2>/dev/null)
+    local created expires_at_flags=""
+    if [[ "$GITHUB_ACTIONS" == "true" ]]
+    then
+      # deleted when the call exits: expires tomorrow (UTC) too, in case that does not run
+      expires_at_flags=$(ccloud_api_key_expires_at_flags)
+    fi
+    created=$(confluent api-key create --resource flink "${ccloud_flink_location_flags[@]}" $expires_at_flags --description "kafka-docker-playground playground flink sql (${USER})" -o json 2>/dev/null)
     key=$(echo "$created" | jq -r '.api_key // empty' 2>/dev/null)
     secret=$(echo "$created" | jq -r '.api_secret // empty' 2>/dev/null)
     if [[ -z "$key" ]] || [[ -z "$secret" ]]

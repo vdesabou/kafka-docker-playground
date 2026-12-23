@@ -3475,6 +3475,19 @@ function source_secrets_library () {
   fi
 }
 
+# flags of confluent api-key create for a key the run deletes itself: --expires-at tomorrow (a UTC date, the minimum: the
+# key stays valid until 23:59:59 UTC of that day), a safety net when the cleanup does not run (crash, timeout, kill).
+# Needs Confluent CLI 4.85.0 or later: with an older one nothing is printed, the key does not expire and the cleanup
+# still deletes it. Unquoted on purpose: confluent api-key create --resource global $(ccloud_api_key_expires_at_flags) ...
+function ccloud_api_key_expires_at_flags () {
+  if confluent api-key create --help 2>&1 | grep -q -- "--expires-at"
+  then
+    echo "--expires-at $(date -u -d '+1 day' +%F 2> /dev/null || date -u -v+1d +%F)"
+  else
+    logwarn "⏳ Confluent CLI older than 4.85.0 (no api-key create --expires-at): the API key does not expire, the cleanup deletes it" >&2
+  fi
+}
+
 function create_ccloud_connector() {
   file=$1
 
