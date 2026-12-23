@@ -276,6 +276,50 @@ do
     fi
 done
 
+# 🔑 the other API keys of the profile, kept as a key and a secret variable (CCLOUD_API_KEY_PAIRS: CONFLUENT_CLOUD_API_KEY,
+# AUDIT_LOG_CLUSTER_API_KEY), only when they are stored: replaced with --rotate-keys, or when they expire within 7 days,
+# by a new key for the same resource and owner (ccloud_create_api_key_like)
+for pair in "${CCLOUD_API_KEY_PAIRS[@]}"
+do
+    read -r key_var secret_var env_kind <<< "$pair"
+    old_key=$(secret_get_from_store "$key_var" "$profile" 2> /dev/null || true)
+    if [ -z "$old_key" ]
+    then
+        continue
+    fi
+    if [[ -n "$rotate_keys" ]]
+    then
+        log "🔁 $key_var of profile $profile (API key $old_key): rotating it (--rotate-keys)"
+    elif ccloud_api_key_expiring "$old_key"
+    then
+        log "⏳ $key_var of profile $profile (API key $old_key) expires at the end of $(ccloud_api_key_expires_at "$old_key") (UTC): replacing it"
+    else
+        log "🔑 $key_var of profile $profile (API key $old_key), keeping it"
+        continue
+    fi
+    if [[ -n "$dry_run" ]]
+    then
+        log "🔎 dry-run, would create a new API key like $old_key, for the same resource and owner"
+        to_store "$key_var" "<new key>" secret
+        to_store "$secret_var" "<new secret>" secret
+        rotated_old_keys+=("$old_key")
+        continue
+    fi
+    # holds the secret: kept in variables, never logged
+    new_json=$(ccloud_create_api_key_like "$old_key" "$(ccloud_api_key_pair_environment "$env_kind")")
+    new_key=$(echo "$new_json" | jq -r '.api_key // empty' 2> /dev/null || true)
+    new_secret=$(echo "$new_json" | jq -r '.api_secret // empty' 2> /dev/null || true)
+    if [ -z "$new_key" ] || [ -z "$new_secret" ]
+    then
+        logwarn "⚠️ $key_var: $(echo "$new_json" | jq -r '.error // "a new key could not be created"' 2> /dev/null || true), keeping $old_key"
+        continue
+    fi
+    log "🔑 created API key $new_key ($(echo "$new_json" | jq -r '"\(.old_owner), \(.old_resource), expires at the end of \(.expires_at // "never")"' 2> /dev/null || true))"
+    to_store "$key_var" "$new_key" secret
+    to_store "$secret_var" "$new_secret" secret
+    rotated_old_keys+=("$old_key")
+done
+
 # ⏳ new clusters: wait for them to be UP (a few minutes for a Basic cluster)
 if [[ -z "$dry_run" ]]
 then
@@ -305,11 +349,18 @@ for i in "${!store_names[@]}"
 do
     name="${store_names[$i]}"
     value="${store_values[$i]}"
+    # how a secret value is shown: <key>:<secret> for key:secret, <secret> for a value alone (an API secret has no ':',
+    # ${value%%:*} would be the whole secret)
+    shown="<secret>"
+    if [[ "$value" == *:* ]]
+    then
+        shown="${value%%:*}:<secret>"
+    fi
     if [[ -n "$dry_run" ]]
     then
         if [ "${store_kinds[$i]}" == "secret" ]
         then
-            log "🔎 dry-run, would store $name=${value%%:*}:<secret> in profile $profile"
+            log "🔎 dry-run, would store $name=$shown in profile $profile"
         else
             log "🔎 dry-run, would store $name=$value in profile $profile"
         fi
@@ -334,7 +385,7 @@ do
         echo "$out" | grep -e "⚠️" -e "👉" || true
         if [ "${store_kinds[$i]}" == "secret" ]
         then
-            log "💾 $name=${value%%:*}:<secret> stored in profile $profile"
+            log "💾 $name=$shown stored in profile $profile"
         else
             log "💾 $name=$value stored in profile $profile"
         fi

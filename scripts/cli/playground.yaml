@@ -189,7 +189,7 @@ subcommands:
     options: []
   - name: ccloud-api-key-expiration-days
     description: |-
-      ⏳ lifetime in days of the Confluent Cloud API keys that the playground stores and reuses: CLUSTER_CREDS and SCHEMA_REGISTRY_CREDS (playground.ini, the cluster configs cache, playground account ccloud setup) and the Flink API key of playground flink sql
+      ⏳ lifetime in days of the Confluent Cloud API keys that the playground stores and reuses: CLUSTER_CREDS and SCHEMA_REGISTRY_CREDS (playground.ini, the cluster configs cache, playground account ccloud setup), the Flink API key of playground flink sql, and CONFLUENT_CLOUD_API_KEY / AUDIT_LOG_CLUSTER_API_KEY when they are in the secrets store (replaced when they expire, checked once a day by the ccloud runs and by playground account ccloud setup; new ones get this lifetime)
 
       Default is 30. 0: no expiration (unless the organization sets a maximum API key expiration). Otherwise at least 14.
 
@@ -604,19 +604,21 @@ subcommands:
         within 7 days, and only what is missing is\ncreated. --dry-run shows the plan.
         New keys expire after\n'playground config ccloud-api-key-expiration-days'
         days (30 by default).\n\n\U0001F501 --rotate-keys replaces every stored key
-        (the Kafka key of each --cloud\ncluster and the Schema Registry key) with
-        a new expiring one, also pushed\nto the GitHub Actions secrets when secrets.github-repo
-        is set: to move\nkeys created without an expiration to rotated ones, or after
-        a key was\nexposed. The old keys are not deleted (a running environment or
-        CI may\nstill use them): the command prints the 'confluent api-key delete'
-        to\nrun once nothing uses them anymore.\n\nNames matter for the cleanup: 'cloud-resources
-        cleanup --resource ccloud'\ndeletes all the topics of clusters named pg-<user>-*
-        (yours), never the\nclusters, and never the environment pg-<user> nor the
-        keys stored here.\n\n\U0001F319 Next: 'playground cloud-resources nightly-cleanup
-        enable' deletes, every\nnight, the connectors your examples leave running
-        (your clusters are kept).\n\n\U0001F393 Tip: one profile per organization
-        (--profile <org>), then 'playground\nsecrets profile <name>' to switch, and
-        'confluent login --organization\n<id> --save' for the confluent CLI."
+        (the Kafka key of each --cloud\ncluster, the Schema Registry key, and CONFLUENT_CLOUD_API_KEY
+        and\nAUDIT_LOG_CLUSTER_API_KEY when the profile has them, with their secrets)\nwith
+        a new expiring one, for the same resource and owner, also pushed\nto the GitHub
+        Actions secrets when secrets.github-repo is set: to move\nkeys created without
+        an expiration to rotated ones, or after a key was\nexposed. The old keys are
+        not deleted (a running environment or CI may\nstill use them): the command
+        prints the 'confluent api-key delete' to\nrun once nothing uses them anymore.\n\nNames
+        matter for the cleanup: 'cloud-resources cleanup --resource ccloud'\ndeletes
+        all the topics of clusters named pg-<user>-* (yours), never the\nclusters,
+        and never the environment pg-<user> nor the keys stored here.\n\n\U0001F319
+        Next: 'playground cloud-resources nightly-cleanup enable' deletes, every\nnight,
+        the connectors your examples leave running (your clusters are kept).\n\n\U0001F393
+        Tip: one profile per organization (--profile <org>), then 'playground\nsecrets
+        profile <name>' to switch, and 'confluent login --organization\n<id> --save'
+        for the confluent CLI."
       usage: playground account ccloud setup [OPTIONS]
       options:
       - names:
@@ -671,8 +673,9 @@ subcommands:
         - "--rotate-keys"
         argument: ''
         description: "\U0001F501 Replace every stored API key (Kafka key of each --cloud
-          cluster, Schema Registry key) with a new expiring one; the old keys are
-          kept until you delete them (the command prints how)"
+          cluster, Schema Registry key, CONFLUENT_CLOUD_API_KEY, AUDIT_LOG_CLUSTER_API_KEY)
+          with a new expiring one; the old keys are kept until you delete them (the
+          command prints how)"
     - name: check
       description: "\U0001FA7A Check the environment, clusters and API keys of the
         fully managed examples\n\nReads the variables like 'playground run' does (exported

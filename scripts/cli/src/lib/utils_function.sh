@@ -3269,6 +3269,8 @@ function bootstrap_ccloud_environment () {
   # stored keys about to expire: replaced before the cache lookup (keyed by the credentials: a new key regenerates the configs)
   ccloud_renew_api_key_if_expiring CLUSTER_CREDS "$creds_origin"
   ccloud_renew_api_key_if_expiring SCHEMA_REGISTRY_CREDS "$creds_origin"
+  # CONFLUENT_CLOUD_API_KEY, AUDIT_LOG_CLUSTER_API_KEY (CCLOUD_API_KEY_PAIRS), checked at most once a day
+  ccloud_renew_api_key_pairs_daily
 
   ccloud_check_schema_registry_creds_environment
 
@@ -3581,6 +3583,40 @@ function ccloud_api_key_expiring () {
   [[ ! "$expires_at" > "$(ccloud_utc_date_in_days "$CCLOUD_API_KEY_RENEW_DAYS")" ]]
 }
 
+# a new API key like the key $1 (same resource and owner, same description), expiring in ccloud_api_key_lifetime_days
+# days, in the environment $2 (default: ENVIRONMENT; none for a Cloud or Global key). Prints the JSON of confluent api-key
+# create plus old_owner and old_resource, or {"error": "..."}: it holds a secret, keep it in a variable, never log it
+function ccloud_create_api_key_like () {
+  local key="$1" environment="${2:-$ENVIRONMENT}" info owner resource resource_type description resource_arg new_json
+  info=$(confluent api-key describe "$key" -o json 2> /dev/null | jq -c 'if type == "array" then .[0] else . end' 2> /dev/null || true)
+  owner=$(echo "$info" | jq -r '.owner // empty' 2> /dev/null || true)
+  resource=$(echo "$info" | jq -r '.resource // empty' 2> /dev/null || true)
+  resource_type=$(echo "$info" | jq -r '.resource_type // empty' 2> /dev/null || true)
+  description=$(echo "$info" | jq -r '.description // empty' 2> /dev/null || true)
+  case "$resource_type" in
+    cloud|global) resource_arg="$resource_type"; environment="" ;;
+    "") resource_arg="" ;;
+    *) resource_arg="$resource" ;;
+  esac
+  if [ -z "$resource_arg" ]
+  then
+    echo "{\"error\": \"its resource could not be read (confluent api-key describe $key)\"}"
+    return 0
+  fi
+  local owner_flags=()
+  if [[ "$owner" == sa-* ]]
+  then
+    owner_flags=(--service-account "$owner")
+  fi
+  new_json=$(confluent api-key create --resource "$resource_arg" "${owner_flags[@]}" ${environment:+--environment "$environment"} $(ccloud_api_key_expires_at_flags "$(ccloud_api_key_lifetime_days)") --description "${description:-kafka-docker-playground (${USER})}" -o json 2> /dev/null || true)
+  if [ -z "$(echo "$new_json" | jq -r '.api_key // empty' 2> /dev/null || true)" ] || [ -z "$(echo "$new_json" | jq -r '.api_secret // empty' 2> /dev/null || true)" ]
+  then
+    echo "{\"error\": \"a new key for $resource_arg could not be created\"}"
+    return 0
+  fi
+  echo "$new_json" | jq -c --arg o "${owner:-you}" --arg r "$resource_arg" '. + {old_owner: $o, old_resource: $r}'
+}
+
 # $1: CLUSTER_CREDS or SCHEMA_REGISTRY_CREDS (key:secret). When its API key expires within CCLOUD_API_KEY_RENEW_DAYS days:
 # a new key for the same resource and owner, expiring in ccloud_api_key_lifetime_days days, written where the playground
 # keeps the old one (the secrets store, under every name holding it, or playground.ini when $2 is "state") and exported.
@@ -3606,7 +3642,7 @@ function ccloud_renew_api_key_if_expiring () {
 }
 
 function ccloud_renew_api_key_if_expiring_untraced () {
-  local var="$1" origin="$2" creds key expires_at info owner resource description new_json new_key new_secret new_creds name
+  local var="$1" origin="$2" creds key expires_at owner resource new_json new_key new_secret new_creds name
   creds="${!var}"
   key="${creds%%:*}"
   [ -n "$key" ] && [ "$key" != "$creds" ] || return 0
@@ -3642,26 +3678,14 @@ function ccloud_renew_api_key_if_expiring_untraced () {
     return 0
   fi
 
-  info=$(confluent api-key describe "$key" -o json 2> /dev/null | jq -c 'if type == "array" then .[0] else . end' 2> /dev/null || true)
-  owner=$(echo "$info" | jq -r '.owner // empty' 2> /dev/null)
-  resource=$(echo "$info" | jq -r '.resource // empty' 2> /dev/null)
-  description=$(echo "$info" | jq -r '.description // empty' 2> /dev/null)
-  if [ -z "$resource" ]
-  then
-    logwarn "⏳ the API key $key of $var expires at the end of $expires_at (UTC), and its resource could not be read (confluent api-key describe $key): replace it"
-    return 0
-  fi
-  local owner_flags=()
-  if [[ "$owner" == sa-* ]]
-  then
-    owner_flags=(--service-account "$owner")
-  fi
-  new_json=$(confluent api-key create --resource "$resource" "${owner_flags[@]}" ${ENVIRONMENT:+--environment "$ENVIRONMENT"} $(ccloud_api_key_expires_at_flags "$(ccloud_api_key_lifetime_days)") --description "${description:-kafka-docker-playground $var (${USER})}" -o json 2> /dev/null || true)
-  new_key=$(echo "$new_json" | jq -r '.api_key // empty' 2> /dev/null)
-  new_secret=$(echo "$new_json" | jq -r '.api_secret // empty' 2> /dev/null)
+  new_json=$(ccloud_create_api_key_like "$key")
+  new_key=$(echo "$new_json" | jq -r '.api_key // empty' 2> /dev/null || true)
+  new_secret=$(echo "$new_json" | jq -r '.api_secret // empty' 2> /dev/null || true)
+  owner=$(echo "$new_json" | jq -r '.old_owner // empty' 2> /dev/null || true)
+  resource=$(echo "$new_json" | jq -r '.old_resource // empty' 2> /dev/null || true)
   if [ -z "$new_key" ] || [ -z "$new_secret" ]
   then
-    logwarn "⏳ the API key $key of $var expires at the end of $expires_at (UTC), and a new key for $resource could not be created: replace it"
+    logwarn "⏳ the API key $key of $var expires at the end of $expires_at (UTC), and $(echo "$new_json" | jq -r '.error // "a new key could not be created"' 2> /dev/null || true): replace it"
     return 0
   fi
   new_creds="$new_key:$new_secret"
@@ -3686,6 +3710,108 @@ function ccloud_renew_api_key_if_expiring_untraced () {
   playground state set "ccloud.$var" "$new_creds"
   playground state set "ccloud.api_key_expires_at_$new_key" "$(echo "$new_json" | jq -r '.expires_at // "never"')"
   log "🔑 the API key $key of $var expires at the end of $expires_at (UTC): replaced by $new_key (${owner:-you}, $resource), stored in ${stored_ok[*]:-playground.ini${stored[*]:+ only (not in the secrets store, see above)}}${stored_ok[*]:+ (secrets store, and GitHub Actions secrets when secrets.github-repo is set)}. The old key is not deleted, it expires by itself"
+}
+
+# API keys kept as two variables in the secrets store (key, secret), with what is needed to create a new one:
+# <key variable> <secret variable> <environment: "auditlog" for the one of confluent audit-log describe, "-" for none>
+CCLOUD_API_KEY_PAIRS=(
+  "CONFLUENT_CLOUD_API_KEY CONFLUENT_CLOUD_API_SECRET -"
+  "AUDIT_LOG_CLUSTER_API_KEY AUDIT_LOG_CLUSTER_API_SECRET auditlog"
+)
+
+# environment of a pair of CCLOUD_API_KEY_PAIRS, from its third field
+function ccloud_api_key_pair_environment () {
+  if [ "$1" == "auditlog" ]
+  then
+    confluent audit-log describe -o json 2> /dev/null | jq -r '.environment // empty' 2> /dev/null || true
+  fi
+}
+
+# the pair $1 / $2 of the secrets store, when its key expires within CCLOUD_API_KEY_RENEW_DAYS days: a new key like it
+# (ccloud_create_api_key_like, environment $3 of CCLOUD_API_KEY_PAIRS), stored and pushed to the GitHub Actions secrets
+# like ccloud_renew_api_key_if_expiring, exported when the variables were. The old key is not deleted. Never traced
+function ccloud_renew_api_key_pair_if_expiring () {
+  local xtrace_was_on=0 rc
+  if [[ $- == *x* ]]
+  then
+    xtrace_was_on=1
+    set +x
+  fi
+  ccloud_renew_api_key_pair_if_expiring_untraced "$@"
+  rc=$?
+  if [ $xtrace_was_on -eq 1 ]
+  then
+    set -x
+  fi
+  return $rc
+}
+
+function ccloud_renew_api_key_pair_if_expiring_untraced () {
+  local key_var="$1" secret_var="$2" env_kind="$3" key expires_at new_json new_key new_secret name value out failed=0
+  source_secrets_library
+  type secret_get_from_store > /dev/null 2>&1 || return 0
+  key=$(secret_get_from_store "$key_var" 2> /dev/null || true)
+  [ -n "$key" ] || return 0
+  ccloud_api_key_expiring "$key" || return 0
+  expires_at=$(ccloud_api_key_expires_at "$key")
+  if [ -n "$GITHUB_RUN_NUMBER" ]
+  then
+    logwarn "⏳ the API key $key of $key_var expires at the end of $expires_at (UTC): run a ccloud example (or playground account ccloud setup) where it is kept in the secrets store with secrets.github-repo set, it is replaced there and pushed to the GitHub Actions secret"
+    return 0
+  fi
+  new_json=$(ccloud_create_api_key_like "$key" "$(ccloud_api_key_pair_environment "$env_kind")")
+  new_key=$(echo "$new_json" | jq -r '.api_key // empty' 2> /dev/null || true)
+  new_secret=$(echo "$new_json" | jq -r '.api_secret // empty' 2> /dev/null || true)
+  if [ -z "$new_key" ] || [ -z "$new_secret" ]
+  then
+    logwarn "⏳ the API key $key of $key_var expires at the end of $expires_at (UTC), and $(echo "$new_json" | jq -r '.error // "a new key could not be created"' 2> /dev/null || true): replace it"
+    return 0
+  fi
+  for name in "$key_var" "$secret_var"
+  do
+    value="$new_key"
+    if [ "$name" == "$secret_var" ]
+    then
+      value="$new_secret"
+    fi
+    # no secret on a command line, outputs masked (see ccloud_renew_api_key_if_expiring)
+    if ! out=$(secret_store_value "$name" "$value" "" secret < /dev/null 2>&1)
+    then
+      failed=1
+      logwarn "could not store $name of the new API key $new_key in the secrets store: ${out//"$new_secret"/<secret>}"
+    else
+      out=$(secret_push_github_if_configured "$name" < /dev/null 2>&1)
+      printf '%s\n' "${out//"$new_secret"/<secret>}" | grep -e "🐙" -e "⚠️" -e "👉" >&2 || true
+    fi
+    if [ -n "${!name:-}" ]
+    then
+      export "$name=$value"
+    fi
+  done
+  playground state set "ccloud.api_key_expires_at_$new_key" "$(echo "$new_json" | jq -r '.expires_at // "never"' 2> /dev/null || true)"
+  if [ $failed -eq 1 ]
+  then
+    logwarn "⏳ the API key $key of $key_var expires at the end of $expires_at (UTC): the new key $new_key could not be stored, replace it"
+  else
+    log "🔑 the API key $key of $key_var expires at the end of $expires_at (UTC): replaced by $new_key ($(echo "$new_json" | jq -r '"\(.old_owner), \(.old_resource)"' 2> /dev/null || true)), stored in $key_var and $secret_var (secrets store, and GitHub Actions secrets when secrets.github-repo is set). The old key is not deleted, it expires by itself"
+  fi
+}
+
+# every pair of CCLOUD_API_KEY_PAIRS, at most once a day (reading them from the secrets store, 1Password for example,
+# takes a few seconds): ccloud runs call it, the 7 days of CCLOUD_API_KEY_RENEW_DAYS leave plenty of runs
+function ccloud_renew_api_key_pairs_daily () {
+  local today pair
+  today=$(date -u +%F)
+  if [ "$(playground state get ccloud.api_key_pairs_checked 2> /dev/null)" == "$today" ]
+  then
+    return 0
+  fi
+  for pair in "${CCLOUD_API_KEY_PAIRS[@]}"
+  do
+    # shellcheck disable=SC2086
+    ccloud_renew_api_key_pair_if_expiring $pair
+  done
+  playground state set ccloud.api_key_pairs_checked "$today"
 }
 
 function create_ccloud_connector() {

@@ -45,7 +45,9 @@ commands:
     'playground config ccloud-api-key-expiration-days' days (30 by default).
 
     🔁 --rotate-keys replaces every stored key (the Kafka key of each --cloud
-    cluster and the Schema Registry key) with a new expiring one, also pushed
+    cluster, the Schema Registry key, and CONFLUENT_CLOUD_API_KEY and
+    AUDIT_LOG_CLUSTER_API_KEY when the profile has them, with their secrets)
+    with a new expiring one, for the same resource and owner, also pushed
     to the GitHub Actions secrets when secrets.github-repo is set: to move
     keys created without an expiration to rotated ones, or after a key was
     exposed. The old keys are not deleted (a running environment or CI may
@@ -116,7 +118,7 @@ commands:
       🔎 Show what would be created and stored, without creating nor storing anything
   - long: --rotate-keys
     help: |-
-      🔁 Replace every stored API key (Kafka key of each --cloud cluster, Schema Registry key) with a new expiring one; the old keys are kept until you delete them (the command prints how)
+      🔁 Replace every stored API key (Kafka key of each --cloud cluster, Schema Registry key, CONFLUENT_CLOUD_API_KEY, AUDIT_LOG_CLUSTER_API_KEY) with a new expiring one; the old keys are kept until you delete them (the command prints how)
   examples:
   - playground account ccloud setup --dry-run
   - playground account ccloud setup --rotate-keys --dry-run

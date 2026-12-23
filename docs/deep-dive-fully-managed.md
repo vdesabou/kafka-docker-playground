@@ -142,7 +142,10 @@ Gotchas:
   (an environment still running, or CI until then, may use it). A key exported in your shell can't be replaced:
   `⏳ the API key … expires at the end of <date> (UTC), and it is not kept by the playground (exported in the shell)`.
   CI can't update its own secrets: it only warns, and the next local ccloud run (or `playground account ccloud setup`)
-  within the 7 days replaces and pushes the key. Keys
+  within the 7 days replaces and pushes the key. `CONFLUENT_CLOUD_API_KEY` (Cloud key) and `AUDIT_LOG_CLUSTER_API_KEY`
+  (audit log service account, environment and cluster of `confluent audit-log describe`), kept as a key and a secret
+  variable in the secrets store, are replaced the same way, checked at most once a day by the ccloud runs and by
+  `playground account ccloud setup`. Keys
   that a run deletes itself (`ccloud/tableflow`, `ccloud/rtce`…) expire the next day. An organization can also set a
   maximum API key expiration, which applies to every key created without `--expires-at`.
 - **`playground account ccloud setup` sets all of this up for you**: an environment `pg-<user>`, one Basic cluster
@@ -152,7 +155,8 @@ Gotchas:
   cloud resources. `--cloud databricks` (never by default) adds an AWS cluster `pg-<user>-databricks` in `us-east-2`
   (`--databricks-region`), stored as `AWS_DATABRICKS_CLUSTER_*` for `fm-databricks-delta-lake-sink`. Idempotent: run it again,
   existing resources and the keys of the profile that still belong to them are kept.
-  `--rotate-keys` replaces every stored key with a new expiring one (the old ones stay valid: the command prints the
+  `--rotate-keys` replaces every stored key with a new expiring one (`CONFLUENT_CLOUD_API_KEY` and
+  `AUDIT_LOG_CLUSTER_API_KEY` included when the profile has them) (the old ones stay valid: the command prints the
   `confluent api-key delete` to run once CI and running environments use the new ones). It stores the values with
   `playground secrets set`, so they are also pushed to the GitHub Actions secrets when `secrets.github-repo` is set, and warns when exported variables would hide them. The
   `pg-<user>-*` cluster names let `cloud-resources cleanup` delete all their topics, never the clusters nor the
