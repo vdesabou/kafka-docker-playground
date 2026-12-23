@@ -410,7 +410,7 @@ Where the context comes from:
   [`playground secrets`](/playground%20secrets) store, outside the repository (`FLINK_API_KEY` and `FLINK_API_SECRET`
   in the secret backend, `FLINK_API_KEY_SCOPE` = organization/environment/cloud/region as a plain variable). A statement with only DDL and `INSERT` never needs it. On CI (`GITHUB_ACTIONS`), or when the store fails, the key
   is not stored (the runner would lose it): it is used by the queries of that `playground flink sql` call and deleted
-  when it exits. Public endpoints only: a private networking Flink endpoint is not supported.
+  when it exits (with Confluent CLI 4.85.0 or later it also expires the next day, in case that does not run). Public endpoints only: a private networking Flink endpoint is not supported.
 
 ---
 

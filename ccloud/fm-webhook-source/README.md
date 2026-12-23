@@ -24,7 +24,7 @@ playground run -f fully-managed-webhook-source.sh
 2. The connector only supports `kafka.auth.mode` `SERVICE_ACCOUNT`, so it creates:
    * a service account `pg-<user>-webhook-...`, with the `Assigner` role binding for the owner of `CONFLUENT_CLOUD_API_KEY`,
    * its ACLs: `DESCRIBE` on the cluster, `CREATE` and `WRITE` on `webhook-topic` and on the prefix `error-lcc-` (the default error topic `error-<lcc-id>`),
-   * a **Global** API key of that service account (`confluent api-key create --resource global --service-account <sa>`), set in `webhook.api.key` / `webhook.api.secret`: callers use it for HTTP Basic authentication on the endpoint.
+   * a **Global** API key of that service account (`confluent api-key create --resource global --service-account <sa>`, deleted when the script exits and, with Confluent CLI 4.85.0 or later, expiring the next day in case that does not run), set in `webhook.api.key` / `webhook.api.secret`: callers use it for HTTP Basic authentication on the endpoint.
 3. Creates the `WebhookSource` fully managed connector (`output.data.format` `JSON_SR`, `schema.enforcement.mode` `EVOLVE`, `tasks.max` `2`, the minimum).
 4. Gets the webhook endpoint URL from `confluent connect cluster describe <lcc-id>`.
 5. Sends one record, then a batch (JSON array) of two records, the last one with a new field `carrier`:

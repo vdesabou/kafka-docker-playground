@@ -28,9 +28,9 @@ See [Confluent Cloud examples](https://kafka-docker-playground.io/#/how-to-use?i
   on the topic and the Schema Registry cluster to query it, see
   [Manage Access](https://docs.confluent.io/cloud/current/lightning-tables/access-control.html).
   `lightning-tables.sh` and `lightning-tables-jdbc.sh` also create a Global API key
-- the Global API key is created with an expiration the next day (UTC) when the Confluent CLI supports
-  `confluent api-key create --expiration` and API key expiration is enabled for the organization (Early Access).
-  Otherwise it doesn't expire, and the cleanup deletes it when the script exits
+- the Global API key expires the next day (UTC) with Confluent CLI 4.85.0 or later (`confluent api-key create
+  --expires-at`), in case the cleanup does not run. With an older CLI it doesn't expire. Either way, the cleanup
+  deletes it when the script exits
 - `lightning-tables-jdbc.sh` runs sqlline in an `eclipse-temurin:17-jre` container (the driver needs Java 17 or later),
   and downloads the driver and sqlline jars to `jdbc-jars/` the first time
 

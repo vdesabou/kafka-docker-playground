@@ -127,7 +127,7 @@ fi
 log "✅ Tableflow topic $TOPIC is RUNNING"
 
 log "Creating a Tableflow API key, to read the table through the Iceberg REST Catalog"
-created=$(confluent api-key create --resource tableflow --description "kafka-docker-playground ccloud/tableflow (${USER})" -o json)
+created=$(confluent api-key create --resource tableflow $(ccloud_api_key_expires_at_flags) --description "kafka-docker-playground ccloud/tableflow (${USER})" -o json)
 TABLEFLOW_API_KEY=$(echo "$created" | jq -r '.api_key')
 TABLEFLOW_API_SECRET=$(echo "$created" | jq -r '.api_secret')
 

@@ -120,7 +120,7 @@ set -e
 # a new role binding can take a few minutes to apply: wait until the service account itself can read the KEK,
 # with a Schema Registry API key it owns, before a connector uses it
 log "⏳ Waiting until the role bindings of $SERVICE_ACCOUNT_ID apply: GET /dek-registry/v1/keks/$KEK_NAME with an API key of the service account"
-sa_sr_key_json=$(confluent api-key create --service-account "$SERVICE_ACCOUNT_ID" --resource "$SR_CLUSTER_ID" --environment "$ENVIRONMENT" \
+sa_sr_key_json=$(confluent api-key create --service-account "$SERVICE_ACCOUNT_ID" --resource "$SR_CLUSTER_ID" --environment "$ENVIRONMENT" $(ccloud_api_key_expires_at_flags) \
     --description "kafka-docker-playground CSFLE example, deleted at the end of the run" -o json)
 SA_SR_API_KEY=$(echo "$sa_sr_key_json" | jq -r '.api_key')
 SA_SR_API_SECRET=$(echo "$sa_sr_key_json" | jq -r '.api_secret')

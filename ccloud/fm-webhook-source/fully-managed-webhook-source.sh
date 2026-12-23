@@ -74,7 +74,7 @@ playground rbac acl create --principal "User:$service_account" --operation CREAT
 playground rbac acl create --principal "User:$service_account" --operation CREATE --operation WRITE --resource "Topic:error-lcc-" --prefix
 
 log "🔑 creating a Global API key for service account $service_account, used for HTTP Basic authentication on the webhook endpoint"
-confluent api-key create --resource global --service-account "$service_account" --description "Webhook API key of $connector_name, created by kafka-docker-playground" -o json > /tmp/webhook-api-key.json
+confluent api-key create --resource global --service-account "$service_account" $(ccloud_api_key_expires_at_flags) --description "Webhook API key of $connector_name, created by kafka-docker-playground" -o json > /tmp/webhook-api-key.json
 webhook_api_key=$(jq -r '.api_key' /tmp/webhook-api-key.json)
 webhook_api_secret=$(jq -r '.api_secret' /tmp/webhook-api-key.json)
 rm -f /tmp/webhook-api-key.json
