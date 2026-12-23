@@ -130,6 +130,17 @@ Gotchas:
   cluster is missing:` and the five values).
 - **The cache wins over your intent**: a cluster deleted from the UI, another organization, an API key revoked: run
   `playground cleanup-cloud-details` and start again. Nothing is deleted in Confluent Cloud by it.
+- **The API keys the playground stores expire after 30 days and are replaced automatically** (Confluent CLI 4.85.0 or
+  later, `confluent api-key create --expires-at`): the keys of a new stack, the Schema Registry key owned by you, the
+  keys of `playground account ccloud setup` and the Flink API key of `playground flink sql`
+  (`playground config ccloud-api-key-expiration-days <days>`, `0`: no expiration). A stored `CLUSTER_CREDS` or
+  `SCHEMA_REGISTRY_CREDS` that expires within 7 days is replaced by the next run, with a key for the same resource and
+  owner written where the old one is kept (secrets store, `playground.ini`):
+  `🔑 the API key … of CLUSTER_CREDS expires at the end of <date> (UTC): replaced by … The old key is not deleted, it expires by itself`
+  (an environment still running may use it). A key exported in your shell, or a GitHub Actions secret on CI, can't be
+  replaced there: `⏳ the API key … expires at the end of <date> (UTC), and it is not kept by the playground …`. Keys
+  that a run deletes itself (`ccloud/tableflow`, `ccloud/rtce`…) expire the next day. An organization can also set a
+  maximum API key expiration, which applies to every key created without `--expires-at`.
 - **`playground account ccloud setup` sets all of this up for you**: an environment `pg-<user>`, one Basic cluster
   `pg-<user>-<cloud>` per `--cloud`, one Kafka key per cluster and one Schema Registry key owned by you (no service
   account), all stored in a secrets profile (`--profile`, `CLUSTER_*` for `--default-cloud`). The AWS / Azure regions

@@ -101,7 +101,8 @@ function get_ccloud_flink_context () {
 # organization id and Flink API key of the region, to read the statement results with the REST API: FLINK_API_KEY and
 # FLINK_API_SECRET when exported, else the key kept in the playground secrets store (playground secrets, outside the
 # repository: keychain, 1Password… see playground secrets backend) for this environment and region, else a new key owned
-# by the logged in user, stored there and reused by the next calls. Sets ccloud_flink_rest_url and ccloud_flink_rest_auth.
+# by the logged in user, stored there and reused by the next calls (it expires after playground config
+# ccloud-api-key-expiration-days days, 30 by default, and is replaced a few days before). Sets ccloud_flink_rest_url and ccloud_flink_rest_auth.
 # On CI (GITHUB_ACTIONS), or when the store fails, the new key cannot outlive the runner: it is kept in
 # ccloud_flink_ephemeral_key, reused by the next queries of the same call and deleted on exit (delete_ccloud_flink_ephemeral_key),
 # otherwise every CI run leaves one more key in the organization.
@@ -127,6 +128,13 @@ function get_ccloud_flink_api_key () {
     then
       key=$(secret_get_from_store FLINK_API_KEY 2>/dev/null)
       secret=$(secret_get_from_store FLINK_API_SECRET 2>/dev/null)
+      if [[ -n "$key" ]] && ccloud_api_key_expiring "$key"
+      then
+        # not deleted: it expires by itself, and another call may still use it
+        log "🔑 the Flink API key $key expires at the end of $(ccloud_api_key_expires_at "$key") (UTC): replacing it" >&2
+        key=""
+        secret=""
+      fi
     fi
   fi
   if [[ -z "$key" ]] || [[ -z "$secret" ]]
@@ -143,6 +151,9 @@ function get_ccloud_flink_api_key () {
     then
       # deleted when the call exits: expires tomorrow (UTC) too, in case that does not run
       expires_at_flags=$(ccloud_api_key_expires_at_flags)
+    else
+      # stored and reused: expires in ccloud_api_key_lifetime_days days, replaced before
+      expires_at_flags=$(ccloud_api_key_expires_at_flags "$(ccloud_api_key_lifetime_days)")
     fi
     created=$(confluent api-key create --resource flink "${ccloud_flink_location_flags[@]}" $expires_at_flags --description "kafka-docker-playground playground flink sql (${USER})" -o json 2>/dev/null)
     key=$(echo "$created" | jq -r '.api_key // empty' 2>/dev/null)

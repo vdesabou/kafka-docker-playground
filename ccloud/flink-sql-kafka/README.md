@@ -24,7 +24,7 @@ playground run -f flink-sql-kafka<tab>
 | --- | --- |
 | `FLINK_COMPUTE_POOL` | compute pool to use (`lfcp-xxx`), in the environment of the cluster. Default: an existing pool of the environment in the region of the cluster, else a new one `kdp-flink-<cloud>-<region>` |
 | `FLINK_MAX_CFU` | `--max-cfu` of the pool when it is created (default `10`) |
-| `FLINK_API_KEY` / `FLINK_API_SECRET` | Flink API key of the region, used to read the rows of the query. Default: a key created once by `playground flink sql` and kept in the [playground secrets](https://kafka-docker-playground.io/#/playground%20secrets) store (outside the repository); on CI, a key per call, deleted when the call ends |
+| `FLINK_API_KEY` / `FLINK_API_SECRET` | Flink API key of the region, used to read the rows of the query. Default: a key created by `playground flink sql` (replaced a few days before it expires) and kept in the [playground secrets](https://kafka-docker-playground.io/#/playground%20secrets) store (outside the repository); on CI, a key per call, deleted when the call ends |
 
 ## What the script does
 

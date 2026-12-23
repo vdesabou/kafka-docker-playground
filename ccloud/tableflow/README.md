@@ -30,7 +30,7 @@ playground run -f tableflow<tab>
 | Environment variable | Description |
 | --- | --- |
 | `FLINK_COMPUTE_POOL` | compute pool for the snapshot query (`lfcp-xxx`). Default: an existing pool of the environment in the region of the cluster, else a new one `kdp-flink-<cloud>-<region>` |
-| `FLINK_API_KEY` / `FLINK_API_SECRET` | Flink API key of the region. Default: a key created once by `playground flink sql` and kept in the playground secrets store; on CI, a key per call, deleted when the call ends |
+| `FLINK_API_KEY` / `FLINK_API_SECRET` | Flink API key of the region. Default: a key created by `playground flink sql` (replaced a few days before it expires) and kept in the playground secrets store; on CI, a key per call, deleted when the call ends |
 
 ## What the script does
 
