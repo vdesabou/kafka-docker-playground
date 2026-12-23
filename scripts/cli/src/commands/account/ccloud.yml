@@ -40,9 +40,9 @@ commands:
 
     Run it again any time: what exists is reused (same names), API keys
     already stored in the profile are kept when they still belong to the
-    cluster and don't expire within 7 days, and only what is missing is
+    cluster and don't expire within 31 days, and only what is missing is
     created. --dry-run shows the plan. New keys expire after
-    'playground config ccloud-api-key-expiration-days' days (30 by default).
+    'playground config ccloud-api-key-expiration-days' days (60 by default).
 
     🔁 --rotate-keys replaces every stored key (the Kafka key of each --cloud
     cluster, the Schema Registry key, and CONFLUENT_CLOUD_API_KEY and

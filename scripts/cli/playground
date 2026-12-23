@@ -2198,7 +2198,7 @@ playground_state_del_usage() {
 playground_config_usage() {
   if [[ -n $long_usage ]]; then
     printf "playground config\n\n"
-    printf "  ⚙️ Configure CLI\n  \n  Your preferences, kept between sessions:\n  \n    editor <name>                      the editor every command opens files\n                                       with (code, vi, nano...)\n    folder_zip_or_jar <dir>...         where to look for connector zips and\n                                       jars, in addition to the current\n                                       folder\n    clipboard true|false               copy connector config to the\n                                       clipboard (macOS only)\n    container-kill-all-before-run      kill every container before each run,\n                                       or just stop the example\n    cleanup-ccloud-resources-after-run delete the Confluent Cloud connectors\n                                       and topics of the last ccloud run on\n                                       stop and before the next run\n                                       (ask, true or false)\n    check-and-update-repo-version      warn when your clone is out of date\n    account-check-before-run           playground account <provider> check\n                                       before the run (true by default)\n    ccloud-api-key-expiration-days     lifetime of the Confluent Cloud API\n                                       keys the playground stores and reuses\n                                       (30 by default, 0: no expiration)\n    run-log true|false                 write a masked log of each\n                                       'playground run' to share it\n    run-log-folder <dir>               where to write the run logs\n    open-diagnose-report-on-failure    open the HTML report of the 'connector\n                                       diagnose' run when a connector fails\n                                       (true or false)\n    display-last-updated-connector-plugins\n                                       list the connector plugins released\n                                       recently at the end of a\n                                       self-managed run (true or false,\n                                       -days <n>, -vendor <vendor|all>)\n    open-ccloud-connector-in-browser   open fully managed connectors, and in\n    open-grafana-in-browser            which browser\n  \n  🎓 Tip: all of them can also be changed from the '🔧 CLI preferences'\n  entry of the 'playground run' menu.\n\n"
+    printf "  ⚙️ Configure CLI\n  \n  Your preferences, kept between sessions:\n  \n    editor <name>                      the editor every command opens files\n                                       with (code, vi, nano...)\n    folder_zip_or_jar <dir>...         where to look for connector zips and\n                                       jars, in addition to the current\n                                       folder\n    clipboard true|false               copy connector config to the\n                                       clipboard (macOS only)\n    container-kill-all-before-run      kill every container before each run,\n                                       or just stop the example\n    cleanup-ccloud-resources-after-run delete the Confluent Cloud connectors\n                                       and topics of the last ccloud run on\n                                       stop and before the next run\n                                       (ask, true or false)\n    check-and-update-repo-version      warn when your clone is out of date\n    account-check-before-run           playground account <provider> check\n                                       before the run (true by default)\n    ccloud-api-key-expiration-days     lifetime of the Confluent Cloud API\n                                       keys the playground stores and reuses\n                                       (60 by default, 0: no expiration)\n    run-log true|false                 write a masked log of each\n                                       'playground run' to share it\n    run-log-folder <dir>               where to write the run logs\n    open-diagnose-report-on-failure    open the HTML report of the 'connector\n                                       diagnose' run when a connector fails\n                                       (true or false)\n    display-last-updated-connector-plugins\n                                       list the connector plugins released\n                                       recently at the end of a\n                                       self-managed run (true or false,\n                                       -days <n>, -vendor <vendor|all>)\n    open-ccloud-connector-in-browser   open fully managed connectors, and in\n    open-grafana-in-browser            which browser\n  \n  🎓 Tip: all of them can also be changed from the '🔧 CLI preferences'\n  entry of the 'playground run' menu.\n\n"
   else
     printf "playground config - ⚙️ Configure CLI\n\n"
   fi
@@ -2923,7 +2923,7 @@ playground_config_display_last_updated_connector_plugins_usage() {
 playground_config_ccloud_api_key_expiration_days_usage() {
   if [[ -n $long_usage ]]; then
     printf "playground config ccloud-api-key-expiration-days\n\n"
-    printf "  ⏳ lifetime in days of the Confluent Cloud API keys that the playground stores\n  and reuses: CLUSTER_CREDS and SCHEMA_REGISTRY_CREDS (playground.ini, the\n  cluster configs cache, playground account ccloud setup), the Flink API key of\n  playground flink sql, and CONFLUENT_CLOUD_API_KEY / AUDIT_LOG_CLUSTER_API_KEY\n  when they are in the secrets store (replaced when they expire, checked once a\n  day by the ccloud runs and by playground account ccloud setup; new ones get\n  this lifetime)\n  \n  Default is 30. 0: no expiration (unless the organization sets a maximum API\n  key expiration). Otherwise at least 14.\n  \n  A stored key that expires within 7 days is replaced by the next run (same\n  resource and owner, written where the old one is kept: playground.ini, or the\n  secrets store with playground secrets set, which also updates the GitHub\n  Actions secret when secrets.github-repo is set); the old key is not deleted,\n  it expires by itself. A key exported in your shell only gets a warning, and so\n  does CI, which cannot update its own secrets: a local run within the 7 days\n  replaces and pushes them. Requires Confluent CLI 4.85.0 or later (confluent\n  api-key create --expires-at), checked before any key is created.\n  \n  Keys that a run deletes itself (ccloud/tableflow, ccloud/rtce…) always expire\n  the next day.\n\n"
+    printf "  ⏳ lifetime in days of the Confluent Cloud API keys that the playground stores\n  and reuses: CLUSTER_CREDS and SCHEMA_REGISTRY_CREDS (playground.ini, the\n  cluster configs cache, playground account ccloud setup), the Flink API key of\n  playground flink sql, and CONFLUENT_CLOUD_API_KEY / AUDIT_LOG_CLUSTER_API_KEY\n  when they are in the secrets store (replaced when they expire, checked once a\n  day by the ccloud runs and by playground account ccloud setup; new ones get\n  this lifetime)\n  \n  Default is 60. 0: no expiration (unless the organization sets a maximum API\n  key expiration). Otherwise at least 38.\n  \n  A stored key that expires within 31 days is replaced by the next run, before\n  Confluent Cloud starts emailing its owner about keys that expire within 30\n  days (same resource and owner, written where the old one is kept:\n  playground.ini, or the secrets store with playground secrets set, which also\n  updates the GitHub Actions secret when secrets.github-repo is set); the old\n  key is not deleted, it expires by itself. A key exported in your shell only\n  gets a warning, and so does CI, which cannot update its own secrets: a local\n  run within the 31 days replaces and pushes them. Requires Confluent CLI 4.85.0\n  or later (confluent api-key create --expires-at), checked before any key is\n  created.\n  \n  Keys that a run deletes itself (ccloud/tableflow, ccloud/rtce…) always expire\n  the next day.\n\n"
   else
     printf "playground config ccloud-api-key-expiration-days - ⏳ lifetime in days of the Confluent Cloud API keys that the playground stores and reuses: CLUSTER_CREDS and SCHEMA_REGISTRY_CREDS (playground.ini, the cluster configs cache, playground account ccloud setup), the Flink API key of playground flink sql, and CONFLUENT_CLOUD_API_KEY / AUDIT_LOG_CLUSTER_API_KEY when they are in the secrets store (replaced when they expire, checked once a day by the ccloud runs and by playground account ccloud setup; new ones get this lifetime)\n\n"
   fi
@@ -4053,7 +4053,7 @@ playground_account_ccloud_usage() {
 playground_account_ccloud_setup_usage() {
   if [[ -n $long_usage ]]; then
     printf "playground account ccloud setup\n\n"
-    printf "  🏗️ Create (or complete) your personal environment and clusters, and store them\n  in a secrets profile\n  \n  For an organization shared by a team, or your own: rather than a cluster\n  created on every run, or a team cluster where everybody's topics collide,\n  you get, in the organization your confluent CLI is logged into:\n  \n    🌐 an environment pg-<user> (Stream Governance essentials)\n    🎰 one Basic cluster pg-<user>-<cloud> per --cloud (aws, gcp, azure,\n       and databricks only when asked)\n    🔑 one Kafka API key per cluster and one Schema Registry API key, owned\n       by you (no service account)\n  \n  and the secrets profile (--profile, default: the active one) gets\n  ENVIRONMENT, SCHEMA_REGISTRY_CREDS, AWS_ / GCP_ / AZURE_CLUSTER_NAME,\n  _CLOUD, _REGION, _CREDS, and CLUSTER_* for --default-cloud: what\n  'playground run' loads for the fully managed examples (fm-aws-* on the\n  AWS cluster, fm-gcp-* on the GCP one, fm-azure-* on the Azure one, the\n  others on --default-cloud).\n  \n  Run it again any time: what exists is reused (same names), API keys\n  already stored in the profile are kept when they still belong to the\n  cluster and don't expire within 7 days, and only what is missing is\n  created. --dry-run shows the plan. New keys expire after\n  'playground config ccloud-api-key-expiration-days' days (30 by default).\n  \n  🔁 --rotate-keys replaces every stored key (the Kafka key of each --cloud\n  cluster, the Schema Registry key, and CONFLUENT_CLOUD_API_KEY and\n  AUDIT_LOG_CLUSTER_API_KEY when the profile has them, with their secrets)\n  with a new expiring one, for the same resource and owner, also pushed\n  to the GitHub Actions secrets when secrets.github-repo is set: to move\n  keys created without an expiration to rotated ones, or after a key was\n  exposed. The old keys are not deleted (a running environment or CI may\n  still use them): the command prints the 'confluent api-key delete' to\n  run once nothing uses them anymore.\n  \n  Names matter for the cleanup: 'cloud-resources cleanup --resource ccloud'\n  deletes all the topics of clusters named pg-<user>-* (yours), never the\n  clusters, and never the environment pg-<user> nor the keys stored here.\n  \n  🌙 Next: 'playground cloud-resources nightly-cleanup enable' deletes, every\n  night, the connectors your examples leave running (your clusters are kept).\n  \n  🎓 Tip: one profile per organization (--profile <org>), then 'playground\n  secrets profile <name>' to switch, and 'confluent login --organization\n  <id> --save' for the confluent CLI.\n\n"
+    printf "  🏗️ Create (or complete) your personal environment and clusters, and store them\n  in a secrets profile\n  \n  For an organization shared by a team, or your own: rather than a cluster\n  created on every run, or a team cluster where everybody's topics collide,\n  you get, in the organization your confluent CLI is logged into:\n  \n    🌐 an environment pg-<user> (Stream Governance essentials)\n    🎰 one Basic cluster pg-<user>-<cloud> per --cloud (aws, gcp, azure,\n       and databricks only when asked)\n    🔑 one Kafka API key per cluster and one Schema Registry API key, owned\n       by you (no service account)\n  \n  and the secrets profile (--profile, default: the active one) gets\n  ENVIRONMENT, SCHEMA_REGISTRY_CREDS, AWS_ / GCP_ / AZURE_CLUSTER_NAME,\n  _CLOUD, _REGION, _CREDS, and CLUSTER_* for --default-cloud: what\n  'playground run' loads for the fully managed examples (fm-aws-* on the\n  AWS cluster, fm-gcp-* on the GCP one, fm-azure-* on the Azure one, the\n  others on --default-cloud).\n  \n  Run it again any time: what exists is reused (same names), API keys\n  already stored in the profile are kept when they still belong to the\n  cluster and don't expire within 31 days, and only what is missing is\n  created. --dry-run shows the plan. New keys expire after\n  'playground config ccloud-api-key-expiration-days' days (60 by default).\n  \n  🔁 --rotate-keys replaces every stored key (the Kafka key of each --cloud\n  cluster, the Schema Registry key, and CONFLUENT_CLOUD_API_KEY and\n  AUDIT_LOG_CLUSTER_API_KEY when the profile has them, with their secrets)\n  with a new expiring one, for the same resource and owner, also pushed\n  to the GitHub Actions secrets when secrets.github-repo is set: to move\n  keys created without an expiration to rotated ones, or after a key was\n  exposed. The old keys are not deleted (a running environment or CI may\n  still use them): the command prints the 'confluent api-key delete' to\n  run once nothing uses them anymore.\n  \n  Names matter for the cleanup: 'cloud-resources cleanup --resource ccloud'\n  deletes all the topics of clusters named pg-<user>-* (yours), never the\n  clusters, and never the environment pg-<user> nor the keys stored here.\n  \n  🌙 Next: 'playground cloud-resources nightly-cleanup enable' deletes, every\n  night, the connectors your examples leave running (your clusters are kept).\n  \n  🎓 Tip: one profile per organization (--profile <org>), then 'playground\n  secrets profile <name>' to switch, and 'confluent login --organization\n  <id> --save' for the confluent CLI.\n\n"
   else
     printf "playground account ccloud setup - 🏗️ Create (or complete) your personal environment and clusters, and store them in a secrets profile\n\n"
   fi
@@ -49088,7 +49088,7 @@ function get_ccloud_flink_context () {
 # FLINK_API_SECRET when exported, else the key kept in the playground secrets store (playground secrets, outside the
 # repository: keychain, 1Password… see playground secrets backend) for this environment and region, else a new key owned
 # by the logged in user, stored there and reused by the next calls (it expires after playground config
-# ccloud-api-key-expiration-days days, 30 by default, and is replaced a few days before). Sets ccloud_flink_rest_url and ccloud_flink_rest_auth.
+# ccloud-api-key-expiration-days days, 60 by default, and is replaced 31 days before). Sets ccloud_flink_rest_url and ccloud_flink_rest_auth.
 # On CI (GITHUB_ACTIONS), or when the store fails, the new key cannot outlive the runner: it is kept in
 # ccloud_flink_ephemeral_key, reused by the next queries of the same call and deleted on exit (delete_ccloud_flink_ephemeral_key),
 # otherwise every CI run leaves one more key in the organization.
@@ -55636,15 +55636,22 @@ function ccloud_api_key_expires_at_flags () {
 }
 
 # lifetime in days of the API keys that the playground stores and reuses (CLUSTER_CREDS, SCHEMA_REGISTRY_CREDS, the
-# Flink API key, playground account ccloud setup): playground config ccloud-api-key-expiration-days, 30 by default, 0 for
-# no expiration. They are replaced automatically CCLOUD_API_KEY_RENEW_DAYS days before they expire
-CCLOUD_API_KEY_RENEW_DAYS=7
+# Flink API key, playground account ccloud setup): playground config ccloud-api-key-expiration-days, 60 by default, 0 for
+# no expiration. They are replaced automatically CCLOUD_API_KEY_RENEW_DAYS days before they expire: 31, just before
+# Confluent Cloud emails their owner about every key that expires within 30 days ("API keys nearing expiration"). At
+# least CCLOUD_API_KEY_MIN_LIFETIME_DAYS days, so that a new key is not already due for renewal
+CCLOUD_API_KEY_RENEW_DAYS=31
+CCLOUD_API_KEY_MIN_LIFETIME_DAYS=38
 function ccloud_api_key_lifetime_days () {
   local days
   days=$(playground config get ccloud-api-key-expiration-days 2> /dev/null)
   if ! [[ "$days" =~ ^[0-9]+$ ]]
   then
-    days=30
+    days=60
+  elif [ "$days" -ne 0 ] && [ "$days" -lt "$CCLOUD_API_KEY_MIN_LIFETIME_DAYS" ]
+  then
+    # set before the minimum was raised
+    days=$CCLOUD_API_KEY_MIN_LIFETIME_DAYS
   fi
   echo "$days"
 }
@@ -55888,7 +55895,7 @@ function ccloud_renew_api_key_pair_if_expiring_untraced () {
 }
 
 # every pair of CCLOUD_API_KEY_PAIRS, at most once a day (reading them from the secrets store, 1Password for example,
-# takes a few seconds): ccloud runs call it, the 7 days of CCLOUD_API_KEY_RENEW_DAYS leave plenty of runs
+# takes a few seconds): ccloud runs call it, the CCLOUD_API_KEY_RENEW_DAYS days leave plenty of runs
 function ccloud_renew_api_key_pairs_daily () {
   local today pair
   today=$(date -u +%F)
@@ -64678,9 +64685,9 @@ playground_config_ccloud_api_key_expiration_days_command() {
 
   # src/commands/config/ccloud-api-key-expiration-days.sh
   days="${args[days]}"
-  if [ "$days" != "0" ] && [ "$days" -lt 14 ]
+  if [ "$days" != "0" ] && [ "$days" -lt "$CCLOUD_API_KEY_MIN_LIFETIME_DAYS" ]
   then
-    logerror "❌ ccloud-api-key-expiration-days must be 0 (no expiration) or at least 14: stored keys are replaced 7 days before they expire"
+    logerror "❌ ccloud-api-key-expiration-days must be 0 (no expiration) or at least $CCLOUD_API_KEY_MIN_LIFETIME_DAYS: stored keys are replaced $CCLOUD_API_KEY_RENEW_DAYS days before they expire, before Confluent Cloud starts emailing about keys that expire within 30 days"
     exit 1
   fi
   log "⏳ configuring ccloud-api-key-expiration-days with $days"
@@ -66049,7 +66056,7 @@ playground_account_ccloud_setup_command() {
   }
 
   # $1 = resource id, $2 = description: a new API key owned by the logged-in user, as key:secret, expiring after
-  # playground config ccloud-api-key-expiration-days days (30 by default), replaced automatically a few days before
+  # playground config ccloud-api-key-expiration-days days (60 by default), replaced automatically a few days before
   function create_user_api_key () {
       confluent api-key create --resource "$1" --environment "$environment_id" $(ccloud_api_key_expires_at_flags "$(ccloud_api_key_lifetime_days)") --description "$2" -o json 2> "$tmp_dir/error.txt" | jq -r 'select(.api_key != null) | "\(.api_key):\(.api_secret)"'
   }
@@ -66210,7 +66217,7 @@ playground_account_ccloud_setup_command() {
   done
 
   # 🔑 the other API keys of the profile, kept as a key and a secret variable (CCLOUD_API_KEY_PAIRS: CONFLUENT_CLOUD_API_KEY,
-  # AUDIT_LOG_CLUSTER_API_KEY), only when they are stored: replaced with --rotate-keys, or when they expire within 7 days,
+  # AUDIT_LOG_CLUSTER_API_KEY), only when they are stored: replaced with --rotate-keys, or when they expire within 31 days,
   # by a new key for the same resource and owner (ccloud_create_api_key_like)
   for pair in "${CCLOUD_API_KEY_PAIRS[@]}"
   do

@@ -104,7 +104,7 @@ function get_ccloud_flink_context () {
 # FLINK_API_SECRET when exported, else the key kept in the playground secrets store (playground secrets, outside the
 # repository: keychain, 1Password… see playground secrets backend) for this environment and region, else a new key owned
 # by the logged in user, stored there and reused by the next calls (it expires after playground config
-# ccloud-api-key-expiration-days days, 30 by default, and is replaced a few days before). Sets ccloud_flink_rest_url and ccloud_flink_rest_auth.
+# ccloud-api-key-expiration-days days, 60 by default, and is replaced 31 days before). Sets ccloud_flink_rest_url and ccloud_flink_rest_auth.
 # On CI (GITHUB_ACTIONS), or when the store fails, the new key cannot outlive the runner: it is kept in
 # ccloud_flink_ephemeral_key, reused by the next queries of the same call and deleted on exit (delete_ccloud_flink_ephemeral_key),
 # otherwise every CI run leaves one more key in the organization.
