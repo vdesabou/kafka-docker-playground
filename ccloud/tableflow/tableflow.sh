@@ -32,11 +32,6 @@ function cleanup_cloud_resources {
     fi
     log "Deleting the Flink statements created by playground flink sql"
     playground flink cancel --environment ccloud --all --delete
-    if [ -n "$GITHUB_RUN_NUMBER" ]
-    then
-        # the secrets store of the CI runner does not survive the job: the key would be lost
-        delete_ccloud_flink_api_key
-    fi
     playground topic delete --topic "$TOPIC"
     set -e
 }

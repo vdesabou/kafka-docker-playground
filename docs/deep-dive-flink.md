@@ -408,8 +408,9 @@ Where the context comes from:
   `FLINK_API_KEY` / `FLINK_API_SECRET`, else a key created once for the environment and region (owned by the user
   logged in to the confluent CLI, description `kafka-docker-playground playground flink sql (<user>)`) and kept in the
   [`playground secrets`](/playground%20secrets) store, outside the repository (`FLINK_API_KEY` and `FLINK_API_SECRET`
-  in the secret backend, `FLINK_API_KEY_SCOPE` = organization/environment/cloud/region as a plain variable). A statement with only DDL and `INSERT` never needs it. The CI deletes it at the end of the example
-  (`delete_ccloud_flink_api_key`). Public endpoints only: a private networking Flink endpoint is not supported.
+  in the secret backend, `FLINK_API_KEY_SCOPE` = organization/environment/cloud/region as a plain variable). A statement with only DDL and `INSERT` never needs it. On CI (`GITHUB_ACTIONS`), or when the store fails, the key
+  is not stored (the runner would lose it): it is used by the queries of that `playground flink sql` call and deleted
+  when it exits. Public endpoints only: a private networking Flink endpoint is not supported.
 
 ---
 
