@@ -40,6 +40,8 @@ function get_ccloud_flink_context () {
     logerror "❌ the confluent CLI is required for Confluent Cloud Flink statements: https://docs.confluent.io/confluent-cli/current/install.html"
     return 1
   fi
+  # creates a Flink API key with an expiration (confluent api-key create --expires-at)
+  check_confluent_version "$CONFLUENT_CLI_MIN_VERSION"
   ccloud_flink_env=$(playground state get ccloud.ENVIRONMENT 2>/dev/null)
   ccloud_flink_env=${ccloud_flink_env:-$ENVIRONMENT}
   ccloud_flink_cluster_name=$(playground state get ccloud.CLUSTER_NAME 2>/dev/null)

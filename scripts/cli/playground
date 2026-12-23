@@ -2923,7 +2923,7 @@ playground_config_display_last_updated_connector_plugins_usage() {
 playground_config_ccloud_api_key_expiration_days_usage() {
   if [[ -n $long_usage ]]; then
     printf "playground config ccloud-api-key-expiration-days\n\n"
-    printf "  ⏳ lifetime in days of the Confluent Cloud API keys that the playground stores\n  and reuses: CLUSTER_CREDS and SCHEMA_REGISTRY_CREDS (playground.ini, the\n  cluster configs cache, playground account ccloud setup) and the Flink API key\n  of playground flink sql\n  \n  Default is 30. 0: no expiration (unless the organization sets a maximum API\n  key expiration). Otherwise at least 14.\n  \n  A stored key that expires within 7 days is replaced by the next run (same\n  resource and owner, written where the old one is kept: playground.ini, or the\n  secrets store with playground secrets set, which also updates the GitHub\n  Actions secret when secrets.github-repo is set); the old key is not deleted,\n  it expires by itself. A key exported in your shell only gets a warning, and so\n  does CI, which cannot update its own secrets: a local run within the 7 days\n  replaces and pushes them. Needs Confluent CLI 4.85.0 or later (confluent\n  api-key create --expires-at): with an older one, keys do not expire.\n  \n  Keys that a run deletes itself (ccloud/tableflow, ccloud/rtce…) always expire\n  the next day.\n\n"
+    printf "  ⏳ lifetime in days of the Confluent Cloud API keys that the playground stores\n  and reuses: CLUSTER_CREDS and SCHEMA_REGISTRY_CREDS (playground.ini, the\n  cluster configs cache, playground account ccloud setup) and the Flink API key\n  of playground flink sql\n  \n  Default is 30. 0: no expiration (unless the organization sets a maximum API\n  key expiration). Otherwise at least 14.\n  \n  A stored key that expires within 7 days is replaced by the next run (same\n  resource and owner, written where the old one is kept: playground.ini, or the\n  secrets store with playground secrets set, which also updates the GitHub\n  Actions secret when secrets.github-repo is set); the old key is not deleted,\n  it expires by itself. A key exported in your shell only gets a warning, and so\n  does CI, which cannot update its own secrets: a local run within the 7 days\n  replaces and pushes them. Requires Confluent CLI 4.85.0 or later (confluent\n  api-key create --expires-at), checked before any key is created.\n  \n  Keys that a run deletes itself (ccloud/tableflow, ccloud/rtce…) always expire\n  the next day.\n\n"
   else
     printf "playground config ccloud-api-key-expiration-days - ⏳ lifetime in days of the Confluent Cloud API keys that the playground stores and reuses: CLUSTER_CREDS and SCHEMA_REGISTRY_CREDS (playground.ini, the cluster configs cache, playground account ccloud setup) and the Flink API key of playground flink sql\n\n"
   fi
@@ -49017,6 +49017,8 @@ function get_ccloud_flink_context () {
     logerror "❌ the confluent CLI is required for Confluent Cloud Flink statements: https://docs.confluent.io/confluent-cli/current/install.html"
     return 1
   fi
+  # creates a Flink API key with an expiration (confluent api-key create --expires-at)
+  check_confluent_version "$CONFLUENT_CLI_MIN_VERSION"
   ccloud_flink_env=$(playground state get ccloud.ENVIRONMENT 2>/dev/null)
   ccloud_flink_env=${ccloud_flink_env:-$ENVIRONMENT}
   ccloud_flink_cluster_name=$(playground state get ccloud.CLUSTER_NAME 2>/dev/null)
@@ -53298,13 +53300,40 @@ function get_ansible_version() {
   ansible --version | grep "core" | cut -d'[' -f2 | cut -d']' -f1 | cut -d' ' -f 2
 }
 
+# minimum Confluent CLI for everything that creates Confluent Cloud API keys (bootstrap_ccloud_environment, playground flink
+# sql on Confluent Cloud, playground account ccloud setup): 4.85.0 has confluent api-key create --expires-at, which the
+# playground uses so that its keys expire and are rotated (ccloud_api_key_expires_at_flags, ccloud_renew_api_key_if_expiring).
+# CI installs the latest one
+CONFLUENT_CLI_MIN_VERSION="4.85.0"
+
+# the command that updates the Confluent CLI, for how it was installed: the Homebrew formula of the Confluent tap
+# (confluentinc/tap/cli) is updated by brew, 'confluent update' would be refused or undone by the next brew upgrade
+function confluent_cli_update_command () {
+  local path
+  path=$(command -v confluent 2> /dev/null)
+  path=$(readlink -f "$path" 2> /dev/null || echo "$path")
+  if [[ "$path" == */Cellar/cli/* ]]
+  then
+    echo "brew upgrade confluentinc/tap/cli"
+  elif [[ "$path" == */Caskroom/* ]] || [[ "$path" == */Cellar/confluent-cli/* ]]
+  then
+    echo "brew upgrade confluent-cli"
+  else
+    echo "confluent update --yes"
+  fi
+}
+
 function check_confluent_version() {
   REQUIRED_CONFLUENT_VER=${1:-"4.0.0"}
   CONFLUENT_VER=$(get_confluent_version)
 
   if version_gt $REQUIRED_CONFLUENT_VER $CONFLUENT_VER; then
-    log "confluent version ${REQUIRED_CONFLUENT_VER} or greater is required.  Current reported version: ${CONFLUENT_VER}"
-    echo 'To update run: confluent update'
+    logerror "❌ Confluent CLI ${REQUIRED_CONFLUENT_VER} or later is required, this one is ${CONFLUENT_VER}"
+    if [ "$REQUIRED_CONFLUENT_VER" == "$CONFLUENT_CLI_MIN_VERSION" ]
+    then
+      logerror "   it creates the API keys of the playground with an expiration (confluent api-key create --expires-at), so that they are rotated"
+    fi
+    logerror "👉 update it with: $(confluent_cli_update_command)"
     exit 1
   fi
 }
@@ -55139,7 +55168,7 @@ function bootstrap_ccloud_environment () {
     ccloud_cluster_list=$(mktemp)
     confluent kafka cluster list --output json > "$ccloud_cluster_list" 2>&1 &
     local ccloud_cluster_list_pid=$!
-    check_confluent_version 4.32.0 || exit 1
+    check_confluent_version "$CONFLUENT_CLI_MIN_VERSION" || exit 1
     wait $ccloud_cluster_list_pid || true
     if grep -q -e "You must login to run that command" -e "Your session has expired" "$ccloud_cluster_list"
     then
@@ -55582,7 +55611,8 @@ function ccloud_utc_date_in_days () {
 
 # flags of confluent api-key create for an expiration $1 days from today (UTC, the key stays valid until 23:59:59 UTC of
 # that day), 1 by default: a key the run deletes itself, the expiration is a safety net when the cleanup does not run
-# (crash, timeout, kill). 0: no expiration. Needs Confluent CLI 4.85.0 or later: with an older one nothing is printed
+# (crash, timeout, kill). 0: no expiration. Needs Confluent CLI 4.85.0 or later, which the entry points require
+# (check_confluent_version "$CONFLUENT_CLI_MIN_VERSION"): when called with an older one anyway, nothing is printed
 # and the key does not expire. Unquoted on purpose: confluent api-key create --resource global $(ccloud_api_key_expires_at_flags) ...
 function ccloud_api_key_expires_at_flags () {
   local days="${1:-1}"
@@ -65828,6 +65858,9 @@ playground_account_ccloud_setup_command() {
   else
       log "🐛📂 not deleting tmp dir $tmp_dir"
   fi
+
+  # creates API keys with an expiration (confluent api-key create --expires-at)
+  check_confluent_version "$CONFLUENT_CLI_MIN_VERSION"
 
   if ! confluent environment list -o json > "$tmp_dir/environments.json" 2> "$tmp_dir/error.txt"
   then

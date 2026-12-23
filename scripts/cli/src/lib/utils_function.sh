@@ -1220,13 +1220,40 @@ function get_ansible_version() {
   ansible --version | grep "core" | cut -d'[' -f2 | cut -d']' -f1 | cut -d' ' -f 2
 }
 
+# minimum Confluent CLI for everything that creates Confluent Cloud API keys (bootstrap_ccloud_environment, playground flink
+# sql on Confluent Cloud, playground account ccloud setup): 4.85.0 has confluent api-key create --expires-at, which the
+# playground uses so that its keys expire and are rotated (ccloud_api_key_expires_at_flags, ccloud_renew_api_key_if_expiring).
+# CI installs the latest one
+CONFLUENT_CLI_MIN_VERSION="4.85.0"
+
+# the command that updates the Confluent CLI, for how it was installed: the Homebrew formula of the Confluent tap
+# (confluentinc/tap/cli) is updated by brew, 'confluent update' would be refused or undone by the next brew upgrade
+function confluent_cli_update_command () {
+  local path
+  path=$(command -v confluent 2> /dev/null)
+  path=$(readlink -f "$path" 2> /dev/null || echo "$path")
+  if [[ "$path" == */Cellar/cli/* ]]
+  then
+    echo "brew upgrade confluentinc/tap/cli"
+  elif [[ "$path" == */Caskroom/* ]] || [[ "$path" == */Cellar/confluent-cli/* ]]
+  then
+    echo "brew upgrade confluent-cli"
+  else
+    echo "confluent update --yes"
+  fi
+}
+
 function check_confluent_version() {
   REQUIRED_CONFLUENT_VER=${1:-"4.0.0"}
   CONFLUENT_VER=$(get_confluent_version)
 
   if version_gt $REQUIRED_CONFLUENT_VER $CONFLUENT_VER; then
-    log "confluent version ${REQUIRED_CONFLUENT_VER} or greater is required.  Current reported version: ${CONFLUENT_VER}"
-    echo 'To update run: confluent update'
+    logerror "❌ Confluent CLI ${REQUIRED_CONFLUENT_VER} or later is required, this one is ${CONFLUENT_VER}"
+    if [ "$REQUIRED_CONFLUENT_VER" == "$CONFLUENT_CLI_MIN_VERSION" ]
+    then
+      logerror "   it creates the API keys of the playground with an expiration (confluent api-key create --expires-at), so that they are rotated"
+    fi
+    logerror "👉 update it with: $(confluent_cli_update_command)"
     exit 1
   fi
 }
@@ -3061,7 +3088,7 @@ function bootstrap_ccloud_environment () {
     ccloud_cluster_list=$(mktemp)
     confluent kafka cluster list --output json > "$ccloud_cluster_list" 2>&1 &
     local ccloud_cluster_list_pid=$!
-    check_confluent_version 4.32.0 || exit 1
+    check_confluent_version "$CONFLUENT_CLI_MIN_VERSION" || exit 1
     wait $ccloud_cluster_list_pid || true
     if grep -q -e "You must login to run that command" -e "Your session has expired" "$ccloud_cluster_list"
     then
@@ -3501,7 +3528,8 @@ function ccloud_utc_date_in_days () {
 
 # flags of confluent api-key create for an expiration $1 days from today (UTC, the key stays valid until 23:59:59 UTC of
 # that day), 1 by default: a key the run deletes itself, the expiration is a safety net when the cleanup does not run
-# (crash, timeout, kill). 0: no expiration. Needs Confluent CLI 4.85.0 or later: with an older one nothing is printed
+# (crash, timeout, kill). 0: no expiration. Needs Confluent CLI 4.85.0 or later, which the entry points require
+# (check_confluent_version "$CONFLUENT_CLI_MIN_VERSION"): when called with an older one anyway, nothing is printed
 # and the key does not expire. Unquoted on purpose: confluent api-key create --resource global $(ccloud_api_key_expires_at_flags) ...
 function ccloud_api_key_expires_at_flags () {
   local days="${1:-1}"

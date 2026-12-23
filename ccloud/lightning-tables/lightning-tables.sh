@@ -257,7 +257,7 @@ wait_for_rows "SELECT ORDER_ID FROM $TOPIC WHERE ORDER_ID = 3" 2
 log "✅ ORDER_ID = 3 now returns 2 rows: append mode keeps every record"
 
 log "Creating a Global API key, for the HTTP query API (and the MCP endpoint of the Real-Time Context Engine)"
-# expires tomorrow (UTC) with Confluent CLI 4.85.0 or later, in case the cleanup does not run
+# expires tomorrow (UTC), in case the cleanup does not run
 created=$(confluent api-key create --resource global $(ccloud_api_key_expires_at_flags) --description "kafka-docker-playground ccloud/lightning-tables (${USER})" -o json)
 GLOBAL_API_KEY=$(echo "$created" | jq -r '.api_key')
 GLOBAL_API_SECRET=$(echo "$created" | jq -r '.api_secret')

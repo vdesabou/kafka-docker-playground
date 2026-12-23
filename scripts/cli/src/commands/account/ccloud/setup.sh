@@ -59,6 +59,9 @@ else
     log "🐛📂 not deleting tmp dir $tmp_dir"
 fi
 
+# creates API keys with an expiration (confluent api-key create --expires-at)
+check_confluent_version "$CONFLUENT_CLI_MIN_VERSION"
+
 if ! confluent environment list -o json > "$tmp_dir/environments.json" 2> "$tmp_dir/error.txt"
 then
     if grep -q -e "You must login" -e "Your session has expired" "$tmp_dir/error.txt"

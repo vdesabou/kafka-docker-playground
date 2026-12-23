@@ -124,14 +124,15 @@ CLUSTER_CLOUD and/or CLUSTER_REGION are not set, the cluster will be created ðŸŒ
 
 Gotchas:
 
-- **`confluent login` first** (CLI 4.32.0 or later): `This script requires confluent CLI to be logged in. Please
+- **`confluent login` first** (CLI 4.85.0 or later, for `confluent api-key create --expires-at`; the error gives the
+  update command for how it is installed, e.g. `brew upgrade confluentinc/tap/cli`): `This script requires confluent CLI to be logged in. Please
   execute 'confluent login' and run again.` On CI, the login uses `CONFLUENT_CLOUD_EMAIL` / `CONFLUENT_CLOUD_PASSWORD`.
 - **With `CLUSTER_NAME` set, one missing variable stops the run** (`One mandatory environment variable to use your
   cluster is missing:` and the five values).
 - **The cache wins over your intent**: a cluster deleted from the UI, another organization, an API key revoked: run
   `playground cleanup-cloud-details` and start again. Nothing is deleted in Confluent Cloud by it.
-- **The API keys the playground stores expire after 30 days and are replaced automatically** (Confluent CLI 4.85.0 or
-  later, `confluent api-key create --expires-at`): the keys of a new stack, the Schema Registry key owned by you, the
+- **The API keys the playground stores expire after 30 days and are replaced automatically**
+  (`confluent api-key create --expires-at`): the keys of a new stack, the Schema Registry key owned by you, the
   keys of `playground account ccloud setup` and the Flink API key of `playground flink sql`
   (`playground config ccloud-api-key-expiration-days <days>`, `0`: no expiration). A stored `CLUSTER_CREDS` or
   `SCHEMA_REGISTRY_CREDS` that expires within 7 days is replaced by the next run, with a key for the same resource and
