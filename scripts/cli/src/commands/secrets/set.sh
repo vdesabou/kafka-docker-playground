@@ -23,39 +23,5 @@ fi
 
 secret_store_value "$name" "$value" "$profile" "$force"
 
-#
-# 🐙 Keep the GitHub Actions configuration in sync, for whoever maintains the
-# repository the workflows run in.
-#
-# Opt in through a config key rather than a hardcoded username: `whoami` is the
-# same on the ec2 playground instances, where gh is usually not authenticated,
-# and an explicit OWNER/REPO means a clone of a fork can never be written to by
-# accident (push-github otherwise guesses the target from the remote).
-#
-#   playground config set secrets.github-repo vdesabou/kafka-docker-playground
-#
-# Hooked here and not in secret_store_value(): `secrets import` would fire one
-# gh call per line, and the "save this for next time" menu of `playground run`
-# would quietly publish to GitHub.
-#
-#
-# Not from a throwaway store either: PLAYGROUND_SECRETS_DIR is how a test, a
-# deep dive lab or a demo isolates itself, and its dummy values must never
-# overwrite the real ones the workflows use.
-#
-github_repo=$(playground config get secrets.github-repo 2> /dev/null)
-if [ -n "$github_repo" ] && [ -n "${PLAYGROUND_SECRETS_DIR:-}" ]
-then
-    log "🐙 not pushed to $github_repo: PLAYGROUND_SECRETS_DIR points at another store"
-elif [ -n "$github_repo" ] && [ -z "$GITHUB_RUN_NUMBER" ] && command -v gh > /dev/null 2>&1
-then
-    #
-    # Never fail `secrets set` on this: the value is already stored and rotated
-    # by now, and losing that outcome over an expired gh token would be absurd.
-    #
-    if ! playground secrets push-github "$name" --repo "$github_repo" --profile "$profile"
-    then
-        logwarn "⚠️ $name was stored but could not be pushed to $github_repo"
-        logwarn "👉 playground secrets push-github $name"
-    fi
-fi
+# 🐙 the GitHub Actions secret too, when secrets.github-repo is set (see secret_push_github_if_configured)
+secret_push_github_if_configured "$name" "$profile"

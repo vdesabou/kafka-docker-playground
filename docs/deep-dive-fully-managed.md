@@ -135,10 +135,13 @@ Gotchas:
   keys of `playground account ccloud setup` and the Flink API key of `playground flink sql`
   (`playground config ccloud-api-key-expiration-days <days>`, `0`: no expiration). A stored `CLUSTER_CREDS` or
   `SCHEMA_REGISTRY_CREDS` that expires within 7 days is replaced by the next run, with a key for the same resource and
-  owner written where the old one is kept (secrets store, `playground.ini`):
+  owner written where the old one is kept (`playground.ini`, or the secrets store with `playground secrets set`, which
+  also updates the GitHub Actions secret when `secrets.github-repo` is set, so CI gets it before the old key expires):
   `🔑 the API key … of CLUSTER_CREDS expires at the end of <date> (UTC): replaced by … The old key is not deleted, it expires by itself`
-  (an environment still running may use it). A key exported in your shell, or a GitHub Actions secret on CI, can't be
-  replaced there: `⏳ the API key … expires at the end of <date> (UTC), and it is not kept by the playground …`. Keys
+  (an environment still running, or CI until then, may use it). A key exported in your shell can't be replaced:
+  `⏳ the API key … expires at the end of <date> (UTC), and it is not kept by the playground (exported in the shell)`.
+  CI can't update its own secrets: it only warns, and the next local ccloud run (or `playground account ccloud setup`)
+  within the 7 days replaces and pushes the key. Keys
   that a run deletes itself (`ccloud/tableflow`, `ccloud/rtce`…) expire the next day. An organization can also set a
   maximum API key expiration, which applies to every key created without `--expires-at`.
 - **`playground account ccloud setup` sets all of this up for you**: an environment `pg-<user>`, one Basic cluster
@@ -147,8 +150,8 @@ Gotchas:
   default to `AWS_REGION` / `AZURE_REGION`, exported or in the profile, so the cluster sits where the example puts its
   cloud resources. `--cloud databricks` (never by default) adds an AWS cluster `pg-<user>-databricks` in `us-east-2`
   (`--databricks-region`), stored as `AWS_DATABRICKS_CLUSTER_*` for `fm-databricks-delta-lake-sink`. Idempotent: run it again,
-  existing resources and the keys of the profile that still belong to them are kept. It stores the values with the
-  secrets store directly, never pushed to GitHub, and warns when exported variables would hide them. The
+  existing resources and the keys of the profile that still belong to them are kept. It stores the values with
+  `playground secrets set`, so they are also pushed to the GitHub Actions secrets when `secrets.github-repo` is set, and warns when exported variables would hide them. The
   `pg-<user>-*` cluster names let `cloud-resources cleanup` delete all their topics, never the clusters nor the
   environment.
 - **Per-cloud clusters**: `AWS_CLUSTER_NAME`, `GCP_CLUSTER_NAME`, `AZURE_CLUSTER_NAME` (with their `*_REGION`,

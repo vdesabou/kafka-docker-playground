@@ -1060,6 +1060,45 @@ function read_secret_value_interactively () {
 }
 
 #
+# 🐙 Push $1 (of profile $2) to the GitHub Actions secrets of the repository the workflows run in, when
+# secrets.github-repo is set. Used by `playground secrets set` and by the renewal of the Confluent Cloud API keys
+# (ccloud_renew_api_key_if_expiring). push-github reads the value from the store and gives it to gh on stdin: it is
+# never on a command line. Never fails: the value is already stored and rotated by then, and losing that outcome over
+# an expired gh token would be absurd.
+#
+# Opt in through a config key rather than a hardcoded username: `whoami` is the
+# same on the ec2 playground instances, where gh is usually not authenticated,
+# and an explicit OWNER/REPO means a clone of a fork can never be written to by
+# accident (push-github otherwise guesses the target from the remote).
+#
+#   playground config set secrets.github-repo vdesabou/kafka-docker-playground
+#
+# Not hooked in secret_store_value(): `secrets import` would fire one gh call per
+# line, and the "save this for next time" menu of `playground run` would quietly
+# publish to GitHub.
+#
+# Not from a throwaway store either: PLAYGROUND_SECRETS_DIR is how a test, a
+# deep dive lab or a demo isolates itself, and its dummy values must never
+# overwrite the real ones the workflows use. Nor on CI.
+#
+function secret_push_github_if_configured () {
+  local name="$1" profile="${2:-$(get_active_secret_profile)}" github_repo
+  github_repo=$(playground config get secrets.github-repo 2> /dev/null)
+  if [ -n "$github_repo" ] && [ -n "${PLAYGROUND_SECRETS_DIR:-}" ]
+  then
+    log "🐙 not pushed to $github_repo: PLAYGROUND_SECRETS_DIR points at another store"
+  elif [ -n "$github_repo" ] && [ -z "$GITHUB_RUN_NUMBER" ] && command -v gh > /dev/null 2>&1
+  then
+    if ! playground secrets push-github "$name" --repo "$github_repo" --profile "$profile"
+    then
+      logwarn "⚠️ $name was stored but could not be pushed to $github_repo"
+      logwarn "👉 playground secrets push-github $name"
+    fi
+  fi
+  return 0
+}
+
+#
 # $4 forces the classification: "secret" or "plain". Left empty, the variable
 # name decides, which is what `secrets import` relies on to sort a whole
 # secret.properties in one pass.
