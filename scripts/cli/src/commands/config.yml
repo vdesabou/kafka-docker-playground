@@ -244,7 +244,7 @@ commands:
 
 - name: ccloud-api-key-expiration-days
   help: |-
-    ⏳ lifetime in days of the Confluent Cloud API keys that the playground stores and reuses: CLUSTER_CREDS and SCHEMA_REGISTRY_CREDS (playground.ini, the cluster configs cache, playground account ccloud setup) and the Flink API key of playground flink sql
+    ⏳ lifetime in days of the Confluent Cloud API keys that the playground stores and reuses: CLUSTER_CREDS and SCHEMA_REGISTRY_CREDS (playground.ini, the cluster configs cache, playground account ccloud setup), the Flink API key of playground flink sql, and CONFLUENT_CLOUD_API_KEY / AUDIT_LOG_CLUSTER_API_KEY when they are in the secrets store (replaced when they expire, checked once a day by the ccloud runs and by playground account ccloud setup; new ones get this lifetime)
 
     Default is 30. 0: no expiration (unless the organization sets a maximum API key expiration). Otherwise at least 14.
 
