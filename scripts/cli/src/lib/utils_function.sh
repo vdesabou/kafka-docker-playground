@@ -3546,15 +3546,22 @@ function ccloud_api_key_expires_at_flags () {
 }
 
 # lifetime in days of the API keys that the playground stores and reuses (CLUSTER_CREDS, SCHEMA_REGISTRY_CREDS, the
-# Flink API key, playground account ccloud setup): playground config ccloud-api-key-expiration-days, 30 by default, 0 for
-# no expiration. They are replaced automatically CCLOUD_API_KEY_RENEW_DAYS days before they expire
-CCLOUD_API_KEY_RENEW_DAYS=7
+# Flink API key, playground account ccloud setup): playground config ccloud-api-key-expiration-days, 60 by default, 0 for
+# no expiration. They are replaced automatically CCLOUD_API_KEY_RENEW_DAYS days before they expire: 31, just before
+# Confluent Cloud emails their owner about every key that expires within 30 days ("API keys nearing expiration"). At
+# least CCLOUD_API_KEY_MIN_LIFETIME_DAYS days, so that a new key is not already due for renewal
+CCLOUD_API_KEY_RENEW_DAYS=31
+CCLOUD_API_KEY_MIN_LIFETIME_DAYS=38
 function ccloud_api_key_lifetime_days () {
   local days
   days=$(playground config get ccloud-api-key-expiration-days 2> /dev/null)
   if ! [[ "$days" =~ ^[0-9]+$ ]]
   then
-    days=30
+    days=60
+  elif [ "$days" -ne 0 ] && [ "$days" -lt "$CCLOUD_API_KEY_MIN_LIFETIME_DAYS" ]
+  then
+    # set before the minimum was raised
+    days=$CCLOUD_API_KEY_MIN_LIFETIME_DAYS
   fi
   echo "$days"
 }
@@ -3798,7 +3805,7 @@ function ccloud_renew_api_key_pair_if_expiring_untraced () {
 }
 
 # every pair of CCLOUD_API_KEY_PAIRS, at most once a day (reading them from the secrets store, 1Password for example,
-# takes a few seconds): ccloud runs call it, the 7 days of CCLOUD_API_KEY_RENEW_DAYS leave plenty of runs
+# takes a few seconds): ccloud runs call it, the CCLOUD_API_KEY_RENEW_DAYS days leave plenty of runs
 function ccloud_renew_api_key_pairs_daily () {
   local today pair
   today=$(date -u +%F)

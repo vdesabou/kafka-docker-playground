@@ -131,18 +131,19 @@ Gotchas:
   cluster is missing:` and the five values).
 - **The cache wins over your intent**: a cluster deleted from the UI, another organization, an API key revoked: run
   `playground cleanup-cloud-details` and start again. Nothing is deleted in Confluent Cloud by it.
-- **The API keys the playground stores expire after 30 days and are replaced automatically**
+- **The API keys the playground stores expire after 60 days and are replaced automatically**
   (`confluent api-key create --expires-at`): the keys of a new stack, the Schema Registry key owned by you, the
   keys of `playground account ccloud setup` and the Flink API key of `playground flink sql`
-  (`playground config ccloud-api-key-expiration-days <days>`, `0`: no expiration). A stored `CLUSTER_CREDS` or
-  `SCHEMA_REGISTRY_CREDS` that expires within 7 days is replaced by the next run, with a key for the same resource and
+  (`playground config ccloud-api-key-expiration-days <days>`, at least 38, `0`: no expiration). A stored `CLUSTER_CREDS` or
+  `SCHEMA_REGISTRY_CREDS` that expires within 31 days is replaced by the next run (before Confluent Cloud starts
+  emailing its owner about the keys that expire within 30 days, "Confluent Cloud API keys nearing expiration"), with a key for the same resource and
   owner written where the old one is kept (`playground.ini`, or the secrets store with `playground secrets set`, which
   also updates the GitHub Actions secret when `secrets.github-repo` is set, so CI gets it before the old key expires):
   `🔑 the API key … of CLUSTER_CREDS expires at the end of <date> (UTC): replaced by … The old key is not deleted, it expires by itself`
   (an environment still running, or CI until then, may use it). A key exported in your shell can't be replaced:
   `⏳ the API key … expires at the end of <date> (UTC), and it is not kept by the playground (exported in the shell)`.
   CI can't update its own secrets: it only warns, and the next local ccloud run (or `playground account ccloud setup`)
-  within the 7 days replaces and pushes the key. `CONFLUENT_CLOUD_API_KEY` (Cloud key) and `AUDIT_LOG_CLUSTER_API_KEY`
+  within the 31 days replaces and pushes the key. `CONFLUENT_CLOUD_API_KEY` (Cloud key) and `AUDIT_LOG_CLUSTER_API_KEY`
   (audit log service account, environment and cluster of `confluent audit-log describe`), kept as a key and a secret
   variable in the secrets store, are replaced the same way, checked at most once a day by the ccloud runs and by
   `playground account ccloud setup`. Keys

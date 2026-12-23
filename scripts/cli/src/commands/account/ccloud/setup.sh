@@ -116,7 +116,7 @@ function stored_key_belongs_to () {
 }
 
 # $1 = resource id, $2 = description: a new API key owned by the logged-in user, as key:secret, expiring after
-# playground config ccloud-api-key-expiration-days days (30 by default), replaced automatically a few days before
+# playground config ccloud-api-key-expiration-days days (60 by default), replaced automatically a few days before
 function create_user_api_key () {
     confluent api-key create --resource "$1" --environment "$environment_id" $(ccloud_api_key_expires_at_flags "$(ccloud_api_key_lifetime_days)") --description "$2" -o json 2> "$tmp_dir/error.txt" | jq -r 'select(.api_key != null) | "\(.api_key):\(.api_secret)"'
 }
@@ -277,7 +277,7 @@ do
 done
 
 # 🔑 the other API keys of the profile, kept as a key and a secret variable (CCLOUD_API_KEY_PAIRS: CONFLUENT_CLOUD_API_KEY,
-# AUDIT_LOG_CLUSTER_API_KEY), only when they are stored: replaced with --rotate-keys, or when they expire within 7 days,
+# AUDIT_LOG_CLUSTER_API_KEY), only when they are stored: replaced with --rotate-keys, or when they expire within 31 days,
 # by a new key for the same resource and owner (ccloud_create_api_key_like)
 for pair in "${CCLOUD_API_KEY_PAIRS[@]}"
 do
