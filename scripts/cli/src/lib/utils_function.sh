@@ -3462,21 +3462,16 @@ function bootstrap_ccloud_flink_compute_pool () {
 
 # delete the Flink API key that 'playground flink sql' created to read query results (kept in the playground secrets
 # store). The CI calls it at the end of the ccloud/flink-* examples: its secrets store does not survive the job
-function delete_ccloud_flink_api_key () {
-  local key
-  # example scripts only source utils_function.sh, not the secrets library
-  if ! type secret_get_from_store > /dev/null 2>&1 && [ -f "${DIR_UTILS}/cli/src/lib/secrets_function.sh" ]
+# example scripts only source utils_function.sh, not the secrets library: load it from the folder of this file.
+# Not from DIR_UTILS, which bootstrap_ccloud_environment and get_kafka_docker_playground_dir point to this folder
+# (scripts/cli/src/lib) instead of scripts/, so a lookup after them found nothing and was silently skipped
+function source_secrets_library () {
+  local lib
+  type load_secrets_env_vars > /dev/null 2>&1 && return 0
+  lib="$( cd "$( dirname "${BASH_SOURCE[0]}" )" >/dev/null && pwd )/secrets_function.sh"
+  if [ -f "$lib" ]
   then
-    source "${DIR_UTILS}/cli/src/lib/secrets_function.sh"
-  fi
-  key=$(secret_get_from_store FLINK_API_KEY 2>/dev/null)
-  if [ -n "$key" ]
-  then
-    log "🔑 Deleting Flink API key $key"
-    confluent api-key delete "$key" --force > /dev/null 2>&1
-    secret_delete_value FLINK_API_KEY > /dev/null 2>&1
-    secret_delete_value FLINK_API_SECRET > /dev/null 2>&1
-    secret_delete_value FLINK_API_KEY_SCOPE > /dev/null 2>&1
+    source "$lib"
   fi
 }
 
@@ -7230,10 +7225,7 @@ function handle_aws_credentials () {
   # and example scripts only source utils_function.sh, not the secrets library
   if [ -z "$AWS_SESSION_TOKEN" ]
   then
-    if ! type load_secrets_env_vars > /dev/null 2>&1 && [ -f "${DIR_UTILS}/cli/src/lib/secrets_function.sh" ]
-    then
-      source "${DIR_UTILS}/cli/src/lib/secrets_function.sh"
-    fi
+    source_secrets_library
     if type load_secrets_env_vars > /dev/null 2>&1
     then
       load_secrets_env_vars AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_REGION
@@ -7412,10 +7404,7 @@ function handle_aws_assume_role_credentials () {
 
   if [ -z "$AWS_STS_ROLE_ARN" ] || [ -z "$AWS_ACCOUNT_WITH_ASSUME_ROLE_AWS_ACCESS_KEY_ID" ] || [ -z "$AWS_ACCOUNT_WITH_ASSUME_ROLE_AWS_SECRET_ACCESS_KEY" ]
   then
-    if ! type load_secrets_env_vars > /dev/null 2>&1 && [ -f "${DIR_UTILS}/cli/src/lib/secrets_function.sh" ]
-    then
-      source "${DIR_UTILS}/cli/src/lib/secrets_function.sh"
-    fi
+    source_secrets_library
     if type load_secrets_env_vars > /dev/null 2>&1
     then
       load_secrets_env_vars AWS_STS_ROLE_ARN AWS_ACCOUNT_WITH_ASSUME_ROLE_AWS_ACCESS_KEY_ID AWS_ACCOUNT_WITH_ASSUME_ROLE_AWS_SECRET_ACCESS_KEY
@@ -7489,10 +7478,7 @@ function ccloud_aws_connector_auth () {
 
   if [ -z "$AWS_PROVIDER_INTEGRATION_ID" ]
   then
-    if ! type load_secrets_env_vars > /dev/null 2>&1 && [ -f "${DIR_UTILS}/cli/src/lib/secrets_function.sh" ]
-    then
-      source "${DIR_UTILS}/cli/src/lib/secrets_function.sh"
-    fi
+    source_secrets_library
     if type load_secrets_env_vars > /dev/null 2>&1
     then
       load_secrets_env_vars AWS_PROVIDER_INTEGRATION_ID
@@ -7673,10 +7659,7 @@ function handle_gcp_credentials () {
 
   if [ -z "$GCP_KEYFILE_CONTENT" ] || [ -z "$GCP_PROJECT" ]
   then
-    if ! type load_secrets_env_vars > /dev/null 2>&1 && [ -f "${DIR_UTILS}/cli/src/lib/secrets_function.sh" ]
-    then
-      source "${DIR_UTILS}/cli/src/lib/secrets_function.sh"
-    fi
+    source_secrets_library
     if type load_secrets_env_vars > /dev/null 2>&1
     then
       load_secrets_env_vars GCP_KEYFILE_CONTENT GCP_PROJECT
@@ -7807,10 +7790,7 @@ function ccloud_gcp_connector_auth () {
 
   if [ -z "$GCP_PROVIDER_INTEGRATION_ID" ]
   then
-    if ! type load_secrets_env_vars > /dev/null 2>&1 && [ -f "${DIR_UTILS}/cli/src/lib/secrets_function.sh" ]
-    then
-      source "${DIR_UTILS}/cli/src/lib/secrets_function.sh"
-    fi
+    source_secrets_library
     if type load_secrets_env_vars > /dev/null 2>&1
     then
       load_secrets_env_vars GCP_PROVIDER_INTEGRATION_ID

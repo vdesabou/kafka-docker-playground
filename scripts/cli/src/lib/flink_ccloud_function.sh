@@ -102,6 +102,9 @@ function get_ccloud_flink_context () {
 # FLINK_API_SECRET when exported, else the key kept in the playground secrets store (playground secrets, outside the
 # repository: keychain, 1Password… see playground secrets backend) for this environment and region, else a new key owned
 # by the logged in user, stored there and reused by the next calls. Sets ccloud_flink_rest_url and ccloud_flink_rest_auth.
+# On CI (GITHUB_ACTIONS), or when the store fails, the new key cannot outlive the runner: it is kept in
+# ccloud_flink_ephemeral_key, reused by the next queries of the same call and deleted on exit (delete_ccloud_flink_ephemeral_key),
+# otherwise every CI run leaves one more key in the organization.
 function get_ccloud_flink_api_key () {
   local org key secret scope
   # not cached: the CLI can be logged in to another organization since the last call
@@ -128,6 +131,12 @@ function get_ccloud_flink_api_key () {
   fi
   if [[ -z "$key" ]] || [[ -z "$secret" ]]
   then
+    if [[ -n "$ccloud_flink_ephemeral_key" ]] && [[ "$ccloud_flink_ephemeral_scope" == "$scope" ]]
+    then
+      # created by a previous query of this call
+      ccloud_flink_rest_auth="$ccloud_flink_ephemeral_key:$ccloud_flink_ephemeral_secret"
+      return 0
+    fi
     log "🔑 creating a Flink API key for $ccloud_flink_cloud $ccloud_flink_region (environment $ccloud_flink_env), to read the results of the queries" >&2
     local created
     created=$(confluent api-key create --resource flink "${ccloud_flink_location_flags[@]}" --description "kafka-docker-playground playground flink sql (${USER})" -o json 2>/dev/null)
@@ -138,14 +147,39 @@ function get_ccloud_flink_api_key () {
       logerror "❌ could not create a Flink API key, set FLINK_API_KEY and FLINK_API_SECRET"
       return 1
     fi
-    {
-      # stdin is the stream of statements of flink_ccloud_sql: a 1Password CLI reading it would fail
-      secret_store_value FLINK_API_KEY "$key" "" secret &&
-      secret_store_value FLINK_API_SECRET "$secret" "" secret &&
-      secret_store_value FLINK_API_KEY_SCOPE "$scope" "" plain
-    } < /dev/null >&2 || logwarn "could not store the Flink API key in the playground secrets store, it is only used by this call" >&2
+    local stored=0
+    if [[ "$GITHUB_ACTIONS" != "true" ]]
+    then
+      if {
+        # stdin is the stream of statements of flink_ccloud_sql: a 1Password CLI reading it would fail
+        secret_store_value FLINK_API_KEY "$key" "" secret &&
+        secret_store_value FLINK_API_SECRET "$secret" "" secret &&
+        secret_store_value FLINK_API_KEY_SCOPE "$scope" "" plain
+      } < /dev/null >&2
+      then
+        stored=1
+      else
+        logwarn "could not store the Flink API key in the playground secrets store, it is only used by this call and deleted at the end" >&2
+      fi
+    fi
+    if [ $stored -eq 0 ]
+    then
+      ccloud_flink_ephemeral_key="$key"
+      ccloud_flink_ephemeral_secret="$secret"
+      ccloud_flink_ephemeral_scope="$scope"
+    fi
   fi
   ccloud_flink_rest_auth="$key:$secret"
+}
+
+# delete the Flink API key created by get_ccloud_flink_api_key when it could not be stored (CI): called on exit
+function delete_ccloud_flink_ephemeral_key () {
+  if [[ -n "$ccloud_flink_ephemeral_key" ]]
+  then
+    confluent api-key delete "$ccloud_flink_ephemeral_key" --force > /dev/null 2>&1 || logwarn "could not delete the Flink API key $ccloud_flink_ephemeral_key, delete it with: confluent api-key delete $ccloud_flink_ephemeral_key" >&2
+    ccloud_flink_ephemeral_key=""
+    ccloud_flink_ephemeral_secret=""
+  fi
 }
 
 # GET on the Flink REST API, retried while a new API key is not yet active (401, a few seconds after its creation)
@@ -232,7 +266,7 @@ function flink_ccloud_sql () {
 
   local tmp_dir
   tmp_dir=$(mktemp -d -t ci-XXXXXXXXXX)
-  trap 'rm -rf $tmp_dir' EXIT
+  trap 'rm -rf $tmp_dir; delete_ccloud_flink_ephemeral_key' EXIT
 
   declare -A properties=()
   local stmt n=0 failed=0 timed_out=0 run_id
