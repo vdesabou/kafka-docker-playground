@@ -600,16 +600,23 @@ subcommands:
         loads for the fully managed examples (fm-aws-* on the\nAWS cluster, fm-gcp-*
         on the GCP one, fm-azure-* on the Azure one, the\nothers on --default-cloud).\n\nRun
         it again any time: what exists is reused (same names), API keys\nalready stored
-        in the profile are kept when they still belong to the\ncluster, and only what
-        is missing is created. --dry-run shows the plan.\n\nNames matter for the cleanup:
-        'cloud-resources cleanup --resource ccloud'\ndeletes all the topics of clusters
-        named pg-<user>-* (yours), never the\nclusters, and never the environment
-        pg-<user> nor the keys stored here.\n\n\U0001F319 Next: 'playground cloud-resources
-        nightly-cleanup enable' deletes, every\nnight, the connectors your examples
-        leave running (your clusters are kept).\n\n\U0001F393 Tip: one profile per
-        organization (--profile <org>), then 'playground\nsecrets profile <name>'
-        to switch, and 'confluent login --organization\n<id> --save' for the confluent
-        CLI."
+        in the profile are kept when they still belong to the\ncluster and don't expire
+        within 7 days, and only what is missing is\ncreated. --dry-run shows the plan.
+        New keys expire after\n'playground config ccloud-api-key-expiration-days'
+        days (30 by default).\n\n\U0001F501 --rotate-keys replaces every stored key
+        (the Kafka key of each --cloud\ncluster and the Schema Registry key) with
+        a new expiring one, also pushed\nto the GitHub Actions secrets when secrets.github-repo
+        is set: to move\nkeys created without an expiration to rotated ones, or after
+        a key was\nexposed. The old keys are not deleted (a running environment or
+        CI may\nstill use them): the command prints the 'confluent api-key delete'
+        to\nrun once nothing uses them anymore.\n\nNames matter for the cleanup: 'cloud-resources
+        cleanup --resource ccloud'\ndeletes all the topics of clusters named pg-<user>-*
+        (yours), never the\nclusters, and never the environment pg-<user> nor the
+        keys stored here.\n\n\U0001F319 Next: 'playground cloud-resources nightly-cleanup
+        enable' deletes, every\nnight, the connectors your examples leave running
+        (your clusters are kept).\n\n\U0001F393 Tip: one profile per organization
+        (--profile <org>), then 'playground\nsecrets profile <name>' to switch, and
+        'confluent login --organization\n<id> --save' for the confluent CLI."
       usage: playground account ccloud setup [OPTIONS]
       options:
       - names:
@@ -660,6 +667,12 @@ subcommands:
         argument: ''
         description: "\U0001F50E Show what would be created and stored, without creating
           nor storing anything"
+      - names:
+        - "--rotate-keys"
+        argument: ''
+        description: "\U0001F501 Replace every stored API key (Kafka key of each --cloud
+          cluster, Schema Registry key) with a new expiring one; the old keys are
+          kept until you delete them (the command prints how)"
     - name: check
       description: "\U0001FA7A Check the environment, clusters and API keys of the
         fully managed examples\n\nReads the variables like 'playground run' does (exported

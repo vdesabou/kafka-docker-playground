@@ -4053,7 +4053,7 @@ playground_account_ccloud_usage() {
 playground_account_ccloud_setup_usage() {
   if [[ -n $long_usage ]]; then
     printf "playground account ccloud setup\n\n"
-    printf "  🏗️ Create (or complete) your personal environment and clusters, and store them\n  in a secrets profile\n  \n  For an organization shared by a team, or your own: rather than a cluster\n  created on every run, or a team cluster where everybody's topics collide,\n  you get, in the organization your confluent CLI is logged into:\n  \n    🌐 an environment pg-<user> (Stream Governance essentials)\n    🎰 one Basic cluster pg-<user>-<cloud> per --cloud (aws, gcp, azure,\n       and databricks only when asked)\n    🔑 one Kafka API key per cluster and one Schema Registry API key, owned\n       by you (no service account)\n  \n  and the secrets profile (--profile, default: the active one) gets\n  ENVIRONMENT, SCHEMA_REGISTRY_CREDS, AWS_ / GCP_ / AZURE_CLUSTER_NAME,\n  _CLOUD, _REGION, _CREDS, and CLUSTER_* for --default-cloud: what\n  'playground run' loads for the fully managed examples (fm-aws-* on the\n  AWS cluster, fm-gcp-* on the GCP one, fm-azure-* on the Azure one, the\n  others on --default-cloud).\n  \n  Run it again any time: what exists is reused (same names), API keys\n  already stored in the profile are kept when they still belong to the\n  cluster, and only what is missing is created. --dry-run shows the plan.\n  \n  Names matter for the cleanup: 'cloud-resources cleanup --resource ccloud'\n  deletes all the topics of clusters named pg-<user>-* (yours), never the\n  clusters, and never the environment pg-<user> nor the keys stored here.\n  \n  🌙 Next: 'playground cloud-resources nightly-cleanup enable' deletes, every\n  night, the connectors your examples leave running (your clusters are kept).\n  \n  🎓 Tip: one profile per organization (--profile <org>), then 'playground\n  secrets profile <name>' to switch, and 'confluent login --organization\n  <id> --save' for the confluent CLI.\n\n"
+    printf "  🏗️ Create (or complete) your personal environment and clusters, and store them\n  in a secrets profile\n  \n  For an organization shared by a team, or your own: rather than a cluster\n  created on every run, or a team cluster where everybody's topics collide,\n  you get, in the organization your confluent CLI is logged into:\n  \n    🌐 an environment pg-<user> (Stream Governance essentials)\n    🎰 one Basic cluster pg-<user>-<cloud> per --cloud (aws, gcp, azure,\n       and databricks only when asked)\n    🔑 one Kafka API key per cluster and one Schema Registry API key, owned\n       by you (no service account)\n  \n  and the secrets profile (--profile, default: the active one) gets\n  ENVIRONMENT, SCHEMA_REGISTRY_CREDS, AWS_ / GCP_ / AZURE_CLUSTER_NAME,\n  _CLOUD, _REGION, _CREDS, and CLUSTER_* for --default-cloud: what\n  'playground run' loads for the fully managed examples (fm-aws-* on the\n  AWS cluster, fm-gcp-* on the GCP one, fm-azure-* on the Azure one, the\n  others on --default-cloud).\n  \n  Run it again any time: what exists is reused (same names), API keys\n  already stored in the profile are kept when they still belong to the\n  cluster and don't expire within 7 days, and only what is missing is\n  created. --dry-run shows the plan. New keys expire after\n  'playground config ccloud-api-key-expiration-days' days (30 by default).\n  \n  🔁 --rotate-keys replaces every stored key (the Kafka key of each --cloud\n  cluster and the Schema Registry key) with a new expiring one, also pushed\n  to the GitHub Actions secrets when secrets.github-repo is set: to move\n  keys created without an expiration to rotated ones, or after a key was\n  exposed. The old keys are not deleted (a running environment or CI may\n  still use them): the command prints the 'confluent api-key delete' to\n  run once nothing uses them anymore.\n  \n  Names matter for the cleanup: 'cloud-resources cleanup --resource ccloud'\n  deletes all the topics of clusters named pg-<user>-* (yours), never the\n  clusters, and never the environment pg-<user> nor the keys stored here.\n  \n  🌙 Next: 'playground cloud-resources nightly-cleanup enable' deletes, every\n  night, the connectors your examples leave running (your clusters are kept).\n  \n  🎓 Tip: one profile per organization (--profile <org>), then 'playground\n  secrets profile <name>' to switch, and 'confluent login --organization\n  <id> --save' for the confluent CLI.\n\n"
   else
     printf "playground account ccloud setup - 🏗️ Create (or complete) your personal environment and clusters, and store them in a secrets profile\n\n"
   fi
@@ -4117,6 +4117,11 @@ playground_account_ccloud_setup_usage() {
     printf "    🔎 Show what would be created and stored, without creating nor storing\n    anything\n"
     echo
 
+    # :flag.usage
+    printf "  %s\n" "$(magenta "--rotate-keys")"
+    printf "    🔁 Replace every stored API key (Kafka key of each --cloud cluster, Schema\n    Registry key) with a new expiring one; the old keys are kept until you\n    delete them (the command prints how)\n"
+    echo
+
     # :command.usage_fixed_flags
     printf "  %s\n" "$(magenta "--help, -h")"
     printf "    Show this help\n"
@@ -4125,6 +4130,8 @@ playground_account_ccloud_setup_usage() {
     # :command.usage_examples
     printf "%s\n" "$(bold "Examples")"
     printf "  playground account ccloud setup --dry-run\n"
+    printf "  playground account ccloud setup --rotate-keys --dry-run\n"
+    printf "  playground account ccloud setup --rotate-keys --cloud aws --cloud gcp --cloud\n  azure --cloud databricks\n"
     printf "  playground account ccloud setup --profile emea --cloud aws --cloud azure\n"
     printf "  playground account ccloud setup --cloud gcp --gcp-region europe-west1\n  --default-cloud gcp\n"
     printf "  playground account ccloud setup --cloud databricks\n"
@@ -65802,6 +65809,9 @@ playground_account_ccloud_setup_command() {
   environment_name="${args[--environment-name]:-pg-${USER}}"
   profile="${args[--profile]:-$(get_active_secret_profile)}"
   dry_run="${args[--dry-run]}"
+  rotate_keys="${args[--rotate-keys]}"
+  # --rotate-keys: the stored keys that get replaced, deleted by hand once nothing uses them anymore
+  declare -a rotated_old_keys=()
 
   # CLUSTER_* (examples that need no specific cloud): --default-cloud, else the first --cloud that is not databricks
   default_cloud="${args[--default-cloud]}"
@@ -65888,6 +65898,15 @@ playground_account_ccloud_setup_command() {
       creds=$(secret_get_from_store "$1" "$profile" 2> /dev/null) || return 1
       key="${creds%%:*}"
       [ -n "$key" ] && [ -n "${creds#*:}" ] && jq -e --arg k "$key" --arg r "$2" 'any(.[]; .key == $k and .resource == $r)' "$tmp_dir/api-keys.json" > /dev/null || return 1
+      if [[ -n "$rotate_keys" ]]
+      then
+          log "🔁 $1 of profile $profile (API key $key): rotating it (--rotate-keys)"
+          if [[ " ${rotated_old_keys[*]} " != *" $key "* ]]
+          then
+              rotated_old_keys+=("$key")
+          fi
+          return 1
+      fi
       # about to expire: a new key (the old one is not deleted, it expires by itself)
       if ccloud_api_key_expiring "$key"
       then
@@ -66139,6 +66158,24 @@ playground_account_ccloud_setup_command() {
           fi
       fi
   done
+
+  if [ ${#rotated_old_keys[@]} -gt 0 ]
+  then
+      if [[ -n "$dry_run" ]]
+      then
+          log "🔎 dry-run, would replace the API keys ${rotated_old_keys[*]} (not deleted: they would stay valid until you delete them)"
+      else
+          # not deleted here: a running environment, or CI until its secrets are updated, may still use them
+          github_repo=$(playground config get secrets.github-repo 2> /dev/null)
+          log "🔁 API keys replaced: ${rotated_old_keys[*]}. They are not deleted and stay valid until you delete them (an environment still running, or CI, may use them)"
+          if [ -n "$github_repo" ]
+          then
+              log "👉 once CI passed with the new keys (pushed to the GitHub Actions secrets of $github_repo): confluent api-key delete ${rotated_old_keys[*]} --force"
+          else
+              log "👉 once nothing uses them anymore: confluent api-key delete ${rotated_old_keys[*]} --force"
+          fi
+      fi
+  fi
 
   if [[ -n "$dry_run" ]]
   then
@@ -137532,6 +137569,14 @@ playground_account_ccloud_setup_parse_requirements() {
 
         # :flag.case_no_arg
         args['--dry-run']=1
+        shift
+        ;;
+
+      # :flag.case
+      --rotate-keys)
+
+        # :flag.case_no_arg
+        args['--rotate-keys']=1
         shift
         ;;
 
@@ -212446,6 +212491,11 @@ playground_account_ccloud_setup_completion() {
 
         shift
         ;;
+      --rotate-keys)
+        completion_blocked_flags["--rotate-keys"]=1
+
+        shift
+        ;;
       *)
         return
         ;;
@@ -212463,6 +212513,7 @@ playground_account_ccloud_setup_completion() {
     completion_flag_candidates --environment-name "$completion_current" --environment-name
     completion_flag_candidates --profile "$completion_current" --profile
     completion_flag_candidates --dry-run "$completion_current" --dry-run
+    completion_flag_candidates --rotate-keys "$completion_current" --rotate-keys
   fi
 
 }
