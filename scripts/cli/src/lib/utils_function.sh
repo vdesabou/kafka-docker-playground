@@ -3674,11 +3674,11 @@ function ccloud_renew_api_key_if_expiring_untraced () {
     # would fail. Outputs are printed with the secret masked, in case a backend error repeats it
     if ! out=$(secret_store_value "$name" "$new_creds" "" secret < /dev/null 2>&1)
     then
-      logwarn "could not store the new API key $new_key in $name of the secrets store: ${out//$new_secret/<secret>}"
+      logwarn "could not store the new API key $new_key in $name of the secrets store: ${out//"$new_secret"/<secret>}"
     else
       stored_ok+=("$name")
       out=$(secret_push_github_if_configured "$name" < /dev/null 2>&1)
-      printf '%s\n' "${out//$new_secret/<secret>}" | grep -e "🐙" -e "⚠️" -e "👉" >&2 || true
+      printf '%s\n' "${out//"$new_secret"/<secret>}" | grep -e "🐙" -e "⚠️" -e "👉" >&2 || true
     fi
     export "$name=$new_creds"
   done

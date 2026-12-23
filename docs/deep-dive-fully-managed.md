@@ -151,7 +151,9 @@ Gotchas:
   default to `AWS_REGION` / `AZURE_REGION`, exported or in the profile, so the cluster sits where the example puts its
   cloud resources. `--cloud databricks` (never by default) adds an AWS cluster `pg-<user>-databricks` in `us-east-2`
   (`--databricks-region`), stored as `AWS_DATABRICKS_CLUSTER_*` for `fm-databricks-delta-lake-sink`. Idempotent: run it again,
-  existing resources and the keys of the profile that still belong to them are kept. It stores the values with
+  existing resources and the keys of the profile that still belong to them are kept.
+  `--rotate-keys` replaces every stored key with a new expiring one (the old ones stay valid: the command prints the
+  `confluent api-key delete` to run once CI and running environments use the new ones). It stores the values with
   `playground secrets set`, so they are also pushed to the GitHub Actions secrets when `secrets.github-repo` is set, and warns when exported variables would hide them. The
   `pg-<user>-*` cluster names let `cloud-resources cleanup` delete all their topics, never the clusters nor the
   environment.

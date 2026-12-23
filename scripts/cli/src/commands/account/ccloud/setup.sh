@@ -1,7 +1,17 @@
+# this command creates and stores API keys: never traced, even with --vvv (set -x would print the secrets)
+if [[ $- == *x* ]]
+then
+    set +x
+    logwarn "🐛 --vvv: playground account ccloud setup is not traced, it handles API key secrets"
+fi
+
 eval "clouds=(${args[--cloud]})"
 environment_name="${args[--environment-name]:-pg-${USER}}"
 profile="${args[--profile]:-$(get_active_secret_profile)}"
 dry_run="${args[--dry-run]}"
+rotate_keys="${args[--rotate-keys]}"
+# --rotate-keys: the stored keys that get replaced, deleted by hand once nothing uses them anymore
+declare -a rotated_old_keys=()
 
 # CLUSTER_* (examples that need no specific cloud): --default-cloud, else the first --cloud that is not databricks
 default_cloud="${args[--default-cloud]}"
@@ -88,6 +98,15 @@ function stored_key_belongs_to () {
     creds=$(secret_get_from_store "$1" "$profile" 2> /dev/null) || return 1
     key="${creds%%:*}"
     [ -n "$key" ] && [ -n "${creds#*:}" ] && jq -e --arg k "$key" --arg r "$2" 'any(.[]; .key == $k and .resource == $r)' "$tmp_dir/api-keys.json" > /dev/null || return 1
+    if [[ -n "$rotate_keys" ]]
+    then
+        log "🔁 $1 of profile $profile (API key $key): rotating it (--rotate-keys)"
+        if [[ " ${rotated_old_keys[*]} " != *" $key "* ]]
+        then
+            rotated_old_keys+=("$key")
+        fi
+        return 1
+    fi
     # about to expire: a new key (the old one is not deleted, it expires by itself)
     if ccloud_api_key_expiring "$key"
     then
@@ -295,13 +314,24 @@ do
             log "🔎 dry-run, would store $name=$value in profile $profile"
         fi
     else
-        if ! out=$(playground secrets set "$name" --value "$value" --profile "$profile" "--${store_kinds[$i]}" 2>&1)
+        # what 'playground secrets set' does, without the value on a command line (ps): the store, then the GitHub
+        # Actions secret when secrets.github-repo is set. Outputs printed with the secret masked, in case a backend
+        # error repeats it. stdin: a 1Password CLI must not read the terminal
+        mask=""
+        if [ "${store_kinds[$i]}" == "secret" ]
         then
+            mask="${value#*:}"
+        fi
+        if ! out=$(secret_store_value "$name" "$value" "$profile" "${store_kinds[$i]}" < /dev/null 2>&1)
+        then
+            [ -n "$mask" ] && out="${out//"$mask"/<secret>}"
             echo "$out"
             logerror "❌ could not store $name in profile $profile"
             exit 1
         fi
-        echo "$out" | grep "⚠️" || true
+        out=$(secret_push_github_if_configured "$name" "$profile" < /dev/null 2>&1)
+        [ -n "$mask" ] && out="${out//"$mask"/<secret>}"
+        echo "$out" | grep -e "⚠️" -e "👉" || true
         if [ "${store_kinds[$i]}" == "secret" ]
         then
             log "💾 $name=${value%%:*}:<secret> stored in profile $profile"
@@ -339,6 +369,24 @@ do
         fi
     fi
 done
+
+if [ ${#rotated_old_keys[@]} -gt 0 ]
+then
+    if [[ -n "$dry_run" ]]
+    then
+        log "🔎 dry-run, would replace the API keys ${rotated_old_keys[*]} (not deleted: they would stay valid until you delete them)"
+    else
+        # not deleted here: a running environment, or CI until its secrets are updated, may still use them
+        github_repo=$(playground config get secrets.github-repo 2> /dev/null)
+        log "🔁 API keys replaced: ${rotated_old_keys[*]}. They are not deleted and stay valid until you delete them (an environment still running, or CI, may use them)"
+        if [ -n "$github_repo" ]
+        then
+            log "👉 once CI passed with the new keys (pushed to the GitHub Actions secrets of $github_repo): confluent api-key delete ${rotated_old_keys[*]} --force"
+        else
+            log "👉 once nothing uses them anymore: confluent api-key delete ${rotated_old_keys[*]} --force"
+        fi
+    fi
+fi
 
 if [[ -n "$dry_run" ]]
 then
