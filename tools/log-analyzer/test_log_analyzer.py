@@ -3465,6 +3465,31 @@ def test_oauth_token_endpoint_refused_and_license_detector_harmless():
                     "    java.lang.IllegalArgumentException: requirement failed: Must have link coordinator enabled during migration.")
     check("ZK migration without link coordinator: 🚚", "🚚 ZooKeeper to KRaft migration: link coordinator not enabled" in got, got)
 
+def test_reporter_topic_fallback_harmless_and_sink_graceful_stop_replay():
+    """the reporter of a sink that may not create its result topic falls back to auto topic creation: known harmless, not
+    🚫; a failed graceful stop tells that a cancelled sink task skips its final commit (replay, duplicates)"""
+    text = ("@@PGFILE@@|connect.log|100|1|1|2026-12-01T10:00:00|2026-12-01T11:00:00\n"
+            "@@PGREC@@|ERROR|1|10|10|2026-12-01T10:27:38|2026-12-01T10:27:38\n"
+            "[2026-12-01 10:27:38,911] ERROR [orders-http-sink|task-0] Graceful stop of task orders-http-sink-0 failed. (org.apache.kafka.connect.runtime.Worker:1511)\n"
+            "@@PGTS@@|2026-12-01T10:27:38\n"
+            "@@PGREC@@|WARN|1|20|21|2026-12-01T10:27:39|2026-12-01T10:27:39\n"
+            "[2026-12-01 10:27:39,316] WARN [orders-http-sink|task-0] Not authorized to create topics, so falling back to broker auto topic creation of topic orders_result (io.confluent.connect.reporter.ReporterAdminClient:100)\n"
+            "    java.util.concurrent.ExecutionException: org.apache.kafka.common.errors.TopicAuthorizationException: Authorization failed.\n"
+            "@@PGTS@@|2026-12-01T10:27:39\n")
+    with tempfile.TemporaryDirectory() as tmp:
+        files = log_report.parse_records(records_file(tmp, text))
+        dropped = log_report.drop_harmless(files)
+        res = log_report.analyze(files)
+    check("reporter fallback: dropped as harmless", len(dropped) == 1, dropped)
+    titles = [h["title"] for h in res["known_causes"]]
+    check("reporter fallback: not 🚫", "🚫 Authorization failure" not in titles, titles)
+    check("reporter fallback: harmless", log_report.known_causes.harmless(
+        "Not authorized to create topics, so falling back to broker auto topic creation of topic orders_result") is not None)
+    stop = next((h for h in res["known_causes"] if h["title"] == "🛑 Task or connector did not stop in time"), None)
+    check("graceful stop: sink replay advice", stop is not None and "skips its final offset commit" in stop["advice"]
+          and "/stop" in stop["advice"], stop)
+
+
 def test_streams_two_applications_in_one_jvm():
     """Two KafkaStreams in one JVM (streams-serde-errors and its fail-on-poison-pill demo): an error line without a
     Kafka Streams context goes to the application it names (the longest id: one is the prefix of the other), never

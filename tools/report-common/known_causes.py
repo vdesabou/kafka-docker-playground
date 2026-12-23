@@ -844,7 +844,13 @@ KNOWN_CAUSES = [
      "title": "🛑 Task or connector did not stop in time",
      "advice": "a task or a connector did not stop within task.shutdown.graceful.timeout.ms (5 s by default): it may still "
                "run in the background (a duplicate task, connections or locks held). A thread dump shows where it is "
-               "blocked: playground debug thread-dump, then playground analyze thread-dump"},
+               "blocked: playground debug thread-dump, then playground analyze thread-dump. A sink task that is cancelled "
+               "this way skips its final offset commit (WorkerSinkTask): its replacement starts again from the last "
+               "committed offset and sends again what the old task wrote since then (duplicates at the destination). "
+               "The usual trigger is a long put() (slow endpoint, one request per record, max.poll.records 500) while a "
+               "config update or a restart stops the task; a config change made while the connector is PAUSED only "
+               "restarts the task right after resume. Stop the connector (PUT /connectors/<name>/stop) once the paused "
+               "task has committed, change the config, then resume it"},
     # a sink that gets records with a null value (tombstones): skipped with behavior.on.null.values=ignore (the ERROR
     # comes from errors.log.enable / report.null.values.to.dlq), the task killed with fail
     {"name": "null_value_record", "severity": "medium", "category": "Connect Issues",
@@ -1288,6 +1294,10 @@ HARMLESS = [
     # a connector with its own principal (consumer.override.sasl.jaas.config): the license broker detector runs with it
     # and is not allowed to read the internal topic, then the license is registered anyway ("Successfully registered
     # license for Confluent Platform" right after)
+    # the reporter of a connector (HTTP sink result / error topics) without CreateTopics: it falls back to broker auto
+    # topic creation, then uses the topic when it exists ("Using topic (name=..." right after)
+    (r"Not authorized to create topics, ?so falling back to broker auto topic creation",
+     "the reporter of the connector may not create its topic and relies on an existing one (or broker auto topic creation)"),
     (r"Error while detecting broker type from topic __internal_confluent_only_broker_info: Not authorized",
      "the license broker detector of a connector with its own principal cannot read __internal_confluent_only_broker_info: the license is registered anyway"),
 ]
