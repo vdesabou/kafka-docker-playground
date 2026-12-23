@@ -17,9 +17,10 @@ then
      exit 111
 fi
 
-# the connector loads a service_account JSON key only: ADC is refused (see the GCP page of the docs)
-GCP_CONNECTOR_NEEDS_SERVICE_ACCOUNT_KEY=true
 handle_gcp_credentials
+# gcp.pubsub.credentials.path only accepts a service account key: with ADC, a gcp.pubsub.credentials.provider.class
+# returning your ADC (custom code, not supported by Confluent) is used instead
+gcp_connector_credentials_config gcp.pubsub confluentinc-kafka-connect-gcp-pubsub:1.2.14
 
 PLAYGROUND_ENVIRONMENT=${PLAYGROUND_ENVIRONMENT:-"plaintext"}
 playground start-environment --environment "${PLAYGROUND_ENVIRONMENT}" --docker-compose-override-file "${PWD}/docker-compose.plaintext.nginx-proxy.yml"
@@ -79,7 +80,7 @@ playground connector create-or-update --connector pubsub-source  << EOF
     "gcp.pubsub.project.id" : "$GCP_PROJECT",
     "gcp.pubsub.topic.id" : "$GCP_PUB_SUB_TOPIC",
     "gcp.pubsub.subscription.id" : "$GCP_PUB_SUB_SUBSCRIPTION",
-    "gcp.pubsub.credentials.path" : "/tmp/keyfile.json",
+    $GCP_CONNECTOR_CREDENTIALS_CONFIG,
     "gcp.pubsub.proxy.url": "nginx_http2_proxy:8888",
     "confluent.topic.bootstrap.servers": "broker:9092",
     "confluent.topic.replication.factor": "1",

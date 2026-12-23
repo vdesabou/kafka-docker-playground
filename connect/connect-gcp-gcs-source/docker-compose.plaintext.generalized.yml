@@ -4,4 +4,6 @@ services:
     volumes:
         - ../../connect/connect-gcp-gcs-source/keyfile.json:/tmp/keyfile.json:ro
     environment:
+      # with ADC, read by the credentials provider class (gcp_connector_credentials_config): the copy of your ADC
+      GOOGLE_APPLICATION_CREDENTIALS: /tmp/keyfile.json
       CONNECT_PLUGIN_PATH: /usr/share/confluent-hub-components/confluentinc-kafka-connect-gcs-source

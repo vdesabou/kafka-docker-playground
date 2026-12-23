@@ -8,10 +8,10 @@ Quickly test the [GCP Pub/Sub Source](https://docs.confluent.io/kafka-connectors
 
 > `playground account gcp setup` configures the GCP project (APIs, service account with its roles, key stored as `GCP_KEYFILE_CONTENT`: no `keyfile.json` to copy here), see [GCP examples: set up a project](https://kafka-docker-playground.io/#/gcp). `playground account gcp check` verifies it.
 >
-> 🔑 This connector loads a service account key only: an ADC file (`gcloud auth application-default login`) is refused, so without `GCP_KEYFILE_CONTENT` or a `keyfile.json` the example stops before starting anything.
+> 🔑 Without a service account key, the example runs with your gcloud login (`gcloud auth application-default login`): `gcp.pubsub.credentials.path` refuses an ADC file, so the connector gets `"gcp.pubsub.credentials.provider.class": "com.github.vdesabou.GcpApplicationDefaultCredentialsProvider"` instead, a class returning `GoogleCredentials.getApplicationDefault()` built from [`scripts/gcp-adc-credentials-provider`](../../scripts/gcp-adc-credentials-provider) into the plugin. It is custom code, not supported by Confluent, and needs connector version 1.2.14 (1.2.15 on Confluent Hub) or later. The connector then runs as you, with your own permissions.
 
 * Active Google Cloud Platform (GCP) account with authorization to create resources
-* A service account key, either saved as `keyfile.json` in this folder or provided through `GCP_KEYFILE_CONTENT` (see [Service account setup](#service-account-setup))
+* A service account key, either saved as `keyfile.json` in this folder or provided through `GCP_KEYFILE_CONTENT` (see [Service account setup](#service-account-setup)), or your gcloud login (ADC)
 
 | Variable | Description |
 | --- | --- |
@@ -34,7 +34,7 @@ Requires connector version 1.2.10 or later with CP 8.x (the scripts exit with co
 
 ## What the scripts do
 
-1. Start the environment (plus the `nginx_http2_proxy` container for the proxy variant) and authenticate `gcloud` with the service account key
+1. Start the environment (plus the `nginx_http2_proxy` container for the proxy variant) and authenticate `gcloud` with the service account key (or a short-lived access token from your ADC)
 2. Create a Pub/Sub topic and subscription (ack deadline 60s), deleting them first if they exist
 3. Publish three messages (`Peter`, `Megan`, `Erin`) to the Pub/Sub topic
 4. Create the `pubsub-source` connector and verify 3 records arrive in the Kafka topic (`pubsub-topic-<suffix>` for the basic example, `pubsub-topic` for the proxy variant) with `playground topic consume`
@@ -51,7 +51,7 @@ Records look like:
 
 ## Benchmark
 
-[`benchmark-load.bash`](benchmark-load.bash) publishes `benchmark message <i>` messages to the topic of the connector (`gcp.pubsub.project.id`, `gcp.pubsub.topic.id`) for [`playground connector benchmark`](https://kafka-docker-playground.io/#/playground%20connector%20benchmark), with the Pub/Sub python client (batches of 1000 messages) in a small `playground-benchmark-python` image built the first time ([`tools/benchmark-python/benchmark_producer.py`](../../tools/benchmark-python/benchmark_producer.py)), and the `keyfile.json` of the example. The messages wait in the subscription while the connector is paused, so a drain measures the connector.
+[`benchmark-load.bash`](benchmark-load.bash) publishes `benchmark message <i>` messages to the topic of the connector (`gcp.pubsub.project.id`, `gcp.pubsub.topic.id`) for [`playground connector benchmark`](https://kafka-docker-playground.io/#/playground%20connector%20benchmark), with the Pub/Sub python client (batches of 1000 messages) in a small `playground-benchmark-python` image built the first time ([`tools/benchmark-python/benchmark_producer.py`](../../tools/benchmark-python/benchmark_producer.py)), and the `keyfile.json` of the example (the service account key, or the copy of your ADC). The messages wait in the subscription while the connector is paused, so a drain measures the connector.
 
 > [!IMPORTANT]
 > The script deletes the topic and the subscription on exit, after a `Continue (y/n)?` prompt: answer `n` to keep them for the benchmark. Running the example again deletes and recreates them.

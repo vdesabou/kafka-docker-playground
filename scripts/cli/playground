@@ -60056,9 +60056,10 @@ function gcp_adc_path () {
 #    an external_account file (workload identity federation) set in GOOGLE_APPLICATION_CREDENTIALS
 # A fully managed example whose connector never gets the key (provider integration, ccloud_gcp_connector_auth) sets
 # GCP_KEYS_NOT_IN_CONNECTOR=true first: it then runs with ADC.
-# A self-managed example whose connector loads a service_account key only (GcpCredentials of connect-utils: GCS,
-# Spanner, Bigtable, Pub/Sub source, Firebase, Cloud Functions, Dataproc) sets GCP_CONNECTOR_NEEDS_SERVICE_ACCOUNT_KEY=true
-# first: with ADC only, it stops before starting anything (exit 111 in CI).
+# A self-managed example whose connector loads a service_account key only (GcpCredentials of connect-utils: Spanner,
+# Bigtable, Firebase, Cloud Functions, Dataproc) sets GCP_CONNECTOR_NEEDS_SERVICE_ACCOUNT_KEY=true first: with ADC only,
+# it stops before starting anything (exit 111 in CI). GCS sink / source and Confluent's Pub/Sub source run with ADC
+# through a credentials provider class instead: see gcp_connector_credentials_config.
 function handle_gcp_credentials () {
   local example_keyfile="${DIR}/keyfile.json"
   local adc_path adc_type connector_type
@@ -60139,6 +60140,70 @@ function handle_gcp_credentials () {
     exit 1
   fi
   export GCP_PROJECT
+}
+
+# GCS sink, GCS source and Confluent's Pub/Sub source refuse ADC in <prefix>.credentials.path / .json (GcpCredentials of
+# connect-utils: service_account only), but accept a custom <prefix>.credentials.provider.class. Call it after
+# handle_gcp_credentials, with the config prefix and, for each plugin of the example, its folder in confluent-hub and
+# the first version with the hook:
+#   gcp_connector_credentials_config gcs confluentinc-kafka-connect-gcs:10.3.0
+# It sets GCP_CONNECTOR_CREDENTIALS_CONFIG, the line to put in the connector config:
+#  - service account key: "gcs.credentials.path": "/tmp/keyfile.json"
+#  - ADC: "gcs.credentials.provider.class": "com.github.vdesabou.GcpApplicationDefaultCredentialsProvider", after
+#    building scripts/gcp-adc-credentials-provider (GoogleCredentials.getApplicationDefault(), custom code not supported
+#    by Confluent) into the lib folder of each plugin. The docker-compose override of the example sets
+#    GOOGLE_APPLICATION_CREDENTIALS=/tmp/keyfile.json, the copy of the ADC written by handle_gcp_credentials.
+# A plugin older than its first version with the hook can't run with ADC: stops (exit 111 in CI).
+function gcp_connector_credentials_config () {
+  local prefix="$1"
+  shift
+  local provider_dir="${DIR_UTILS}/gcp-adc-credentials-provider"
+  local provider_jar="gcp-adc-credentials-provider-1.0.0.jar"
+  local item plugin_folder min_version version lib_dir
+
+  if [ "${GCP_CREDENTIALS_MODE:-sa}" != "adc" ]
+  then
+    GCP_CONNECTOR_CREDENTIALS_CONFIG="\"${prefix}.credentials.path\": \"/tmp/keyfile.json\""
+    return 0
+  fi
+
+  for item in "$@"
+  do
+    plugin_folder="${item%%:*}"
+    min_version="${item##*:}"
+    lib_dir="${DIR_UTILS}/../confluent-hub/${plugin_folder}/lib"
+    version=$(jq -r '.version // empty' "${DIR_UTILS}/../confluent-hub/${plugin_folder}/manifest.json" 2> /dev/null)
+    if [ -n "$version" ] && [ "$version" != "$min_version" ] && ! version_gt "$version" "$min_version"
+    then
+      if [ -n "$GITHUB_RUN_NUMBER" ]
+      then
+        logwarn "⏭️ $plugin_folder $version has no ${prefix}.credentials.provider.class (added in $min_version), and CI has no GCP service account key, skipping"
+        exit 111
+      fi
+      logerror "❌ $plugin_folder $version can't run with ADC: ${prefix}.credentials.provider.class was added in $min_version"
+      logerror "👉 GCP_KEYFILE_CONTENT (a service account key, playground account gcp setup) is needed for this version"
+      exit 1
+    fi
+    if [ ! -d "$lib_dir" ]
+    then
+      logerror "❌ $lib_dir does not exist: the plugin is not installed in confluent-hub"
+      exit 1
+    fi
+  done
+
+  if [ ! -f "${provider_dir}/target/${provider_jar}" ] || [ "${provider_dir}/src/main/java/com/github/vdesabou/GcpApplicationDefaultCredentialsProvider.java" -nt "${provider_dir}/target/${provider_jar}" ]
+  then
+    log "🏗 Building ${provider_jar} (${prefix}.credentials.provider.class returning your ADC, custom code not supported by Confluent)"
+    build_java_component_with_retry "gcp-adc-credentials-provider" docker run -i --rm -v "${provider_dir}":/usr/src/mymaven -v "$HOME/.m2":/root/.m2 -v "${DIR_UTILS}/settings.xml:/tmp/settings.xml" -w /usr/src/mymaven maven:3.9.11-eclipse-temurin-11 mvn -s /tmp/settings.xml package
+  fi
+
+  for item in "$@"
+  do
+    plugin_folder="${item%%:*}"
+    cp "${provider_dir}/target/${provider_jar}" "${DIR_UTILS}/../confluent-hub/${plugin_folder}/lib/${provider_jar}"
+  done
+  log "🔑 ADC through ${prefix}.credentials.provider.class com.github.vdesabou.GcpApplicationDefaultCredentialsProvider (no service account key)"
+  GCP_CONNECTOR_CREDENTIALS_CONFIG="\"${prefix}.credentials.provider.class\": \"com.github.vdesabou.GcpApplicationDefaultCredentialsProvider\""
 }
 
 # A short-lived (1 hour) access token from the ADC: host gcloud if present, else the google/cloud-sdk image

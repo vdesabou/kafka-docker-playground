@@ -8,10 +8,10 @@ Quickly test the [GCS Source](https://docs.confluent.io/kafka-connectors/gcs-sou
 
 > `playground account gcp setup` configures the GCP project (APIs, service account with its roles, key stored as `GCP_KEYFILE_CONTENT`: no `keyfile.json` to copy here), see [GCP examples: set up a project](https://kafka-docker-playground.io/#/gcp). `playground account gcp check` verifies it.
 >
-> 🔑 This connector loads a service account key only: an ADC file (`gcloud auth application-default login`) is refused, so without `GCP_KEYFILE_CONTENT` or a `keyfile.json` the example stops before starting anything.
+> 🔑 Without a service account key, the example runs with your gcloud login (`gcloud auth application-default login`): `gcs.credentials.path` refuses an ADC file, so the connector gets `"gcs.credentials.provider.class": "com.github.vdesabou.GcpApplicationDefaultCredentialsProvider"` instead, a class returning `GoogleCredentials.getApplicationDefault()` built from [`scripts/gcp-adc-credentials-provider`](../../scripts/gcp-adc-credentials-provider) into the plugin. It is custom code, not supported by Confluent, and needs connector version 2.6.4 (GCS sink 10.3.0 for the backup and restore one) or later. The connector then runs as you, with your own permissions.
 
 * Active Google Cloud Platform (GCP) account with authorization to create resources
-* A service account key, either saved as `keyfile.json` in this folder or provided through `GCP_KEYFILE_CONTENT` (see [Service account setup](#service-account-setup))
+* A service account key, either saved as `keyfile.json` in this folder or provided through `GCP_KEYFILE_CONTENT` (see [Service account setup](#service-account-setup)), or your gcloud login (ADC)
 
 | Variable | Description |
 | --- | --- |
@@ -34,7 +34,7 @@ The bucket is created in region `europe-west2` (override with `GCS_BUCKET_REGION
 
 ## What the scripts do
 
-1. Start the environment and authenticate `gcloud` with the service account key
+1. Start the environment and authenticate `gcloud` with the service account key (or a short-lived access token from your ADC)
 2. Create the bucket `kafkadockerplaygroundbucket<user>...` if needed, label it and remove existing objects under `topics/gcs-topic`
 3. Backup and Restore:
    1. Produce 10 Avro records to `gcs-topic` and create the `gcs-sink` connector (`flush.size=3`)

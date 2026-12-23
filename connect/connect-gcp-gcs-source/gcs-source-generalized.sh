@@ -23,9 +23,10 @@ then
      exit 111
 fi
 
-# the connector loads a service_account JSON key only: ADC is refused (see the GCP page of the docs)
-GCP_CONNECTOR_NEEDS_SERVICE_ACCOUNT_KEY=true
 handle_gcp_credentials
+# gcs.credentials.path only accepts a service account key: with ADC, a gcs.credentials.provider.class
+# returning your ADC (custom code, not supported by Confluent) is used instead
+gcp_connector_credentials_config gcs confluentinc-kafka-connect-gcs-source:2.6.4
 
 PLAYGROUND_ENVIRONMENT=${PLAYGROUND_ENVIRONMENT:-"plaintext"}
 playground start-environment --environment "${PLAYGROUND_ENVIRONMENT}" --docker-compose-override-file "${PWD}/docker-compose.plaintext.generalized.yml"
@@ -61,7 +62,7 @@ playground connector create-or-update --connector gcs-source  << EOF
 {
     "connector.class": "io.confluent.connect.gcs.GcsSourceConnector",
     "gcs.bucket.name" : "$GCS_BUCKET_NAME",
-    "gcs.credentials.path" : "/tmp/keyfile.json",
+    $GCP_CONNECTOR_CREDENTIALS_CONFIG,
     "format.class": "io.confluent.connect.gcs.format.json.JsonFormat",
     "value.converter": "org.apache.kafka.connect.json.JsonConverter",
     "value.converter.schemas.enable": "false",
