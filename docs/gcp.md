@@ -185,8 +185,8 @@ token from your ADC, so your account needs `roles/datastore.owner` and the right
 
 ## 🔑 Self-managed examples without a key: ADC
 
-`connect-gcp-bigquery-sink`, `connect-gcp-google-pubsub-sink` and `connect-gcp-google-pubsub-source` also run with only
-your gcloud login: `handle_gcp_credentials` copies your ADC file (`gcloud auth application-default login`) to the
+`connect-gcp-bigquery-sink`, `connect-gcp-google-pubsub-sink`, `connect-gcp-google-pubsub-source`,
+`connect-gcp-gcs-sink`, `connect-gcp-gcs-source` and `connect-gcp-pubsub-source` also run with only your gcloud login: `handle_gcp_credentials` copies your ADC file (`gcloud auth application-default login`) to the
 `keyfile.json` of the example, mounted in the connect container, and the `gcloud` / `bq` commands of the example use a
 short-lived access token from it. A service account key, when you have one, still wins.
 
@@ -194,6 +194,7 @@ short-lived access token from it. A service account key, when you have one, stil
 | --- | --- |
 | `connect-gcp-bigquery-sink` | `"keySource": "APPLICATION_DEFAULT"` instead of `"keyfile"`, `GOOGLE_APPLICATION_CREDENTIALS=/tmp/keyfile.json` in the connect container |
 | `connect-gcp-google-pubsub-sink` / `-source` | unchanged: Google's connector reads `gcp.credentials.file.path` with `GoogleCredentials.fromStream`, which accepts an ADC file |
+| `connect-gcp-gcs-sink`, `connect-gcp-gcs-source`, `connect-gcp-pubsub-source` (Confluent's) | `"gcs.credentials.provider.class"` / `"gcp.pubsub.credentials.provider.class": "com.github.vdesabou.GcpApplicationDefaultCredentialsProvider"` instead of `*.credentials.path`, `GOOGLE_APPLICATION_CREDENTIALS=/tmp/keyfile.json` in the connect container |
 
 ```bash
 gcloud auth application-default login
@@ -203,10 +204,18 @@ playground run -f connect/connect-gcp-bigquery-sink/gcp-bigquery-sink.sh
 
 The connector then runs as you, with your own permissions, not as a service account.
 
-The other self-managed examples (GCS sink and source, Spanner, Bigtable, Confluent's Pub/Sub source, Firebase, Cloud
-Functions, Dataproc) need a service account key: these connectors load their credentials with `GcpCredentials` of
-connect-utils, which only accepts a `service_account` JSON key (it was added against SSRF through a malicious
-`token_uri`). An ADC file is refused by the connector:
+GCS sink and source and Confluent's Pub/Sub source refuse an ADC file in `*.credentials.path` (see below), but they
+accept a custom `*.credentials.provider.class`: with ADC, `gcp_connector_credentials_config` (`utils_function.sh`)
+builds [`scripts/gcp-adc-credentials-provider`](https://github.com/vdesabou/kafka-docker-playground/tree/master/scripts/gcp-adc-credentials-provider),
+a class returning `GoogleCredentials.getApplicationDefault()`, into the `lib` folder of the plugin, and the connector
+config uses it. It is custom code, not supported by Confluent: fine to reproduce an issue, but not what a customer runs.
+The hook exists since GCS sink 10.3.0, GCS source 2.6.4 and Pub/Sub source 1.2.14 (1.2.15 on Confluent Hub): an older
+`--connector-tag` stops with `can't run with ADC: <prefix>.credentials.provider.class was added in <version>`.
+
+The other self-managed examples (Spanner, Bigtable, Firebase, Cloud Functions, Dataproc) need a service account key:
+these connectors load their credentials with `GcpCredentials` of connect-utils, which only accepts a `service_account`
+JSON key (it was added against SSRF through a malicious `token_uri`), and have no credentials provider hook. An ADC
+file is refused by the connector:
 
 ```text
 Error reading credentials from stream, 'type' value 'authorized_user' not recognized. Expecting 'service_account'.
@@ -216,8 +225,8 @@ so with only ADC, `playground account gcp check` lists them, and `playground run
 running example or installing anything (the same goes for the fully managed examples that still need a key):
 
 ```text
-⚠️ ADC, no service account key: 14 examples need one (their connector refuses ADC), they stop before starting anything        👉 playground account gcp setup
-❌ connect/connect-gcp-gcs-sink/gcs-sink.sh needs a GCP service account key: its connector refuses ADC (gcloud auth application-default login)
+⚠️ ADC, no service account key: 11 examples need one (their connector refuses ADC), they stop before starting anything        👉 playground account gcp setup
+❌ connect/connect-gcp-spanner-sink/gcp-spanner-sink.sh needs a GCP service account key: its connector refuses ADC (gcloud auth application-default login)
 ```
 
 ## 🩺 When something stops working: `playground account gcp check`
@@ -331,16 +340,16 @@ CI: the fully managed ones exit 111 in `handle_gcp_credentials`
 The GCP example folders are also out of the 🚀 lists of `ci.yml` for now (kept in a comment above `test_list`): put
 a folder back in a list to run it again once CI has GCP credentials.
 
-The Confluent self-managed GCP connectors (GCS, Spanner, Bigtable, Pub/Sub source, Firebase, Cloud Functions,
-Dataproc) and most fully managed ones load a `service_account` JSON key only, so workload identity federation, ADC and
-impersonated credentials are refused anyway: `run-tests.sh` skips them. The five fully managed examples above run
-keyless with the provider integration, and the BigQuery sink and Google's Pub/Sub sink and source with ADC, both from
-your own ADC.
+The Confluent self-managed GCP connectors without a credentials provider hook (Spanner, Bigtable, Firebase, Cloud
+Functions, Dataproc) and most fully managed ones load a `service_account` JSON key only, so workload identity
+federation, ADC and impersonated credentials are refused anyway: `run-tests.sh` skips them. The five fully managed
+examples above run keyless with the provider integration, and the BigQuery sink, Google's Pub/Sub sink and source,
+the GCS sink and source and Confluent's Pub/Sub source with ADC, all from your own ADC.
 
 `ci.yml` doesn't pass `GCP_KEYFILE_CONTENT`, and `run-tests.sh` skips every script that uses it or sets `GCP_CONNECTOR_NEEDS_SERVICE_ACCOUNT_KEY=true`:
 
 ```text
-⏭ skipping gcs-sink.sh in dir connect/connect-gcp-gcs-sink: it needs a GCP service account key, GCP_KEYFILE_CONTENT is not set
+⏭ skipping gcp-spanner-sink.sh in dir connect/connect-gcp-spanner-sink: it needs a GCP service account key, GCP_KEYFILE_CONTENT is not set
 ```
 
 The GCP cleanup of `playground cloud-resources cleanup` is skipped in CI for the same reason

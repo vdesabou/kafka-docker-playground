@@ -100,9 +100,17 @@ def cloudwatch_logs(args):
 
 
 def pubsub(args):
+    import json
     from google.cloud import pubsub_v1
-    from google.oauth2 import service_account
-    credentials = service_account.Credentials.from_service_account_file(args.keyfile)
+    with open(args.keyfile) as f:
+        key_type = json.load(f).get("type")
+    if key_type == "service_account":
+        from google.oauth2 import service_account
+        credentials = service_account.Credentials.from_service_account_file(args.keyfile)
+    else:
+        # the copy of your ADC (authorized_user) written by handle_gcp_credentials when there is no service account key
+        import google.auth
+        credentials, _ = google.auth.load_credentials_from_file(args.keyfile)
     batch_settings = pubsub_v1.types.BatchSettings(max_messages=1000, max_bytes=9000000, max_latency=0.05)
     if args.shape == "small-txn":
         batch_settings = pubsub_v1.types.BatchSettings(max_messages=1)
