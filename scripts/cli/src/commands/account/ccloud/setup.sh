@@ -1,3 +1,10 @@
+# this command creates and stores API keys: never traced, even with --vvv (set -x would print the secrets)
+if [[ $- == *x* ]]
+then
+    set +x
+    logwarn "🐛 --vvv: playground account ccloud setup is not traced, it handles API key secrets"
+fi
+
 eval "clouds=(${args[--cloud]})"
 environment_name="${args[--environment-name]:-pg-${USER}}"
 profile="${args[--profile]:-$(get_active_secret_profile)}"
@@ -307,13 +314,24 @@ do
             log "🔎 dry-run, would store $name=$value in profile $profile"
         fi
     else
-        if ! out=$(playground secrets set "$name" --value "$value" --profile "$profile" "--${store_kinds[$i]}" 2>&1)
+        # what 'playground secrets set' does, without the value on a command line (ps): the store, then the GitHub
+        # Actions secret when secrets.github-repo is set. Outputs printed with the secret masked, in case a backend
+        # error repeats it. stdin: a 1Password CLI must not read the terminal
+        mask=""
+        if [ "${store_kinds[$i]}" == "secret" ]
         then
+            mask="${value#*:}"
+        fi
+        if ! out=$(secret_store_value "$name" "$value" "$profile" "${store_kinds[$i]}" < /dev/null 2>&1)
+        then
+            [ -n "$mask" ] && out="${out//"$mask"/<secret>}"
             echo "$out"
             logerror "❌ could not store $name in profile $profile"
             exit 1
         fi
-        echo "$out" | grep "⚠️" || true
+        out=$(secret_push_github_if_configured "$name" "$profile" < /dev/null 2>&1)
+        [ -n "$mask" ] && out="${out//"$mask"/<secret>}"
+        echo "$out" | grep -e "⚠️" -e "👉" || true
         if [ "${store_kinds[$i]}" == "secret" ]
         then
             log "💾 $name=${value%%:*}:<secret> stored in profile $profile"
