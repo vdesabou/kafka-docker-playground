@@ -59,7 +59,7 @@ case "$tool" in
 
     while IFS= read -r seg
     do
-      seg=$(sed -E 's/^[[:space:]]*(\(|\{|then|do|else|time|env)?[[:space:]]*//; s/^([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*//' <<< "$seg")
+      seg=$(sed -E 's/^[[:space:]]*(\(|\{|then|do|else|time|env)?[[:space:]]*//; s/^([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*([[:space:]]+|$))*//' <<< "$seg")
 
       # 2. git stash in a worktree: all the worktrees share one stash stack, and a pop after a no-op stash applies the
       #    user's own stash@{0}

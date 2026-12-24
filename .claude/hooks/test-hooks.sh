@@ -92,6 +92,11 @@ b allow "$M" "cat connect/connect-http-sink/http_no_auth.sh | head"
 b allow "$M" "grep -n foo connect/connect-http-sink/http_no_auth.sh"
 b allow "$M" "KDP_HOOK_ALLOW=1 bash other/deep-dive-labs/run-and-versions.sh"
 b allow "$M" "bash scripts/check-agent-docs.sh"
+# a variable that only holds the path of an example (then a command that reads it): not an execution
+b allow "$M" "f=reproduction-models/connect-x/repro.sh; playground repro status -f \"\$PWD/\$f\" --expected a"
+b allow "$M" "cd $M; m=connect/connect-http-sink/http_no_auth.sh; bash -n \$m"
+b block "$M" "f=x; bash connect/connect-http-sink/http_no_auth.sh"
+b block "$M" "TAG=8.0.3 ./connect/connect-http-sink/http_no_auth.sh"
 
 if [ $fail -gt 0 ]
 then
