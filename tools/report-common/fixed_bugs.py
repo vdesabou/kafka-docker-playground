@@ -76,6 +76,18 @@ FIXED_BUGS = [
      "ref": "PR-939",
      "advice": "this NullPointerException hides the real error: the start() of a task failed first (ConfigException, "
                "ConnectException of the topic to resource map): read the error before it"},
+    {"title": "🩹 HDFS 3 sink NullPointerException \"this.hdfsWriter\" is null after a failed start",
+     "plugin": "confluentinc/kafka-connect-hdfs3",
+     "classes": r"\.Hdfs3SinkConnector$|\.Hdfs3SinkTask$",
+     # confluentinc/kafka-connect-hdfs3#193: start() caught the ConnectException of the DataWriter (a Kerberos login,
+     # an HDFS URL), logged it at INFO ("Couldn't start Hdfs3SinkConnector:") and returned with a null writer: the task
+     # then died in open() / preCommit() / put(). Fixed versions log it at ERROR and rethrow it (the task status shows it)
+     "pattern": r"\"this\.hdfsWriter\" is null|NullPointerException[\s\S]{0,6000}Hdfs3SinkTask\.(?:open|preCommit|put)\b",
+     "fixed_in": ["1.2.8"],
+     "ref": "CC-32544 (PR-193)",
+     "advice": "this NullPointerException hides the real error: the start() of the task failed first and older versions "
+               "log it at INFO, not ERROR: read the INFO record \"Couldn't start Hdfs3SinkConnector:\" before it (often a "
+               "KerberosAuthException of connect.hdfs.keytab / connect.hdfs.principal, or the hdfs.url)"},
     {"title": "🩹 Oracle CDC ConfigException on redo.log.consumer.bootstrap.servers at startup (CP 8.2)",
      "plugin": "confluentinc/kafka-connect-oracle-cdc",
      "classes": r"\.OracleCdcSourceConnector$|\.OracleCdcSourceTask$",

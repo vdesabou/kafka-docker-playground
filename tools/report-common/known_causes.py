@@ -189,11 +189,25 @@ KNOWN_CAUSES = [
                "failed re-login it has no principal any more: every new connection fails with \"Principal could not "
                "be determined from Subject\" (a broker restart or roll is enough to stop it). Fix the login, then "
                "restart the client"},
+    # "Unable to obtain password from user" (Krb5LoginModule.promptForPass with doNotPrompt=true): the JVM read no key
+    # for the principal from the keytab, so it fell back to a password prompt, before any request to the KDC (a KDC
+    # error carries a code: Pre-authentication information was invalid (24), Client not found (6)…). The usual cause is
+    # a keytab the process user cannot open (the file, or a parent directory such as a home directory), which a kinit
+    # run as root does not show. Before kerberos_no_ticket
+    {"name": "kerberos_keytab_no_key", "severity": "high", "category": "Authentication Issues",
+     "pattern": r"Unable to obtain password from user",
+     "title": "🎫 Keytab gives no key for the principal",
+     "advice": "the JVM found no key for the principal in the keytab it opened, so it fell back to asking for a password "
+               "(\"Unable to obtain password from user\"): the KDC was not contacted. The keytab cannot be read by the "
+               "user that runs the process (the file, or a parent directory such as a home directory: a kinit or klist "
+               "run as root does not show it), the path is wrong (connect.hdfs.keytab, keyTab= of sasl.jaas.config), "
+               "the principal is not in it (realm included, case-sensitive), or its encryption types are not permitted "
+               "by krb5.conf. Check as the user of the process: sudo -u <user> klist -kte <keytab>, namei -l <keytab>"},
     # a Kerberos client without a valid ticket (a connector writing to HDFS / Hive, a SASL GSSAPI client): its keytab,
     # principal, ticket renewal or krb5.conf, not a wrong password of another system. Before authentication_failed
     {"name": "kerberos_no_ticket", "severity": "high", "category": "Authentication Issues",
      "pattern": r"Failed to find any Kerberos tgt|GSS initiate failed|No valid credentials provided \(Mechanism level"
-                r"|Clock skew too great|Unable to obtain password from user"
+                r"|Clock skew too great"
                 r"|client is being asked for a password, but the Kafka client code does not currently support",
      "title": "🎫 Kerberos ticket not found or not valid",
      "advice": "the client has no valid Kerberos ticket (TGT): the keytab or the principal of the client is wrong or "
@@ -1030,7 +1044,7 @@ HINT_ORDER = [
     "📝 Broker could not register with the KRaft controllers", "🦓 ZooKeeper unreachable",
     KILLED_TASK_TITLE, "📤 Source connector failed on a record (no dead letter queue)", "🧷 Config provider placeholder not resolved", "🧯 errors.tolerance exceeded", "🧩 Plugin not found", "📦 Class loading error",
     "🧬 Not enough replicas",
-    "📒 LDAP refused the credentials (error 49)", "📒 LDAP server behind MDS unavailable", "🔑 Authentication failure", "🪪 MDS / RBAC token error", "🎟️ OAuth token cannot be obtained or validated", "🎫 Kerberos ticket cache past its renewable lifetime", "🎫 Kerberos keytab out of date (key changed on the KDC)", "🎫 Kerberos re-login failing", "🎫 Kerberos ticket not found or not valid", "☁️ Cloud credentials or permission refused", "🧾 Transactional id not authorized", "🔰 Schema Registry refused the client", "🚫 Authorization failure",
+    "📒 LDAP refused the credentials (error 49)", "📒 LDAP server behind MDS unavailable", "🔑 Authentication failure", "🪪 MDS / RBAC token error", "🎟️ OAuth token cannot be obtained or validated", "🎫 Kerberos ticket cache past its renewable lifetime", "🎫 Kerberos keytab out of date (key changed on the KDC)", "🎫 Kerberos re-login failing", "🎫 Keytab gives no key for the principal", "🎫 Kerberos ticket not found or not valid", "☁️ Cloud credentials or permission refused", "🧾 Transactional id not authorized", "🔰 Schema Registry refused the client", "🚫 Authorization failure",
     "🗝️ Empty or unreadable truststore", "🕰️ Certificate outside its validity period", "🔐 TLS handshake failure", "🧲 Unknown magic byte",
     "🔎 Schema id not in the subject the converter looks in", "🔍 Schema id not found", "🛡️ Incompatible schema refused", "📛 Subject not found",
     "🪄 Transformation (SMT) failed", "🕳️ Null value for a required field", "🔀 Serialization or conversion error", "🛂 Wrong security.protocol or SASL mechanism", "🪓 Connection terminated during authentication", "🌐 Host name not resolved (DNS)",

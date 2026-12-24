@@ -227,6 +227,43 @@ do
         echo "❌ $awk_cmd: $got process start(s) in starts.log instead of 2"
         failed=1
     fi
+    # a Java exception logged at INFO with its stack trace (the HDFS 3 sink before 1.2.8 logs the failure of its start at
+    # INFO, then dies on a NullPointerException): kept as a WARN record with its INFO line, the blank lines of a message
+    # that ends with a newline inside it, once per event even when two appenders write it twice; an INFO line followed by
+    # indented lines that are not frames is no record, and --errors-only (no WARN) leaves it out
+    {
+        for copy in 1 2
+        do
+            printf '%s\n' '[2026-11-07 16:00:00,100] INFO [orders-hdfs|task-0] Could not start the task: (org.example.hdfs.SinkTask:86)' \
+                'org.apache.kafka.connect.errors.ConnectException: org.apache.hadoop.security.KerberosAuthException: failure to login: for principal: svc-connect@EXAMPLE.COM from keytab /home/svc/connect.keytab javax.security.auth.login.LoginException: Unable to obtain password from user' \
+                '' \
+                $'\tat org.example.hdfs.DataWriter.<init>(DataWriter.java:337)' \
+                $'\tat org.example.hdfs.SinkTask.start(SinkTask.java:77)' \
+                'Caused by: javax.security.auth.login.LoginException: Unable to obtain password from user' \
+                '' \
+                $'\tat jdk.security.auth/com.sun.security.auth.module.Krb5LoginModule.promptForPass(Krb5LoginModule.java:877)' \
+                $'\t... 15 more'
+        done
+        printf '%s\n' '[2026-11-07 16:00:00,101] INFO [orders-hdfs|task-0] Shutting down the task. (org.example.hdfs.SinkTask:87)' \
+            '[2026-11-07 16:00:01,000] INFO [orders-hdfs|task-0] Config of the task: (org.example.hdfs.SinkTask:90)' \
+            '    flush.size = 3' \
+            '    rotate.interval.ms = 1000' \
+            '[2026-11-07 16:00:02,000] ERROR [orders-hdfs|task-0] later failure (org.example.hdfs.SinkTask:137)'
+    } > "$tmp/info-trace.log"
+    PATH="$bin:$PATH" bash -c 'source "$1"; summarize_log_errors 40 1 < "$2"' _ "$tmp/digest.sh" "$tmp/info-trace.log" > "$out.info" 2>&1
+    if ! grep -q '^🟠 WARN x1 ' "$out.info" || ! grep -q 'INFO \[orders-hdfs|task-0\] Could not start the task' "$out.info" ||
+       ! grep -q 'Caused by: javax.security.auth.login.LoginException: Unable to obtain password from user' "$out.info" ||
+       grep -q 'Config of the task' "$out.info"
+    then
+        echo "❌ $awk_cmd: info-trace.log: the exception logged at INFO is not one WARN record with its chain: $(tr '\n' ' ' < "$out.info" | cut -c1-400)"
+        failed=1
+    fi
+    PATH="$bin:$PATH" bash -c 'source "$1"; summarize_log_errors 40 "" < "$2"' _ "$tmp/digest.sh" "$tmp/info-trace.log" > "$out.info2" 2>&1
+    if grep -q 'Could not start the task' "$out.info2" || ! grep -q 'later failure' "$out.info2"
+    then
+        echo "❌ $awk_cmd: info-trace.log with --errors-only: $(tr '\n' ' ' < "$out.info2" | cut -c1-300)"
+        failed=1
+    fi
     # one graceful stop of a KRaft broker (the signal, its state, its own "shutting down", the managers and fetchers it stops,
     # the lifecycle manager) is one stop, not a restart loop; a broker killed twice while it waits for its authorizer: two
     # stops, three start attempts (process_starting), one start; the authorizer, its endpoints, the auth reader of the

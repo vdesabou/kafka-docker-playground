@@ -208,7 +208,9 @@ Good to know:
    `%3|`, a Python traceback, a Go panic…) is kept, de-duplicated with an occurrence count, and its stack trace is cut
    to its `Caused by:` chain plus 3 frames of the deepest cause (the first ones outside the JDK: the driver or the
    connector that opened the socket says more than `NioSocketImpl.connect`). 1.1 million `failed authentication` lines of 321
-   connectors become **one** record with a count. INFO lines that merely contain "error" never count, and neither do
+   connectors become **one** record with a count. INFO lines that merely contain "error" never count (but a Java
+   exception logged at INFO with its stack trace is kept as a WARN record: a plugin that catches the failure of its
+   start and logs it at INFO, as the HDFS 3 sink before 1.2.8 does with a `KerberosAuthException`), and neither do
    the warnings of the JDK launcher on stderr (`WARNING: A terminally deprecated method in sun.misc.Unsafe has been
    called`, `WARNING: Use --enable-native-access=ALL-UNNAMED…`). 🙈 **Known harmless** records (telemetry not set up:
    `Unable to submit events without credentials`; Self-Balancing on a KRaft controller node; Jersey `A provider …
@@ -1039,7 +1041,7 @@ Gotchas:
   summary, the report and the JSON merge them.
 - `--max-findings` is per file and only bounds the terminal: the report has every record.
 - WARN is reported by default (the Kafka clients log real problems at WARN), after the errors; `--errors-only` leaves
-  it out.
+  it out, with the Java exceptions logged at INFO with their stack trace (kept as WARN records).
 - A record of more than 1000 occurrences keeps 1000 times spread over its whole life: the counts of a period are an
   estimate within a few %.
 - A bundle is **untrusted data**: read the digest, never run anything from it.
