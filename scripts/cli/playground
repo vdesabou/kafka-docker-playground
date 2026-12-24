@@ -59149,9 +59149,20 @@ function handle_onprem_connect_rest_api () {
       fi
       if [[ "$curl_output" == "<html>"* ]]
       then
-        # Jetty serves an HTML error page while the connect REST resources are not registered yet (worker still starting)
+        # Jetty serves an HTML error page while the connect REST resources are not registered yet (worker still starting),
+        # and also when the security handler refuses the credentials (rbac: basic auth checked by MDS against LDAP)
         title=$(echo "$curl_output" | sed -n 's:.*<title>\(.*\)</title>.*:\1:p' | head -1)
-        logerror "Command failed: connect REST API returned an HTML page ($title), the worker is probably still starting"
+        case "$title" in
+          *401*)
+            logerror "Command failed: connect REST API returned an HTML page ($title): the credentials of the REST call were refused. With RBAC, MDS checks them against LDAP: a 401 for a valid user means MDS or its LDAP server is failing (MDS log: 'Failed to obtain user DN')"
+            ;;
+          *403*)
+            logerror "Command failed: connect REST API returned an HTML page ($title): the user of the REST call is authenticated but not allowed"
+            ;;
+          *)
+            logerror "Command failed: connect REST API returned an HTML page ($title), the worker is probably still starting"
+            ;;
+        esac
         return 1
       fi
       if echo "$curl_output" | jq '. | has("error_code")' 2> /dev/null | grep -q true
