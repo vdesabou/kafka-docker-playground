@@ -286,6 +286,25 @@ do
         echo "❌ $awk_cmd: MDS writer of mds-writer.log: $got instead of $expected"
         failed=1
     fi
+    # 🔀 the tokens a SASL/OAUTHBEARER client got from the metadata service (INFO "[Principal=…]: Expiring credential valid
+    # from …", with or without the ':' of the re-login thread): a token_login_ok event with the principal, the first 300 and
+    # the last 150 of 460
+    {
+        printf '%s\n' '[2026-11-07 13:00:00,000] INFO [Principal=:alice]: Expiring credential re-login thread started. (org.apache.kafka.common.security.oauthbearer.internals.expiring.ExpiringCredentialRefreshingLogin:110)'
+        for i in $(seq 1 460)
+        do
+            printf '[2026-11-07 15:%02d:%02d,000] INFO [Principal=alice]: Expiring credential valid from 2026-11-07T15:00:00.000+0000 to 2026-11-07T16:00:00.000+0000 (org.apache.kafka.common.security.oauthbearer.internals.expiring.ExpiringCredentialRefreshingLogin:32)\n' $((i / 60)) $((i % 60))
+        done
+    } > "$tmp/token-logins.log"
+    : > "$out.tok"
+    PATH="$bin:$PATH" bash -c 'source "$1"; PG_LOG_DIGEST_RECORDS_FILE="$2" summarize_log_errors 40 1 < "$3"' _ "$tmp/digest.sh" "$out.tok" "$tmp/token-logins.log" > /dev/null 2>&1
+    got=$(awk -F '\t' '$1 == "@@PGEVT@@" && $2 == "token_login_ok" {n++; who[$6] = 1; if (n == 1) first = $3 " " $4; last = $3 " " $4} END {for (w in who) p = p w; print n " tokens of " p ", the first " first ", the last " last}' "$out.tok")
+    expected='450 tokens of alice, the first 2 2026-11-07T15:00:01, the last 461 2026-11-07T15:07:40'
+    if [ "$got" != "$expected" ]
+    then
+        echo "❌ $awk_cmd: token logins of token-logins.log: $got instead of $expected"
+        failed=1
+    fi
     # ☁️ Tiered Storage uploads retried by the broker (INFO lines only, the CI run of other/tiered-storage-with-minio against
     # a MinIO without KMS): a tier_upload_retry event per retry with the partition and the cause of the exception lines that
     # follow (Caused by: wins over the TierObjectStoreRetriableException line), the line of the digest in both modes, and

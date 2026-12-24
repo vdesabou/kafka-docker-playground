@@ -280,6 +280,13 @@ Good to know:
    the last start of the stuck broker (healthy: the problem is on the reader side of the stuck broker) or `could not
    be added to auth topic, writer resigning` / `LDAP search failed` without INITIALIZED after them (failing: fix the
    writer first, LDAP and the leaders of `_confluent-metadata-auth`), and the advice ends with that verdict.
+   🔀 **MDS 401s that come and go.** When the metadata service answers `Unauthorized; error code: 401` to a principal
+   that still logs `[Principal=<user>]: Expiring credential valid from …` (a new token) between the first and the last
+   401, the 🪪 MDS / RBAC token error card says that its credentials are valid: each MDS request goes to one URL picked
+   at random and a 401 is not retried on another host, so look at the LDAP server behind MDS (`[LDAP: error code 52`
+   in `metadata-service.log`, its own 📒 known cause) or at one MDS host on another LDAP server, and test each host with
+   `curl -u <user> http://<mds host>:8090/security/1.0/authenticate`. `[LDAP: error code 49` is 📒 too, with the
+   Active Directory `data` codes decoded (`775` account locked, `532` password expired…).
    🏷️ **Several brokers in one input** (a folder per broker with the same `server.log`, `metadata-service.log`,
    `kafka-authorizer.log`): each folder is named after the `node.id` / `broker.id` of its `KafkaConfig` dump (or the
    `[BrokerServer id=N]` of its startup), and the verdict (`start with 🚧 … on broker 4 (logs)`), the restart loops,
