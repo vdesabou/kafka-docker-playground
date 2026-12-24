@@ -8014,6 +8014,14 @@ function summarize_log_errors() {
         if (length(msg) > 150) msg = substr(msg, 1, 150) "..."
         return au_who " · /" ip " failed " what (msg != "" ? ": " msg : "")
     }
+    # the record set aside after an INFO line (rec[1] empty, the INFO line in info_head) is a Java exception with frames:
+    # an exception line right after it, then an "at <frame>" line within the next lines
+    function info_trace(    i, n) {
+        if (nlines < 3 || rec[2] !~ /^[ \t]*([a-z][A-Za-z0-9_$]*\.)+[A-Z][A-Za-z0-9_$]*(Exception|Error|Throwable)(:|$)/) return 0
+        n = nlines < 8 ? nlines : 8
+        for (i = 3; i <= n; i++) if (rec[i] ~ /^[ \t]+at [A-Za-z_$][A-Za-z0-9_$.\/]*[.(]/) return 1
+        return 0
+    }
     function flush(    lvl, key, i, chain, long_chain, frames, nframes, jdk_frames, njdk, line, cause, nrec, nr, py, gof, pf1, pf2, pf3, js, joined) {
         if (nlines == 0) return
         flush_seq++
@@ -8027,6 +8035,10 @@ function summarize_log_errors() {
             rec[1] = "{"
         }
         lvl = (js != "") ? "ERROR" : level_of(rec[1])
+        # a Java exception with its stack trace logged at INFO: a plugin that catches an error and logs it at the wrong
+        # level (the HDFS 3 sink before 1.2.8 logs the KerberosAuthException of its start at INFO, then dies on a
+        # NullPointerException), often the real cause of a later ERROR. Kept as a WARN record, its INFO line as the head
+        if (lvl == "" && rec[1] == "" && info_head != "" && info_trace()) { rec[1] = info_head; lvl = "WARN" }
         if (lvl == "" || (lvl == "WARN" && include_warnings == "")) { nlines = 0; return }
         # a multi-line record (a stack trace) identical to the record right before it, timestamp to the millisecond
         # included: the same event written twice by two appenders (the identical lines in a row are collapsed as they
@@ -8264,6 +8276,7 @@ function summarize_log_errors() {
             if (ctx_after > 0) capture_after()
             rec_line = NR
             rec[nlines = 1] = ""
+            info_head = ""
             next
         }
         # 📈 an INFO line with a time: its template counted (it_add; the failed authentications of a broker in their fast path above)
@@ -8722,11 +8735,16 @@ function summarize_log_errors() {
         # the lines that continue a Python traceback, a Go panic or a Rust panic, whatever they contain)
         if ($0 !~ /ERROR|FATAL|SEVERE|PANIC|WARN|level|Exception|Error|Throwable|[EFW][0-9][0-9][0-9][0-9] [0-9][0-9]:|^[ \t]|^Caused by:|\033|Config values:|%[0-7]\||^(crit|fail|warn): |^panic: |^fatal error: |panicked at |^Traceback \(/ &&
             mode == "" && rec[nlines] !~ /panicked at [^ ]+:[0-9]+:[0-9]+:$/) {
+            # the blank line of an exception message that ends with a newline ("Unable to obtain password from user\n",
+            # after the exception line and after each Caused by): it does not end the record that follows an INFO line
+            if ($0 == "" && info_head != "" && rec[1] == "" && nlines >= 2) next
             if (cfg_on) cfg_end()
             flush()
             if (ctx_after > 0) capture_after()
             rec_line = NR
             rec[nlines = 1] = ""
+            # an INFO line set aside: kept in case a Java stack trace follows it (info_trace in flush)
+            info_head = index(substr($0, 1, 80), " INFO ") ? $0 : ""
             next
         }
         gsub(/\033\[[0-9;]*m/, "")
@@ -8743,6 +8761,7 @@ function summarize_log_errors() {
         if (!is_continuation($0) || nlines == 0 || nlines >= 400) {
             flush()
             mode = ""
+            info_head = ""
             rec_line = NR
             if (records_file != "") {
                 rec_before = (NR > 2 ? ctx_line(NR - 2, prev2, " ") : "") (NR > 1 ? ctx_line(NR - 1, prev1, " ") : "")

@@ -30,6 +30,16 @@ pictures (`open` them; transcribe the lines to a `.log`), 📄 PDF (`pdftotext -
 (save as `.docx` / `.xlsx`). No OCR: tried with the Vision framework of macOS, it reads monospace log lines with errors
 that matter (`org.apache` read `orq.apache`, `json` read `ison`, a highlighted or wrapped line split in two).
 
+## Exceptions logged at INFO
+
+A plugin that catches an exception and logs it at INFO with its stack trace hides the real cause of a later ERROR: the
+HDFS 3 sink before 1.2.8 logs the failure of its start (`INFO [task] Couldn't start Hdfs3SinkConnector:` followed by a
+`KerberosAuthException … Unable to obtain password from user`), then dies on a `NullPointerException "this.hdfsWriter"
+is null`. The digest keeps such a record as a **WARN** (its INFO line as the first line), when a Java exception line
+follows the INFO line and an `at <frame>` line comes within the next lines; the blank lines of an exception message
+that ends with a newline do not cut it. An INFO line followed by indented lines that are not a stack trace (a config
+dump) is no record, and `--errors-only` leaves these records out with the other WARN records.
+
 ## Lines logged twice, Grafana / Loki text exports, CRI node logs, newest-first files
 
 The digest collapses a line identical to the line before it when it has a timestamp to the millisecond (two appenders
@@ -589,7 +599,7 @@ cp-changelog --from <x.y.0> --component kafka --grep <PR>`) and gets its verdict
 logged the record (`Kafka version: x.y.z-ce` / `-ccs` of the same file, else the only one of the input), one per
 connector and version.
 
-The catalogue (37 entries: Oracle CDC, Oracle XStream CDC, JDBC, S3, HDFS 3, Azure Blob / Data Lake Gen2, IBM MQ,
+The catalogue (39 entries: Oracle CDC, Oracle XStream CDC, JDBC, S3, Elasticsearch, HDFS 3, Azure Blob / Data Lake Gen2, IBM MQ,
 Salesforce, ServiceNow, BigQuery, Kinesis, SFTP, and the Connect runtime, MirrorMaker 2 and the broker) comes from the
 release notes: `playground connector-plugin changelog -c <plugin> --from <old version> --json` and `playground
 cp-changelog --from 7.4.0 --component kafka --json`, keeping a note only when it names a symptom visible in the logs (an

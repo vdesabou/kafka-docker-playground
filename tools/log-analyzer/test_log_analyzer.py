@@ -683,6 +683,43 @@ def test_fixed_bugs_found():
     check("on the card", card.get("fixed_bugs") and card["fixed_bugs"][0]["verdict"] == "affected", card.get("fixed_bugs"))
 
 
+def test_info_start_failure_keytab_and_hdfs3_npe():
+    """an HDFS 3 sink task that fails to log in with its keytab: the KerberosAuthException logged at INFO (a WARN record
+    of the digest) is 🎫 Keytab gives no key, not the generic ticket cause; the NullPointerException that follows is the
+    🩹 CC-32544 of the plugin (fixed in 1.2.8), with a verdict from the plugin version"""
+    def text(version):
+        return ("@@PGFILE@@|connect.log|40|2|3|2026-11-07T16:00:00|2026-11-07T16:00:10\n"
+                "@@PGREC@@|WARN|1|3|9|2026-11-07T16:00:00|2026-11-07T16:00:00\n"
+                "[2026-11-07 16:00:00,100] INFO [orders-hdfs|task-0] Couldn't start Hdfs3SinkConnector: (io.confluent.connect.hdfs3.Hdfs3SinkTask:86)\n"
+                "    org.apache.kafka.connect.errors.ConnectException: org.apache.hadoop.security.KerberosAuthException: failure to login: "
+                "for principal: svc-connect@EXAMPLE.COM from keytab /home/svc/connect.keytab javax.security.auth.login.LoginException: "
+                "Unable to obtain password from user\n"
+                "    Caused by: javax.security.auth.login.LoginException: Unable to obtain password from user\n"
+                "@@PGTS@@|2026-11-07T16:00:00\n"
+                "@@PGREC@@|ERROR|2|20|21|2026-11-07T16:00:10|2026-11-07T16:00:10\n"
+                "[2026-11-07 16:00:10,000] ERROR [orders-hdfs|task-0] WorkerSinkTask{id=orders-hdfs-0} Task threw an uncaught and "
+                "unrecoverable exception. Task is being killed and will not recover until manually restarted: (org.apache.kafka.connect.runtime.WorkerTask:1)\n"
+                "    java.lang.NullPointerException: Cannot invoke \"io.confluent.connect.hdfs3.DataWriter.open(java.util.Collection)\" "
+                "because \"this.hdfsWriter\" is null\n"
+                "        at io.confluent.connect.hdfs3.Hdfs3SinkTask.open(Hdfs3SinkTask.java:137)\n"
+                "@@PGTS@@|2026-11-07T16:00:10\n"
+                f"@@PGEVT@@|plugin_version|1|2026-11-07T15:59:00|orders-hdfs|{version} io.confluent.connect.hdfs3.Hdfs3SinkConnector\n")
+    with tempfile.TemporaryDirectory() as tmp:
+        res = log_report.analyze(log_report.parse_records(records_file(tmp, text("1.2.0"))))
+    titles = [h["title"] for h in res["known_causes"]]
+    check("🎫 keytab gives no key", "🎫 Keytab gives no key for the principal" in titles, titles)
+    check("not the generic ticket cause", "🎫 Kerberos ticket not found or not valid" not in titles, titles)
+    keytab = next(h for h in res["known_causes"] if h["title"] == "🎫 Keytab gives no key for the principal")
+    check("advice: as the user of the process", "sudo -u <user> klist -kte <keytab>" in keytab["advice"], keytab["advice"])
+    bug = next((b for b in res["fixed_bugs"] if b["ref"].startswith("CC-32544")), None)
+    check("🩹 CC-32544 affected on 1.2.0", bug and bug["connectors"][0]["verdict"] == "affected"
+          and bug["connectors"][0]["upgrade_to"] == "1.2.8", res["fixed_bugs"])
+    with tempfile.TemporaryDirectory() as tmp:
+        res = log_report.analyze(log_report.parse_records(records_file(tmp, text("3.0.25"))))
+    bug = next((b for b in res["fixed_bugs"] if b["ref"].startswith("CC-32544")), None)
+    check("🩹 CC-32544 fixed in 3.0.25", bug and bug["connectors"][0]["verdict"] == "fixed", res["fixed_bugs"])
+
+
 def test_secrets_in_clear():
     """🔓 the secret_in_clear events of the digest (key · logger, never the value) are one HIGH known cause without record,
     a detail line per key · logger with its count, summed over the files"""
