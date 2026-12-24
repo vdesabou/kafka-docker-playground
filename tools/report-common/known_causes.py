@@ -201,6 +201,34 @@ KNOWN_CAUSES = [
                "of a GSSAPI client), the ticket expired and was not renewed (a password rotated, renew_lifetime of "
                "krb5.conf), krb5.conf is not found (java.security.krb5.conf) or the clock of the host is off: run kinit "
                "-kt <keytab> <principal> then klist on the worker"},
+    # the LDAP server behind the metadata service (MDS, RBAC) does not answer the lookup of a user: metadata-service.log
+    # of a broker, "Failed to obtain user DN for alice. (io.confluent.security.auth.provider.ldap.LdapAuthenticateCallbackHandler)"
+    # with "javax.naming.ServiceUnavailableException: [LDAP: error code 52 - Unavailable]" ("Proxy operation retry failed"
+    # from an LDAP proxy). MDS then answers 401 to the clients that log in as that user, often only part of the time.
+    # Not "Failed to obtain user DN" alone: it is also logged when the LDAP server cannot be reached (🔌 Connection failure)
+    {"name": "ldap_unavailable", "severity": "high", "category": "MDS/RBAC Issues",
+     "pattern": r"\[LDAP: error code 52\b|Proxy operation retry failed",
+     "title": "📒 LDAP server behind MDS unavailable",
+     "advice": "the metadata service (MDS) could not look the user up in its LDAP server (error 52: the server, or the LDAP "
+               "proxy in front of the directory, is unavailable), so it answers 401 to the clients that log in as that "
+               "user: the token logins of the Kafka clients (OAuthBearerLoginModule: Failed to authenticate), the REST "
+               "logins of Connect, Schema Registry and REST Proxy. When only some lookups fail, the 401s look random. "
+               "Compare ldap.java.naming.provider.url on every MDS host (one host on another LDAP server behaves "
+               "differently), run ldapsearch against that server several times from a broker host (each attempt should "
+               "return 0 Success), and send the result with the start time to the LDAP / Active Directory team. After "
+               "the fix, restart a broker whose MDS still answers 401 while ldapsearch succeeds"},
+    # the LDAP server refused a bind: "[LDAP: error code 49 - 80090308: LdapErr: DSID-0C09044E, comment: AcceptSecurityContext
+    # error, data 775, v4563]" (Active Directory gives the reason in "data <code>"). The bind account of the broker
+    # (ldap.java.naming.security.principal) or the user being authenticated
+    {"name": "ldap_invalid_credentials", "severity": "high", "category": "MDS/RBAC Issues",
+     "pattern": r"\[LDAP: error code 49\b",
+     "title": "📒 LDAP refused the credentials (error 49)",
+     "advice": "the LDAP server refused a bind: either the account the broker binds with "
+               "(ldap.java.naming.security.principal / ldap.java.naming.security.credentials of the MDS config), which "
+               "breaks every login, or the user being authenticated. Active Directory says why after 'data': 52e wrong "
+               "password, 525 user not found, 530 / 531 logon hours or workstation not allowed, 532 password expired, 533 "
+               "account disabled, 701 account expired, 773 password must be reset, 775 account locked out (often by a "
+               "client still sending an old password: find it before unlocking)"},
     {"name": "authentication_failed", "severity": "high", "category": "Authentication Issues",
      "pattern": r"SaslAuthenticationException|AuthenticationException|authentication failed"
                 r"|failed authentication(?![^\n]{0,300}Client SASL mechanism '[^']+' not enabled)"
@@ -232,7 +260,12 @@ KNOWN_CAUSES = [
                 r"|Error while refreshing active metadata server urls|Failed to fetch MDS URLs",
      "title": "🪪 MDS / RBAC token error",
      "advice": "the client cannot get or validate its token from the metadata service (MDS): check its URL, the "
-               "token keypair and the credentials of the principal"},
+               "token keypair and the credentials of the principal. A principal that still gets new tokens between the "
+               "401s (Expiring credential valid from …) has valid credentials. Each MDS request goes to one URL of the "
+               "list picked at random, and a 401 is not retried on another one, so the 401s come from the LDAP server "
+               "behind MDS failing part of its lookups ([LDAP: error code 52], Failed to obtain user DN in "
+               "metadata-service.log) or from one MDS host configured differently (ldap.java.naming.provider.url). Test "
+               "each host: curl -u <user> http://<mds host>:8090/security/1.0/authenticate, a few times each"},
     # a transactional producer refused on its transactional id: an exactly-once Connect source task (KIP-618, its
     # transactional.id is <worker group.id>-<connector>-<task>), Kafka Streams exactly_once_v2, a transactional client.
     # Before rbac_error, which also matches
@@ -997,7 +1030,7 @@ HINT_ORDER = [
     "📝 Broker could not register with the KRaft controllers", "🦓 ZooKeeper unreachable",
     KILLED_TASK_TITLE, "📤 Source connector failed on a record (no dead letter queue)", "🧷 Config provider placeholder not resolved", "🧯 errors.tolerance exceeded", "🧩 Plugin not found", "📦 Class loading error",
     "🧬 Not enough replicas",
-    "🔑 Authentication failure", "🪪 MDS / RBAC token error", "🎟️ OAuth token cannot be obtained or validated", "🎫 Kerberos ticket cache past its renewable lifetime", "🎫 Kerberos keytab out of date (key changed on the KDC)", "🎫 Kerberos re-login failing", "🎫 Kerberos ticket not found or not valid", "☁️ Cloud credentials or permission refused", "🧾 Transactional id not authorized", "🔰 Schema Registry refused the client", "🚫 Authorization failure",
+    "📒 LDAP refused the credentials (error 49)", "📒 LDAP server behind MDS unavailable", "🔑 Authentication failure", "🪪 MDS / RBAC token error", "🎟️ OAuth token cannot be obtained or validated", "🎫 Kerberos ticket cache past its renewable lifetime", "🎫 Kerberos keytab out of date (key changed on the KDC)", "🎫 Kerberos re-login failing", "🎫 Kerberos ticket not found or not valid", "☁️ Cloud credentials or permission refused", "🧾 Transactional id not authorized", "🔰 Schema Registry refused the client", "🚫 Authorization failure",
     "🗝️ Empty or unreadable truststore", "🕰️ Certificate outside its validity period", "🔐 TLS handshake failure", "🧲 Unknown magic byte",
     "🔎 Schema id not in the subject the converter looks in", "🔍 Schema id not found", "🛡️ Incompatible schema refused", "📛 Subject not found",
     "🪄 Transformation (SMT) failed", "🕳️ Null value for a required field", "🔀 Serialization or conversion error", "🛂 Wrong security.protocol or SASL mechanism", "🪓 Connection terminated during authentication", "🌐 Host name not resolved (DNS)",

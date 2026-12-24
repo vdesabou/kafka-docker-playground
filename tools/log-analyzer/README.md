@@ -358,6 +358,21 @@ the stuck broker" in the advice), failures without INITIALIZED after them is fai
 of `_confluent-metadata-auth`"), `mds_writer` of the hint. Without the writer in the input, the `Not starting writer from node
 … since new writer is …` line of the stuck broker (`mds_writer_elsewhere`) is quoted by file:line, never its URL (a host name).
 The digest keeps the first 300 and the last 150 of each `mds_*` kind (`lc_ring`): the writer runs for days.
+
+🔀 `mds_intermittent()` (under `🪪 MDS / RBAC token error`, `MDS_TITLE`): the 401 records of the metadata service (`error
+code: 401`) next to the `token_login_ok` events of the digest (`[Principal=alice]: Expiring credential valid from …`, the
+INFO line of a SASL/OAUTHBEARER client that got its token, the principal as detail; first 300 and last 150, `lc_ring`). A
+principal with `MDS_INTERMITTENT_MIN_LOGINS` (2) tokens or more between the first and the last 401 has valid credentials:
+the 401s come and go. Each MDS request goes to one URL of the list picked at random (`UrlSelector`) and a 401 is not
+retried on another host, so a steady share of 401s comes from where MDS checks the password: the LDAP server failing part of
+its lookups, or one MDS host on another LDAP server. A detail line (`mds_intermittent` of the hint: the principals and
+their tokens, the window, the 401 occurrences) says so (also in `<input>-ticket.md`), and 📥 (for a 🪪 with a 401 or a failed
+refresh of the MDS URLs) asks for the `metadata-service.log` of every MDS host, their
+`ldap.*` settings and `curl -u <user> http://<mds host>:8090/security/1.0/authenticate` per host. The same line written
+twice (two appenders) counts once. 📒 the LDAP errors of a `metadata-service.log`: `[LDAP: error code 52` / `Proxy
+operation retry failed` (LDAP server or proxy unavailable; not `Failed to obtain user DN` alone, also logged when the LDAP
+server cannot be reached: 🔌) and `[LDAP: error code 49` (the advice decodes the Active Directory `data` codes: 52e, 525,
+530, 531, 532, 533, 701, 773, 775).
 `_verdict_first`: `verdict_cause()` returns it before any cause with errors (the authorization failures and timeouts of the
 other brokers of a bundle follow from it), and the 🔁 restart loop of that broker names it.
 

@@ -645,6 +645,11 @@ def match_hints(files: List[dict], unit: str = "file", ccloud: bool = False) -> 
         elif title == DNS_TITLE:
             hint["dns"] = dns_summary(matches)
             hint["details"] = dns_details(hint["dns"])
+        elif title == MDS_TITLE:
+            mi = mds_intermittent(matches, files)
+            if mi:
+                hint["mds_intermittent"] = mi
+                hint["details"] = mds_intermittent_details(mi)
         elif title == NOT_ENOUGH_REPLICAS_TITLE:
             ner = not_enough_replicas_summary(matches)
             if ner["partitions"]:
@@ -1029,6 +1034,62 @@ def dns_details(d: dict) -> List[str]:
                    "given in bootstrap.servers\" (thrown by the constructor, not retried: fatal to the code that creates "
                    "clients on the fly)")
     return out
+MDS_TITLE = "🪪 MDS / RBAC token error"
+# a 401 of the metadata service (MDS) to a client: RestClientException: Unauthorized; error code: 401
+MDS_401_RX = re.compile(r"Unauthorized; error code: 401|error code: 401|\b401\b")
+# 🔀 a principal that got new tokens between the first and the last of these 401s, at least this many times: its
+# credentials are valid, the 401s come from where the MDS hosts check them
+MDS_INTERMITTENT_MIN_LOGINS = 2
+
+
+def mds_intermittent(matches: List[Tuple[int, dict, dict]], files: List[dict]) -> Optional[dict]:
+    """🔀 the 401s of the metadata service next to the tokens the clients still got (token_login_ok events: "[Principal=
+    alice]: Expiring credential valid from …"): the principals that got MDS_INTERMITTENT_MIN_LOGINS tokens or more between
+    the first and the last 401 have valid credentials, so the 401s come and go. None when no principal did"""
+    times = []
+    count = 0
+    for _, _, r in matches:
+        if not MDS_401_RX.search(r["text"]):
+            continue
+        count += r["count"]
+        times += [t for t in (ts_seconds(x) for x in list(r.get("timestamps") or []) + [r.get("first_ts"), r.get("last_ts")]) if t is not None]
+    if count < 2 or len(times) < 2:
+        return None
+    first, last = min(times), max(times)
+    logins: "OrderedDict[str, int]" = OrderedDict()
+    seen = set()
+    for f in files:
+        for ev in f.get("events") or []:
+            if ev["kind"] != "token_login_ok":
+                continue
+            t = ts_seconds(ev.get("time"))
+            # the same line written twice (two appenders): once
+            key = (f["label"], ev.get("time"), ev.get("detail"))
+            if t is None or not first < t < last or key in seen:
+                continue
+            seen.add(key)
+            who = ev.get("detail") or "?"
+            logins[who] = logins.get(who, 0) + 1
+    ok = OrderedDict((w, n) for w, n in sorted(logins.items(), key=lambda x: -x[1]) if n >= MDS_INTERMITTENT_MIN_LOGINS)
+    if not ok:
+        return None
+    stamp = lambda x: datetime.fromtimestamp(x, timezone.utc).strftime("%Y-%m-%d %H:%M:%S")  # noqa: E731
+    return {"first_401": stamp(first), "last_401": stamp(last), "occurrences_401": count,
+            "principals": [{"principal": w, "tokens": n} for w, n in ok.items()]}
+
+
+def mds_intermittent_details(d: dict) -> List[str]:
+    """the line of 🔀 under 🪪 MDS / RBAC token error"""
+    who = ", ".join(f"{p['principal']} ({p['tokens']} tokens)" for p in d["principals"][:3]) \
+        + (f" (+{len(d['principals']) - 3} more)" if len(d["principals"]) > 3 else "")
+    return [f"🔀 the 401s come and go: {who} got new tokens (Expiring credential valid from) between the first 401 "
+            f"({d['first_401']}) and the last one ({d['last_401']}), ×{d['occurrences_401']} 401 records: its credentials "
+            "are valid. Each MDS request goes to one URL picked at random and a 401 is not retried on another host, so "
+            "look where MDS checks them: the LDAP server failing part of its lookups ([LDAP: error code 52], Failed to "
+            "obtain user DN in metadata-service.log), or one MDS host on another LDAP server (ldap.java.naming.provider.url "
+            "of each host). Test each host a few times: curl -u <user> http://<mds host>:8090/security/1.0/authenticate"]
+
+
 NOT_ENOUGH_REPLICAS_TITLE = "🧬 Not enough replicas"
 # "The size of the current ISR Set(4) is insufficient to satisfy the min.isr requirement of 2 for partition orders-0"
 NOT_ENOUGH_REPLICAS_RX = re.compile(r"ISR Set\(([^)]*)\) is insufficient to satisfy the min\.isr requirement of (\d+) for partition (\S+)")
@@ -4095,6 +4156,12 @@ ASK_FOR_CAUSES = [
      "the broker logs the reason of an authentication failure and the principal, operation and resource of a denied request",
      r"SaslAuthenticationException|Authentication failed during authentication|\w+AuthorizationException|SslAuthenticationException"
      r"|Unexpected Kafka request|UNSUPPORTED_SASL_MECHANISM|security\.protocol"),
+    (("🪪 MDS / RBAC token error",),
+     "kafka", "the metadata-service.log of every broker running MDS over the same period, their ldap.* settings (passwords "
+     "masked), and the HTTP status of curl -u <user> http://<mds host>:8090/security/1.0/authenticate run 3 times against "
+     "each MDS host", "MDS logs why it refused a login (LDAP error 52 or 49, user not found), and a host that answers 401 "
+     "while the others answer 200 uses another LDAP server or lost its LDAP connection",
+     r"error code: 401|Error while refreshing active metadata server urls"),
     (("👑 Partition leadership changed", "🧬 Not enough replicas", "🗳️ KRaft quorum error"), "kafka", "the broker and controller logs over the same period (server.log, controller.log, "
      "state-change.log)", "leaders moving, brokers restarting or a quorum issue are logged there"),
     (("🔍 Schema id not found", "📛 Subject not found", "📐 Schema Registry error", "🛡️ Incompatible schema refused"), "schemaregistry",
@@ -6333,6 +6400,10 @@ def ticket_markdown(res: dict, title: str, levels: str, unit: str = "file") -> s
         ner = next((h for h in res["known_causes"] if h["title"] == NOT_ENOUGH_REPLICAS_TITLE and h.get("details")), None)
         if ner:
             out += ["", f"### {NOT_ENOUGH_REPLICAS_TITLE}", ""] + [f"- {md_cell(x)}" for x in ner["details"]]
+        # 🔀 a principal that still gets its tokens between the 401s of MDS: the credentials are not the cause
+        mds = next((h for h in res["known_causes"] if h["title"] == MDS_TITLE and h.get("mds_intermittent")), None)
+        if mds:
+            out += ["", f"### {MDS_TITLE}", ""] + [f"- {md_cell(x)}" for x in mds["details"]]
         # 📜 the license key decoded and the verdict on the Confluent Platform version: what the reply says
         for lic in [h for h in res["known_causes"]
                     if h["title"] in (LICENSE_NOT_VERIFIED_TITLE, LICENSE_TITLE) and h.get("details")]:

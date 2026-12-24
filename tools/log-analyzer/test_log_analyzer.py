@@ -3702,6 +3702,60 @@ def test_old_producer_acks_default_known_cause():
         check("📼 not reported for a 2.6+ producer or a consumer", title not in causes
               and "👑 Partition leadership changed" in causes, list(causes))
 
+def test_mds_intermittent_401_and_ldap_causes():
+    """🔀 MDS answers 401 to a principal that still gets new tokens between the 401s: the 🪪 card says its credentials are
+    valid and where to look (the LDAP server behind MDS, one MDS host configured differently), 📥 asks for the
+    metadata-service.log and the per-host curl. Not said when no token was obtained between the first and the last 401.
+    📒 the LDAP errors of the metadata-service.log of a broker (error 52, error 49 with its Active Directory data code).
+    Synthetic lines"""
+    def rec(t, line, body, level="ERROR"):
+        return (f"@@PGREC@@|{level}|1|{line}|{line + 3}|2026-12-01T{t}|2026-12-01T{t}\n{body}\n"
+                f"@@PGTS@@|2026-12-01T{t}\n")
+    unauthorized = ("[2026-12-01 {t},000] ERROR Error while refreshing active metadata server urls, retrying "
+                    "(io.confluent.security.auth.client.rest.RestClient:204)\n"
+                    "io.confluent.security.auth.client.rest.exceptions.RestClientException: Unauthorized; error code: 401")
+    login = ("[2026-12-01 {t},000] ERROR [sink|worker] Failed to authenticate (org.apache.kafka.common.security.oauthbearer.OAuthBearerLoginModule:319)\n"
+             "Caused by: io.confluent.security.auth.client.rest.exceptions.RestClientException: Unauthorized; error code: 401")
+
+    def ev(t, line, who="svc-connect"):
+        return f"@@PGEVT@@|token_login_ok|{line}|2026-12-01T{t}||{who}\n"
+    head = "@@PGFILE@@|connect.log|1000|2|0|2026-12-01T08:00:00|2026-12-01T12:00:00\n"
+    recs = rec("08:30:00", 10, unauthorized.format(t="08:30:00")) + rec("11:30:00", 900, login.format(t="11:30:00"))
+    tokens = ev("09:00:00", 100) + ev("09:00:00", 101) + ev("10:00:00", 200) + ev("11:00:00", 300) + ev("07:00:00", 5, "early")
+    res = analyzed(head + recs + tokens)
+    mds = next((h for h in res["known_causes"] if h["title"] == "🪪 MDS / RBAC token error"), None)
+    mi = (mds or {}).get("mds_intermittent")
+    check("🔀 principal with tokens between the 401s", mi is not None
+          and mi["principals"] == [{"principal": "svc-connect", "tokens": 3}] and mi["occurrences_401"] == 2, mi)
+    check("🔀 detail line names the LDAP server and the per-host curl", mds is not None and any(
+        d.startswith("🔀 the 401s come and go: svc-connect (3 tokens)") and "error code 52" in d
+        and "/security/1.0/authenticate" in d for d in mds.get("details") or []), (mds or {}).get("details"))
+    check("advice: a 401 is not retried on another MDS host", mds is not None and "not retried on another one" in mds["advice"], mds)
+    check("📥 metadata-service.log and per-host curl", any("metadata-service.log of every broker running MDS" in x["what"]
+                                                         for x in res["data_to_request"]), res["data_to_request"])
+    # no token between the first and the last 401: nothing said
+    res = analyzed(head + recs + ev("07:00:00", 5) + ev("12:00:00", 950))
+    mds = next((h for h in res["known_causes"] if h["title"] == "🪪 MDS / RBAC token error"), None)
+    check("🔀 not said without a token between the 401s", mds is not None and "mds_intermittent" not in mds
+          and not mds.get("details"), mds)
+    # 📒 the metadata-service.log of a broker
+    mdslog = "@@PGFILE@@|metadata-service.log|1000|2|0|2026-12-01T08:00:00|2026-12-01T12:00:00\n"
+    res = analyzed(mdslog + rec("08:30:00", 10, (
+        "[2026-12-01 08:30:00,000] ERROR Failed to obtain user DN for svc-connect. (io.confluent.security.auth.provider.ldap.LdapAuthenticateCallbackHandler)\n"
+        "javax.naming.ServiceUnavailableException: [LDAP: error code 52 - Proxy operation retry failed]")))
+    titles = [h["title"] for h in res["known_causes"]]
+    check("📒 LDAP error 52", "📒 LDAP server behind MDS unavailable" in titles, titles)
+    res = analyzed(mdslog + rec("08:30:00", 10, (
+        "[2026-12-01 08:30:00,000] ERROR LDAP bind failed (io.confluent.security.auth.provider.ldap.LdapContextCreator)\n"
+        "javax.naming.AuthenticationException: [LDAP: error code 49 - 80090308: LdapErr: DSID-0C09044E, comment: "
+        "AcceptSecurityContext error, data 775, v4563]")))
+    causes = {h["title"]: h for h in res["known_causes"]}
+    title = "📒 LDAP refused the credentials (error 49)"
+    check("📒 LDAP error 49 with the AD data codes", title in causes and "775 account locked out" in causes[title]["advice"],
+          list(causes))
+    check("📒 error 49 is not error 52", "📒 LDAP server behind MDS unavailable" not in causes, list(causes))
+
+
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]
     failed = 0

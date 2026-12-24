@@ -40963,6 +40963,8 @@ function log_awk() {
 #              <tab>generation <n>, partition, writer URL: the metadata service writer of a broker (KafkaAuthWriter: Starting
 #              writer with generation, Updating external auth store status to INITIALIZED, writer resigning, LDAP search
 #              failed, Not starting writer … since new writer is …), the first 300 and the last 150 of each
+#   @@PGEVT@@<tab>token_login_ok<tab>line<tab>timestamp<tab><tab>principal: a SASL/OAUTHBEARER client got its token (Expiring
+#              credential valid from …), the first 300 and the last 150
 #   @@PGEVT@@<tab>dynamic_config<tab>line<tab>timestamp<tab><tab>broker <id> · node|cluster|default broker: key -> value, …: a
 #              broker config changed while it runs (DynamicConfigPublisher of KRaft, no restart)
 #   @@PGEVT@@<tab>replica_move<tab>line<tab>timestamp<tab><tab>broker <id> · topic: partition:broker,…: throttled replicas set on a
@@ -41954,6 +41956,21 @@ function summarize_log_errors() {
             } else if (rb_kind != "" && ++rb_noted[rb_kind] <= 300) {
                 rb_line = NR
                 ev[++nev] = rb_kind "\t" rb_line "\t" timestamp_of($0) "\t\t" rb_detail
+            }
+        }
+        # 🔀 a token obtained by a SASL/OAUTHBEARER client (ExpiringCredentialRefreshingLogin, INFO): "[Principal=alice]:
+        # Expiring credential valid from … to …", the principal as detail. Next to the 401 records of the metadata service, a
+        # principal that still gets its tokens between them has valid credentials (log_report.py: mds_intermittent). The
+        # first 300 and the last 150 (lc_ring, written at the end)
+        if (records_file != "" && index($0, "Expiring credential valid from")) {
+            tk_detail = ""
+            if (match($0, /\[Principal=[^]]*\]/)) { tk_detail = substr($0, RSTART + 11, RLENGTH - 12); sub(/^:/, "", tk_detail) }
+            if (++lc_noted["token_login_ok"] <= 300) {
+                tk_line = NR
+                ev[++nev] = "token_login_ok\t" tk_line "\t" timestamp_of($0) "\t\t" tk_detail
+            } else {
+                if (!("token_login_ok" in lc_ring_seen)) { lc_ring_seen["token_login_ok"] = 1; lc_ring_kinds[++nlc_ring] = "token_login_ok" }
+                lc_ring["token_login_ok", (lc_noted["token_login_ok"] - 301) % 150] = NR "\t\t" tk_detail "\n" $0
             }
         }
         # ☁️ Tiered Storage uploads retried by the broker: INFO lines only ("retrying ArchiveTask(…) after 3000ms"), never a
