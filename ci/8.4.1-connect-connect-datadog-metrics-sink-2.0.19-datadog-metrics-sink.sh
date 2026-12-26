@@ -1,0 +1,1 @@
+confluentinc-kafka-connect-datadog-metrics|1798156343|success|51681850125|202bcbd3c3a8f241

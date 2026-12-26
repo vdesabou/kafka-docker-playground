@@ -1,0 +1,1 @@
+confluentinc-kafka-connect-datagen|1798155491|success|51681850125|b36e173cbf6141eb

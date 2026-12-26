@@ -1,0 +1,1 @@
+confluentinc-kafka-connect-influxdb|1798154759|success|51681850125|984e4b10d201322d
