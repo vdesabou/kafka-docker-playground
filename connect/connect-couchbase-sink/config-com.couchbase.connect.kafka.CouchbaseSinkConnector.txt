@@ -12,17 +12,6 @@ May be overridden with the KAFKA_COUCHBASE_PASSWORD environment variable.
 	 - Importance: HIGH
 	 - Required: true
 
-🔘 couchbase.bucket
-
-Name of the Couchbase bucket to use.
-
-This property is required unless using the experimental AnalyticsSinkHandler.
-
-	 - Type: STRING
-	 - Default: 
-	 - Importance: HIGH
-	 - Required: false
-
 🔘 couchbase.username
 
 Name of the Couchbase user to authenticate as.
@@ -32,13 +21,15 @@ Name of the Couchbase user to authenticate as.
 	 - Importance: HIGH
 	 - Required: true
 
-🔘 couchbase.bootstrap.timeout
+🔘 couchbase.bucket
 
-On startup, the connector will wait this long for a Couchbase connection to be established. If a connection is not established before the timeout expires, the connector will terminate.
+Name of the Couchbase bucket to use.
+
+This property is required unless using the experimental AnalyticsSinkHandler.
 
 	 - Type: STRING
-	 - Default: 30s
-	 - Importance: MEDIUM
+	 - Default: 
+	 - Importance: HIGH
 	 - Required: false
 
 🔘 couchbase.seed.nodes
@@ -51,6 +42,15 @@ If a custom port is specified, it must be the KV port (which is normally 11210 f
 	 - Default: null
 	 - Importance: HIGH
 	 - Required: true
+
+🔘 couchbase.bootstrap.timeout
+
+On startup, the connector will wait this long for a Couchbase connection to be established. If a connection is not established before the timeout expires, the connector will terminate.
+
+	 - Type: STRING
+	 - Default: 30s
+	 - Importance: MEDIUM
+	 - Required: false
 
 🔘 couchbase.network
 
