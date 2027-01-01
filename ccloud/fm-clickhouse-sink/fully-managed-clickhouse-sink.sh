@@ -37,16 +37,18 @@ set -e
 
 sleep 5
 
+# the clickhouse/clickhouse-server image has no shell any more (only the clickhouse binary): run clickhouse-client
+# directly, not through bash -c
 set +e
 log "Removing ClickHouse database playground, if applicable"
-docker run -i --rm clickhouse/clickhouse-server bash -c "clickhouse-client --host $CLICKHOUSE_CLOUD_HOSTNAME --port 9440 --user $CLICKHOUSE_CLOUD_USERNAME --password \"${CLICKHOUSE_CLOUD_PASSWORD}\" --secure -q 'DROP DATABASE IF EXISTS playground'"
+docker run -i --rm clickhouse/clickhouse-server clickhouse-client --host "$CLICKHOUSE_CLOUD_HOSTNAME" --port 9440 --user "$CLICKHOUSE_CLOUD_USERNAME" --password "${CLICKHOUSE_CLOUD_PASSWORD}" --secure -q 'DROP DATABASE IF EXISTS playground'
 set -e
 
 log "Creating ClickHouse database called playground"
-docker run -i --rm clickhouse/clickhouse-server bash -c "clickhouse-client --host $CLICKHOUSE_CLOUD_HOSTNAME --port 9440 --user $CLICKHOUSE_CLOUD_USERNAME --password \"${CLICKHOUSE_CLOUD_PASSWORD}\" --secure -q 'CREATE DATABASE IF NOT EXISTS playground'"
+docker run -i --rm clickhouse/clickhouse-server clickhouse-client --host "$CLICKHOUSE_CLOUD_HOSTNAME" --port 9440 --user "$CLICKHOUSE_CLOUD_USERNAME" --password "${CLICKHOUSE_CLOUD_PASSWORD}" --secure -q 'CREATE DATABASE IF NOT EXISTS playground'
 
 log "Creating ClickHouse table called clickhouse_measures"
-docker run -i --rm clickhouse/clickhouse-server bash -c "clickhouse-client --host $CLICKHOUSE_CLOUD_HOSTNAME --port 9440 --user $CLICKHOUSE_CLOUD_USERNAME --password \"${CLICKHOUSE_CLOUD_PASSWORD}\" --secure --database "playground" -q \"CREATE TABLE IF NOT EXISTS clickhouse_measures (measurement String, id Int32, product String, quantity Int32, price Float32) ENGINE = MergeTree() ORDER BY id\""
+docker run -i --rm clickhouse/clickhouse-server clickhouse-client --host "$CLICKHOUSE_CLOUD_HOSTNAME" --port 9440 --user "$CLICKHOUSE_CLOUD_USERNAME" --password "${CLICKHOUSE_CLOUD_PASSWORD}" --secure --database playground -q 'CREATE TABLE IF NOT EXISTS clickhouse_measures (measurement String, id Int32, product String, quantity Int32, price Float32) ENGINE = MergeTree() ORDER BY id'
 
 
 log "Sending messages to topic clickhouse_measures"
@@ -107,7 +109,7 @@ wait_for_ccloud_connector_up $connector_name 180
 sleep 10
 
 log "Verify that data is in clickhouse"
-docker run -i --rm clickhouse/clickhouse-server bash -c "clickhouse-client --host $CLICKHOUSE_CLOUD_HOSTNAME --port 9440 --user $CLICKHOUSE_CLOUD_USERNAME --password \"${CLICKHOUSE_CLOUD_PASSWORD}\" --secure --database "playground" --query \"SELECT * FROM clickhouse_measures\""
+docker run -i --rm clickhouse/clickhouse-server clickhouse-client --host "$CLICKHOUSE_CLOUD_HOSTNAME" --port 9440 --user "$CLICKHOUSE_CLOUD_USERNAME" --password "${CLICKHOUSE_CLOUD_PASSWORD}" --secure --database playground --query 'SELECT * FROM clickhouse_measures'
 
 log "Do you want to delete the fully managed connector $connector_name ?"
 check_if_continue
