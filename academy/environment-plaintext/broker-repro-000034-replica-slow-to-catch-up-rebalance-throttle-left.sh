@@ -19,6 +19,12 @@ playground topic produce --topic orders --nb-messages 2000 --record-size 1000 --
 log "Waiting 60 seconds for the Confluent Metrics Reporter to publish the sizes of the partitions"
 sleep 60
 
+# the controller also runs Self-Balancing: when it finishes its startup, it clears every replication throttle of the
+# cluster (ReplicationThrottleHelper "Removed throttled replicas config for topics"). On a slow machine that happened after
+# the rebalance below, and removed the throttle of the exercise: wait for that cleanup first
+log "Waiting for Self-Balancing to finish its startup (it removes every replication throttle when it starts)"
+playground container logs -c controller --wait-for-log "Removed throttle rate config from" --max-wait 300 > /dev/null || logwarn "Self-Balancing did not log its startup cleanup: it may remove the throttle set below"
+
 log "The ops team ran Auto Data Balancer, with a replication throttle of 100 KB/s to protect the clients"
 playground container exec -c broker --command "confluent-rebalancer execute --bootstrap-server broker:9092 --metrics-bootstrap-server broker:9092 --topics orders --throttle 100000 --force"
 
