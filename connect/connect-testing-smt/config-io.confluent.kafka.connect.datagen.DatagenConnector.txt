@@ -75,7 +75,7 @@ Class for the 'valueToKey' transformation.
 Version of the 'valueToKey' transformation.
 
 	 - Type: STRING
-	 - Default: 8.4.1-ce
+	 - Default: 8.4.2-ce
 	 - Importance: HIGH
 	 - Required: false
 
