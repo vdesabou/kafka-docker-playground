@@ -31,6 +31,10 @@ else
   # registered: only a 404 that lasts is a worker without the endpoint
   health_404_since=0
   health_404_max=30
+  # a worker that answers its REST API but not /health = 200 for a long time: a broker is down (often on purpose, to
+  # reproduce a broker problem), the herder cannot finish its tick. The commands that recreate a broker must not wait
+  # 300 seconds then fail for it (it was ready as soon as /connectors answered before /health was used)
+  health_grace=60
   while true
   do
     if [ $use_health -eq 1 ]
@@ -49,6 +53,11 @@ else
         ;;
         *) health_404_since=0 ;;
       esac
+      if [[ $(( SECONDS - start_wait )) -ge "$health_grace" ]] && handle_onprem_connect_rest_api "curl $security -s --max-time $curl_max_time \"$connect_url/connectors\"" > /dev/null 2>&1 && echo "$curl_output" | jq -e 'type == "array"' > /dev/null 2>&1
+      then
+        logwarn "🩺 the connect REST API answers, but GET /health is still not healthy after $health_grace seconds (${health_code} ${health_status:-} ${health_message:-}): a broker down? see playground connect health"
+        break
+      fi
     else
       if handle_onprem_connect_rest_api "curl $security -s --max-time $curl_max_time \"$connect_url/connectors\"" > /dev/null 2>&1 && echo "$curl_output" | jq -e 'type == "array"' > /dev/null 2>&1
       then
