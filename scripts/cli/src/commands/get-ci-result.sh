@@ -147,6 +147,12 @@ if [[ -n "$json" ]]
 then
     print_ci_json "$ci_status" "$url" "$ci_message"
 fi
+
+# the published badges are the ones of the docker runs: with --podman --logs, say so (the issue below is the podman one)
+if [[ -n "$podman" ]] && [[ -n "$example_line" ]]
+then
+    log_line="${log_line/🤖 CI status:/🤖 CI status (docker runs):}"
+fi
 if [ "$ci_status" == "fail" ]
 then
     logwarn "$log_line"
@@ -189,7 +195,13 @@ then
     job_label="plaintext 🦭"
 fi
 
-issue_number=$(gh issue list --repo "$repo" --state open --search "\"$title\" in:title" --json number,title --limit 50 2>/dev/null | jq -r --arg title "$title" '.[] | select(.title == $title) | .number' | head -1)
+# a failed search (rate limit of the search API: 30 per minute) is an error, not "no open CI issue"
+if ! issues_json=$(gh issue list --repo "$repo" --state open --search "\"$title\" in:title" --json number,title --limit 50 2> "$tmp_dir/gh.err")
+then
+    logerror "❌ could not search the GitHub issues for <$title>: $(head -3 "$tmp_dir/gh.err" | tr '\n' ' ')"
+    exit 1
+fi
+issue_number=$(echo "$issues_json" | jq -r --arg title "$title" '.[] | select(.title == $title) | .number' | head -1)
 if [ -z "$issue_number" ]
 then
     log "✅ no open CI issue <$title>: no failure logs to show"
@@ -213,7 +225,11 @@ fi
 run_id=$(echo "$job_url" | sed -E 's#.*/runs/([0-9]+)/job/.*#\1#')
 
 # issues often link a sibling job of the same run: pick the one running this example in this environment
-run_json=$(gh run view "$run_id" --repo "$repo" --json jobs,headSha,createdAt 2>/dev/null)
+if ! run_json=$(gh run view "$run_id" --repo "$repo" --json jobs,headSha,createdAt 2> "$tmp_dir/gh.err")
+then
+    logerror "❌ could not read the jobs of run $run_id ($job_url): $(head -3 "$tmp_dir/gh.err" | tr '\n' ' ')"
+    exit 1
+fi
 job_id=$(echo "$run_json" | jq -r --arg dir "$dir2" --arg suffix "$job_suffix_regex" '[.jobs[] | select(.name | contains(" " + $dir + " ")) | select(.name | test($suffix))][0].databaseId // empty')
 if [ -z "$job_id" ]
 then
