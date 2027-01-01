@@ -47,7 +47,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        tag: ["8.4.1"]
+        tag: ["8.4.2"]
         playground_environment: ["plaintext", "cfk"]
         # ☁️ removed while CI has no AWS, GCP or Azure credentials (the examples that need them would only be skipped):
         # put them back in a 🚀 list below to run them again
@@ -441,7 +441,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        tag: ["8.4.1"]
+        tag: ["8.4.2"]
         test_list : [
                       "🚀 ${{ github.event.inputs.test_name }}"
                     ]
@@ -860,7 +860,7 @@ jobs:
         run: |
           cd ./scripts/cli
           # never creates, comments or edits an issue: a failure here is often a fix branch being tried
-          ./playground update-readme --tags "8.4.1" --tests "$TEST_NAME" --close-fixed-issues-only --run-id "$GITHUB_RUN_ID"
+          ./playground update-readme --tags "8.4.2" --tests "$TEST_NAME" --close-fixed-issues-only --run-id "$GITHUB_RUN_ID"
         env:
           TEST_NAME: ${{ github.event.inputs.test_name }}
           GH_TOKEN: ${{ secrets.CI_GITHUB_TOKEN }}
@@ -914,7 +914,7 @@ jobs:
         # ci-output-* artifacts of their runs (gh run download)
         run: |
           cd ./scripts/cli
-          ./playground update-readme --tags "8.4.1"
+          ./playground update-readme --tags "8.4.2"
 
         env:
           GH_TOKEN: ${{ secrets.CI_GITHUB_TOKEN }}
