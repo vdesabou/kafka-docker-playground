@@ -2,6 +2,7 @@
     "connector.class": "",
     "connector.egress.whitelist": "",
     "consumer.override.auto.offset.reset": "",
+    "consumer.override.group.id": "",
     "consumer.override.isolation.level": "",
     "couchbase.analytics.max.records.in.batch": "100",
     "couchbase.analytics.max.size.in.batch": "5m",
