@@ -29,16 +29,18 @@ fi
 PLAYGROUND_ENVIRONMENT=${PLAYGROUND_ENVIRONMENT:-"plaintext"}
 playground start-environment --environment "${PLAYGROUND_ENVIRONMENT}" --docker-compose-override-file "${PWD}/docker-compose.plaintext.yml"
 
+# the clickhouse/clickhouse-server image has no shell any more (only the clickhouse binary): run clickhouse-client
+# directly, not through bash -c
 set +e
 log "Removing ClickHouse database playground, if applicable"
-docker run -i --rm clickhouse/clickhouse-server bash -c "clickhouse-client --host $CLICKHOUSE_CLOUD_HOSTNAME --port 9440 --user $CLICKHOUSE_CLOUD_USERNAME --password \"${CLICKHOUSE_CLOUD_PASSWORD}\" --secure -q 'DROP DATABASE IF EXISTS playground'"
+docker run -i --rm clickhouse/clickhouse-server clickhouse-client --host "$CLICKHOUSE_CLOUD_HOSTNAME" --port 9440 --user "$CLICKHOUSE_CLOUD_USERNAME" --password "${CLICKHOUSE_CLOUD_PASSWORD}" --secure -q 'DROP DATABASE IF EXISTS playground'
 set -e
 
 log "Creating ClickHouse database called playground"
-docker run -i --rm clickhouse/clickhouse-server bash -c "clickhouse-client --host $CLICKHOUSE_CLOUD_HOSTNAME --port 9440 --user $CLICKHOUSE_CLOUD_USERNAME --password \"${CLICKHOUSE_CLOUD_PASSWORD}\" --secure -q 'CREATE DATABASE IF NOT EXISTS playground'"
+docker run -i --rm clickhouse/clickhouse-server clickhouse-client --host "$CLICKHOUSE_CLOUD_HOSTNAME" --port 9440 --user "$CLICKHOUSE_CLOUD_USERNAME" --password "${CLICKHOUSE_CLOUD_PASSWORD}" --secure -q 'CREATE DATABASE IF NOT EXISTS playground'
 
 log "Creating ClickHouse table called clickhouse_measures"
-docker run -i --rm clickhouse/clickhouse-server bash -c "clickhouse-client --host $CLICKHOUSE_CLOUD_HOSTNAME --port 9440 --user $CLICKHOUSE_CLOUD_USERNAME --password \"${CLICKHOUSE_CLOUD_PASSWORD}\" --secure --database "playground" -q \"CREATE TABLE IF NOT EXISTS clickhouse_measures (measurement String, id Int32, product String, quantity Int32, price Float32) ENGINE = MergeTree() ORDER BY id\""
+docker run -i --rm clickhouse/clickhouse-server clickhouse-client --host "$CLICKHOUSE_CLOUD_HOSTNAME" --port 9440 --user "$CLICKHOUSE_CLOUD_USERNAME" --password "${CLICKHOUSE_CLOUD_PASSWORD}" --secure --database playground -q 'CREATE TABLE IF NOT EXISTS clickhouse_measures (measurement String, id Int32, product String, quantity Int32, price Float32) ENGINE = MergeTree() ORDER BY id'
 
 # from the article about a ClickHouse Sink connector on Confluent Cloud failing with "Connection to ClickHouse is not active" (Confluent support knowledge base, for signed-in customers)
 echo 'SELECT 1' | curl -H "X-ClickHouse-User: $CLICKHOUSE_CLOUD_USERNAME" -H "X-ClickHouse-Key: $CLICKHOUSE_CLOUD_PASSWORD" "https://$CLICKHOUSE_CLOUD_HOSTNAME:8443/?database=playground" -d @-
@@ -93,4 +95,4 @@ EOF
 sleep 10
 
 log "Verify that data is in clickhouse"
-docker run -i --rm clickhouse/clickhouse-server bash -c "clickhouse-client --host $CLICKHOUSE_CLOUD_HOSTNAME --port 9440 --user $CLICKHOUSE_CLOUD_USERNAME --password \"${CLICKHOUSE_CLOUD_PASSWORD}\" --secure --database "playground" --query \"SELECT * FROM clickhouse_measures\""
+docker run -i --rm clickhouse/clickhouse-server clickhouse-client --host "$CLICKHOUSE_CLOUD_HOSTNAME" --port 9440 --user "$CLICKHOUSE_CLOUD_USERNAME" --password "${CLICKHOUSE_CLOUD_PASSWORD}" --secure --database playground --query 'SELECT * FROM clickhouse_measures'
