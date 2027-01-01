@@ -43079,12 +43079,22 @@ function find_commands() {
         }
         return ""
     }
-    # term t (or one of its synonyms) found in s
+    # w found in s at the start of a word: a synonym matched anywhere hits unrelated words ("oom" in
+    # "TooManyTasksException" made connector status the first answer to "memory issue with connector")
+    function at_word_start(s, w,    p, off) {
+        off = 0
+        while ((p = index(substr(s, off + 1), w)) > 0) {
+            off += p
+            if (off == 1 || substr(s, off - 1, 1) !~ /[a-z0-9]/) return 1
+        }
+        return 0
+    }
+    # term t (or one of its synonyms, at the start of a word) found in s
     function has(s, t,    k, n, w) {
         if (index(s, terms[t]) > 0) return 1
         if (!(t in syn)) return 0
         n = split(syn[t], w, " ")
-        for (k = 1; k <= n; k++) if (index(s, w[k]) > 0) return 1
+        for (k = 1; k <= n; k++) if (at_word_start(s, w[k])) return 1
         return 0
     }
     # text is searched with weight, extra (the usage, with its flags) with weight 1.
