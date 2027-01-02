@@ -1,0 +1,1 @@
+confluentinc-kafka-connect-solace-source|1798760763|success|53056393026|99394857e3370303

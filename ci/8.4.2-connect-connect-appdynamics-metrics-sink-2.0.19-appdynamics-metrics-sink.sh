@@ -1,0 +1,1 @@
+confluentinc-kafka-connect-appdynamics-metrics|1798851008|success|53217288954|100e2a40b9c385f4

@@ -1,0 +1,1 @@
+debezium-debezium-connector-mysql|1798850010|success|53217288954|566c78300ffdb2c8

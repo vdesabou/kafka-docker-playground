@@ -1,0 +1,1 @@
+confluentinc-kafka-connect-elasticsearch|1798848152|success|53217288954|da5987462b61801a

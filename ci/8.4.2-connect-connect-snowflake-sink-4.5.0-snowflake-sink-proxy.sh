@@ -1,0 +1,1 @@
+snowflakeinc-snowflake-kafka-connector|1798850981|success|53217288954|b4e29f3b5a4736a3

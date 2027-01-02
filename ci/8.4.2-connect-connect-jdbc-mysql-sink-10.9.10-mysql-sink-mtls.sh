@@ -1,0 +1,1 @@
+confluentinc-kafka-connect-jdbc|1798849671|success|53217288954|eb0169dd8d45e9f8

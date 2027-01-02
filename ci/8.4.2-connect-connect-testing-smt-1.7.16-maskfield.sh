@@ -1,0 +1,1 @@
+confluentinc-kafka-connect-http|1798849867|success|53217288954|bece593fdab30b7a

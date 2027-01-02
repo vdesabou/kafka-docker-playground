@@ -1,0 +1,1 @@
+confluentinc-kafka-connect-vertica|1798847665|success|53217288954|b09b831d06dfd69d

@@ -1,0 +1,1 @@
+confluentinc-kafka-connect-salesforce|1798066901|success|51458161577|efef5b208f564762

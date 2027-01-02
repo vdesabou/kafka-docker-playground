@@ -1,0 +1,1 @@
+confluentinc-kafka-connect-replicator|1798849535|success|53217288954|2adb3f6e2b66422d

@@ -1,0 +1,1 @@
+singlestore-singlestore-kafka-connector|1798847754|failure|53217288954|ae09cc7b4ce85ba0

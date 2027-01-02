@@ -1,0 +1,1 @@
+confluentinc-kafka-connect-hdfs|1798847024|success|53217288954|5ec3ba6f74376ac3

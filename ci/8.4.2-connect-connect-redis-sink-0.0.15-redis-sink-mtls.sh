@@ -1,0 +1,1 @@
+jcustenborder-kafka-connect-redis|1798848967|success|53217288954|77043d4ff4ff0fcf
