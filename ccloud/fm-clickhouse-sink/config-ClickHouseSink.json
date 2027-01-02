@@ -7,6 +7,7 @@
     "connector.class": "",
     "connector.egress.whitelist": "",
     "consumer.override.auto.offset.reset": "",
+    "consumer.override.group.id": "",
     "consumer.override.isolation.level": "",
     "csfle.enabled": "false",
     "csfle.onFailure": "ERROR",

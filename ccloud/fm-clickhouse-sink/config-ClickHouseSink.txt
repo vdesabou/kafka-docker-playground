@@ -94,6 +94,15 @@ Secret associated with Kafka API key. Required when kafka.auth.mode==KAFKA_API_K
 ==========================
 Which topics do you want to get data from?
 ==========================
+🔘 consumer.override.group.id
+
+Custom consumer group name for this connector. You can provide ``${connector}`` in the value to use it as a placeholder for the logical cluster ID. Defaults to ``connect-${connector}`` if not set. Cannot be changed after the connector is created.
+
+	 - Type: STRING
+	 - Default: 
+	 - Importance: LOW
+	 - Required: false
+
 🔘 topics.regex
 
 A regular expression that matches the names of the topics to consume from. This is useful when you want to consume from multiple topics that match a certain pattern without having to list them all individually.
